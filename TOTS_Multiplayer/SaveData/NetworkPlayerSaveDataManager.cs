@@ -108,18 +108,24 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
         // Create
         Location spawnLocation = PlayerManager.Instance.GetPlayerSpawnLocation();
 
+        // Instantiated under an inactive parent so that nothing on the hobbit wakes up yet.
+        // The RemotePlayer marker has to be on it before Player.Awake runs, or the game's Player would
+        // see a second hobbit and destroy it (see Player_Patches).
         GameObject temp = new GameObject();
         temp.SetActive(false);
-        
+
         GameObject instantiate = Instantiate(PlayerManager.Instance.m_PlayerPrefab, spawnLocation.Position, spawnLocation.Rotation, temp.transform);
         Debug.Log("Remote Hobbit created: " + instantiate.name);
         Player player = instantiate.GetComponent<Player>();
         instantiate.AddComponent<RemotePlayer>().SetPlayer(player, dataUserID, realtimePlayer);
 
-        player.Activate(false);
+        // Wake it up first: this runs Awake and OnEnable, where CharacterBase finds its art and resets its
+        // state to Awake. Only then activate it. The other way round, Activate finds no art on the inactive
+        // hierarchy and the state it sets is wiped again by OnEnable.
         instantiate.transform.SetParent(RealtimeManager.Instance.transform);
+        player.Activate(false);
         Debug.Log("Hobbit initialized: " + instantiate.name);
-        
+
         Destroy(temp);
         return player;
     }

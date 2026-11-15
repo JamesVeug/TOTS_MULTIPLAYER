@@ -15,7 +15,7 @@
 1. Gets the spawn location from the game's `PlayerManager`.
 2. Creates an **inactive** temporary parent and instantiates `PlayerManager.m_PlayerPrefab` under it, so `Awake` is deferred.
 3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object and disables `PlayerCamera`.
-4. Calls `player.Activate(false)`, reparents the hobbit under `RealtimeManager`, destroys the temporary parent.
+4. Reparents the hobbit under `RealtimeManager`, which wakes it up (`Awake`, then `OnEnable`, where `CharacterBase` finds its art and sets its state to `Awake`), then calls `player.Activate(false)` and destroys the temporary parent. The order matters: activated while still inactive, the hobbit finds no art and its `Activated` state is wiped by `OnEnable`.
 
 `RemotePlayer` is a marker component. Patches test for it:
 
@@ -43,6 +43,7 @@ Other single-player assumptions to keep in mind:
 - `PlayerManager.FindOrInstantiatePlayer` reuses `Player.Instance` if one exists, so the local hobbit must be created (or already exist) before any remote one could claim `Instance` — which the skipped `Awake` prevents anyway.
 - `PlayerManager.ActivePlayer`, `PlayerManager.TryGetActivePlayer` and `Singleton<PlayerHandManager>` are used all over the game as "the player". Remote hobbits are invisible to that code, which is what we want, but it also means tools, held items and interactions cannot be shown for them through game systems.
 - `Player.OnDestroy` calls `PlayerManager.DeregisterPlayer(this)`, which only acts if the hobbit is the active one. Destroying a remote hobbit is safe.
+- `Player.Activate` also subscribes the hobbit's "use" animation events to `InputManager` triggers. Harmless while remote hobbits play no animations; something to cut when animation sync arrives.
 - `Player.Activate(fromSave: false)` loads the default hobbit look via `PlayerHub.DynamicCharacterArt` (UMA). Appearance for a specific player is applied with `DynamicCharacterArt.SetColorJSON`, `SetDNAJSON`, `SetWardrobeJSON` and `SetPersonalityName` — the same four strings stored in `PlayerManager.PlayerData`, so those are what appearance sync needs to send.
 
 ## What is missing
@@ -53,6 +54,5 @@ Other single-player assumptions to keep in mind:
 
 ## Known issues
 
-- BUG-41 — the hobbit is activated while still inactive, so its art root is not set up and its state is reset on enable.
 - BUG-27 — `SetPlayer` looks up the network player when none is passed but then tests the parameter, so the lookup result is never used for naming.
 - `RemotePlayer` is declared in the global namespace.

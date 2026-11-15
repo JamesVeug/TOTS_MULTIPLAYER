@@ -50,7 +50,7 @@ Exit test: two players walk around and each sees the other's hobbit move, with t
 | 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |
 | 2.5 | Animation state replication | F-21 |
 | 2.6 | Appearance (character creator data, clothing) in player data and on join | F-22 |
-| 2.7 | Audit which `Player` components a remote hobbit needs disabled; fix activation order | `10-remote-players.md`; BUG-41 |
+| 2.7 | Audit which `Player` components a remote hobbit needs disabled (~~fix activation order~~ done) | `10-remote-players.md` |
 | 2.8 | Name tag above remote hobbits | F-23 |
 
 ## M3 — The world is shared

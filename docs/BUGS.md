@@ -17,7 +17,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-34 | Low | Diagnostics | Log spam |
 | BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
 | BUG-40 | Low | Build | No `BepInDependency` on ModdingTools |
-| BUG-41 | Medium | Remote players | Remote hobbit is activated before it is enabled |
 
 ---
 
@@ -37,13 +36,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
 
 **Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
-
-### BUG-41 — Remote hobbit is activated before it is enabled
-`SaveData/NetworkPlayerSaveDataManager.cs:77-98` · Verified against game code
-
-`CreateRemotePlayer` calls `player.Activate(false)` while the hobbit is still under an inactive parent, then reparents it. `CharacterBase.Activate` looks for `CharacterArt` with `GetComponentInChildren`, which finds nothing on an inactive hierarchy, so `ArtRoot` is null and `Player.Activate` skips its art-root adjustment. When the hobbit becomes active, `CharacterBase.OnEnable` sets the state back to `Awake`, so the character ends up not "Activated" even though the activation side effects (default appearance, day-transition listener) already ran.
-
-**Fix:** reparent first (so `OnEnable` runs with `RemotePlayer` already attached), then call `Activate`.
 
 ---
 
