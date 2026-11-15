@@ -38,7 +38,7 @@ Sequence IDs are one byte per actor, kept in `m_NextSequenceID`, starting at 1.
 1. A service is "synced" immediately if the local player is host when the room is joined.
 2. Otherwise it parks incoming packets and refuses local sends.
 3. `SyncPacketService` on the client waits 5 s after joining, then sends `RequestSyncServices` to the host.
-4. The host waits 1 s, then sends one `ServiceSync` packet per service: `[ServiceType][count][(actorID, nextSeq)…][service data]`.
+4. The host waits 1 s, then sends one `ServiceSync` packet per service: `[ServiceType][count][(actorID, nextSeq)…][service data]`. The table is that service's own (`ANetworkService.WriteSequenceTable`).
 5. The client's `SyncPacketService` routes each packet to the matching service: `SyncUsingPacket` restores the sequence table, calls `SyncUsingPacketDataFromHost`, drops parked packets the sync already covers, then `SetSynced()`.
 
 ## The concrete services
@@ -55,6 +55,6 @@ Sequence IDs are one byte per actor, kept in `m_NextSequenceID`, starting at 1.
 
 ## Known issues
 
-BUG-12, 13, 14, 15, 16 in `BUGS.md`. In short: the sync packet carries the wrong sequence table, `m_IsSynced` is never cleared, sequence bytes wrap, the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
+BUG-13, 14, 15, 16 in `BUGS.md`. In short: `m_IsSynced` is never cleared, sequence bytes wrap, the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
 
 Open TODOs in `ANetworkService.cs:77-81`: per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

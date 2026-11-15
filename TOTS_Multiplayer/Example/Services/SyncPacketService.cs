@@ -82,13 +82,8 @@ namespace RealtimeService
                     {
                         writer.Write((byte)service.ServiceType);
 
-                        writer.Write((byte)m_NextSequenceID.Count);
-                        foreach (KeyValuePair<int, byte> pair in m_NextSequenceID)
-                        {
-                            writer.Write((byte)pair.Key);
-                            writer.Write(pair.Value);
-                        }
-
+                        // Each service has its own sequence table. Send that one, not this service's.
+                        service.WriteSequenceTable(writer);
 
                         service.GetSyncPacketData(writer);
 

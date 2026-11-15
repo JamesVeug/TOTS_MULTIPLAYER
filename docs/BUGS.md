@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-12 | High | Services | Sync packet carries the wrong sequence table |
 | BUG-13 | High | Services | `m_IsSynced` is never cleared |
 | BUG-14 | Medium | Services | One-byte sequence and actor IDs overflow |
 | BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
@@ -44,13 +43,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-12 — Sync packet carries the wrong sequence table
-`Example/Services/SyncPacketService.cs:71-98` · Confirmed
-
-Inside the loop over all services, the code writes `m_NextSequenceID` — the `SyncPacketService`'s own table — for every service. Each receiving service then adopts a table that is not its own, so parked packets are matched against the wrong IDs.
-
-**Fix:** expose the table on `ANetworkService` and write `service`'s.
 
 ### BUG-13 — `m_IsSynced` is never cleared
 `Example/Services/ANetworkService.cs:529-544` · Confirmed
