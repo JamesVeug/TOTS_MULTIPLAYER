@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-40 | Low | Build | No `BepInDependency` on ModdingTools |
 
 ---
 
@@ -25,10 +24,3 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Low
-
-### BUG-40 — No `BepInDependency` on ModdingTools
-`Plugin.cs:19-21` · Confirmed
-
-The plugin uses ModdingTools types (`ModdedSaveManager`) but declares no `[BepInDependency("TOTS.ModdingTools")]`. BepInEx therefore does not guarantee load order, and a missing ModdingTools shows up as a type-load exception from a patch instead of a clear "missing dependency" message.
-
-**Fix:** add `[BepInDependency("TOTS.ModdingTools")]` to `Plugin`.

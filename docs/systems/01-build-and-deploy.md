@@ -22,7 +22,7 @@ RealtimeService  ───────────────────┘
 
 Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `Assembly-CSharp.dll` and `ArticyRuntime.dll` are publicized by `BepInEx.AssemblyPublicizer.MSBuild`, so private game members compile as if public.
 
-`TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run.
+`TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run; the plugin declares it with `[BepInDependency("TOTS.ModdingTools")]`.
 
 ### Deploy target
 

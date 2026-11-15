@@ -10,7 +10,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 |---|---|---|
 | 0.0 | ~~Stop the mod emptying shared inventories on vanilla saves~~ (done, untested in game). **Still back up saves before any test** | — |
 | 0.1 | ~~Put the repo under git with a `.gitignore`~~ (done). Add a remote and push | — |
-| 0.1b | Declare the ModdingTools dependency | BUG-40 |
+| 0.1b | ~~Declare the ModdingTools dependency~~ (done) | — |
 | 0.2 | ~~Replace the copied README, CHANGELOG, manifest and csproj description with ones for this mod; single source for the version number~~ (done; manifest and changelog still carry the version by hand) | — |
 | 0.3 | ~~Fix the `Photon3Unity3D` HintPaths; derive `BepInExPath` from `TOTSPath`~~ (done) | — |
 | 0.4 | Make deploy opt-in (for example `-p:Deploy=true`) or a separate target | — |

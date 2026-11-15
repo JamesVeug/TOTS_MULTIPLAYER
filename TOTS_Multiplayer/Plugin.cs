@@ -18,8 +18,13 @@ namespace Multiplayer;
 
 [HarmonyPatch]
 [BepInPlugin(PLUGIN_GUID, PLUGIN_NAME, PLUGIN_VERSION)]
+// The save system is registered through ModdingTools' ModdedSaveManager. Declaring it makes BepInEx load
+// ModdingTools first and report a missing dependency by name, instead of a type-load error from a patch.
+[BepInDependency(MODDING_TOOLS_GUID)]
 internal class Plugin : BaseUnityPlugin
 {
+    private const string MODDING_TOOLS_GUID = "TOTS.ModdingTools";
+
     public const string PLUGIN_GUID = "TOTS.Multiplayer";
     public const string PLUGIN_NAME = "Multiplayer";
     // Generated at build time from <Version> in TOTS_Multiplayer.csproj (BepInEx.PluginInfoProps)
