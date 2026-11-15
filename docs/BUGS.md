@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-13 | High | Services | `m_IsSynced` is never cleared |
 | BUG-14 | Medium | Services | One-byte sequence and actor IDs overflow |
 | BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
 | BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
@@ -43,13 +42,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-13 — `m_IsSynced` is never cleared
-`Example/Services/ANetworkService.cs:529-544` · Confirmed
-
-Leaving a room clears the queues and sequence table but leaves `m_IsSynced` true. After joining a second room as a client, services skip the sync gate and process packets against empty state.
-
-**Fix:** set `m_IsSynced = false` on `RoomChangeType.Left`.
 
 ### BUG-18 — Save system re-added on every `InventoryManager.OnEnable`
 `Patches/InventoryManager_Patches.cs:19-26` · Verified against game code
