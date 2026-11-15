@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-07 | High | Transport | Disconnect during connect is reported as success |
 | BUG-08 | High | Transport | `JoinRoom` retries broken; create path ignores the room name |
 | BUG-09 | High | Transport | Broadcasting an empty payload throws |
 | BUG-10 | High | Session | Single-player is blocked when Photon is unreachable |
@@ -49,13 +48,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-07 — Disconnect during connect is reported as success
-`PhotonService.cs:198-250`, `:804-822` · Confirmed
-
-`OnDisconnected` invokes `onInternalConnectionChangedResult` with `Result.Success` and nulls `m_LoadBalancingClient`. A pending `ConnectToServer` treats that as "connected", assigns the null client to `ConnectionHandler` and returns success. `RealtimeConnectionController.OnConnectionChanged` simultaneously starts its own reconnect, so two connect attempts can overlap.
-
-**Fix:** pass a failure `Result` from `OnDisconnected`; separate the connect and disconnect completion callbacks.
 
 ### BUG-08 — `JoinRoom` retries broken; create path ignores the room name
 `PhotonService.cs:662-762` · Confirmed

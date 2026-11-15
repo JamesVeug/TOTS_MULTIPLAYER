@@ -33,7 +33,8 @@ namespace RealtimeService.Scripts.PhotonService {
         private readonly List<IRoomChangedListener> m_RoomChangedListeners = new List<IRoomChangedListener>();
 
         private Action<Result> onInternalJoinRoomResult;
-        private Action<Result> onInternalConnectionChangedResult;
+        private Action<Result> onInternalConnectResult;    // completes a pending ConnectToServer
+        private Action<Result> onInternalDisconnectResult; // completes a pending Disconnect
         private Action<Result> onInternalLeaveRoomResult;
         
         private int m_instanceID = 0;
@@ -224,12 +225,12 @@ namespace RealtimeService.Scripts.PhotonService {
                 connectionResult = result;
             }
             
-            onInternalConnectionChangedResult += ConnectionChanged;
+            onInternalConnectResult += ConnectionChanged;
             while (waitingForConnection)
             {
                 await UniTask.Delay(100);
             }
-            onInternalConnectionChangedResult -= ConnectionChanged;
+            onInternalConnectResult -= ConnectionChanged;
             if (!connectionResult)
             {
                 LogError($"Failed to connect to Photon server: {connectionResult.Message}");
@@ -382,13 +383,13 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             
             Log("Disconnecting from Photon server...");
-            onInternalConnectionChangedResult += OnDisconnectEvent;
+            onInternalDisconnectResult += OnDisconnectEvent;
             m_LoadBalancingClient.Disconnect();
             while (waitingForDisconnect)
             {
                 await UniTask.Delay(100);
             }
-            onInternalConnectionChangedResult -= OnDisconnectEvent;
+            onInternalDisconnectResult -= OnDisconnectEvent;
             
             if (!disconnectResult)
             {
@@ -796,9 +797,9 @@ namespace RealtimeService.Scripts.PhotonService {
             Log("Connected to Photon Master server.");
             // Optionally, join a lobby or create/join a room here
             ConnectionResult connectionResult = ConnectionResult.Connected();
-            if(onInternalConnectionChangedResult != null)
+            if(onInternalConnectResult != null)
             {
-                onInternalConnectionChangedResult.Invoke(Result.Success);
+                onInternalConnectResult.Invoke(Result.Success);
             }
             
             foreach (var listener in m_ConnectionChangedListeners)
@@ -816,9 +817,16 @@ namespace RealtimeService.Scripts.PhotonService {
             
             m_LoadBalancingClient = null;
             m_ConnectionHandler = null;
-            if(onInternalConnectionChangedResult != null)
+
+            // A disconnect fails a connect that is still waiting, and completes a disconnect that was asked for
+            if(onInternalConnectResult != null)
             {
-                onInternalConnectionChangedResult.Invoke(Result.Success);
+                onInternalConnectResult.Invoke(Result.Failure((int)cause, $"Disconnected before the connection completed. Cause: {cause}. {message}"));
+            }
+
+            if(onInternalDisconnectResult != null)
+            {
+                onInternalDisconnectResult.Invoke(Result.Success);
             }
             
             foreach (var listener in m_ConnectionChangedListeners)

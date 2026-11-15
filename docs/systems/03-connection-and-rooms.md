@@ -34,7 +34,7 @@ Wraps layer calls in `SendRequest`, which:
 
 It tracks a `State` enum (`Disconnected` … `JoinedRoom`, `LeavingRoom`) for display, and remembers `m_RoomName` / `m_PreviousRoomName`.
 
-On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or `ReconnectToServer()`. Manual disconnects and kicks do not reconnect.
+On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or `ReconnectToServer()`. Manual disconnects and kicks do not reconnect. Only one such recovery runs at a time: a further drop while it is running is left to that recovery's own retries.
 
 ### RoomManager / Room
 
@@ -51,4 +51,4 @@ On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or
 - `RejoinRoom` defaults to `createIfNotExists: true`, and the layer's create path uses a new random name, so a dropped client can end up alone in a fresh room. BUG-08.
 - `RoomManager.OnRoomStatusChanged(Left)` dereferences `CurrentRoom` without a null check. BUG-28.
 - `Configs.Photon_RoomName` exists but is never used; room names are always random. BUG-10 notes.
-- The `State` value is informational only; nothing guards against overlapping requests.
+- The `State` value is informational only. Automatic recovery is single-flight, but nothing guards against other overlapping requests (for example a menu action during a reconnect).

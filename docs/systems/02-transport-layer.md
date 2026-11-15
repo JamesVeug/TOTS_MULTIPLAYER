@@ -18,7 +18,7 @@
 `PhotonService` wraps a `LoadBalancingClient`:
 
 - **Pumping:** `Update()` calls `m_LoadBalancingClient.Service()`. `ConnectionHandler` runs a fallback ack thread.
-- **Async operations:** `ConnectToServer`, `CreateRoom`, `JoinRoom`, `JoinRandomRoom`, `LeaveRoom`, `Disconnect` each send a Photon operation, subscribe a local callback to an internal `Action<Result>`, and poll a flag with `UniTask.Delay(100)` until a Photon callback fires it.
+- **Async operations:** `ConnectToServer`, `CreateRoom`, `JoinRoom`, `JoinRandomRoom`, `LeaveRoom`, `Disconnect` each send a Photon operation, subscribe a local callback to an internal `Action<Result>`, and poll a flag with `UniTask.Delay(100)` until a Photon callback fires it. Connect and disconnect have separate completion callbacks: `OnDisconnected` fails a connect that is still waiting and completes a requested disconnect.
 - **Rooms:** created with a random 5-character name, `IsVisible = true`, `PublishUserId = true`, TTLs and max players from `RealtimeConfig`.
 - **Players:** each Photon `Player` is wrapped in a `PhotonPlayer` with a room-scoped `UniqueID` that the host assigns and publishes as the `UID` custom property. `m_ActivePlayers` is sorted by actor number.
 - **Listeners:** five lists (packet, player, connection, network object, room). `RealtimeManager` and the services register themselves.
@@ -47,9 +47,8 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ## Known issues
 
-BUG-07, 08, 09, 14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
+BUG-08, 09, 14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
 
-- A disconnect during connect is reported as a successful connection.
 - `JoinRoom` retries are broken and its create path ignores the requested name.
 - Broadcasting a packet with an empty payload throws.
 - No operation has a timeout.
