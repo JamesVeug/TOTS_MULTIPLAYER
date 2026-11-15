@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** the world transfer is written end to end but has never been run in game, and it still travels as one packet. Multi-player save data is written but untested, and does not persist a player across sessions (BUG-22 open).
+**Status:** the world transfer is written end to end but has never been run in game, and it still travels as one packet. Multi-player save data is written but untested, and does not persist a player across sessions.
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -50,7 +50,7 @@ It stores:
 
 ### Taking over player creation
 
-`PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return right after `ReadVersionVx`, before `InitializePlayer`. Player creation then belongs to `NetworkPlayerSaveDataManager`:
+`PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return right after `ReadVersionVx`, before `InitializePlayer`. In the game's IL all three switch branches (case 1, case 2, default) meet at the instruction after `call ReadVersionV2`; the transpiler inserts its call-and-return there and moves that instruction's labels onto the inserted call, so every branch takes the early return. If it cannot find the `ReadVersion` calls it leaves the method unpatched, and the game creates its own player as usual. Player creation then belongs to `NetworkPlayerSaveDataManager`:
 
 - **`ReadSaveGame`** (save already has multiplayer data) — for each stored player: local `UserID` → `CreateLocalPlayer` from the stored data; a player who is in the room now → `CreateRemotePlayer`; anyone else gets no hobbit and their record is dropped.
 - **`ReadEmptySaveGame`** (vanilla save or new game) — only the local player.
@@ -75,7 +75,6 @@ Most of these were checked against the decompiled game source. None of the save-
 
 - Per-player data does not survive a session: the Photon `UserID` it is keyed on changes with every connection. A returning player is treated as new.
 - A joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
-- BUG-22 — the transpiler only intercepts version-2 player data.
 - BUG-39 — the exception-logging finalizer never fires, so the failures above are silent.
 
 ## Open design questions

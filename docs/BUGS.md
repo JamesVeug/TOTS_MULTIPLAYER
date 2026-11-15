@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
 | BUG-27 | Low | Remote players | `SetPlayer` ignores its own lookup |
 | BUG-28 | Low | Rooms | Null dereference in `RoomManager` |
 | BUG-29 | Low | Transport | Ping traffic grows with the square of player count |
@@ -29,13 +28,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Medium
-
-### BUG-22 — Transpiler only intercepts version-2 player data
-`Patches/PlayerManager_Patches.cs:56-68` · Verified against the game's IL
-
-The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
-
-**Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
 
 ---
 
