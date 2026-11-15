@@ -36,7 +36,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 | Option | For | Against |
 |---|---|---|
-| **Custom sequencing (current)** | Transport-independent; explicit host ordering | Half-built (TODOs, BUG-15); duplicates what a reliable ordered transport already does; host relay doubles latency |
+| **Custom sequencing (current)** | Transport-independent; explicit host ordering | Half-built (TODOs; see `06-network-services.md`); duplicates what a reliable ordered transport already does; host relay doubles latency |
 | **Rely on the transport's reliable ordered delivery; host-relay only where global order matters** | Much less code; per-sender order is free | Global order across senders still needs the host for those specific packets |
 | **Host-authoritative requests** (client asks, host applies and broadcasts the result) | Clear ownership; natural place for validation; fits a host-owned save | Every action needs a request and a result message; input feels delayed without prediction |
 | **Owner-authoritative objects** (each object has an owner who broadcasts its state) | Good for hobbits and carried items | Conflicts on shared objects need rules |

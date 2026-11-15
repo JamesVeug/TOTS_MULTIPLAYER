@@ -29,7 +29,7 @@ In `Awake` it finds the connection controller, the `IRealtimeLayer` and the disp
 | `None` | Process now. | Process now. |
 | `Owned` | Not handled (logs an error). | Not handled. |
 
-Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Parked packets are retried in `Update` once the expected sequence ID catches up.
+Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Parked packets are retried in `Update` once the expected sequence ID catches up; each is removed from the list before it is replayed with its own sequence ID, and one whose sender has left is dropped.
 
 Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, starting at 1.
 
@@ -55,6 +55,11 @@ Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, star
 
 ## Known issues
 
-BUG-15, 16 in `BUGS.md`. In short: the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
+BUG-16 in `BUGS.md`: kick is not routable.
+
+Not in `BUGS.md` because they are part of the unfinished sequencing design rather than isolated defects:
+
+- A packet parked while the service was un-synced is replayed only when its sequence ID equals the expected one for its sender. For `Host` and `None` packets nothing advances that expected ID on a client, so at most one parked packet per sender is replayed; chat sent while a client is still syncing can be lost.
+- After a sync, parked packets with an ID `<=` the synced *next* ID are dropped, which also drops the first packet sent after the snapshot.
 
 Open TODOs in `ANetworkService.cs:77-81`: per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

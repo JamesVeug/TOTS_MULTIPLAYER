@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
 | BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
 | BUG-17 | Medium | Config | Default region resolves to Asia |
 | BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
@@ -42,13 +41,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Medium
-
-### BUG-15 — Out-of-order drain can spin forever (latent)
-`Example/Services/ANetworkService.cs:140-154` · Confirmed by reading; not reachable yet
-
-When a parked packet is replayed, `OnReceivePacket` is called without its sequence ID (defaults to 0) and the loop compares against a `sequenceID` captured before the loop. For `SequencedType.Sender` the packet is judged out of order again, re-parked, the re-parked copy is removed, and the loop condition is still true. No registered packet uses `Sender` today.
-
-**Fix:** pass `packet.SequenceID`, remove before processing, re-read the expected ID each iteration.
 
 ### BUG-16 — Kick cannot be sent; `Owned` sequencing unhandled
 `Plugin.cs:106-112`, `Example/Services/HostPacketService.cs:12-15`, `ANetworkService.cs:319-322` · Confirmed
