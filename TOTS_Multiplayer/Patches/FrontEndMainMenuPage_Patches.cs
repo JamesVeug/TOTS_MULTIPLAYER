@@ -63,11 +63,17 @@ public static class FrontEndMainMenuPagePatches
         joining = true;
         try
         {
-            Debug.Log("Multiplayer Button Pressed");
-            Result result = await RealtimeManager.Instance.Connection.JoinRandomRoom();
+            // Rooms are joined by name, never at random: the name is what players share to find each other
+            string roomName = Configs.Photon_RoomName;
+            Debug.Log($"Multiplayer Button Pressed. Joining room '{roomName}'");
+            RealtimeManager.Instance.Connection.SetRoomToAutoJoin(roomName);
+            Result result = await RealtimeManager.Instance.Connection.JoinRoom(allowRetrying: false, createIfNotExists: false);
             if (!result.Successful)
             {
-                Debug.LogError($"Multiplayer: couldn't join a room: {result.ErrorCode}: {result.Message}");
+                // Forget the name again, or a later reconnect would try to rejoin (and create) this room
+                RealtimeManager.Instance.Connection.SetRoomToAutoJoin(null);
+                Debug.LogError($"Multiplayer: couldn't join room '{roomName}': {result.ErrorCode}: {result.Message}. " +
+                               "The host must have a save loaded, and use the same Photon / Room Name and region as you.");
                 return;
             }
 
@@ -142,7 +148,9 @@ public static class FrontEndMainMenuPagePatches
         {
             try
             {
-                Result result = await RealtimeManager.Instance.Connection.CreateRoom();
+                // The room is named after the config entry, so the people this player gave the name to can join.
+                // One try only: if the name is taken, asking again will not help.
+                Result result = await RealtimeManager.Instance.Connection.CreateRoom(Configs.Photon_RoomName, allowRetrying: false);
                 if (result.Successful)
                 {
                     Debug.Log($"Created and Joined room: {RealtimeManager.Instance.CurrentRoom?.Name}");

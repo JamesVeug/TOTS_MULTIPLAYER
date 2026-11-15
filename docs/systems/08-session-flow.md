@@ -41,7 +41,7 @@ Both ways of loading a save are intercepted with Harmony prefixes:
 - `FrontEndMainMenuPage.OnContinue`
 - `LoadGameButton.OnButtonClicked`
 
-Each prefix returns `false` the first time, tries `Connection.CreateRoom()`, then re-runs the original load (a static `loading` flag lets the second call through). If the room is created the loader is its host.
+Each prefix returns `false` the first time, tries `Connection.CreateRoom(Configs.Photon_RoomName)`, then re-runs the original load (a static `loading` flag lets the second call through). If the room is created the loader is its host.
 
 Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 seconds for the room: if creation fails, the save loads offline with a warning in the log; if it is merely slow, the save loads and the attempt continues in the background, so the player becomes host whenever it succeeds. With `Multiplayer` / `Active` set to `false` the prefixes pass straight through, no Multiplayer button is added and `NetworkManager` does not connect.
 
@@ -49,7 +49,7 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 
 `FrontEndMainMenuPage.Awake` is prefixed to clone the Load button into a **Multiplayer** button. Clicking it:
 
-1. `Connection.JoinRandomRoom()`. If no room is open the join fails (after the controller's three tries) and an error is logged; it does not create a room.
+1. Joins the room named by the `Photon` / `Room Name` config entry (`Connection.JoinRoom`, never creating it). If nobody is hosting under that name the join fails and an error is logged.
 2. Waits until `SaveGameManager.Instance.m_CurrentOperation` is non-null, i.e. until the world sync kicks off a load (see `09-world-sync-and-save-data.md`). If no world has arrived after 120 seconds it logs an error and leaves the room. Presses while a join is in progress are ignored.
 
 ### World loaded
@@ -66,7 +66,8 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 - `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
 - **New Game** is not patched, so a new game always starts offline (`BACKLOG.md` 1.12).
 - The Multiplayer button gives no progress or error UI: a failed or timed-out join is only visible in the log.
-- Joining is random. There is no room code entry, password or friend invite, and every user of the mod in the same region shares one pool of rooms.
+- The room name is the only invitation and the only protection: anyone who knows it (and uses the same region and Photon app) can join. It has to be typed into the config file or the ModdingTools Mods tab; there is no in-game code entry, password or friend invite. Two players hosting under the same name clash: the second one's room is refused and they play offline.
+- By default every install still shares one Photon app and its concurrent-user allowance (`Photon` / `App Id` lets a group use its own).
 - BUG-32 — the quit patch declares `__instance` with the wrong type.
 - ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
 - The client loads the received world the way the game's Load button does (`LoadGame(file, reloadWorld: true)` then `LoadWorld()`). That is right for a join from the main menu; a resync while already in a world has not been considered.

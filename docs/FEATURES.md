@@ -15,7 +15,7 @@ Status reflects the code as read, not behaviour observed in the game.
 |---|---|---|---|
 | F-01 | Connect to Photon in a configurable region | Built | untested in game |
 | F-02 | Create a room when a save is loaded | Built | loads offline if no room within 10 s; untested in game |
-| F-03 | Join a random room from the main menu | Built | fails when no room is open; no room choice; untested in game |
+| F-03 | Join a named room from the main menu | Built | name comes from the config (`Room Name`); untested in game |
 | F-04 | Leave room on quit | Built | fire-and-forget |
 | F-05 | Auto reconnect / rejoin | Partial | no resync; recreates the room if it has gone |
 | F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only |
@@ -90,7 +90,7 @@ Grouped to match `BACKLOG.md` milestones.
 
 | ID | Feature |
 |---|---|
-| F-50 | Room code: host sees it, joiner types it |
+| F-50 | Room code: host sees it, joiner types it (today the room name lives in the config / Mods tab) |
 | F-51 | Private / password rooms |
 | F-52 | Lobby and player list UI |
 | F-53 | Chat window |

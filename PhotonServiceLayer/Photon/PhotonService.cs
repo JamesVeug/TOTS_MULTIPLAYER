@@ -668,7 +668,8 @@ namespace RealtimeService.Scripts.PhotonService {
             m_RoomChangedListeners.Remove(listener);
         }
 
-        public async UniTask<Result> CreateRoom()
+        /// <param name="roomName">Name for the room; a random one when null or empty. Fails if the name is taken.</param>
+        public async UniTask<Result> CreateRoom(string roomName = null)
         {
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
@@ -685,7 +686,7 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             
             // Create room since we expect it to not exist
-            var newRoomArgs = CreateNewRoomParams();
+            var newRoomArgs = CreateNewRoomParams(roomName);
             Log("Creating room : " + newRoomArgs.RoomName);
             if (!m_LoadBalancingClient.OpCreateRoom(newRoomArgs))
             {
@@ -868,7 +869,9 @@ namespace RealtimeService.Scripts.PhotonService {
                 RoomName = roomName,
                 RoomOptions = new RoomOptions
                 {
-                    IsVisible = true,
+                    // Not listed and never handed out by random matchmaking: a room can only be joined by name,
+                    // so the name works as the invitation.
+                    IsVisible = false,
                     PublishUserId = true,
                     EmptyRoomTtl = m_Config.EmptyRoomTTL * 1000,
                     PlayerTtl = m_Config.PlayerTTL * 1000,

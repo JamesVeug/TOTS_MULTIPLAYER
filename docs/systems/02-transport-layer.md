@@ -19,7 +19,7 @@
 
 - **Pumping:** `Update()` calls `m_LoadBalancingClient.Service()`. `ConnectionHandler` runs a fallback ack thread.
 - **Async operations:** `ConnectToServer`, `CreateRoom`, `JoinRoom`, `JoinRandomRoom`, `LeaveRoom`, `Disconnect` each send a Photon operation, subscribe a local callback to an internal `Action<Result>`, and poll a flag every 100 ms until a Photon callback fires it or 30 seconds pass (`WaitForCallback`); a timeout is returned as a failed `Result`. A connect that times out abandons its client. A local join completes only on `OnJoinedRoom` or one of the failure callbacks, and a local leave only on `OnLeftRoom`; other players entering or leaving do not complete them. Connect and disconnect have separate completion callbacks: `OnDisconnected` fails a connect that is still waiting and completes a requested disconnect.
-- **Rooms:** created with a random 5-character name (or, when `JoinRoom` creates a missing room, the requested name), `IsVisible = true`, `PublishUserId = true`, TTLs and max players from `RealtimeConfig`.
+- **Rooms:** created with the name the caller asks for (a random 5-character one if none), `IsVisible = false` so they are not listed and cannot be reached by random matchmaking, `PublishUserId = true`, TTLs and max players from `RealtimeConfig`. `JoinRandomRoom` therefore never finds a room made by this plugin.
 - **Players:** each Photon `Player` is wrapped in a `PhotonPlayer` with a room-scoped `UniqueID` that the host assigns and publishes as the `UID` custom property. `m_ActivePlayers` is sorted by actor number.
 - **Listeners:** five lists (packet, player, connection, network object, room). `RealtimeManager` and the services register themselves.
 

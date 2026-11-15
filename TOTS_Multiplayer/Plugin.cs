@@ -115,7 +115,7 @@ internal class Plugin : BaseUnityPlugin
         RealtimeManager manager = realtimeManager.AddComponent<RealtimeManager>();
 
         RealtimeConfig config = ScriptableObject.CreateInstance<RealtimeConfig>();
-        config.AppId = "fb102f09-dafd-439a-8690-8857e64c7f9f";
+        config.AppId = Configs.Photon_AppId;
         config.FixedRegion = Configs.Photon_FixedRegion.Code;
         config.EmptyRoomTTL = 1;
         config.PlayerTTL = 1;

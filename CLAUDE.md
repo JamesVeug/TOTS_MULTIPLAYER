@@ -100,12 +100,12 @@ Adding a new packet type touches: `PacketCodes` (in the `RealtimeService` projec
 
 ### Game integration (`Multiplayer` namespace)
 
-- **Session flow** (`Patches/FrontEndMainMenuPage_Patches.cs`): `NetworkManager` connects to Photon at startup. Continue / Load Game are intercepted to `CreateRoom` first (player becomes host), then run the original load. A cloned "Multiplayer" main-menu button calls `JoinRandomRoom`. Quitting leaves the room (`LorebookOptionsQuit_Patches.cs`).
+- **Session flow** (`Patches/FrontEndMainMenuPage_Patches.cs`): `NetworkManager` connects to Photon at startup. Continue / Load Game are intercepted to `CreateRoom` first (player becomes host of a room named after the `Photon` / `Room Name` config entry), then run the original load, which goes ahead offline if no room is created within 10 seconds. A cloned "Multiplayer" main-menu button joins the room with that name. Rooms are unlisted; the name is how players find each other. Quitting leaves the room (`LorebookOptionsQuit_Patches.cs`).
 - **World sync** (`SaveGameManagerService` + `SyncFile`): the host serializes the entire save through the game's `SaveGameManager.SaveOperation` into an in-memory `ISaveFile`, ships it as the service's sync payload, and the client loads it with `SaveGameManager.LoadGame` + `LoadWorld`.
 - **Per-player save data** (`SaveData/`): `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem`. There is one instance; a postfix on `InventoryManager.OnEnable` (which runs on every world load, because the game's managers are world-scoped) registers it — through ModdingTools the first time, directly with `SaveGameManager.AddSystem` after that — and a postfix on `InventoryManager.OnDisable` removes it again. It stores shared inventories plus a `NetworkPlayerData` per Photon `UserID`. `PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return before `InitializePlayer`, so this manager decides whether to create the local player or a remote one.
 - **Remote players**: `CreateRemotePlayer` instantiates the game's player prefab under an inactive parent and attaches `RemotePlayer`. Patches check for that component to skip `Player.Awake` and NPC activation handling for non-local players.
 - **Bots** (`Bot/`): with the `Debug` / `Spawn Test Bot` config entry on, `Plugin.OnWorldLoaded` spawns one `SimulatedPlayer` — a second, in-process client with its own `PhotonService` — that joins the current room, for testing without a second machine. Off by default.
-- **Config** (`Configs.cs`): BepInEx config entries for region, player name, room name, max players.
+- **Config** (`Configs.cs`): BepInEx config entries for multiplayer on/off, region, player name, room name, max players, an optional Photon App Id, and a debug bot switch.
 
 ### Harmony conventions
 

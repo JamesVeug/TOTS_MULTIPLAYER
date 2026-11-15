@@ -87,7 +87,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 
 | # | Item | Refs |
 |---|---|---|
-| 5.1 | Room code shown to the host; code entry for joiners | F-50; BUG-37 |
+| 5.1 | Room code shown to the host; code entry for joiners (rooms are already unlisted and joined by the configured name) | F-50 |
 | 5.2 | Private rooms / password | F-51 |
 | 5.3 | In-game lobby or player list panel | F-52 |
 | 5.4 | Chat UI | F-53 |

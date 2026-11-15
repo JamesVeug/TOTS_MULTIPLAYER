@@ -85,17 +85,17 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 ## 7. Finding a session
 
-**Current:** join a random visible room.
+**Current:** unlisted rooms joined by a name taken from the config (`Photon` / `Room Name`), generated per install. Until BUG-37 was fixed: join a random visible room.
 
 | Option | For | Against |
 |---|---|---|
-| **Random room (current)** | No UI | Strangers; unusable once more than one group plays |
+| **Random room (original)** | No UI | Strangers; unusable once more than one group plays |
 | **Room code** | The 5-character name already exists; tiny UI | Players exchange a code out of band |
-| **Named room from config** | `Photon_RoomName` already exists | Editing a config file; name clashes |
+| **Named room from config (current)** | `Photon_RoomName` already exists | Editing a config file (or the Mods tab); name clashes |
 | **Lobby browser** | Discoverable public games | UI work; needs moderation tools |
 | **Steam invites** | Best experience for friends | Requires §1 Steam option |
 
-**Recommendation:** room code first, invisible rooms by default; Steam invites if the Steam transport is adopted.
+**Recommendation:** room code first, invisible rooms by default; Steam invites if the Steam transport is adopted. The config-based name is the stopgap: what is missing is showing the code to the host and letting a joiner type it in game.
 
 ## 8. Building the component graph
 

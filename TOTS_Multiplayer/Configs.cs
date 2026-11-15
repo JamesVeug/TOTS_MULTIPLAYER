@@ -6,15 +6,17 @@ namespace Multiplayer;
 
 internal static class Configs
 {
-    // public static string Photon_AppId
-    // {
-    //     get => m_Photon_AppId.Value;
-    //     set
-    //     {
-    //         m_Photon_AppId.Value = value;
-    //         Plugin.Instance.Config.Save();
-    //     }
-    // }
+    // The Photon application every install uses unless the player sets their own
+    private const string DefaultPhotonAppId = "fb102f09-dafd-439a-8690-8857e64c7f9f";
+
+    public static string Photon_AppId
+    {
+        get
+        {
+            string configured = m_Photon_AppId.Value;
+            return string.IsNullOrWhiteSpace(configured) ? DefaultPhotonAppId : configured.Trim();
+        }
+    }
     
     public static PhotonRegion Photon_FixedRegion
     {
@@ -68,7 +70,7 @@ internal static class Configs
     
     public static string Photon_RoomName
     {
-        get => m_Photon_RoomName.Value;
+        get => (m_Photon_RoomName.Value ?? "").Trim();
         set
         {
             m_Photon_RoomName.Value = value;
@@ -95,6 +97,7 @@ internal static class Configs
     private static ConfigEntry<string> m_Photon_FixedRegion;
     private static ConfigEntry<string> m_Photon_PlayerName;
     private static ConfigEntry<string> m_Photon_RoomName;
+    private static ConfigEntry<string> m_Photon_AppId;
     private static ConfigEntry<int> m_Photon_MaxPlayers;
     
     private static ConfigFile m_ConfigFile;
@@ -115,14 +118,34 @@ internal static class Configs
         m_Photon_PlayerName = Bind("Photon", "Player Name", "Player", 
             "Your name when joining a game. Otherwise your name from the save will be used. Requires rejoining the game.");
             
-        m_Photon_RoomName = Bind("Photon", "Room Name", "My World", 
-            "The name of the room you'll be joining or creating.");
-            
+        m_Photon_RoomName = Bind("Photon", "Room Name", "",
+            "The name of your multiplayer room. It works like an invitation: loading a save hosts a room with this name, and the Multiplayer button joins the room with this name. Everyone who wants to play together must use the same name (and region). Leave it empty to have a random name generated.");
+        EnsureRoomName();
+
+        m_Photon_AppId = Bind("Photon", "App Id", "",
+            "Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");
+                        
         m_Photon_MaxPlayers = Bind("Photon", "Max Players", 10,
             "When you create a new room this is the maximum amount of players that can be in the room at once.");
 
         m_Debug_SpawnTestBot = Bind("Debug", "Spawn Test Bot", false,
             "For mod development. When turned on, a simulated second player joins your room the first time a world finishes loading. It uses a second connection to the server.");
+    }
+
+    // The default this entry had while it was unused. Every install had it, so it must not be used as a room name.
+    private const string LegacyDefaultRoomName = "My World";
+
+    /// <summary>
+    /// Gives this install its own room name if it does not have one yet.
+    /// Rooms are joined by name only, so a name shared by every install would put strangers in one room.
+    /// </summary>
+    private static void EnsureRoomName()
+    {
+        string roomName = m_Photon_RoomName.Value;
+        if (string.IsNullOrWhiteSpace(roomName) || roomName == LegacyDefaultRoomName)
+        {
+            m_Photon_RoomName.Value = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
+        }
     }
 
     private static ConfigEntry<T> Bind<T>(string section, string key, T defaultValue, string description)

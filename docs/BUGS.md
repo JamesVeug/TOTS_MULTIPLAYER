@@ -15,7 +15,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
 | BUG-33 | Low | Build | Stale metadata, paths and version numbers |
 | BUG-34 | Low | Diagnostics | Log spam |
-| BUG-37 | Medium | Security | Rooms are public and shared by every install |
 | BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
 | BUG-40 | Low | Build | No `BepInDependency` on ModdingTools |
 | BUG-41 | Medium | Remote players | Remote hobbit is activated before it is enabled |
@@ -45,11 +44,6 @@ The early return is inserted after `call ReadVersionV2`. In the game's IL the ve
 `CreateRemotePlayer` calls `player.Activate(false)` while the hobbit is still under an inactive parent, then reparents it. `CharacterBase.Activate` looks for `CharacterArt` with `GetComponentInChildren`, which finds nothing on an inactive hierarchy, so `ArtRoot` is null and `Player.Activate` skips its art-root adjustment. When the hobbit becomes active, `CharacterBase.OnEnable` sets the state back to `Awake`, so the character ends up not "Activated" even though the activation side effects (default appearance, day-transition listener) already ran.
 
 **Fix:** reparent first (so `OnEnable` runs with `RemotePlayer` already attached), then call `Activate`.
-
-### BUG-37 — Rooms are public and shared by every install
-`PhotonService.cs:764-781`, `Plugin.cs:94-100` · Confirmed
-
-Rooms are visible, unnamed (random), have no password, and are joined at random. The Photon AppId is compiled in, so every user of the mod in a region shares one room pool and one concurrent-user allowance.
 
 ---
 

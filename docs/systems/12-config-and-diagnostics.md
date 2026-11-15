@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly; one entry (`Room Name`) is unused. Diagnostics are always on.
+**Status:** config binds correctly and every entry is used. Diagnostics are always on.
 
 ## Key files
 
@@ -16,13 +16,16 @@
 | `Multiplayer` / `Active` | `true` | Yes — `false` turns off the Photon connection, the Multiplayer button and hosting on load |
 | `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect |
-| `Photon` / `Room Name` | `"My World"` | **No** — rooms get random names |
+| `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins |
+| `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room |
 | `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading (see `11-bots.md`) |
 
 `Fixed Region` is restricted to the display names in the `regions` table and mapped to a Photon region code.
 
-`Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with a hardcoded Photon AppId and 1-second empty-room and player TTLs. Commented-out properties in `Configs.cs` show AppId and TTLs were meant to be configurable.
+`Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with 1-second empty-room and player TTLs. Commented-out properties in `Configs.cs` show the TTLs were meant to be configurable.
+
+`Room Name` is generated on first run (and whenever it is empty or still the old shared default `My World`), so no two installs share a name by accident. Players who want to play together set the same name.
 
 ## Diagnostics
 
@@ -39,4 +42,4 @@ Runtime output goes to `$(TOTSPath)\BepInEx\LogOutput.log`.
 - Installs that ran an older build have `Fixed Region = Asia` in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
 - BUG-34 — log volume: `LoadOperation.Update` logs every tick during a load.
 - `NetworkMetre` takes its font from `TMP_Settings.defaultFontAsset.sourceFontFile`, which can be null in a player build; the overlay would then render nothing.
-- The Photon AppId is compiled in. Every install shares one Photon app and its concurrent-user allowance.
+- Unless `Photon` / `App Id` is set, every install shares the built-in Photon app and its concurrent-user allowance.
