@@ -12,7 +12,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-27 | Low | Remote players | `SetPlayer` ignores its own lookup |
 | BUG-28 | Low | Rooms | Null dereference in `RoomManager` |
 | BUG-29 | Low | Transport | Ping traffic grows with the square of player count |
-| BUG-30 | Medium | Network objects | Null owner; type-name deserialization |
 | BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
 | BUG-33 | Low | Build | Stale metadata, paths and version numbers |
 | BUG-34 | Low | Diagnostics | Log spam |
@@ -41,11 +40,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
 
 **Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
-
-### BUG-30 — Network objects: null owner; type-name deserialization
-`Example/NetworkObject.cs:10`, `:79-91` · Confirmed (system is dormant)
-
-`OwnerID` returns `m_Owner.UserID` although `m_Owner` is null for deserialized and copied objects (the wire value is stored in the unused `m_OwnerID`). `Deserialize` calls `Activator.CreateInstance(Type.GetType(name))` on a type name read from the network, running an arbitrary parameterless constructor before the cast.
 
 ### BUG-35 — Remote hobbits: no cleanup, none for existing players
 `SaveData/NetworkPlayerSaveDataManager.Network.cs`, `NetworkPlayerSaveDataManager.cs:77-98` · Confirmed

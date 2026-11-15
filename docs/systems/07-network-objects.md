@@ -15,7 +15,7 @@
 A `NetworkObject` is a replicated bag of named values:
 
 - `ID` (`ulong`), `Owner` (`IPlayer`), and a `Dictionary<string, IByteSerializable>`.
-- Serialized as `ID, ownerID, count, (key, assembly-qualified type name, length, bytes)…`.
+- Serialized as `ID, ownerID, count, (key, assembly-qualified type name, length, bytes)…`. On read, a value whose type is not a concrete `IByteSerializable` is skipped.
 
 `NetworkObjectCollection` holds the list and implements `IRealtimeObjectUpdateListener`:
 
@@ -33,7 +33,7 @@ Each raises the matching event on the `NetworkEvents<T>` bus. `NetworkManager` o
 
 ## Known issues
 
-- BUG-30 — `OwnerID` dereferences `m_Owner`, which is null for deserialized or copied objects. Deserialization instantiates whatever type name arrives over the network.
+- None open in `BUGS.md`. `OwnerID` falls back to the owner ID that travelled with the object when no `IPlayer` is attached, and deserialization only instantiates concrete `IByteSerializable` types, skipping any other type name with a warning. The type name is still resolved with `Type.GetType`; an explicit registry of value types would be stricter.
 
 ## If this gets revived
 
