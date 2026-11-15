@@ -9,7 +9,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | ID | Severity | Area | One-line |
 |---|---|---|---|
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
-| BUG-24 | Medium | Transport | No timeouts anywhere |
 | BUG-25 | Medium | Session | Random join silently becomes "host an empty room" |
 | BUG-26 | Medium | Bots | Bot player manager unwired; global event cross-talk |
 | BUG-27 | Low | Remote players | `SetPlayer` ignores its own lookup |
@@ -44,13 +43,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
 
 **Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
-
-### BUG-24 — No timeouts anywhere
-`PhotonService.cs` (all `while (waiting)` loops), `Patches/FrontEndMainMenuPage_Patches.cs:53` · Confirmed
-
-Every async operation polls a flag forever. A lost callback hangs the caller.
-
-The Multiplayer button's `WaitWhile(() => m_CurrentOperation == null)` finishes only when the world sync starts a load (the client now calls `LoadGame(file, reloadWorld: true)`, which leaves `m_CurrentOperation` set). If the sync never arrives or is refused, it waits forever.
 
 ### BUG-25 — Random join silently becomes "host an empty room"
 `PhotonService.cs:1067-1074` · Confirmed

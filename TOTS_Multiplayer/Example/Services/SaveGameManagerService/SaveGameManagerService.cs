@@ -53,16 +53,20 @@ namespace RealtimeService
             }
 
             // Never overlap a save or load the game is already running
-            await UniTask.WaitUntil(() => manager == null || manager.IsIdle);
-            if (manager == null)
+            if (!await WaitUntil(() => manager == null || manager.IsIdle) || manager == null)
             {
+                Debug.LogError("SaveGameManagerService: the game stayed busy saving or loading, sending an empty world");
                 return Array.Empty<byte>();
             }
 
             SyncFile file = new SyncFile();
             SaveGameManager.SaveOperation saveOperation = new SaveGameManager.SaveOperation(manager, file);
             manager.m_CurrentOperation = saveOperation; // SaveGameManager.Update drives it and clears it when done
-            await UniTask.WaitUntil(() => manager == null || saveOperation.IsDone);
+            if (!await WaitUntil(() => manager == null || saveOperation.IsDone))
+            {
+                Debug.LogError("SaveGameManagerService: saving the world did not finish, sending an empty world");
+                return Array.Empty<byte>();
+            }
 
             byte[] bytes = file.results;
             if (bytes == null)
@@ -73,6 +77,26 @@ namespace RealtimeService
 
             Debug.Log("SaveGameManagerService saved the world into " + bytes.Length + " bytes");
             return bytes;
+        }
+
+        // How long the host waits for the game's save manager before giving up on a world save
+        private const float SaveWaitSeconds = 60f;
+
+        /// <summary>Polls until the condition holds. Returns false if SaveWaitSeconds passed first.</summary>
+        private static async UniTask<bool> WaitUntil(Func<bool> condition)
+        {
+            float deadline = Time.realtimeSinceStartup + SaveWaitSeconds;
+            while (!condition())
+            {
+                if (Time.realtimeSinceStartup > deadline)
+                {
+                    return false;
+                }
+
+                await UniTask.Yield();
+            }
+
+            return true;
         }
 
         public override bool SyncUsingPacketDataFromHost(BinaryReader reader)

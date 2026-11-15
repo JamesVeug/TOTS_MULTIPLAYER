@@ -50,7 +50,7 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 `FrontEndMainMenuPage.Awake` is prefixed to clone the Load button into a **Multiplayer** button. Clicking it:
 
 1. `Connection.JoinRandomRoom()`.
-2. Waits until `SaveGameManager.Instance.m_CurrentOperation` is non-null, i.e. until the world sync kicks off a load (see `09-world-sync-and-save-data.md`).
+2. Waits until `SaveGameManager.Instance.m_CurrentOperation` is non-null, i.e. until the world sync kicks off a load (see `09-world-sync-and-save-data.md`). If no world has arrived after 120 seconds it logs an error and leaves the room. Presses while a join is in progress are ignored.
 
 ### World loaded
 
@@ -65,7 +65,7 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 - Going offline is only reported in the log; there is no in-game message (F-55). When Photon is unreachable, Continue and Load appear to do nothing for up to 10 seconds before the save loads.
 - `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
 - **New Game** is not patched, so a new game always starts offline (`BACKLOG.md` 1.12).
-- BUG-24 — the Multiplayer button waits forever if the sync never arrives; there is no progress or error UI.
+- The Multiplayer button gives no progress or error UI: a failed or timed-out join is only visible in the log.
 - BUG-25 — if no room exists, `JoinRandomRoom` falls back to creating one, leaving the "joiner" hosting an empty room with no world.
 - Joining is random. There is no room code entry, password or friend invite, and every user of the mod in the same region shares one pool of rooms.
 - BUG-32 — the quit patch declares `__instance` with the wrong type.

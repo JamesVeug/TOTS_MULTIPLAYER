@@ -196,6 +196,34 @@ namespace RealtimeService.Scripts.PhotonService {
             }
         }
 
+        // How long an operation waits for Photon's callback before it is reported as failed
+        private const float OperationTimeoutSeconds = 30f;
+
+        /// <summary>
+        /// Polls until isWaiting returns false. Returns false if OperationTimeoutSeconds passed first,
+        /// so a callback that never comes cannot hang the caller.
+        /// </summary>
+        private static async UniTask<bool> WaitForCallback(Func<bool> isWaiting)
+        {
+            float deadline = Time.realtimeSinceStartup + OperationTimeoutSeconds;
+            while (isWaiting())
+            {
+                if (Time.realtimeSinceStartup > deadline)
+                {
+                    return false;
+                }
+
+                await UniTask.Delay(100);
+            }
+
+            return true;
+        }
+
+        private static Result TimedOut(string operation)
+        {
+            return Result.Failure(-1, $"Timed out after {OperationTimeoutSeconds} seconds waiting for Photon to answer: {operation}");
+        }
+
         public async UniTask<Result> ConnectToServer()
         {
             m_LoadBalancingClient = new MyLoadBalancingClient(m_instanceID);
@@ -226,11 +254,23 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             
             onInternalConnectResult += ConnectionChanged;
-            while (waitingForConnection)
-            {
-                await UniTask.Delay(100);
-            }
+            bool connectAnswered = await WaitForCallback(() => waitingForConnection);
             onInternalConnectResult -= ConnectionChanged;
+            if (!connectAnswered)
+            {
+                // Give up on this client so a late callback from it cannot be mistaken for a later attempt's
+                MyLoadBalancingClient abandoned = m_LoadBalancingClient;
+                m_LoadBalancingClient = null;
+                if (abandoned != null)
+                {
+                    abandoned.EventReceived -= OnEventReceived;
+                    abandoned.RemoveCallbackTarget(this);
+                    abandoned.Disconnect();
+                }
+
+                connectionResult = TimedOut("connect");
+            }
+
             if (!connectionResult)
             {
                 LogError($"Failed to connect to Photon server: {connectionResult.Message}");
@@ -386,11 +426,12 @@ namespace RealtimeService.Scripts.PhotonService {
             Log("Disconnecting from Photon server...");
             onInternalDisconnectResult += OnDisconnectEvent;
             m_LoadBalancingClient.Disconnect();
-            while (waitingForDisconnect)
-            {
-                await UniTask.Delay(100);
-            }
+            bool disconnectAnswered = await WaitForCallback(() => waitingForDisconnect);
             onInternalDisconnectResult -= OnDisconnectEvent;
+            if (!disconnectAnswered)
+            {
+                disconnectResult = TimedOut("disconnect");
+            }
             
             if (!disconnectResult)
             {
@@ -633,13 +674,12 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             
             onInternalJoinRoomResult += OnJoinRandomRoomEvent;
-
-            while (waiting)
-            {
-                await UniTask.Delay(100);
-            }
-
+            bool createAnswered = await WaitForCallback(() => waiting);
             onInternalJoinRoomResult -= OnJoinRandomRoomEvent;
+            if (!createAnswered)
+            {
+                joinResult = TimedOut("create room");
+            }
 
             if (!joinResult.Successful)
             {
@@ -674,13 +714,14 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             
             onInternalJoinRoomResult += OnJoinRandomRoomEvent;
-
-            while (waiting)
+            bool joinAnswered = await WaitForCallback(() => waiting);
+            onInternalJoinRoomResult -= OnJoinRandomRoomEvent;
+            if (!joinAnswered)
             {
-                await UniTask.Delay(100);
+                joinResult = TimedOut("join random room");
+                LogError(joinResult.Message);
             }
 
-            onInternalJoinRoomResult -= OnJoinRandomRoomEvent;
             return joinResult;
         }
 
@@ -756,11 +797,14 @@ namespace RealtimeService.Scripts.PhotonService {
 
                 // Wait for response from Photon
                 onInternalJoinRoomResult += OnJoinRoomEvent;
-                while (waiting)
-                {
-                    await UniTask.Delay(100);
-                }
+                bool joinAnswered = await WaitForCallback(() => waiting);
                 onInternalJoinRoomResult -= OnJoinRoomEvent;
+                if (!joinAnswered)
+                {
+                    // The operation may still be in flight, so do not start another one on top of it
+                    joinResult = TimedOut($"join room {roomName}");
+                    break;
+                }
 
                 if (joinResult.Successful)
                 {
@@ -1305,13 +1349,14 @@ namespace RealtimeService.Scripts.PhotonService {
             }
                     
             onInternalLeaveRoomResult += OnLeaveRoomEvent;
-                    
-            while (waiting)
-            {
-                await UniTask.Delay(100);
-            }
-                    
+            bool leaveAnswered = await WaitForCallback(() => waiting);
             onInternalLeaveRoomResult -= OnLeaveRoomEvent;
+            if (!leaveAnswered)
+            {
+                leaveResult = TimedOut("leave room");
+                LogError(leaveResult.Message);
+            }
+
             return leaveResult;
         }
 

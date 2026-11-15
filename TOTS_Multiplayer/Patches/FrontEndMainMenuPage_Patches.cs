@@ -47,16 +47,58 @@ public static class FrontEndMainMenuPagePatches
         return true;
     }
 
+    // How long a joiner waits in the main menu for the host's world before giving up
+    private const float WorldSyncWaitSeconds = 120f;
+
+    private static bool joining = false;
+
     private static async UniTask OnMultiplayerButtonPressed()
     {
-        Debug.Log("Multiplayer Button Pressed");
-        Result result = await RealtimeManager.Instance.Connection.JoinRandomRoom();
-        Debug.Log("Multiplayer joined room");
-        if (result.Successful)
+        if (joining)
         {
-            Debug.Log("Multiplayer waiting for operation");
-            await UniTask.WaitWhile(() => SaveGameManager.Instance.m_CurrentOperation == null);
-            Debug.Log("Multiplayer loading world");
+            Debug.Log("Multiplayer Button Pressed, but a join is already in progress");
+            return;
+        }
+
+        joining = true;
+        try
+        {
+            Debug.Log("Multiplayer Button Pressed");
+            Result result = await RealtimeManager.Instance.Connection.JoinRandomRoom();
+            if (!result.Successful)
+            {
+                Debug.LogError($"Multiplayer: couldn't join a room: {result.ErrorCode}: {result.Message}");
+                return;
+            }
+
+            // The world sync (SaveGameManagerService) starts a load when the host's world arrives.
+            // Wait for that, but not forever: the sync can fail or be refused.
+            Debug.Log("Multiplayer joined room. Waiting for the host's world");
+            float deadline = Time.realtimeSinceStartup + WorldSyncWaitSeconds;
+            while (SaveGameManager.Instance.m_CurrentOperation == null && Time.realtimeSinceStartup < deadline)
+            {
+                await UniTask.Delay(100);
+            }
+
+            if (SaveGameManager.Instance.m_CurrentOperation != null)
+            {
+                Debug.Log("Multiplayer loading world");
+                return;
+            }
+
+            Debug.LogError($"Multiplayer: the host's world did not arrive within {WorldSyncWaitSeconds} seconds. Leaving the room.");
+            if (RealtimeManager.Instance.HasJoinedRoom)
+            {
+                await RealtimeManager.Instance.Connection.LeaveRoom();
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+        }
+        finally
+        {
+            joining = false;
         }
     }
 
