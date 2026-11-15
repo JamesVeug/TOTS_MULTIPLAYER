@@ -20,7 +20,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-05 | Auto reconnect / rejoin | Partial | BUG-08 |
 | F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only |
 | F-07 | Room properties (max players, visibility, open) | Built | no UI |
-| F-08 | Typed packets with authority and sequencing rules | Partial | BUG-04, 05, 14, 15 |
+| F-08 | Typed packets with authority and sequencing rules | Partial | BUG-05, 14, 15 |
 | F-09 | Late-join sync handshake per service | Partial | BUG-12, 13 |
 | F-10 | Ping measurement | Built | BUG-29 |
 | F-11 | Transport abstraction (`IRealtimeLayer`) with Photon and mock implementations | Built | mock not wired in |
@@ -33,7 +33,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-13 | Multi-player save data (shared + per-player inventories, per-player hobbit data) | Partial | BUG-18–22, 31 |
 | F-14 | Spawn a hobbit for a remote player | Partial | static; BUG-35 |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
-| F-16 | Text chat transport and history sync | Partial | no UI; BUG-04, 05 |
+| F-16 | Text chat transport and history sync | Partial | no UI; BUG-05 |
 | F-17 | `!name` chat command | Partial | BUG-05 |
 | F-18 | Kick player | Stub | BUG-16 |
 | F-19 | Replicated network objects | Stub | dormant, see `07-network-objects.md` |

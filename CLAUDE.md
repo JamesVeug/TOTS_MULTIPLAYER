@@ -49,7 +49,7 @@ The root `README.md`/`README.txt` (Against The Storm API) and `TOTS_Multiplayer/
 
 ## Further documentation
 
-`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options). Check `BUGS.md` before debugging a system — several core paths (world sync, event registration) are known not to work yet. Keep these pages in step with code changes.
+`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options). Check `BUGS.md` before debugging a system — several core paths (world sync, per-player save data) are known not to work yet. Keep these pages in step with code changes.
 
 ## Architecture
 
@@ -96,7 +96,7 @@ Components find each other with `GetComponent<>()` on the same object and `GetCo
 
 Adding a new packet type touches: `PacketCodes` (in the `RealtimeService` project), a new `INetworkEvent` struct, a `PacketDatabase` entry in `Plugin.cs`, and a service registering both `OnPreSendPacket` and `OnReceivedPacket`. Adding a new service also needs a `ANetworkService.ServiceTypes` entry and an `AddComponent` in both `Plugin.CreateRealtimeManager` and `LocalSimulatedPlayerManager.Create`.
 
-Event structs self-register into `NetworkEventDispatcher.AllNetworkEvents` via `[RuntimeInitializeOnLoadMethod]`. Nothing in the repo calls those `Init` methods explicitly, and Unity normally only runs that attribute for assemblies baked into the player build — so confirm in `LogOutput.log` that `NetworkEvents<T>` listeners actually fire before relying on them for a new event.
+`Plugin.Awake` calls `NetworkEventDispatcher.RegisterNetworkEvents`, which scans the plugin assembly for `INetworkEvent` structs and fills `NetworkEventDispatcher.AllNetworkEvents` before the dispatcher is created; a new event struct is picked up automatically. The `[RuntimeInitializeOnLoadMethod]` `Init` methods on the event structs are leftovers from the Unity sample: Unity only runs that attribute for assemblies baked into the player build, so they never run here.
 
 ### Game integration (`Multiplayer` namespace)
 

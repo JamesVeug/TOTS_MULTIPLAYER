@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-04 | Critical | Events | Network events are never registered under BepInEx |
 | BUG-31 | Critical | Save data | Loading a vanilla save with the mod empties the shared inventories |
 | BUG-38 | Critical | World sync | Received world is ignored because `SyncFile.SaveVersion` is 0 |
 | BUG-05 | High | Pipeline | Pre-send hooks also run on every receiver |
@@ -66,15 +65,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 It can also happen mid-session: `SaveGameManager.AddSystem` replays the read on a system added after data was loaded, and ModdingTools re-adds every custom system whenever `AudioManager.EnableSFX` runs.
 
 **Fix:** never clear inventories the vanilla system owns. See `ALTERNATIVES.md` §6. **Back up saves before testing with the mod.**
-
-### BUG-04 — Network events are never registered under BepInEx
-`Example/NetworkEvents/*.cs` (each `Init`), `Example/NetworkEventDispatcher.cs:44-56` · Check at runtime (high confidence)
-
-Event structs add themselves to `NetworkEventDispatcher.AllNetworkEvents` from `[RuntimeInitializeOnLoadMethod]`. Unity builds the list of such methods when the player is built; assemblies loaded later by BepInEx are not scanned, and nothing in the repo calls `Init()` explicitly. With an empty list, `ProcessNetworkEvent` raises nothing, so `NetworkEvents<MessageNetworkEvent>.Listen(...)` and similar never fire for packet-borne events. Events raised directly by managers still work.
-
-Second defect hidden behind the first: `BroadcastNetworkEvent` (a static class, not an `INetworkEvent`) also adds itself to the list. If registration did run, `Activator.CreateInstance` at `NetworkEventDispatcher.cs:46` would throw.
-
-**Fix:** register event types explicitly in `Plugin.Awake` before adding `NetworkEventDispatcher` (or scan the assembly for `INetworkEvent` implementers; `FindAllDerivedTypes<T>` already exists, unused). Remove `BroadcastNetworkEvent.Init`.
 
 ---
 

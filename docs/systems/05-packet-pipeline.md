@@ -1,6 +1,6 @@
 # Packet and event pipeline
 
-**Status:** routing works; app-level event fan-out is probably dead in the BepInEx build (BUG-04).
+**Status:** routing and app-level event fan-out are wired; the fan-out has not been seen working in game.
 
 ## Key files
 
@@ -57,7 +57,7 @@ PhotonService.OnEventReceived
 
 After a service processes an event it calls `NetworkEventDispatcher.ProcessNetworkEvent`, which looks up the code in `m_ReceivePacketListeners` and invokes `NetworkEvents<T>.Raise` by reflection. That table is built in `Awake` from the static list `NetworkEventDispatcher.AllNetworkEvents`.
 
-Each event struct adds itself to that list in a `[RuntimeInitializeOnLoadMethod]` `Init()`.
+`Plugin.Awake` fills that list before the dispatcher exists by calling `NetworkEventDispatcher.RegisterNetworkEvents`, which scans the plugin assembly for structs implementing `INetworkEvent`. The `[RuntimeInitializeOnLoadMethod]` `Init()` on each event struct is a leftover from the Unity sample; Unity does not run it for a BepInEx plugin, and the scan skips types that are already listed. Bots use `SimulatedNetworkEventDispatcher`, which does not read the list, so bot traffic never reaches the global bus.
 
 Some events never travel as packets and are raised directly on the bus by managers: connection, lobby, room status/properties, player status/list/host/properties, `MessagesSynced`, network-object events.
 
@@ -67,11 +67,10 @@ Some events never travel as packets and are raised directly on the bus by manage
 2. Add an `INetworkEvent` struct in `Example/NetworkEvents/` with both constructors, `Serialize()`, and a static `Broadcast(...)`.
 3. Add a `PacketTypeData` row in `Plugin.CreateRealtimeManager`.
 4. In a service's `StartListeningForPackets`, register **both** `OnPreSendPacket<T>` and `OnReceivedPacket<T>`.
-5. Make sure the event type is registered in `AllNetworkEvents` (see BUG-04).
+5. Nothing to do for registration: the assembly scan finds any struct that implements `INetworkEvent`.
 
 ## Known issues
 
-- BUG-04 — `Init()` methods are not called in a BepInEx plugin, so `AllNetworkEvents` is empty and `NetworkEvents<T>` listeners for packet-borne events never fire. Needs a runtime check.
 - BUG-05 — the receive path invokes the *pre-send* callback, so sender-side logic runs on every receiver.
 - BUG-16 — `KickPlayer` has no database row and no pre-send callback.
 - The send-side permission check is commented out; only receivers enforce authority.

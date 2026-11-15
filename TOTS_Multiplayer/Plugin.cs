@@ -38,6 +38,9 @@ internal class Plugin : BaseUnityPlugin
         
         harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly, PLUGIN_GUID);
 
+        // Must happen before the NetworkEventDispatcher is added: its Awake builds the NetworkEvents<T> fan-out from this list
+        NetworkEventDispatcher.RegisterNetworkEvents(typeof(NetworkEventDispatcher).Assembly);
+
         CreateRealtimeManager();
         
         gameObject.AddComponent<NetworkManager>();

@@ -59,16 +59,16 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 ## 5. Registering network events
 
-**Current:** `[RuntimeInitializeOnLoadMethod]` per event struct, reflection for construction and dispatch.
+**Current:** an assembly scan for `INetworkEvent` structs at plugin start (`NetworkEventDispatcher.RegisterNetworkEvents`), reflection for construction and dispatch. Until BUG-04 was fixed it relied on `[RuntimeInitializeOnLoadMethod]` per event struct.
 
 | Option | For | Against |
 |---|---|---|
-| **Runtime-initialize attribute (current)** | Self-registering in a normal Unity project | Not invoked for BepInEx-loaded assemblies (BUG-04) |
+| **Runtime-initialize attribute (original)** | Self-registering in a normal Unity project | Not invoked for BepInEx-loaded assemblies |
 | **Explicit list in `Plugin.Awake`** | Obvious, greppable, no engine dependence | One line to remember per new event |
-| **Assembly scan for `INetworkEvent`** | Automatic; helper already exists | Startup reflection cost; static classes must be excluded |
+| **Assembly scan for `INetworkEvent` (current)** | Automatic | Startup reflection cost; static classes must be excluded |
 | **Generic registration with typed delegates** (`Register<T>(code, reader => new T(...))`) | No per-packet reflection or boxing; compile-time checked | Larger refactor of dispatcher and services |
 
-**Recommendation:** assembly scan now (smallest fix), typed delegates when movement packets make per-packet cost matter.
+**Recommendation:** keep the assembly scan; move to typed delegates when movement packets make per-packet cost matter.
 
 ## 6. Storing more than one player in a save
 
