@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-28 | Low | Rooms | Null dereference in `RoomManager` |
 | BUG-29 | Low | Transport | Ping traffic grows with the square of player count |
 | BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
 | BUG-33 | Low | Build | Stale metadata, paths and version numbers |
@@ -31,9 +30,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Low
-
-### BUG-28 — Null dereference in `RoomManager`
-`Example/RoomManager/RoomManager.cs:40-45`, `:51-57` · Confirmed. `CurrentRoom.Name` on `Left` and `Room.Name` on property change assume a room exists.
 
 ### BUG-29 — Ping traffic grows with the square of player count
 `PhotonService.cs:309-331`, `:1216-1238` · Confirmed. Every client raises a `PING` event to `ReceiverGroup.All` each second, then writes a custom property that Photon broadcasts again. The inline comment says "only send to others, not myself", which is neither what the code does nor what it needs.
