@@ -9,7 +9,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | ID | Severity | Area | One-line |
 |---|---|---|---|
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
-| BUG-26 | Medium | Bots | Bot player manager unwired; global event cross-talk |
 | BUG-27 | Low | Remote players | `SetPlayer` ignores its own lookup |
 | BUG-28 | Low | Rooms | Null dereference in `RoomManager` |
 | BUG-29 | Low | Transport | Ping traffic grows with the square of player count |
@@ -42,11 +41,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
 
 **Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
-
-### BUG-26 — Bot player manager unwired; global event cross-talk
-`Bot/LocalSimulatedPlayerManager.cs`, `Bot/SimulatedPlayerManager.cs:11-15`, `Example/PlayerManager/PlayerManager.cs:38-45`, `PlayerManager.Events.cs:43-58` · Confirmed
-
-Nothing registers `SimulatedPlayerManager` (or the bot's connection controller as a room listener) on the bot's `PhotonService`; only `RealtimeManager` does this for the main client. Bot greetings therefore never run. Meanwhile the bot's manager subscribes to the global `NetworkEvents<ConnectionNetworkEvent>` and inherits paths that raise `PlayerListChangedNetworkEvent` on the global bus.
 
 ### BUG-30 — Network objects: null owner; type-name deserialization
 `Example/NetworkObject.cs:10`, `:79-91` · Confirmed (system is dormant)

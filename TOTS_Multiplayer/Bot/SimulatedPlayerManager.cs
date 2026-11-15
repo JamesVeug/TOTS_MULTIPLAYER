@@ -11,7 +11,16 @@ namespace Multiplayer
         protected override void Awake()
         {
             simulatedPlayer = GetComponent<SimulatedPlayer>();
-            NetworkEvents<ConnectionNetworkEvent>.Listen(OnConnectionEvent);
+
+            // Listen to the bot's own layer. (For the main client RealtimeManager does this wiring.)
+            // The base class's subscription to NetworkEvents<ConnectionNetworkEvent> is deliberately not made:
+            // that bus is process-wide and carries the main client's connection events, not the bot's.
+            GetComponentInChildren<IRealtimeLayer>(false).AddOnPlayerChangedListener(this);
+        }
+
+        protected override void BroadcastPlayerListChangedEvent()
+        {
+            // The bot's player list is its own business; the global bus belongs to the main client
         }
 
         protected override void BroadcastHostChangedEvent(IPlayer player)

@@ -12,6 +12,9 @@ namespace Multiplayer
         {
             base.Awake();
             SimulatedPlayer = GetComponent<SimulatedPlayer>();
+
+            // Room joins and leaves drive the controller's state. (For the main client RealtimeManager does this wiring.)
+            m_RealtimeService.AddOnRoomChangedListener(this);
         }
 
         protected override void BroadCastConnectionChanged(ConnectionResult result)

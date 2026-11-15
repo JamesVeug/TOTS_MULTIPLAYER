@@ -1,6 +1,6 @@
 # Simulated players (bots)
 
-**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default). Bots connect and join; they still share process-wide state with the real client (BUG-26).
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client.
 
 ## Key files
 
@@ -27,13 +27,13 @@ SimulatedPlayer (inactive while being built)
 
 The object is activated only after every component is attached, which sidesteps the `Awake` ordering problem.
 
-Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subclasses override the `Broadcast…` hooks to call back into `SimulatedPlayer` instead of raising global events.
+Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subclasses override the `Broadcast…` hooks to call back into `SimulatedPlayer` (or do nothing) instead of raising global events, and they do not subscribe to that bus. There is no `RealtimeManager` in a bot's stack, so the components wire themselves to the bot's own layer in `Awake`: `SimulatedPlayerManager` as player listener, `SimulatedRealtimeConnectionController` as connection and room listener, `SimulatedRoomManager` as room listener.
 
 `SimulatedPlayer`:
 
 - names itself `Bot_N`, connects, and joins a named room, the previous room, or a random one;
 - answers chat messages that `@mention` it and end in `?`;
-- has greeting/goodbye handlers for player status changes.
+- greets players who join and says goodbye to players who leave, as chat messages.
 
 `SimulatedSaveGameManagerService.GetBytes` reads the newest save file from disk instead of running a save operation (used if a bot is host). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything.
 
@@ -41,7 +41,6 @@ With `Debug` / `Spawn Test Bot` on, `Plugin.OnWorldLoaded` creates one bot the f
 
 ## Known issues
 
-- BUG-26 — `SimulatedPlayerManager` is never registered as a player listener on the bot's own layer, so greetings never fire; some base-class paths still raise events on the global bus.
 - A bot counts as a concurrent user against the Photon app's CCU allowance.
 - If a bot were ever the host, `SimulatedSaveGameManagerService.GetBytes` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
 
