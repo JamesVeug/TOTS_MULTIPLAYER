@@ -26,7 +26,7 @@ Exit test: host loads a save; a second machine presses Multiplayer and ends up i
 |---|---|---|
 | 1.1 | ~~Register network event types explicitly at plugin start~~ (done, untested in game) | — |
 | 1.2 | ~~Stop running pre-send hooks on receive~~ (done, untested in game) | — |
-| 1.3 | Correct transport results: ~~`CreateRoom`, disconnect-during-connect~~ (done), `JoinRoom` retries, empty-payload packing | BUG-08, 09 |
+| 1.3 | Correct transport results: ~~`CreateRoom`, disconnect-during-connect, `JoinRoom` retries~~ (done), empty-payload packing | BUG-09 |
 | 1.4 | Add timeouts to every awaited transport operation and to the Multiplayer button | BUG-24 |
 | 1.5 | ~~Host: return the real save bytes; drive the save operation without blocking~~ (done, untested in game) | — |
 | 1.6 | ~~Client: load from the received bytes, reporting a valid save version~~ (done, untested in game) | — |
@@ -76,7 +76,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 | 4.1 | Widen sequence and actor IDs; fix the out-of-order drain | BUG-14, 15 |
 | 4.2 | Implement missing-packet recovery ("light sync" / "full sync") or drop custom sequencing in favour of the transport's ordering | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs:77-81` |
 | 4.3 | Host migration: hand over sequence state and world authority, or end the session cleanly | F-40 |
-| 4.4 | Reconnect to the same room and resync | BUG-08; F-41 |
+| 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone | F-41 |
 | 4.5 | Enforce authority on send; verify original sender on the host | BUG-36 |
 | 4.6 | Fix the transport callbacks that complete the wrong waiter | BUG-23 |
 | 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |

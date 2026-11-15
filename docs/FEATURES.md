@@ -17,7 +17,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-02 | Create a room when a save is loaded | Partial | BUG-10 |
 | F-03 | Join a random room from the main menu | Partial | BUG-25; no room choice |
 | F-04 | Leave room on quit | Built | fire-and-forget |
-| F-05 | Auto reconnect / rejoin | Partial | BUG-08 |
+| F-05 | Auto reconnect / rejoin | Partial | no resync; recreates the room if it has gone |
 | F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only |
 | F-07 | Room properties (max players, visibility, open) | Built | no UI |
 | F-08 | Typed packets with authority and sequencing rules | Partial | BUG-14, 15 |

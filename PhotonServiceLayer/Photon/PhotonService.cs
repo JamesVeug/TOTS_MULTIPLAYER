@@ -688,10 +688,15 @@ namespace RealtimeService.Scripts.PhotonService {
             while (retries > 0)
             {
                 retries--;
+
+                // Each attempt waits for its own answer
+                waiting = true;
+                joinResult = default;
+
                 if (!exists)
                 {
                     // Create room since we expect it to not exist
-                    var newRoomArgs = CreateNewRoomParams();
+                    var newRoomArgs = CreateNewRoomParams(roomName);
                     if (!m_LoadBalancingClient.OpCreateRoom(newRoomArgs))
                     {
                         LogError( $"Create room: {roomName}");
@@ -768,13 +773,17 @@ namespace RealtimeService.Scripts.PhotonService {
             return joinResult;
         }
 
-        private EnterRoomParams CreateNewRoomParams()
+        /// <param name="roomName">Name for the new room; a random 5 character name when null or empty</param>
+        private EnterRoomParams CreateNewRoomParams(string roomName = null)
         {
-            string guid = Guid.NewGuid().ToString().Substring(0, 5);
-            
+            if (string.IsNullOrEmpty(roomName))
+            {
+                roomName = Guid.NewGuid().ToString().Substring(0, 5);
+            }
+
             EnterRoomParams newRoomArgs = new EnterRoomParams
             {
-                RoomName = guid,
+                RoomName = roomName,
                 RoomOptions = new RoomOptions
                 {
                     IsVisible = true,

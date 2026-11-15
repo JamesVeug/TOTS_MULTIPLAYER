@@ -48,7 +48,7 @@ On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or
 
 ## Known issues
 
-- `RejoinRoom` defaults to `createIfNotExists: true`, and the layer's create path uses a new random name, so a dropped client can end up alone in a fresh room. BUG-08.
+- `RejoinRoom` defaults to `createIfNotExists: true`. If the room has gone by the time a dropped client comes back, the client recreates it under the same name and becomes host of an empty room with whatever world it has loaded. Whether that is wanted is undecided (`BACKLOG.md` 4.4).
 - `RoomManager.OnRoomStatusChanged(Left)` dereferences `CurrentRoom` without a null check. BUG-28.
 - `Configs.Photon_RoomName` exists but is never used; room names are always random. BUG-10 notes.
 - The `State` value is informational only. Automatic recovery is single-flight, but nothing guards against other overlapping requests (for example a menu action during a reconnect).

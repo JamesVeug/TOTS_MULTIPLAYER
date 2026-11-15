@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-08 | High | Transport | `JoinRoom` retries broken; create path ignores the room name |
 | BUG-09 | High | Transport | Broadcasting an empty payload throws |
 | BUG-10 | High | Session | Single-player is blocked when Photon is unreachable |
 | BUG-11 | High | Session | `OnWorldLoaded` throws outside a room; spawns a bot every load |
@@ -48,14 +47,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-08 — `JoinRoom` retries broken; create path ignores the room name
-`PhotonService.cs:662-762` · Confirmed
-
-- `waiting` is set to `true` once (`:672`) and never reset, so every retry after the first skips the wait and reuses the previous result.
-- When creating (`:687`), `CreateNewRoomParams()` generates a random name instead of using `roomName`. `RealtimeConnectionController.RejoinRoom` defaults to `createIfNotExists: true`, so a dropped client can land alone in a new room.
-
-**Fix:** reset `waiting`/`joinResult` at the top of the loop; give `CreateNewRoomParams` a name parameter.
 
 ### BUG-09 — Broadcasting an empty payload throws
 `PhotonService.cs:461-487`, `:489-517` · Confirmed
