@@ -41,7 +41,7 @@ The vanilla save holds one player. `NetworkPlayerSaveDataManager` is a custom `I
 
 It stores:
 
-- **Shared inventories** — `Tools`, `Storage`, `ChickenTrough`, `Mailbox`, `Pantry`, `Quest`, `Recipes`.
+- **No household inventories.** `Tools`, `Storage`, `ChickenTrough`, `Mailbox`, `Pantry`, `Quest` and `Recipes` belong to the game's `InventoryManager`, which saves and loads them itself. The block still starts with a shared-inventory count for layout compatibility; it is always written as 0, and a copy found in an older block is stepped over, never applied. The class holds no reference to any vanilla `Inventory`.
 - **`AllPlayerData`** — one `NetworkPlayerData` per Photon `UserID`: the game's own `PlayerManager` save blob, currency, and personal inventories (`Backpack`, `Wardrobe`, `Gardening`, `SeedBag`).
 
 ### Taking over player creation
@@ -49,7 +49,7 @@ It stores:
 `PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return right after `ReadVersionVx`, before `InitializePlayer`. Player creation then belongs to `NetworkPlayerSaveDataManager`:
 
 - **`ReadSaveGame`** (save already has multiplayer data) — for each stored player: local `UserID` → `CreateLocalPlayer`; otherwise → `CreateRemotePlayer`.
-- **`ReadEmptySaveGame`** (vanilla save, first time in multiplayer) — clears inventories, creates data for the local player, and creates the local hobbit from `PlayerManager.m_PlayerData` if none is active.
+- **`ReadEmptySaveGame`** (vanilla save, first time in multiplayer) — creates data for the local player, and creates the local hobbit from `PlayerManager.m_PlayerData` if none is active. It does not touch the game's inventories.
 - **`OnNetworkPlayerEvent`** — when a player joins who has no stored data, creates data and a hobbit for them.
 
 `NetworkPlayerData.WriteSaveGame` / `ReadSaveGame` reuse the game's `PlayerManager` serializer by temporarily swapping `m_ActivePlayer` / `m_PlayerData`.
@@ -60,10 +60,9 @@ It stores:
 
 ## Known issues
 
-Most of these were checked against the decompiled game source.
+Most of these were checked against the decompiled game source. The per-player save data is still unreliable (BUG-19, BUG-20): **back up saves before testing with the mod.**
 
 - BUG-38 — `SyncFile.SaveVersion` is 0, so the game skips the read step entirely.
-- BUG-31 — loading a vanilla save with the mod installed empties the shared inventories. **Back up saves.**
 - BUG-18 — the save system is created and registered again on every `InventoryManager.OnEnable`.
 - BUG-19 — the player data read from the save is discarded; saves with a multiplayer block load with no player.
 - BUG-20 — data for a newly joined player is incomplete; saving then throws and leaves `PlayerManager.m_ActivePlayer` null.

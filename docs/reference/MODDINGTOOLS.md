@@ -15,7 +15,7 @@ Most of ModdingTools is a JSON content pipeline (item types, shop stock, customi
 Consequences for this plugin:
 
 - Call `AddCustomSaveSystem` exactly once per system instance for the life of the process. Every extra call leaks an instance that is re-registered later (BUG-18).
-- Because the game replays a load on any system added after data was read, each re-add re-runs `ReadSaveGame` or `ReadEmptySaveGame` on the system (BUG-31).
+- Because the game replays a load on any system added after data was read, each re-add re-runs `ReadSaveGame` or `ReadEmptySaveGame` on the system. A custom system's read methods must therefore be safe to run more than once.
 - For small values (a flag, a room code, a version stamp), `ModdedSaveData` is simpler than a custom `ISaveGameSystem`.
 
 ## Settings UI — `ModsSettingsSection.cs`, `MainMenuPatches.cs`

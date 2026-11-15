@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using TotS;
 using TotS.Inventory;
+using TotS.Items;
 using TotS.SaveGame;
 using UnityEngine;
 
@@ -13,12 +14,10 @@ public partial class NetworkPlayerSaveDataManager
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] WriteSaveGame");
-        writer.Write(SharedInventories.Count);
-        foreach (Inventory inventory in SharedInventories)
-        {
-            writer.Write(inventory.ID);
-            inventory.WriteSaveGame(writer);
-        }
+
+        // Shared inventory count. Always 0: the game's InventoryManager saves the household inventories itself.
+        // The field stays so the block keeps its version 1 layout.
+        writer.Write(0);
 
         writer.Write(AllPlayerData.Count);
         foreach (NetworkPlayerData data in AllPlayerData)
@@ -35,11 +34,8 @@ public partial class NetworkPlayerSaveDataManager
         Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame");
         try
         {
-            for (var i = 0; i < SharedInventories.Count; i++)
-            {
-                SharedInventories[i].ClearSaveGame();
-            }
-
+            // Nothing to do for the household inventories: InventoryManager has already read (or reset) them,
+            // and they are its to manage.
             Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame A");
             AllPlayerData.Clear();
 
@@ -101,15 +97,13 @@ public partial class NetworkPlayerSaveDataManager
 
     private void ReadVersionV1(SaveGameContext context, BinaryReader reader, int version)
     {
+        // Blocks written before the household inventories were left to InventoryManager carry a copy of them.
+        // Step over it. It must never be applied: InventoryManager has already loaded the real ones.
         int inventoryCount = reader.ReadInt32();
         for (int i = 0; i < inventoryCount; i++)
         {
-            string key = reader.ReadString();
-            Inventory value = SharedInventories.FirstOrDefault(a => a.ID == key);
-            if (value != null)
-            {
-                value.ReadSaveGame(reader);
-            }
+            reader.ReadString(); // inventory ID
+            SkipInventory(reader);
         }
 
         string localPlayerUserID = RealtimeService.PlayerManager.Instance.LocalPlayer.UserID;
@@ -132,6 +126,25 @@ public partial class NetworkPlayerSaveDataManager
             }
 
             AllPlayerData.Add(data);
+        }
+    }
+
+    /// <summary>
+    /// Advances the reader past one inventory as Inventory.WriteSaveGame lays it out
+    /// (version, item count, one ItemID per item) without touching any inventory.
+    /// </summary>
+    private static void SkipInventory(BinaryReader reader)
+    {
+        int inventoryVersion = reader.ReadInt32();
+        if (inventoryVersion != 1)
+        {
+            return; // same as Inventory.ReadSaveGame: other versions carry no item list
+        }
+
+        int itemCount = reader.ReadInt32();
+        for (int i = 0; i < itemCount; i++)
+        {
+            ItemID.Read(reader);
         }
     }
 

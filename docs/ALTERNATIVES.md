@@ -76,12 +76,12 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 | Option | For | Against |
 |---|---|---|
-| **Custom system inside the save (current)** | One file; travels with the world transfer | Vanilla still writes its own single-player block and inventories, so data is duplicated and ownership is unclear (BUG-31); transpiler is brittle across game updates |
+| **Custom system inside the save (current)** | One file; travels with the world transfer | Vanilla still writes its own single-player block, so the host player is stored twice; transpiler is brittle across game updates |
 | **Sidecar file per save** | Vanilla save stays untouched and loadable without the mod | Two files to keep together; must be sent separately on join |
 | **Each client keeps its own character; host keeps the world** | Simple ownership; players carry their hobbit between worlds | Opens the door to edited characters; host cannot show offline players |
 | **Prefix that fully replaces `PlayerManager.ReadSaveGame`/`WriteSaveGame`** | No IL surgery; explicit | Must track the game's format on every update |
 
-**Recommendation:** keep the in-save system but make ownership explicit — vanilla owns the host player and shared inventories exactly as in single-player; the custom block stores *only additional* players. That removes the transpiler and the risk to existing saves.
+**Recommendation:** keep the in-save system but make ownership explicit — vanilla owns the host player and shared inventories exactly as in single-player; the custom block stores *only additional* players. That removes the transpiler and the risk to existing saves. The inventory half is done (the plugin no longer touches the household inventories); the host player is still stored in both blocks.
 
 ## 7. Finding a session
 

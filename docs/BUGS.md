@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-31 | Critical | Save data | Loading a vanilla save with the mod empties the shared inventories |
 | BUG-38 | Critical | World sync | Received world is ignored because `SyncFile.SaveVersion` is 0 |
 | BUG-05 | High | Pipeline | Pre-send hooks also run on every receiver |
 | BUG-06 | High | Transport | `CreateRoom` always reports success |
@@ -56,15 +55,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 `LoadOperation.Read` switches on `m_File.SaveVersion` and only reads for versions 2–5. `SyncFile.SaveVersion` is a get-only auto-property, so it is 0 and no system receives data: neither `ReadSaveGame` nor `ReadEmptySaveGame` runs.
 
 **Fix:** report the game's current save version (5, `kSaveGameVersion`), ideally sent by the host alongside the bytes so mismatched game versions can be rejected.
-
-### BUG-31 — Loading a vanilla save with the mod empties the shared inventories
-`SaveData/NetworkPlayerSaveDataManager.SaveLoad.cs:33-41`, `Patches/InventoryManager_Patches.cs:19-26` · Verified against game code
-
-`NetworkPlayerSaveDataManager` holds the *same* `Inventory` objects as the game's `InventoryManager` (it fetches them with `GetInventory`). It is registered right after `InventoryManager` registers itself, so the game reads `InventoryManager` first, then calls our `ReadEmptySaveGame` for any save without a multiplayer block. That method calls `ClearSaveGame()` — `m_Items.Clear()` — on Tools, Storage, ChickenTrough, Mailbox, Pantry, Quest and Recipes. The next save persists the empty inventories.
-
-It can also happen mid-session: `SaveGameManager.AddSystem` replays the read on a system added after data was loaded, and ModdingTools re-adds every custom system whenever `AudioManager.EnableSFX` runs.
-
-**Fix:** never clear inventories the vanilla system owns. See `ALTERNATIVES.md` §6. **Back up saves before testing with the mod.**
 
 ---
 

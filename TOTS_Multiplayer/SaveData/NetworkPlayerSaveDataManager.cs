@@ -2,7 +2,6 @@
 using RealtimeService.Events;
 using RealtimeService.Scripts;
 using TotS;
-using TotS.Inventory;
 using TotS.SaveGame;
 using UnityEngine;
 
@@ -14,20 +13,15 @@ namespace Multiplayer;
 /// 
 /// PlayerManager.ReadSaveGame
 /// NetworkPlayerSaveDataManager.ReadSaveGame
+///
+/// The household inventories (Tools, Storage, ChickenTrough, Mailbox, Pantry, Quest, Recipes) belong to the game's
+/// InventoryManager, which saves and loads them itself. This class must never hold, clear or read into one of them:
+/// doing so wiped them from saves that have no multiplayer block.
 /// </summary>
 public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSystem
 {
     public static NetworkPlayerSaveDataManager Instance { get; private set; }
     
-    public Inventory Tools;
-    public Inventory Storage;
-    public Inventory ChickenTrough;
-    public Inventory Mailbox;
-    public Inventory Pantry;
-    public Inventory Quest;
-    public Inventory Recipes;
-    
-    public List<Inventory> SharedInventories = new List<Inventory>();
     public List<NetworkPlayerData> AllPlayerData = new List<NetworkPlayerData>();
     
     public int GetSystemVersion => 1;
@@ -37,32 +31,11 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     {
         Instance = this;
         NetworkEvents<PlayerStatusNetworkEvent>.Listen(OnNetworkPlayerEvent);
-        
-        Tools = GetInventory("Tools");
-        Storage = GetInventory("Storage");
-        ChickenTrough = GetInventory("ChickenTrough");
-        Mailbox = GetInventory("Mailbox");
-        Pantry = GetInventory("Pantry");
-        Quest = GetInventory("Quest");
-        Recipes = GetInventory("Recipes");
     }
 
     private void OnDestroy()
     {
         NetworkEvents<PlayerStatusNetworkEvent>.Ignore(OnNetworkPlayerEvent);
-    }
-
-    private Inventory GetInventory(string id)
-    {
-        Inventory inventory = TotS.Inventory.InventoryManager.Instance.GetInventory(id);
-        if (inventory == null)
-        {
-            Debug.LogError("Inventory doesn't exist: " + id);
-            return null;
-        }
-        
-        SharedInventories.Add(inventory);
-        return inventory;
     }
 
     public static void CreateLocalPlayer(PlayerManager.PlayerData playerData)
