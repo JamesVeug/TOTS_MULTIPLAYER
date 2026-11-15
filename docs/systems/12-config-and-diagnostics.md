@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the overlay is always on.
+**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the overlay is always on. Seen in game (`TEST-RUNS.md`): the entries in ModdingTools' Mods tab with `Transport` built as a dropdown, and the overlay.
 
 ## Key files
 
@@ -13,14 +13,17 @@
 
 | Section / key | Default | Used? |
 |---|---|---|
-| `Multiplayer` / `Active` | `true` | Yes — `false` turns off the Photon connection, the Multiplayer button and hosting on load |
-| `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start |
-| `Photon` / `Player Name` | `"Player"` | Yes, at connect |
-| `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins |
-| `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start |
-| `Photon` / `Max Players` | `10` | Yes, when creating a room |
-| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading (see `11-bots.md`) |
+| `Multiplayer` / `Active` | `true` | Yes — `false` turns off the connection, the Multiplayer button and hosting on load |
+| `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
+| `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start. Photon only |
+| `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
+| `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
+| `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start. Photon only |
+| `Photon` / `Max Players` | `10` | Yes, when creating a room. Both transports |
+| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |
 | `Debug` / `Trace Logging` | `false` | Yes — switches the detailed traces below on |
+
+`Transport` is an enum entry (`Configs.TransportType`), which ModdingTools' Mods tab shows as a dropdown in the game's settings. The network layer is built once at plugin start, so a change takes effect when the game is next started; `Plugin.ActiveTransport` is the one actually in use. `Player Name`, `Room Name` and `Max Players` stay in the `Photon` section although both transports use them: renaming the section would discard every install's values, including its room name.
 
 `Fixed Region` is restricted to the display names in the `regions` table and mapped to a Photon region code.
 
@@ -31,7 +34,7 @@
 ## Diagnostics
 
 - **`NetworkMetre`** — a full-screen overlay canvas (sorting order 32767) with a legacy `Text` showing connection state, room name and player count, the player list, and each bot's state. Always visible.
-- **Logging** — services and controllers log through `IRealtimeLayer.Log*`, which prefixes `[PhotonService][instanceID]`; that is how main-client and bot output are told apart. Every packet sent or received is still logged.
+- **Logging** — services and controllers log through `IRealtimeLayer.Log*`, which prefixes `[PhotonService][instanceID]` or `[SteamService][instanceID]`; that is how main-client and bot output are told apart. Every packet sent or received is still logged.
 - **Trace logging** (`Debug` / `Trace Logging`, off by default):
   - `SaveGameManager_Patches` traces every step of the game's load operation, including one line per `LoadOperation.Update`.
   - `SaveExceptionLogging_Patches` is applied, logging exceptions that the game's save systems throw and the game swallows.
@@ -44,5 +47,6 @@ Runtime output goes to `$(TOTSPath)\BepInEx\LogOutput.log`.
 ## Known issues
 
 - Installs that ran an older build have `Fixed Region = Asia` in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
+- `NetworkMetre` is drawn in the top-left corner, on top of the game's quest tracker (seen in game), and cannot be turned off (`BACKLOG.md` 0.5).
 - `NetworkMetre` takes its font from `TMP_Settings.defaultFontAsset.sourceFontFile`, which can be null in a player build; the overlay would then render nothing.
 - Unless `Photon` / `App Id` is set, every install shares the built-in Photon app and its concurrent-user allowance.

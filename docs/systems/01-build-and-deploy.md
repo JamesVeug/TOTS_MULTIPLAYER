@@ -1,14 +1,14 @@
 # Build and deploy
 
-**Status:** working. Library projects verified to build; the plugin project deploys on build.
+**Status:** working. Library projects verified to build; the plugin project deploys on build, and the deployed mod has been seen loading in the game (`TEST-RUNS.md`).
 
 ## Key files
 
-- `TOTS_Multiplayer.sln` — four projects.
+- `TOTS_Multiplayer.sln` — five projects.
 - `Directory.Build.props` → imports `Directory.Path.props`, which defines `TOTSPath` (game install folder).
 - `NuGet.Config` — adds the BepInEx NuGet feed.
 - `TOTS_Multiplayer/TOTS_Multiplayer.csproj` — plugin, `Deploy` target.
-- `Photon/`, `RealtimeService/`, `PhotonServiceLayer/` — library projects.
+- `Photon/`, `RealtimeService/`, `PhotonServiceLayer/`, `SteamServiceLayer/` — library projects.
 
 ## How it works
 
@@ -17,8 +17,11 @@ All projects target `net48`. Dependency order:
 ```
 Photon  ←  PhotonServiceLayer  ←  TOTS_Multiplayer (Multiplayer.dll)
 RealtimeService  ←┘                 ↑
+RealtimeService  ←  SteamServiceLayer ┤
 RealtimeService  ───────────────────┘
 ```
+
+`SteamServiceLayer` references the game's own `Facepunch.Steamworks.Win64.dll` from `$(TOTSPath)\TotS_Data\Managed\`. It is not copied anywhere: the game already has it loaded.
 
 Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `Assembly-CSharp.dll` and `ArticyRuntime.dll` are publicized by `BepInEx.AssemblyPublicizer.MSBuild`, so private game members compile as if public.
 
@@ -29,7 +32,7 @@ Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `
 Runs after every build of `TOTS_Multiplayer`:
 
 1. Deletes `bin\<Config>\net48\NexusMods\`.
-2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png` into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`.
+2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png` into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`.
 3. Copies that tree into `$(BepInExPath)\plugins\`, i.e. the live game install.
 
 `BepInExPath` is `$(TOTSPath)\BepInEx\`.
@@ -63,7 +66,7 @@ The game must have BepInEx 5 and ModdingTools installed. `Decompiled/` is also g
 
 ## Known issues
 
-- `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The three library projects really are C# 7.3.
+- `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The four library projects really are C# 7.3.
 - The version lives in the csproj (`<Version>`, which `Plugin.PLUGIN_VERSION` picks up through the generated `PluginInfo` class) and again, by hand, in `manifest.json` and `CHANGELOG.md`.
 - `manifest.json` has no `website_url` (the mod has no page yet) and cannot express the ModdingTools requirement beyond its description.
 - `TOTS_Multiplayer/LICENSE` (MIT, another project's copyright line) and `icon.png` were copied from other projects and still need replacing or confirming (`BACKLOG.md` 6.4).

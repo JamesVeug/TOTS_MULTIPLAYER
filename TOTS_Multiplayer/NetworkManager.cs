@@ -44,7 +44,7 @@ public class NetworkManager : MonoBehaviour
     {
         if (!Configs.Multiplayer_Active)
         {
-            Debug.Log("Multiplayer is turned off in the config. Not connecting to Photon.");
+            Debug.Log("Multiplayer is turned off in the config. Not connecting.");
             return;
         }
 
@@ -57,13 +57,13 @@ public class NetworkManager : MonoBehaviour
         bool connected = await RealtimeManager.Instance.Connection.ConnectToServer();
         if (connected)
         {
-            Debug.Log("Connected to Photon!");
+            Debug.Log($"Connected to {Plugin.ActiveTransport}!");
 
             // SimulatedPlayer simulatedPlayer = LocalSimulatedPlayerManager.Instance.Create();
             // simulatedPlayer.JoinRandomRoom();
 
         } else {
-            Debug.LogError("Failed to connect to Server");
+            Debug.LogError($"Failed to connect to {Plugin.ActiveTransport}");
         }
     }
     

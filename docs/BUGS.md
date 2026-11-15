@@ -1,6 +1,6 @@
 # Bugs
 
-The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on branch `fix/bugs`, one commit each (`git log --grep "Fix BUG-"`). **The fixes compile but none has been run in the game**, so treat every one as unverified until it has been seen working.
+The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on branch `fix/bugs`, one commit each (`git log --grep "Fix BUG-"`). **The fixes compile, and only the paths listed in `TEST-RUNS.md` have been seen working in the game** (first run 2026-11-15: hosting, a bot joining, a remote hobbit, the host's half of the world sync). Treat every other fix as unverified until it has been seen working.
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
@@ -18,6 +18,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-47 | Low (latent) | Events | `ServiceSyncNetworkEvent.Serialize` does not match its reader |
 | BUG-48 | Low | Players | An inactive player is reported as `Joined` |
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
+| BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
 
 ---
 
@@ -29,6 +30,8 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The plugin never sets `AuthValues.UserId`, so Photon's server issues a new `UserID` each time a client connects (`LoadBalancingClient` logs "Received your UserID from server"). Per-player save data is keyed on that ID, so a returning player never matches their record and is treated as new. Because such records can never be matched, `WriteSaveGame` drops the records of players who are not present instead of letting one orphan per session pile up in the save.
 
 **Fix:** generate an ID once per install, keep it in the config, and set `AuthValues.UserId` before `ConnectUsingSettings`. Then stop dropping the records of absent players.
+
+Photon transport only. On the Steam transport the `UserID` is the player's Steam ID, which is stable; `WriteSaveGame` still drops the records of absent players on both, so nothing is remembered between sessions there either until that is changed.
 
 ---
 
@@ -68,3 +71,20 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 
 ### BUG-49 — A bot acting as host would send a save with its file header
 `Bot/SimulatedSaveGameManagerService.cs` (`GetBytes`) · Confirmed, latent. It sends the newest save file from disk as is, including the header that `SyncFile` neither writes nor skips, so a client could not read it. Bots only join rooms today.
+
+---
+
+## Unknown
+
+### BUG-50 — The game's guide-bird code throws after a second save load
+Game code: `TotS.Navigation.NavigationBird.Initialise` (`NavigationBird.cs:81`), reached from `NavigationIndicator.TurnOn` through a `GeneralPool` · Observed in game on 2026-11-15 (`TEST-RUNS.md`); cause not established
+
+`Animator.SetInteger` throws `NullReferenceException` on a bird taken from the pool, 19 times with the same stack. What is known:
+
+- It appeared only after the second save load of a session (load, quit to the main menu, load again). The first load of the same session logged no errors.
+- It started before the bot's hobbit existed, so the remote hobbit is not what triggers it.
+- The exception is thrown inside `Animator.SetInteger`, not at the call, which is what Unity does when the `Animator` has been destroyed. That fits pooled birds outliving the world they were made in.
+
+Not known: whether the game does this without the mod. The second load also differed in having `Spawn Test Bot` on, and other content mods were installed.
+
+**To settle it:** start the game fresh and load once with the bot on. No errors means it is the reload; then repeat the load / quit / load sequence with `Multiplayer` / `Active` off to see whether the game does it alone.

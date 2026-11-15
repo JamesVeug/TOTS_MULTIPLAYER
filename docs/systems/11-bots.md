@@ -1,6 +1,6 @@
 # Simulated players (bots)
 
-**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client.
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync.
 
 ## Key files
 
@@ -37,7 +37,9 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 
 `SimulatedSaveGameManagerService.GetBytes` reads the newest save file from disk instead of running a save operation (used if a bot is host). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything.
 
-With `Debug` / `Spawn Test Bot` on, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is never destroyed and is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
+A bot always uses its own `PhotonService`, so it can only join a Photon room. On the Steam transport `Plugin.OnWorldLoaded` logs a warning and spawns nothing: a process has one Steam identity, and a Steam room needs one per player. To test with a bot, set `Multiplayer` / `Transport` to `Photon` and restart the game.
+
+With `Debug` / `Spawn Test Bot` on and the Photon transport active, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is never destroyed and is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
 
 ## Known issues
 

@@ -1,6 +1,6 @@
 # Remote players (in-world hobbits)
 
-**Status:** a remote hobbit is created for each other player in the room and removed when they leave or the world unloads; it does not move or animate. Untested in game.
+**Status:** a remote hobbit is created for each other player in the room and removed when they leave or the world unloads; it does not move or animate. Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined. Removal on leave and on world unload is untested.
 
 ## Key files
 

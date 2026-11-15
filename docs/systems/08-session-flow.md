@@ -1,6 +1,6 @@
 # Session flow and game hooks
 
-**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Untested in game since the fixes.
+**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Seen in game (`TEST-RUNS.md`): hosting on load, twice in one session, and leaving the room on quit to the main menu. The Multiplayer button, and loading when no room can be made, are untested.
 
 ## Key files
 
@@ -54,7 +54,7 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 
 ### World loaded
 
-`Plugin.OnWorldLoaded` does nothing unless the `Debug` / `Spawn Test Bot` config entry is on. Then, if the client is in a room and no bot exists yet, it creates one simulated player and has it join the current room (see `11-bots.md`).
+`Plugin.OnWorldLoaded` does nothing unless the `Debug` / `Spawn Test Bot` config entry is on and the Photon transport is active. Then, if the client is in a room and no bot exists yet, it creates one simulated player and has it join the current room (see `11-bots.md`).
 
 ### Quitting
 

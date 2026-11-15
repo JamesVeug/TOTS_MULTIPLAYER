@@ -33,8 +33,9 @@
         <ProjectReference Include="..\Photon\Photon.csproj" />
         <ProjectReference Include="..\PhotonServiceLayer\PhotonServiceLayer.csproj" />
         <ProjectReference Include="..\RealtimeService\RealtimeService.csproj" />
+        <ProjectReference Include="..\SteamServiceLayer\SteamServiceLayer.csproj" />
     </ItemGroup>
-    
+
     <ItemGroup>
         <PackageReference Include="BepInEx.AssemblyPublicizer.MSBuild" Version="0.4.0">
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -78,6 +79,7 @@
             <PhotonAssembly Include="..\Photon\PhotonLibs\netstandard2.0\Photon3Unity3D.dll" />
             <PhotonAssembly Include="..\PhotonServiceLayer\bin\$(Configuration)\net48\PhotonServiceLayer.dll" />
             <PhotonAssembly Include="..\RealtimeService\bin\$(Configuration)\net48\RealtimeService.dll" />
+            <PhotonAssembly Include="..\SteamServiceLayer\bin\$(Configuration)\net48\SteamServiceLayer.dll" />
         </ItemGroup>
 
         <!-- clear previous NexusMods package so old files aren't retained -->

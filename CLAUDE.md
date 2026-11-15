@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A BepInEx 5 plugin (`Multiplayer.dll`, GUID `TOTS.Multiplayer`) that adds online multiplayer to the Unity game *Tales of the Shire* using Photon Realtime. It is an early work-in-progress prototype: many Harmony patches only log, and the noisy ones are silent unless the `Debug` / `Trace Logging` config entry is on.
+A BepInEx 5 plugin (`Multiplayer.dll`, GUID `TOTS.Multiplayer`) that adds online multiplayer to the Unity game *Tales of the Shire*, over Photon Realtime or Steam networking (a config choice). It is an early work-in-progress prototype: many Harmony patches only log, and the noisy ones are silent unless the `Debug` / `Trace Logging` config entry is on.
 
 ## Build
 
@@ -13,7 +13,7 @@ dotnet build TOTS_Multiplayer\TOTS_Multiplayer.csproj -t:Compile   # compile eve
 dotnet build TOTS_Multiplayer.sln                                  # build AND deploy into the game
 ```
 
-- **A full build of `TOTS_Multiplayer` deploys.** Its `Deploy` target (AfterTargets=Build) packages the DLLs into `bin\<Config>\net48\NexusMods\` and then copies them into the game's `BepInEx\plugins\Multiplayer\` folder. Use the `-t:Compile` form to check that code compiles; it builds the three library projects and compiles the plugin but never reaches `Deploy`. Only deploy when the user wants to test in game.
+- **A full build of `TOTS_Multiplayer` deploys.** Its `Deploy` target (AfterTargets=Build) packages the DLLs into `bin\<Config>\net48\NexusMods\` and then copies them into the game's `BepInEx\plugins\Multiplayer\` folder. Use the `-t:Compile` form to check that code compiles; it builds the four library projects and compiles the plugin but never reaches `Deploy`. Only deploy when the user wants to test in game.
 - The build needs the game installed. `Directory.Path.props` (git-ignored, imported by `Directory.Build.props`) sets `TOTSPath`; game assemblies are referenced from `$(TOTSPath)\TotS_Data\Managed\`. The deploy destination `BepInExPath` is `$(TOTSPath)\BepInEx\`.
 - The **ModdingTools** mod must be installed in the game (`$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`) — it is a compile-time and runtime dependency (`TOTS_ModdingTools` namespace, e.g. `ModdedSaveManager.AddCustomSaveSystem`).
 - `Assembly-CSharp.dll` and `ArticyRuntime.dll` are referenced with `Publicize="true"` (BepInEx.AssemblyPublicizer), so private/internal game members are directly accessible from plugin code and patches.
@@ -22,7 +22,7 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ### Language versions
 
-`TOTS_Multiplayer` compiles with `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new` are used). `Photon`, `PhotonServiceLayer` and `RealtimeService` are **C# 7.3** — don't use newer syntax there. All target `net48`.
+`TOTS_Multiplayer` compiles with `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new` are used). `Photon`, `PhotonServiceLayer`, `SteamServiceLayer` and `RealtimeService` are **C# 7.3** — don't use newer syntax there. All target `net48`.
 
 ## Other files
 
@@ -49,17 +49,18 @@ The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `
 
 ## Further documentation
 
-`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options). Check `BUGS.md` before debugging a system. The 41 bugs of the first code review were fixed without running the game, so the core paths (world sync, per-player save data, remote hobbits) are written but unverified; expect to find more when they first run. Keep these pages in step with code changes.
+`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options), and `docs/TEST-RUNS.md` (what has been seen working in the running game). Check `BUGS.md` before debugging a system. The 41 bugs of the first code review were fixed without running the game. The first in-game run (2026-11-15, host and one bot on Photon) showed hosting, the bot joining, a remote hobbit spawning and the host's half of the world sync working; a real client joining and loading the world, per-player save data round trips and the whole Steam transport are still unverified, so expect to find more when they first run. Keep these pages in step with code changes, and add a section to `TEST-RUNS.md` when the user reports a run.
 
 ## Architecture
 
-Four projects, layered bottom-up:
+Five projects, layered bottom-up:
 
 | Project | Role |
 |---|---|
 | `Photon` | Vendored Photon Realtime SDK source (`LoadBalancingClient` etc.) plus prebuilt `Photon3Unity3D.dll`. Third-party; avoid editing. |
 | `RealtimeService` | Transport-agnostic contracts: `IRealtimeLayer`, `IPlayer`, `IRoom`, listener interfaces, `Packet`, `PacketCodes`, `Authority`, `Result`, and an in-memory `MockRealtimeService`. `Attributes_Fascade/` stubs out Unity-editor attributes (`ShowInInspector`, `ReadOnly`) so ported code compiles. |
 | `PhotonServiceLayer` | `PhotonService` — the `IRealtimeLayer` implementation over Photon. |
+| `SteamServiceLayer` | `SteamService` — the `IRealtimeLayer` implementation over Steam (lobby to find the room, relayed connections to the host), using the `Facepunch.Steamworks.Win64.dll` the game ships. Written, never run. |
 | `TOTS_Multiplayer` | The plugin: game integration (`Multiplayer` namespace) **plus** the high-level networking framework under `Example/` (`RealtimeService.*` namespaces). |
 
 `TOTS_Multiplayer/Example/` is a port of a standalone Unity networking sample. Despite the folder name, it is the live framework (`RealtimeManager`, `NetworkEventDispatcher`, services, `PlayerManager`, `RoomManager`). The `Example*UI`/`ExampleScene` scripts in it are leftovers from the sample.
@@ -81,7 +82,10 @@ Plugin GameObject
    │                   NetworkObjectCollection, RealtimeManager, NetworkEventDispatcher,
    │                   + ANetworkService components
    └─ PhotonService  ← ConnectionHandler, PhotonService (IRealtimeLayer), PhotonPingServer
+      or SteamService ← SteamService (IRealtimeLayer)
 ```
+
+Which child is built depends on the `Multiplayer` / `Transport` config entry, read once in `CreateRealtimeManager` and kept in `Plugin.ActiveTransport`. Changing the entry takes effect at the next game start. Nothing above the child object knows which transport it has.
 
 Components find each other with `GetComponent<>()` on the same object and `GetComponentInChildren<IRealtimeLayer>()` in their own `Awake`, which runs immediately on `AddComponent`. **The `AddComponent` order in `Plugin.cs` is therefore load-bearing** — a component must be added after everything its `Awake` looks up. `LocalSimulatedPlayerManager.Create` works around this for bots by building the object inactive and activating it at the end.
 
@@ -94,18 +98,18 @@ Components find each other with `GetComponent<>()` on the same object and `GetCo
 - After a service processes an event it calls `NetworkEventDispatcher.ProcessNetworkEvent`, which raises `NetworkEvents<T>` for app-level subscribers (`NetworkEvents<T>.Listen/Ignore`, as in `NetworkManager.cs`).
 - Services stay un-synced (incoming packets queued) until `SetSynced()`. The host is synced on room join; a client's `SyncPacketService` sends `RequestSyncServices` to the host, which replies with one `ServiceSync` packet per service containing sequence IDs plus that service's `GetSyncPacketData`, consumed by `SyncUsingPacketDataFromHost`.
 
-Adding a new packet type touches: `PacketCodes` (in the `RealtimeService` project), a new `INetworkEvent` struct, a `PacketDatabase` entry in `Plugin.cs`, and a service registering both `OnPreSendPacket` and `OnReceivedPacket`. Adding a new service also needs a `ANetworkService.ServiceTypes` entry and an `AddComponent` in both `Plugin.CreateRealtimeManager` and `LocalSimulatedPlayerManager.Create`.
+Adding a new packet type touches: `PacketCodes` (in the `RealtimeService` project), a new `INetworkEvent` struct, a `PacketDatabase` entry in `Plugin.cs`, and a service registering both `OnPreSendPacket` and `OnReceivedPacket`. Adding a new service also needs a `ANetworkService.ServiceTypes` entry and an `AddComponent` in both `Plugin.CreateRealtimeManager` and `LocalSimulatedPlayerManager.Create`. None of this touches the transports: both carry any packet code.
 
 `Plugin.Awake` calls `NetworkEventDispatcher.RegisterNetworkEvents`, which scans the plugin assembly for `INetworkEvent` structs and fills `NetworkEventDispatcher.AllNetworkEvents` before the dispatcher is created; a new event struct is picked up automatically. The `[RuntimeInitializeOnLoadMethod]` `Init` methods on the event structs are leftovers from the Unity sample: Unity only runs that attribute for assemblies baked into the player build, so they never run here.
 
 ### Game integration (`Multiplayer` namespace)
 
-- **Session flow** (`Patches/FrontEndMainMenuPage_Patches.cs`): `NetworkManager` connects to Photon at startup. Continue / Load Game are intercepted to `CreateRoom` first (player becomes host of a room named after the `Photon` / `Room Name` config entry), then run the original load, which goes ahead offline if no room is created within 10 seconds. A cloned "Multiplayer" main-menu button joins the room with that name. Rooms are unlisted; the name is how players find each other. Quitting leaves the room (`LorebookOptionsQuit_Patches.cs`).
+- **Session flow** (`Patches/FrontEndMainMenuPage_Patches.cs`): `NetworkManager` connects at startup (to Photon, or on Steam waits for the game to start Steam). Continue / Load Game are intercepted to `CreateRoom` first (player becomes host of a room named after the `Photon` / `Room Name` config entry), then run the original load, which goes ahead offline if no room is created within 10 seconds. A cloned "Multiplayer" main-menu button joins the room with that name. Rooms are unlisted; the name is how players find each other. Quitting leaves the room (`LorebookOptionsQuit_Patches.cs`).
 - **World sync** (`SaveGameManagerService` + `SyncFile`): the host serializes the entire save through the game's `SaveGameManager.SaveOperation` into an in-memory `ISaveFile`, ships it as the service's sync payload, and the client loads it with `SaveGameManager.LoadGame` + `LoadWorld`.
 - **Per-player save data** (`SaveData/`): `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem`. There is one instance; a postfix on `InventoryManager.OnEnable` (which runs on every world load, because the game's managers are world-scoped) registers it — through ModdingTools the first time, directly with `SaveGameManager.AddSystem` after that — and a postfix on `InventoryManager.OnDisable` removes it again. It stores shared inventories plus a `NetworkPlayerData` per Photon `UserID`. `PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return before `InitializePlayer`, so this manager decides whether to create the local player or a remote one.
 - **Remote players**: `CreateRemotePlayer` instantiates the game's player prefab under an inactive parent and attaches `RemotePlayer`. Patches check for that component to skip `Player.Awake` and NPC activation handling for non-local players.
-- **Bots** (`Bot/`): with the `Debug` / `Spawn Test Bot` config entry on, `Plugin.OnWorldLoaded` spawns one `SimulatedPlayer` — a second, in-process client with its own `PhotonService` — that joins the current room, for testing without a second machine. Off by default.
-- **Config** (`Configs.cs`): BepInEx config entries for multiplayer on/off, region, player name, room name, max players, an optional Photon App Id, and a debug bot switch.
+- **Bots** (`Bot/`): with the `Debug` / `Spawn Test Bot` config entry on, `Plugin.OnWorldLoaded` spawns one `SimulatedPlayer` — a second, in-process client with its own `PhotonService` — that joins the current room, for testing without a second machine. Off by default. Photon transport only: a process has one Steam identity, so a bot cannot join a Steam room.
+- **Config** (`Configs.cs`): BepInEx config entries for multiplayer on/off, transport (Photon or Steam), region, player name, room name, max players, an optional Photon App Id, and a debug bot switch. ModdingTools shows them in the Mods tab of the game's settings; the transport, an enum entry, is a dropdown there. Player name, room name and max players sit in the `Photon` section but apply to both transports.
 
 ### Harmony conventions
 

@@ -9,13 +9,14 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 - `TOTS_Multiplayer/Example/PlayerManager/PlayerManager.cs`, `PlayerManager.Events.cs`
 - `TOTS_Multiplayer/Example/PlayerManager/Player.cs`, `PlayerProperties.cs`
 - `PhotonServiceLayer/Photon/PhotonPlayer.cs`, `PhotonPlayerProperties.cs`
+- `SteamServiceLayer/Steam/SteamPlayer.cs`, `SteamPlayerProperties.cs`
 
 ## Three "Player" types
 
 | Type | Meaning |
 |---|---|
 | `Photon.Realtime.Player` | Photon SDK actor |
-| `RealtimeService.Scripts.IPlayer` (`PhotonPlayer`) | transport-neutral view: `UniqueID`, `UserID`, `ActorID`, `IsHost`, `IsLocal`, `Properties` |
+| `RealtimeService.Scripts.IPlayer` (`PhotonPlayer`, `SteamPlayer`) | transport-neutral view: `UniqueID`, `UserID`, `ActorID`, `IsHost`, `IsLocal`, `Properties` |
 | `RealtimeService.Player` | app-level snapshot kept by `PlayerManager`; adds `Color`, `Ping` |
 | `TotS.Player` | the game's hobbit `MonoBehaviour` |
 
@@ -23,9 +24,9 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 
 ## Identifiers
 
-- **ActorID** — Photon actor number. Changes if a player leaves and rejoins.
-- **UserID** — Photon user ID; used as the key for per-player save data. **Not stable** (BUG-42): the plugin sets no `AuthValues.UserId`, so Photon issues a new one on every connection.
-- **UniqueID** — small integer the host assigns per room and publishes as the `UID` custom property. Used to refer to players in synced data (for example chat history).
+- **ActorID** — Photon actor number; on Steam a number the host hands out. Changes if a player leaves and rejoins.
+- **UserID** — the key for per-player save data. On Photon it is the Photon user ID, which is **not stable** (BUG-42): the plugin sets no `AuthValues.UserId`, so Photon issues a new one on every connection. On Steam it is the player's Steam ID, which never changes.
+- **UniqueID** — small integer the host assigns per room (on Photon published as the `UID` custom property, on Steam sent in the host's player records). Used to refer to players in synced data (for example chat history).
 
 ## How it works
 

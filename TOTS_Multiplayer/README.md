@@ -17,11 +17,18 @@ Extract the zip into the game folder (the one with `TotS.exe` in it), so that `B
 
 This is how it is meant to work:
 
-1. Everyone uses the same **Room Name** and **Fixed Region** (see Settings). The room name is the invitation: anyone who has it can join.
+1. Everyone uses the same **Transport** and **Room Name** (see Settings), and on Photon the same **Fixed Region**. The room name is the invitation: anyone who has it can join.
 2. The host loads a save with **Continue** or **Load Game**. That opens the room.
 3. Everyone else presses **Multiplayer** on the main menu and is sent the host's world.
 
 If the mod cannot reach its servers, your save still loads and you play offline.
+
+### Photon or Steam
+
+**Transport** picks the network the mod uses. Change it in the Mods tab of the game's settings and restart the game.
+
+- **Photon** (default): uses Photon's servers.
+- **Steam**: uses Steam lobbies and Steam's relay network. The game must be started through Steam and every player needs their own Steam account. This one has not been tested yet.
 
 ## Settings
 
@@ -30,12 +37,13 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 | Setting | What it does |
 |---|---|
 | Multiplayer / Active | Turn the online part of the mod off |
-| Photon / Fixed Region | Server region. Everyone in a session needs the same one |
+| Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
+| Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one |
 | Photon / Player Name | Your name as other players see it |
 | Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with |
 | Photon / Max Players | Player limit of the room you host |
-| Photon / App Id | Advanced: use your own Photon app instead of the shared one |
-| Debug / Spawn Test Bot | For mod development |
+| Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one |
+| Debug / Spawn Test Bot | For mod development. Photon only |
 | Debug / Trace Logging | For mod development: much more detail in the log |
 
 ## Known limitations

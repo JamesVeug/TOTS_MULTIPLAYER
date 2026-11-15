@@ -1,6 +1,6 @@
 # Tales of the Shire Multiplayer
 
-An unofficial BepInEx 5 mod (`Multiplayer.dll`) that adds online multiplayer to *Tales of the Shire*, using Photon Realtime.
+An unofficial BepInEx 5 mod (`Multiplayer.dll`) that adds online multiplayer to *Tales of the Shire*, over Photon Realtime or Steam networking.
 
 **Status: early prototype.** The code paths for hosting a world and joining it exist, but none of it has been confirmed working in the running game. It is not ready for players. Back up your saves before running it.
 
@@ -10,6 +10,7 @@ An unofficial BepInEx 5 mod (`Multiplayer.dll`) that adds online multiplayer to 
 |---|---|
 | `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and the networking framework (under `Example/`) |
 | `PhotonServiceLayer/` | Photon implementation of the transport interface |
+| `SteamServiceLayer/` | Steam implementation of the transport interface (lobbies and Steam's relay network) |
 | `RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
 | `Photon/` | Vendored Photon Realtime SDK |
 | `docs/` | Documentation: one page per system, known bugs, backlog, design alternatives |

@@ -1,6 +1,6 @@
 # Features
 
-Status reflects the code as read, not behaviour observed in the game.
+Status reflects the code as read. "Seen in game" in the notes means the feature was observed working in a run recorded in `TEST-RUNS.md`; everything else has not been observed.
 
 - **Built** — code path is complete.
 - **Partial** — written, but blocked by a listed bug or missing a piece.
@@ -13,25 +13,25 @@ Status reflects the code as read, not behaviour observed in the game.
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| F-01 | Connect to Photon in a configurable region | Built | untested in game |
-| F-02 | Create a room when a save is loaded | Built | loads offline if no room within 10 s; untested in game |
-| F-03 | Join a named room from the main menu | Built | name comes from the config (`Room Name`); untested in game |
-| F-04 | Leave room on quit | Built | fire-and-forget |
+| F-01 | Connect to Photon in a configurable region | Built | seen in game |
+| F-02 | Create a room when a save is loaded | Built | seen in game; loads offline if no room within 10 s (that part untested) |
+| F-03 | Join a named room from the main menu | Built | name comes from the config (`Room Name`); untested in game (the bot joins by name, the button has not been pressed) |
+| F-04 | Leave room on quit | Built | fire-and-forget; seen in game |
 | F-05 | Auto reconnect / rejoin | Partial | no resync; recreates the room if it has gone |
-| F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only |
+| F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only; a joiner appearing in the host's list seen in game |
 | F-07 | Room properties (max players, visibility, open) | Built | no UI |
 | F-08 | Typed packets with authority and sequencing rules | Partial | BUG-43 (sequencing recovery unfinished) |
-| F-09 | Late-join sync handshake per service | Built | fixed 5 s / 1 s delays; untested in game |
+| F-09 | Late-join sync handshake per service | Built | fixed 5 s / 1 s delays; seen in game between host and bot |
 | F-10 | Ping measurement | Built | transport round-trip time; untested in game |
-| F-11 | Transport abstraction (`IRealtimeLayer`) with Photon and mock implementations | Built | mock not wired in |
+| F-11 | Transport abstraction (`IRealtimeLayer`) with Photon, Steam and mock implementations; `Multiplayer` / `Transport` picks Photon or Steam | Built | Photon and the settings dropdown seen in game; Steam never run (needs two Steam accounts); mock not wired in |
 
 ### Game integration
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| F-12 | Transfer the host's world to a joining client | Partial | untested in game; single packet |
+| F-12 | Transfer the host's world to a joining client | Partial | single packet; host side seen in game (485 KB save sent and received); a client loading it is untested |
 | F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | BUG-42 (no stable player identity); untested in game |
-| F-14 | Spawn a hobbit for a remote player | Partial | follows the room; static, default look; untested in game |
+| F-14 | Spawn a hobbit for a remote player | Partial | follows the room; static, default look; spawn seen in game, removal untested |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
 | F-16 | Text chat transport and history sync | Partial | no UI |
 | F-17 | `!name` chat command | Built | untested in game |
@@ -42,10 +42,10 @@ Status reflects the code as read, not behaviour observed in the game.
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| F-90 | In-process simulated players | Built | opt-in via config; untested in game |
-| F-91 | On-screen network overlay | Built | always on |
+| F-90 | In-process simulated players | Built | opt-in via config; Photon only; seen in game |
+| F-91 | On-screen network overlay | Built | always on; seen in game, where it covers the quest tracker |
 | F-92 | Save/load tracing patches | Built | off unless `Debug` / `Trace Logging` is on |
-| F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | deploys on every full build |
+| F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | deploys on every full build; seen working |
 
 ## Proposed
 
@@ -97,7 +97,7 @@ Grouped to match `BACKLOG.md` milestones.
 | F-54 | Kick / ban from the UI |
 | F-55 | Connection status and error dialogs |
 | F-56 | Settings in the ModdingTools "Mods" tab — ModdingTools already builds this from every plugin's BepInEx config entries, so it may only need confirming in game and tidying of labels |
-| F-57 | Steam friend invites and "Join game" (depends on `ALTERNATIVES.md` §1) |
+| F-57 | Steam friend invites and "Join game" (on top of the Steam transport; see `systems/02-transport-layer.md`, Extension points) |
 | F-58 | Emotes or quick-chat |
 
 ### Tooling

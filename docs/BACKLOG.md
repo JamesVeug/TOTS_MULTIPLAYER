@@ -2,7 +2,7 @@
 
 Ordered by milestone. Each milestone is "done" when its exit test passes in the running game. Bug IDs refer to `BUGS.md`; feature IDs to `FEATURES.md`.
 
-> Items struck through were done on branch `fix/bugs`. "Done" there means written and compiling; none of it has been run in the game, so each milestone's exit test is still to be passed.
+> Items struck through were done on branch `fix/bugs`. "Done" there means written and compiling. The first in-game run (2026-11-15, host and one bot on Photon; see `TEST-RUNS.md`) showed hosting, the bot joining, a remote hobbit spawning and the host's half of the world sync working. No milestone's exit test has been passed yet: M1's needs a real second client.
 
 ## M0 — Hygiene
 
@@ -39,6 +39,7 @@ Exit test: host loads a save; a second machine presses Multiplayer and ends up i
 | 1.10 | ~~Remove automatic bot spawn; make the bot's save service a no-op; guard `OnWorldLoaded`~~ (done, untested in game) | — |
 | 1.11 | ~~Decide what joining means when no room exists (error, not silent host)~~ (done: it is an error, shown only in the log) | — |
 | 1.12 | Create a room for **New Game** too, or explicitly keep it offline (today it is offline) | — |
+| 1.13 | ~~Steam transport as a second `IRealtimeLayer`, picked in the settings~~ (done, never run). Run this milestone's exit test on it with two Steam accounts | F-11, `02-transport-layer.md` |
 
 ## M2 — Players can see each other
 
@@ -46,7 +47,7 @@ Exit test: two players walk around and each sees the other's hobbit move, with t
 
 | # | Item | Refs |
 |---|---|---|
-| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done); give players a stable identity (set Photon `AuthValues.UserId`) | BUG-42 |
+| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done); give players a stable identity (set Photon `AuthValues.UserId`; the Steam transport already has one) | BUG-42 |
 | 2.2 | Settle inventory ownership: ~~vanilla owns shared inventories~~ (done); mod stores only additional players | `ALTERNATIVES.md` §6 |
 | 2.3 | ~~Create hobbits for players already in the room on join; destroy on leave; clear on world unload~~ (done, untested in game) | — |
 | 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |

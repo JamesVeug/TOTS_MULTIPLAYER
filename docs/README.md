@@ -1,23 +1,23 @@
 # TOTS Multiplayer — documentation
 
-Written from a read-through of the source. Nothing here was verified in the running game unless a page says so. In particular, the 41 bugs of the first review were fixed without running the game: where a page says something works, read "is written and compiles". Claims about game behaviour marked "verified against game code" were checked against the decompiled game source in `Decompiled/Assembly-CSharp/` (see `CLAUDE.md`).
+Written from a read-through of the source. Nothing here was verified in the running game unless a page says so; what has been seen working in the game is listed in [TEST-RUNS.md](TEST-RUNS.md) (first run 2026-11-15: host and one bot on Photon). In particular, the 41 bugs of the first review were fixed without running the game: where a page says something works and `TEST-RUNS.md` does not list it, read "is written and compiles". Claims about game behaviour marked "verified against game code" were checked against the decompiled game source in `Decompiled/Assembly-CSharp/` (see `CLAUDE.md`).
 
 ## Systems
 
 | # | System | State |
 |---|---|---|
-| 01 | [Build and deploy](systems/01-build-and-deploy.md) | Working (deploy untested since the path change) |
-| 02 | [Transport layer](systems/02-transport-layer.md) | Wired; untested in game since the fixes |
+| 01 | [Build and deploy](systems/01-build-and-deploy.md) | Working; deploy seen working |
+| 02 | [Transport layer](systems/02-transport-layer.md) | Photon seen working for host and bot; Steam written, never run |
 | 03 | [Connection and rooms](systems/03-connection-and-rooms.md) | Wired; reconnect policy undecided |
 | 04 | [Network players](systems/04-players.md) | Wired; identity not stable across sessions |
-| 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; untested in game |
+| 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; sync packets seen going both ways between host and bot |
 | 06 | [Network services](systems/06-network-services.md) | Chat, kick and sync wired; sequencing half-built |
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |
-| 08 | [Session flow and game hooks](systems/08-session-flow.md) | Wired; errors go to the log only, no UI |
-| 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Written end to end; untested; single packet |
-| 10 | [Remote players](systems/10-remote-players.md) | Static hobbit per player in the room; untested |
-| 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid; untested since the fixes |
-| 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Wired; untested in game |
+| 08 | [Session flow and game hooks](systems/08-session-flow.md) | Hosting on load and leaving on quit seen working; joining untested; errors go to the log only, no UI |
+| 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Host side seen working (one 485 KB packet); a client loading the world is untested |
+| 10 | [Remote players](systems/10-remote-players.md) | Static, default-look hobbit per player in the room; spawn seen working, removal untested |
+| 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid; seen working; Photon only |
+| 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Settings (with the transport dropdown) and overlay seen in game |
 
 ## Reference
 
@@ -27,7 +27,8 @@ Written from a read-through of the source. Nothing here was verified in the runn
 
 ## Planning
 
-- [BUGS.md](BUGS.md) — 8 open defects, with locations and suggested fixes. The 41 from the first review are fixed (unverified in game).
+- [TEST-RUNS.md](TEST-RUNS.md) — what has been seen working in the running game, and what each run did not cover.
+- [BUGS.md](BUGS.md) — 8 open defects, with locations and suggested fixes, and one unexplained error seen in game (BUG-50). The 41 from the first review are fixed (mostly unverified in game).
 - [BACKLOG.md](BACKLOG.md) — work ordered into milestones M0–M6, each with an exit test.
 - [FEATURES.md](FEATURES.md) — what exists and how complete it is; proposed features.
 - [ALTERNATIVES.md](ALTERNATIVES.md) — ten design decisions with options and a recommendation each.

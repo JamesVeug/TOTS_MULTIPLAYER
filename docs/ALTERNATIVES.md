@@ -4,7 +4,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 ## 1. Network provider
 
-**Current:** Photon Realtime cloud, vendored SDK, one hardcoded AppId.
+**Current:** two transports behind `IRealtimeLayer`, chosen with `Multiplayer` / `Transport`: Photon Realtime cloud (vendored SDK, a built-in AppId that can be overridden; the default) and Steam networking (`SteamServiceLayer`, written but never run). See `systems/02-transport-layer.md`.
 
 | Option | For | Against |
 |---|---|---|
@@ -14,7 +14,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 | **Epic Online Services P2P** | Free relay and lobbies, store-agnostic | Extra SDK and account setup inside a mod; more integration work than Steam |
 | **Full netcode framework (Mirror, FishNet, Netcode for GameObjects)** | Mature replication, RPCs, ownership | Built around prefabs and `NetworkBehaviour`s authored in the editor; a poor fit for patching an existing game from a plugin |
 
-**Recommendation:** keep Photon while the prototype matures, since `IRealtimeLayer` already isolates it. Before a public release, add a Steam implementation as a second `IRealtimeLayer` and make it the default on Steam; it removes the shared-quota problem and gives invites for free. Keep the AppId configurable either way.
+**Recommendation:** keep both. Photon stays the default while the Steam transport is unproven, and stays afterwards for the test bot, which cannot have a Steam identity of its own. Once the Steam transport has been seen working between two accounts, make it the default: it removes the shared-quota problem and its player identity is stable. Steam invites (F-57) are the next step on top of it. Keep the AppId configurable either way.
 
 ## 2. Getting a joiner into the host's world
 

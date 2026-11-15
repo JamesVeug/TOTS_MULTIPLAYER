@@ -90,12 +90,28 @@ internal static class Configs
 
 
 
+    /// <summary>The network a session runs over. Every player in a session must use the same one.</summary>
+    public enum TransportType
+    {
+        /// <summary>Photon's cloud servers. Works without Steam, and is what the test bot uses.</summary>
+        Photon,
+        /// <summary>Steam lobbies and Steam's relay network. Every player needs their own Steam account.</summary>
+        Steam
+    }
+
+    /// <summary>
+    /// The transport chosen in the config. The network layer is built once, when the plugin starts,
+    /// so code that asks "what are we running on" must use <see cref="Plugin.ActiveTransport"/> instead.
+    /// </summary>
+    public static TransportType Multiplayer_Transport => m_Multiplayer_Transport.Value;
+
     public static bool Debug_SpawnTestBot => m_Debug_SpawnTestBot.Value;
 
     /// <summary>Detailed traces for mod development: save loading step by step, patched IL, remote hobbit components, stack traces.</summary>
     public static bool Debug_TraceLogging => m_Debug_TraceLogging != null && m_Debug_TraceLogging.Value;
 
     private static ConfigEntry<bool> m_Multiplayer_Active;
+    private static ConfigEntry<TransportType> m_Multiplayer_Transport;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<string> m_Photon_FixedRegion;
@@ -112,31 +128,38 @@ internal static class Configs
         
         m_Multiplayer_Active = Bind("Multiplayer", "Active", true, 
             "When turned on You'll be able to play online. When turned off all online functionality will be disabled. Requires reopening your game.");
-        
+
+        // An enum entry: ModdingTools shows it as a dropdown in the Mods tab of the game's settings
+        m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Photon,
+            "Which network to play over. Photon uses Photon's servers and is the one the test bot works with. Steam uses Steam lobbies and Steam's relay network, and needs every player to have their own Steam account. Everyone in a session must pick the same one. Requires reopening your game.");
+
+        // The settings below are in the Photon section for historical reasons. Player Name, Room Name and
+        // Max Players apply to both transports; renaming the section would throw away every player's values.
+
         // The value is a display name from the regions table, not a Photon region code.
         // A default that is not in the list makes BepInEx fall back to the first entry (Asia).
-        m_Photon_FixedRegion = Bind("Photon", "Fixed Region", DefaultRegionDisplayName, 
-            "Which region to connect to. Regions closer to you get better ping but all players need to be on the same region.Requires reopening your game.",
+        m_Photon_FixedRegion = Bind("Photon", "Fixed Region", DefaultRegionDisplayName,
+            "Photon only. Which region to connect to. Regions closer to you get better ping but all players need to be on the same region.Requires reopening your game.",
             regions.Select(a=>a.DisplayName).ToArray());
-        
-        m_Photon_PlayerName = Bind("Photon", "Player Name", "Player", 
-            "Your name when joining a game. Otherwise your name from the save will be used. Requires rejoining the game.");
-            
+
+        m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
+            "Your name when joining a game, on Photon and on Steam. Otherwise your name from the save will be used. Requires rejoining the game.");
+
         m_Photon_RoomName = Bind("Photon", "Room Name", "",
-            "The name of your multiplayer room. It works like an invitation: loading a save hosts a room with this name, and the Multiplayer button joins the room with this name. Everyone who wants to play together must use the same name (and region). Leave it empty to have a random name generated.");
+            "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: loading a save hosts a room with this name, and the Multiplayer button joins the room with this name. Everyone who wants to play together must use the same name (and, on Photon, the same region). Leave it empty to have a random name generated.");
         EnsureRoomName();
 
         m_Photon_AppId = Bind("Photon", "App Id", "",
-            "Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");
-                        
+            "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");
+
         m_Photon_MaxPlayers = Bind("Photon", "Max Players", 10,
-            "When you create a new room this is the maximum amount of players that can be in the room at once.");
+            "When you create a new room this is the maximum amount of players that can be in the room at once, on Photon and on Steam.");
 
         m_Debug_TraceLogging = Bind("Debug", "Trace Logging", false,
             "For mod development. When turned on, the log gets detailed traces: every step of loading a save, the patched game code, the parts of each remote hobbit, and stack traces. Requires reopening your game.");
 
         m_Debug_SpawnTestBot = Bind("Debug", "Spawn Test Bot", false,
-            "For mod development. When turned on, a simulated second player joins your room the first time a world finishes loading. It uses a second connection to the server.");
+            "For mod development. When turned on, a simulated second player joins your room the first time a world finishes loading. It uses a second connection to the Photon server, so it only works with Multiplayer / Transport set to Photon.");
     }
 
     // The default this entry had while it was unused. Every install had it, so it must not be used as a room name.

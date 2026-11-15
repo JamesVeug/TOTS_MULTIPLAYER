@@ -8,6 +8,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RealtimeService", "Realtime
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "PhotonServiceLayer", "PhotonServiceLayer\PhotonServiceLayer.csproj", "{79F7E145-E3E1-4CBC-82CA-F23C89ED3A1E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SteamServiceLayer", "SteamServiceLayer\SteamServiceLayer.csproj", "{EC708E3C-D021-4139-9712-76F21CC0D7EC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -40,5 +42,9 @@ Global
 		{79F7E145-E3E1-4CBC-82CA-F23C89ED3A1E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{79F7E145-E3E1-4CBC-82CA-F23C89ED3A1E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{79F7E145-E3E1-4CBC-82CA-F23C89ED3A1E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EC708E3C-D021-4139-9712-76F21CC0D7EC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EC708E3C-D021-4139-9712-76F21CC0D7EC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EC708E3C-D021-4139-9712-76F21CC0D7EC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EC708E3C-D021-4139-9712-76F21CC0D7EC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** the world transfer is written end to end but has never been run in game, and it still travels as one packet. Multi-player save data is written but untested, and does not persist a player across sessions.
+**Status:** the world transfer is written end to end and still travels as one packet. Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. Not seen: a client loading the world it receives, or a save with the mod's data being read back. Multi-player save data does not persist a player across sessions.
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 

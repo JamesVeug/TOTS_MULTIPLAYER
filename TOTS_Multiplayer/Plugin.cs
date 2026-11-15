@@ -6,6 +6,7 @@ using RealtimeService;
 using RealtimeService.Scenes;
 using RealtimeService.Scripts;
 using RealtimeService.Scripts.PhotonService;
+using RealtimeService.Scripts.SteamLayer;
 using TOTS_ModdingTools;
 using TotS;
 using TotS.Events;
@@ -32,6 +33,13 @@ internal class Plugin : BaseUnityPlugin
         
     public static Plugin Instance;
     public static PacketDatabase PacketDatabase;
+
+    /// <summary>
+    /// The transport the network layer was built with. Fixed for the life of the process: changing the
+    /// config entry (the dropdown in the settings menu) takes effect the next time the game starts.
+    /// </summary>
+    public static Configs.TransportType ActiveTransport { get; private set; }
+
     private Harmony harmony;
 
 
@@ -73,7 +81,16 @@ internal class Plugin : BaseUnityPlugin
             return;
         }
 
-        // A world can load without a room: New Game, multiplayer turned off, or Photon unreachable
+        // The bot is a second client in this process with its own Photon connection. It cannot join a
+        // Steam room: a process has one Steam identity, and a Steam room needs one per player.
+        if (ActiveTransport != Configs.TransportType.Photon)
+        {
+            Logger.LogWarning($"Not spawning the test bot: it only works on the Photon transport, and this session runs on {ActiveTransport}. " +
+                              "Set Multiplayer / Transport to Photon and restart the game to use it.");
+            return;
+        }
+
+        // A world can load without a room: New Game, multiplayer turned off, or the network unreachable
         if (!RealtimeManager.Instance.HasJoinedRoom || RealtimeManager.Instance.CurrentRoom == null)
         {
             Logger.LogInfo("Not in a room, so not spawning the test bot");
@@ -105,14 +122,26 @@ internal class Plugin : BaseUnityPlugin
         realtimeManager.name = "RealtimeManager";
         realtimeManager.transform.SetParent(transform);
 
-        GameObject photon = new GameObject();
-        photon.name = "PhotonService";
-        photon.transform.SetParent(realtimeManager.transform);
+        // The transport: one child object holding the IRealtimeLayer everything else looks up.
+        // Chosen once, here. Nothing above this object knows which one it is talking to.
+        ActiveTransport = Configs.Multiplayer_Transport;
+        Logger.LogInfo($"Multiplayer transport: {ActiveTransport}");
 
-        ConnectionHandler connectionHandler = photon.AddComponent<ConnectionHandler>();
-        PhotonService photonService = photon.AddComponent<PhotonService>();
-        PhotonPingServer photonPingServer = photon.AddComponent<PhotonPingServer>();
-        
+        GameObject layer = new GameObject();
+        layer.transform.SetParent(realtimeManager.transform);
+        if (ActiveTransport == Configs.TransportType.Steam)
+        {
+            layer.name = "SteamService";
+            layer.AddComponent<SteamService>();
+        }
+        else
+        {
+            layer.name = "PhotonService";
+            layer.AddComponent<ConnectionHandler>();
+            layer.AddComponent<PhotonService>();
+            layer.AddComponent<PhotonPingServer>();
+        }
+
         // Depends on IRealtimeLayer
         RealtimeConnectionController connectionController = realtimeManager.AddComponent<RealtimeConnectionController>();
         
