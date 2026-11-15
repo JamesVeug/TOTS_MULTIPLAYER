@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-05 | High | Pipeline | Pre-send hooks also run on every receiver |
 | BUG-06 | High | Transport | `CreateRoom` always reports success |
 | BUG-07 | High | Transport | Disconnect during connect is reported as success |
 | BUG-08 | High | Transport | `JoinRoom` retries broken; create path ignores the room name |
@@ -51,13 +50,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-05 — Pre-send hooks also run on every receiver
-`Example/NetworkEventDispatcher.cs:81-111`, `Example/Services/MessagingPacketService.cs:40-54` · Confirmed
-
-`OnReceivePacketFromLayer` looks up and invokes the service's *pre-send* callback for incoming packets. `MessagingPacketService.OnPreSendMessage` executes chat commands, so a `!name Bob` message renames every client that receives it.
-
-**Fix:** on receive, skip the pre-send callback and go straight to the `OnReceivedPacket` listeners; or pass a flag telling the hook which direction it is running in.
 
 ### BUG-06 — `CreateRoom` always reports success
 `PhotonServiceLayer/Photon/PhotonService.cs:591-627` · Confirmed

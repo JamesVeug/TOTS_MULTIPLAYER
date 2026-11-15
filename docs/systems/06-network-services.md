@@ -14,7 +14,7 @@
 
 A `MonoBehaviour` on the `RealtimeManager` object that owns a slice of replicated state. It:
 
-- registers packet handlers in `StartListeningForPackets()` with `OnPreSendPacket<T>` (returns `bool`, can cancel) and `OnReceivedPacket<T>`;
+- registers packet handlers in `StartListeningForPackets()` with `OnPreSendPacket<T>` (runs on the sender only; returns `bool`, can cancel) and `OnReceivedPacket<T>`;
 - can serialize its whole state for a late joiner (`GetSyncPacketData`, preceded by an awaited `PrepareSyncPacketData` for state that takes several frames to gather) and restore it (`SyncUsingPacketDataFromHost`);
 - has a `ServiceTypes` enum value used to address sync packets.
 
@@ -55,6 +55,6 @@ Sequence IDs are one byte per actor, kept in `m_NextSequenceID`, starting at 1.
 
 ## Known issues
 
-BUG-05, 12, 13, 14, 15, 16 in `BUGS.md`. In short: pre-send hooks run on receivers, the sync packet carries the wrong sequence table, `m_IsSynced` is never cleared, sequence bytes wrap, the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
+BUG-12, 13, 14, 15, 16 in `BUGS.md`. In short: the sync packet carries the wrong sequence table, `m_IsSynced` is never cleared, sequence bytes wrap, the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
 
 Open TODOs in `ANetworkService.cs:77-81`: per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

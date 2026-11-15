@@ -10,7 +10,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | 02 | [Transport layer](systems/02-transport-layer.md) | Works, result-handling bugs |
 | 03 | [Connection and rooms](systems/03-connection-and-rooms.md) | Works, risky reconnect |
 | 04 | [Network players](systems/04-players.md) | Works for the main client |
-| 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Routing works; pre-send hooks misfire |
+| 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; untested in game |
 | 06 | [Network services](systems/06-network-services.md) | Chat and sync wired; sequencing half-built |
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |
 | 08 | [Session flow and game hooks](systems/08-session-flow.md) | Wired; no error handling or UI |
@@ -27,7 +27,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 
 ## Planning
 
-- [BUGS.md](BUGS.md) — 35 defects found by code reading, with locations and suggested fixes.
+- [BUGS.md](BUGS.md) — 34 defects found by code reading, with locations and suggested fixes.
 - [BACKLOG.md](BACKLOG.md) — work ordered into milestones M0–M6, each with an exit test.
 - [FEATURES.md](FEATURES.md) — what exists and how complete it is; proposed features.
 - [ALTERNATIVES.md](ALTERNATIVES.md) — ten design decisions with options and a recommendation each.

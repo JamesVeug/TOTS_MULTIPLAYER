@@ -48,9 +48,9 @@ The service then decides whether to send to the host, broadcast, and/or process 
 PhotonService.OnEventReceived
  → NetworkEventDispatcher.OnReceivePacketFromLayer(reader, packet, code)
      HasPermissionForCode: authority check on sender, sanity check on sequencing
-     find first service with a pre-send callback for the code (none → silent drop)
-     construct the event from the reader, invoke that pre-send callback
+     construct the event from the reader (type taken from the first OnReceivedPacket<T> listener)
      → every service with OnReceivedPacket<T>: OnReceivePacket(event, sender, receiver, seqType, sequenceID)
+     (no listener → silent drop; pre-send callbacks are sender-only and never run here)
 ```
 
 ## Fan-out to app code
@@ -71,8 +71,7 @@ Some events never travel as packets and are raised directly on the bus by manage
 
 ## Known issues
 
-- BUG-05 — the receive path invokes the *pre-send* callback, so sender-side logic runs on every receiver.
-- BUG-16 — `KickPlayer` has no database row and no pre-send callback.
+- BUG-16 — `KickPlayer` has no database row and no pre-send callback, so it cannot be sent.
 - The send-side permission check is commented out; only receivers enforce authority.
 - `originalSender` is taken from the packet header and is not verified (TODO in `PhotonService.cs:292`).
 - Dispatch uses `Activator.CreateInstance` and `MethodInfo.Invoke` per packet; acceptable for chat, expensive for movement.
