@@ -31,14 +31,14 @@ In `Awake` it finds the connection controller, the `IRealtimeLayer` and the disp
 
 Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Parked packets are retried in `Update` once the expected sequence ID catches up.
 
-Sequence IDs are one byte per actor, kept in `m_NextSequenceID`, starting at 1.
+Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, starting at 1.
 
 ## Sync handshake
 
 1. A service is "synced" immediately if the local player is host when the room is joined. Leaving a room clears the flag along with the queues and the sequence table.
 2. Otherwise it parks incoming packets and refuses local sends.
 3. `SyncPacketService` on the client waits 5 s after joining, then sends `RequestSyncServices` to the host.
-4. The host waits 1 s, then sends one `ServiceSync` packet per service: `[ServiceType][count][(actorID, nextSeq)…][service data]`. The table is that service's own (`ANetworkService.WriteSequenceTable`).
+4. The host waits 1 s, then sends one `ServiceSync` packet per service: `[ServiceType: byte][count: int32][(actorID: int32, nextSeq: int32)…][service data]`. The table is that service's own (`ANetworkService.WriteSequenceTable`).
 5. The client's `SyncPacketService` routes each packet to the matching service: `SyncUsingPacket` restores the sequence table, calls `SyncUsingPacketDataFromHost`, drops parked packets the sync already covers, then `SetSynced()`.
 
 ## The concrete services
@@ -55,6 +55,6 @@ Sequence IDs are one byte per actor, kept in `m_NextSequenceID`, starting at 1.
 
 ## Known issues
 
-BUG-14, 15, 16 in `BUGS.md`. In short: sequence bytes wrap, the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
+BUG-15, 16 in `BUGS.md`. In short: the out-of-order drain can spin forever for `Sender` packets, and kick is not routable.
 
 Open TODOs in `ANetworkService.cs:77-81`: per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

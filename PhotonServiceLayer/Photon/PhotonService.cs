@@ -276,12 +276,13 @@ namespace RealtimeService.Scripts.PhotonService {
             // Log($"Event received: {eventData.Code}({code}) from player {sender?.Name} with data: {eventData.CustomData} and parameters: {parameters}");
             if (code == PhotonEventCode.CUSTOM)
             {
-                if (eventData.CustomData is byte[] data && data.Length > 0)
+                if (eventData.CustomData is byte[] data && data.Length >= PacketHeaderSize)
                 {
+                    // See Pack for the layout
                     BinaryReader reader = new BinaryReader(new MemoryStream(data));
                     PacketCodes packetCode = (PacketCodes)reader.ReadByte();
-                    byte sequenceID = reader.ReadByte();
-                    int middleManActorID = (int)reader.ReadByte();
+                    int sequenceID = reader.ReadInt32();
+                    int middleManActorID = reader.ReadInt32();
                     IPlayer originalSender = GetPhotonPlayerByActorID(middleManActorID);
                     if (originalSender == null)
                     {
@@ -420,7 +421,7 @@ namespace RealtimeService.Scripts.PhotonService {
             m_ReceivePacketListeners.Remove(listener);
         }
 
-        public void SendCustomPacket(PacketCodes code, byte[] data, int actorID, byte sequenceID = 0, byte originallyFromActorID = 0)
+        public void SendCustomPacket(PacketCodes code, byte[] data, int actorID, int sequenceID = 0, int originallyFromActorID = 0)
         {
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
@@ -452,7 +453,7 @@ namespace RealtimeService.Scripts.PhotonService {
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
         }
 
-        public void SendCustomPacket(PacketCodes code, byte[] data, int[] actorIDs, byte sequenceID = 0, byte originallyFromActorID = 0)
+        public void SendCustomPacket(PacketCodes code, byte[] data, int[] actorIDs, int sequenceID = 0, int originallyFromActorID = 0)
         {
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
@@ -476,28 +477,39 @@ namespace RealtimeService.Scripts.PhotonService {
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
         }
 
+        // 1 byte packet code + 4 byte sequence ID + 4 byte original sender actor ID
+        private const int PacketHeaderSize = 9;
+
         /// <summary>
-        /// Builds the wire format of a game packet: [packet code][sequence ID][original sender actor ID][payload].
-        /// The payload may be empty.
+        /// Builds the wire format of a game packet:
+        /// [packet code: 1 byte][sequence ID: int32][original sender actor ID: int32][payload].
+        /// Integers are little-endian, as BinaryReader reads them. The payload may be empty.
         /// </summary>
-        private static byte[] Pack(PacketCodes code, byte sequenceID, byte originallyFromActorID, byte[] data)
+        private static byte[] Pack(PacketCodes code, int sequenceID, int originallyFromActorID, byte[] data)
         {
-            const int headerSize = 3;
             int dataLength = data != null ? data.Length : 0;
 
-            byte[] packed = new byte[headerSize + dataLength];
+            byte[] packed = new byte[PacketHeaderSize + dataLength];
             packed[0] = (byte)code;
-            packed[1] = sequenceID;
-            packed[2] = originallyFromActorID;
+            WriteInt32(packed, 1, sequenceID);
+            WriteInt32(packed, 5, originallyFromActorID);
             if (dataLength > 0)
             {
-                Buffer.BlockCopy(data, 0, packed, headerSize, dataLength);
+                Buffer.BlockCopy(data, 0, packed, PacketHeaderSize, dataLength);
             }
 
             return packed;
         }
 
-        public void BroadcastPacket(PacketCodes code, byte[] data, bool includeLocalPlayer, byte sequenceID, byte originallyFromActorID = 0)
+        private static void WriteInt32(byte[] buffer, int offset, int value)
+        {
+            buffer[offset] = (byte)value;
+            buffer[offset + 1] = (byte)(value >> 8);
+            buffer[offset + 2] = (byte)(value >> 16);
+            buffer[offset + 3] = (byte)(value >> 24);
+        }
+
+        public void BroadcastPacket(PacketCodes code, byte[] data, bool includeLocalPlayer, int sequenceID, int originallyFromActorID = 0)
         {
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {

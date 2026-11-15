@@ -28,10 +28,10 @@
 Every game packet is one Photon event with code `PhotonEventCode.CUSTOM`, sent reliable:
 
 ```
-byte 0   PacketCodes
-byte 1   sequence ID
-byte 2   original sender actor ID (0 = none)
-byte 3+  payload
+byte 0     PacketCodes
+byte 1-4   sequence ID (int32, little-endian)
+byte 5-8   original sender actor ID (int32, little-endian; 0 = none)
+byte 9+    payload
 ```
 
 All three send methods build this with one helper, `PhotonService.Pack`; the payload may be empty.
@@ -49,6 +49,6 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ## Known issues
 
-BUG-14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
+BUG-23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
 
 - No operation has a timeout.

@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-14 | Medium | Services | One-byte sequence and actor IDs overflow |
 | BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
 | BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
 | BUG-17 | Medium | Config | Default region resolves to Asia |
@@ -43,13 +42,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Medium
-
-### BUG-14 — One-byte sequence and actor IDs overflow
-`Example/Services/ANetworkService.cs:198-205`, `:325-388`; `PhotonService.cs:448-451` · Confirmed
-
-Sequence IDs are bytes incremented without wrap handling, while pruning (`<=`) and sorted insertion assume they only grow. After 255 packets from one actor in one service, ordering breaks. The original-sender actor number is also packed into one byte, but Photon actor numbers keep increasing as players join and leave a long-lived room.
-
-**Fix:** widen both to 16 or 32 bits, or implement wrap-aware comparison.
 
 ### BUG-15 — Out-of-order drain can spin forever (latent)
 `Example/Services/ANetworkService.cs:140-154` · Confirmed by reading; not reachable yet

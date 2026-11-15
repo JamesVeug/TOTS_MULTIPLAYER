@@ -73,7 +73,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 
 | # | Item | Refs |
 |---|---|---|
-| 4.1 | Widen sequence and actor IDs; fix the out-of-order drain | BUG-14, 15 |
+| 4.1 | ~~Widen sequence and actor IDs~~ (done); fix the out-of-order drain | BUG-15 |
 | 4.2 | Implement missing-packet recovery ("light sync" / "full sync") or drop custom sequencing in favour of the transport's ordering | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs:77-81` |
 | 4.3 | Host migration: hand over sequence state and world authority, or end the session cleanly | F-40 |
 | 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone | F-41 |
