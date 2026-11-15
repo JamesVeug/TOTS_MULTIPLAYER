@@ -10,6 +10,7 @@ namespace Multiplayer;
 
 public class NetworkPlayerData
 {
+    /// <summary>The hobbit in the world for this player. Null when the player has none (not in the room).</summary>
     public Player Player;
     
     public string UserID;
@@ -50,19 +51,27 @@ public class NetworkPlayerData
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
-        // Write Hobbit data
-        Player activePlayer = PlayerManager.Instance.m_ActivePlayer;
-        PlayerName activePlayerName = PlayerManager.Instance.m_PlayerName;
-        PlayerManager.Instance.m_ActivePlayer = Player;
-        PlayerManager.Instance.m_PlayerName = PlayerName;
-        
-        ISaveGameSystem playerManagerSaveSystem = PlayerManager.Instance; 
-        writer.Write(playerManagerSaveSystem.GetSystemVersion);
-        playerManagerSaveSystem.WriteSaveGame(context, writer);
-        
-        PlayerManager.Instance.m_ActivePlayer = activePlayer;
-        PlayerManager.Instance.m_PlayerName = activePlayerName;
-            
+        // Write Hobbit data with the game's own PlayerManager writer, which serializes "the active player".
+        // This hobbit stands in as the active player for the duration of the call. The game's real
+        // active player and name are put back whatever happens: leaving them swapped breaks the game.
+        PlayerManager playerManager = PlayerManager.Instance;
+        Player activePlayer = playerManager.m_ActivePlayer;
+        PlayerName activePlayerName = playerManager.m_PlayerName;
+        try
+        {
+            playerManager.m_ActivePlayer = Player;
+            playerManager.m_PlayerName = PlayerName ?? activePlayerName;
+
+            ISaveGameSystem playerManagerSaveSystem = playerManager;
+            writer.Write(playerManagerSaveSystem.GetSystemVersion);
+            playerManagerSaveSystem.WriteSaveGame(context, writer);
+        }
+        finally
+        {
+            playerManager.m_ActivePlayer = activePlayer;
+            playerManager.m_PlayerName = activePlayerName;
+        }
+                        
         // Other
         writer.Write(PlayerCurrency);
         writer.Write(Inventories.Count);

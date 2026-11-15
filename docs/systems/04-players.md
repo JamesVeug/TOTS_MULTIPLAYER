@@ -24,7 +24,7 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 ## Identifiers
 
 - **ActorID** — Photon actor number. Changes if a player leaves and rejoins.
-- **UserID** — Photon user ID. Stable for a client; used as the key for per-player save data.
+- **UserID** — Photon user ID; used as the key for per-player save data. **Not stable**: the plugin sets no `AuthValues.UserId`, so Photon issues a new one on every connection.
 - **UniqueID** — small integer the host assigns per room and publishes as the `UID` custom property. Used to refer to players in synced data (for example chat history).
 
 ## How it works

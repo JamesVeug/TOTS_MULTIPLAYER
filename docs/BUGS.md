@@ -12,7 +12,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
 | BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
 | BUG-17 | Medium | Config | Default region resolves to Asia |
-| BUG-20 | High | Save data | Incomplete player data makes a save fail and leaves the game with no active player |
 | BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
 | BUG-23 | Medium | Transport | Other players' join/leave complete local waits |
@@ -40,15 +39,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-20 — Incomplete player data makes a save fail and leaves the game with no active player
-`SaveData/NetworkPlayerSaveDataManager.Network.cs:11-58`, `NetworkPlayerData.cs:51-74` · Verified against game code
-
-`OnNetworkPlayerEvent` builds a local `playerData` and creates the hobbit, but never stores `Player`, `PlayerData` or `PlayerName` on the `NetworkPlayerData` it adds to the list. `ReadEmptySaveGame` has the same gap: it records `ActivePlayer` before creating one.
-
-`WriteSaveGame` swaps `PlayerManager.m_ActivePlayer` to that null `Player` and calls the game's `WriteSaveGameV2`, which dereferences `m_ActivePlayer.transform` and throws. There is no `try/finally`, so the swap is never undone: `PlayerManager.m_ActivePlayer` stays null and `m_PlayerName` stays replaced after the save. The game swallows the exception and writes an empty multiplayer block.
-
-**Fix:** assign the three fields from the created hobbit; restore the swapped fields in a `finally`; skip entries with no `Player`. Better, serialize from the hobbit directly instead of swapping manager state.
 
 ---
 

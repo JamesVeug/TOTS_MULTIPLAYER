@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
+using RealtimeService.Scripts;
 using TotS;
-using TotS.Inventory;
 using TotS.Items;
 using TotS.SaveGame;
 using UnityEngine;
@@ -11,6 +13,97 @@ namespace Multiplayer;
 
 public partial class NetworkPlayerSaveDataManager
 {
+    /// <summary>
+    /// The local player's network user ID, or null when not in a room (offline, New Game, multiplayer turned off).
+    /// </summary>
+    private static string LocalUserID
+    {
+        get
+        {
+            if (RealtimeManager.Instance == null || !RealtimeManager.Instance.HasJoinedRoom)
+            {
+                return null;
+            }
+
+            RealtimeService.PlayerManager networkPlayers = RealtimeService.PlayerManager.Instance;
+            if (networkPlayers == null || networkPlayers.LocalPlayer == null)
+            {
+                return null;
+            }
+
+            return networkPlayers.LocalPlayer.UserID;
+        }
+    }
+
+    private static bool IsLocalUser(string userID)
+    {
+        string localUserID = LocalUserID;
+        return localUserID != null && userID != null && userID.Equals(localUserID, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Is this user in the room right now?</summary>
+    private static bool IsInRoom(string userID)
+    {
+        if (string.IsNullOrEmpty(userID) || RealtimeManager.Instance == null || !RealtimeManager.Instance.HasJoinedRoom)
+        {
+            return false;
+        }
+
+        RealtimeService.PlayerManager networkPlayers = RealtimeService.PlayerManager.Instance;
+        return networkPlayers != null && networkPlayers.GetPlayerByUserID(userID) != null;
+    }
+
+    private NetworkPlayerData GetPlayerData(string userID)
+    {
+        return AllPlayerData.FirstOrDefault(a => a.UserID != null && a.UserID.Equals(userID, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Makes sure the game has its own hobbit, and records it in AllPlayerData when we are in a room.
+    ///
+    /// The transpiler on PlayerManager.ReadSaveGame stops the game creating its hobbit when it reads its own
+    /// "Player" block, so every read of this system has to end here. Without it a load that finds no record
+    /// for the local user (a save from another session, playing offline) would leave the game with no player.
+    /// </summary>
+    private void EnsureLocalPlayer()
+    {
+        PlayerManager playerManager = PlayerManager.Instance;
+        if (playerManager.ActivePlayer == null)
+        {
+            if (playerManager.m_PlayerData == null)
+            {
+                Debug.LogError("[NetworkPlayerSaveDataManager] No active player and no player data to create one from");
+                return;
+            }
+
+            Debug.Log("[NetworkPlayerSaveDataManager] No active player. Making the local player from the game's own save data");
+            CreateLocalPlayer(playerManager.m_PlayerData);
+        }
+
+        string localUserID = LocalUserID;
+        if (localUserID == null)
+        {
+            // Not in a room, so there is no user ID to file the data under.
+            // Nothing is lost: the game's own "Player" block saves this hobbit.
+            return;
+        }
+
+        NetworkPlayerData data = GetPlayerData(localUserID);
+        if (data == null)
+        {
+            data = new NetworkPlayerData();
+            data.UserID = localUserID;
+            AllPlayerData.Add(data);
+        }
+
+        data.Player = playerManager.ActivePlayer;
+        data.PlayerName = playerManager.PlayerName;
+        if (data.PlayerData == null)
+        {
+            data.PlayerData = playerManager.m_PlayerData;
+        }
+    }
+
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] WriteSaveGame");
@@ -19,13 +112,44 @@ public partial class NetworkPlayerSaveDataManager
         // The field stays so the block keeps its version 1 layout.
         writer.Write(0);
 
-        writer.Write(AllPlayerData.Count);
+        // Each player is serialized on its own first. A player that fails to write is left out,
+        // instead of leaving half a record behind or (by throwing) emptying the whole block.
+        List<byte[]> records = new List<byte[]>();
         foreach (NetworkPlayerData data in AllPlayerData)
         {
-            // Meta Data - kinda
-            writer.Write(data.UserID);
+            if (data.Player == null || string.IsNullOrEmpty(data.UserID))
+            {
+                // No hobbit in the world: the player is not here. Their record is not carried forward.
+                // (A user ID only lasts for one connection, so it could never be matched to them again.)
+                continue;
+            }
 
-            data.WriteSaveGame(context, writer);
+            try
+            {
+                using (MemoryStream stream = new MemoryStream())
+                {
+                    using (BinaryWriter recordWriter = new BinaryWriter(stream, new UTF8Encoding(), leaveOpen: true))
+                    {
+                        // Meta Data - kinda
+                        recordWriter.Write(data.UserID);
+
+                        data.WriteSaveGame(context, recordWriter);
+                    }
+
+                    records.Add(stream.ToArray());
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Debug.LogError("[NetworkPlayerSaveDataManager] Could not save the data of player " + data.UserID + ". Leaving it out of this save.");
+            }
+        }
+
+        writer.Write(records.Count);
+        foreach (byte[] record in records)
+        {
+            writer.Write(record);
         }
     }
 
@@ -36,37 +160,11 @@ public partial class NetworkPlayerSaveDataManager
         {
             // Nothing to do for the household inventories: InventoryManager has already read (or reset) them,
             // and they are its to manage.
-            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame A");
             AllPlayerData.Clear();
 
-            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame B");
-            // Make player data for since its a new game
-            NetworkPlayerData localPlayerData = new NetworkPlayerData();
-            localPlayerData.UserID = RealtimeService.PlayerManager.Instance.LocalPlayer.UserID;
-            localPlayerData.Player = PlayerManager.Instance.ActivePlayer;
-
-            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame C");
-            // Point all the inventories to our list
-            foreach (Inventory t in localPlayerData.Inventories)
-            {
-                t.ClearSaveGame();
-            }
-
-            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame C");
-            AllPlayerData.Add(localPlayerData);
-
-            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame E");
-            if (PlayerManager.Instance.ActivePlayer == null)
-            {
-                Debug.Log("[NetworkPlayerSaveDataManagerDone] No Active player. Making a local player");
-
-                // A player character was made so this is the first time we are playing a single player save, multiplayer
-                CreateLocalPlayer(PlayerManager.Instance.m_PlayerData);
-            }
-            else
-            {
-                Debug.Log("[NetworkPlayerSaveDataManagerDone] Active player found. Not making a local player");
-            }
+            // No multiplayer data in this save: a single player save, or a new game.
+            // The only player is the local one.
+            EnsureLocalPlayer();
         }
         catch (Exception e)
         {
@@ -81,14 +179,36 @@ public partial class NetworkPlayerSaveDataManager
     public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadSaveGame");
-        switch (version)
+
+        // This object outlives the world it was last read for, and the game can replay a read
+        AllPlayerData.Clear();
+
+        try
         {
-            case 1:
-                ReadVersionV1(context, reader, version);
-                break;
-            default:
-                Debug.LogError("Unhandled NetworkPlayerSaveDataManager version " + version);
-                break;
+            switch (version)
+            {
+                case 1:
+                    ReadVersionV1(context, reader, version);
+                    break;
+                default:
+                    Debug.LogError("Unhandled NetworkPlayerSaveDataManager version " + version);
+                    break;
+            }
+        }
+        catch (Exception e)
+        {
+            // A block that cannot be read must not cost the player their hobbit
+            Debug.LogException(e);
+            Debug.LogError("[NetworkPlayerSaveDataManager] Could not read the multiplayer save data. Carrying on with what was read.");
+        }
+
+        try
+        {
+            EnsureLocalPlayer();
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
         }
 
         Debug.Log("ActivePlayer exists: " + (PlayerManager.Instance.ActivePlayer != null));
@@ -97,9 +217,6 @@ public partial class NetworkPlayerSaveDataManager
 
     private void ReadVersionV1(SaveGameContext context, BinaryReader reader, int version)
     {
-        // This object outlives the world it was last read for, and the game can replay a read
-        AllPlayerData.Clear();
-
         // Blocks written before the household inventories were left to InventoryManager carry a copy of them.
         // Step over it. It must never be applied: InventoryManager has already loaded the real ones.
         int inventoryCount = reader.ReadInt32();
@@ -109,26 +226,28 @@ public partial class NetworkPlayerSaveDataManager
             SkipInventory(reader);
         }
 
-        string localPlayerUserID = RealtimeService.PlayerManager.Instance.LocalPlayer.UserID;
-
         int playerDataCount = reader.ReadInt32();
         for (int i = 0; i < playerDataCount; i++)
         {
             NetworkPlayerData data = new NetworkPlayerData();
             data.UserID = reader.ReadString();
             data.ReadSaveGame(context, reader, version);
-
-            bool isLocal = data.UserID.Equals(localPlayerUserID, StringComparison.OrdinalIgnoreCase);
-            if (isLocal)
-            {
-                CreateLocalPlayer(data.PlayerData);
-            }
-            else
-            {
-                CreateRemotePlayer(data.UserID);
-            }
-
             AllPlayerData.Add(data);
+
+            if (IsLocalUser(data.UserID))
+            {
+                if (PlayerManager.Instance.ActivePlayer == null && data.PlayerData != null)
+                {
+                    CreateLocalPlayer(data.PlayerData);
+                }
+
+                data.Player = PlayerManager.Instance.ActivePlayer;
+            }
+            else if (IsInRoom(data.UserID))
+            {
+                data.Player = CreateRemotePlayer(data.UserID);
+            }
+            // Otherwise the player is not here: no hobbit. WriteSaveGame leaves hobbit-less records out.
         }
     }
 
