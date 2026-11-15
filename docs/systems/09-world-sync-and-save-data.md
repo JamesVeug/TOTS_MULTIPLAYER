@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** designed and partly written; the transfer does not work end to end yet (BUG-38).
+**Status:** the world transfer is written end to end but has never been run in game, and it still travels as one packet. Multi-player save data is unreliable (BUG-18 to BUG-22).
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -29,9 +29,11 @@ Everything below depends on these rules:
 
 `SaveGameManagerService` is an `ANetworkService` whose sync payload is the entire save.
 
+The payload is `[uint save format version][save bytes]`.
+
 **Host (`PrepareSyncPacketData` → `GetBytes`)** — waits until the game's `SaveGameManager` is idle, creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), starts a `SaveGameManager.SaveOperation` against it and installs it as the manager's `m_CurrentOperation`. The game then advances it one step per frame like any other save, and no other save or load can overlap it. When it is done the bytes in `file.results` are cached, and `GetSyncPacketData` writes them. Like every save, it ends with the game rotating old autosaves.
 
-**Client (`SyncUsingPacketDataFromHost`)** — reads the remaining bytes into a `SyncFile` and makes the same two calls as the game's Load button: `SaveGameManager.Instance.LoadGame(file, reloadWorld: true)` and `TotsSystemGameStates.LoadWorld()`. An empty payload, or a save manager that is busy, is refused. `reloadWorld` has to be `true`: with `false` the game runs the load in a tight loop, and the streaming tasks it waits on only finish across frames.
+**Client (`SyncUsingPacketDataFromHost`)** — reads the host's save format version and refuses the world if it differs from the local game's (`SyncFile.GameSaveVersion`, read from the game's `kSaveGameVersion`, currently 5); then reads the remaining bytes into a `SyncFile` that reports that version (the game skips the read for any version outside 2–5) and makes the same two calls as the game's Load button: `SaveGameManager.Instance.LoadGame(file, reloadWorld: true)` and `TotsSystemGameStates.LoadWorld()`. An empty payload, or a save manager that is busy, is refused. `reloadWorld` has to be `true`: with `false` the game runs the load in a tight loop, and the streaming tasks it waits on only finish across frames.
 
 The payload travels as a single `ServiceSync` Photon event.
 
@@ -62,7 +64,6 @@ It stores:
 
 Most of these were checked against the decompiled game source. The per-player save data is still unreliable (BUG-19, BUG-20): **back up saves before testing with the mod.**
 
-- BUG-38 — `SyncFile.SaveVersion` is 0, so the game skips the read step entirely.
 - BUG-18 — the save system is created and registered again on every `InventoryManager.OnEnable`.
 - BUG-19 — the player data read from the save is discarded; saves with a multiplayer block load with no player.
 - BUG-20 — data for a newly joined player is incomplete; saving then throws and leaves `PlayerManager.m_ActivePlayer` null.

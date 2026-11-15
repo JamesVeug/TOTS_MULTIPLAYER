@@ -44,6 +44,7 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 - BUG-11 — bots are created unconditionally in the shipping code path and never destroyed.
 - BUG-26 — `SimulatedPlayerManager` is never registered as a player listener on the bot's own layer, so greetings never fire; some base-class paths still raise events on the global bus.
 - A bot counts as a concurrent user against the Photon app's CCU allowance.
+- If a bot were ever the host, `SimulatedSaveGameManagerService.GetBytes` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
 
 ## Suggested direction
 

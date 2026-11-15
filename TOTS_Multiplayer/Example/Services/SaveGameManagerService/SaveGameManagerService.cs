@@ -33,6 +33,8 @@ namespace RealtimeService
 
         public override void GetSyncPacketData(BinaryWriter writer)
         {
+            // Payload: the host's save format version, then the save
+            writer.Write(SyncFile.GameSaveVersion);
             writer.Write(m_SyncBytes);
         }
 
@@ -77,8 +79,15 @@ namespace RealtimeService
         {
             try
             {
+                uint hostSaveVersion = reader.ReadUInt32();
                 byte[] bytes = reader.ReadAllBytes();
-                Debug.Log("SaveGameManagerService received a world of " + bytes.Length + " bytes from the host");
+                Debug.Log("SaveGameManagerService received a world of " + bytes.Length + " bytes (save version " + hostSaveVersion + ") from the host");
+                if (hostSaveVersion != SyncFile.GameSaveVersion)
+                {
+                    LogError($"The host's game writes save version {hostSaveVersion} but this game reads version {SyncFile.GameSaveVersion}. Not loading its world.");
+                    return false;
+                }
+
                 if (bytes.Length == 0)
                 {
                     LogError("The host sent an empty world. Not loading it.");
@@ -95,6 +104,7 @@ namespace RealtimeService
 
                 SyncFile file = new SyncFile();
                 file.results = bytes;
+                file.SaveVersion = hostSaveVersion;
 
                 // The same two calls as the game's own Load button.
                 // reloadWorld must be true: with false the game runs the whole load in a tight loop inside LoadGame,

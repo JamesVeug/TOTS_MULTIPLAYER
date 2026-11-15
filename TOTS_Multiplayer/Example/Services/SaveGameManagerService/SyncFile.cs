@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Reflection;
 using System.Threading.Tasks;
 using TotS;
 using TotS.Preferences;
@@ -12,7 +13,8 @@ public class SyncFile : SaveGameManager.ISaveFile
       public int ManualSaveSlot { get; }
       public DateTime TimeStamp { get; }
       public PlayerName PlayerName { get; }
-      public uint SaveVersion { get; }
+      // LoadOperation.Read only reads the systems when this is a version the game knows (2-5); 0 makes it skip everything
+      public uint SaveVersion { get; set; } = GameSaveVersion;
       public string Tag { get; }
       public ulong PlayTimeSeconds { get; }
 
@@ -20,6 +22,25 @@ public class SyncFile : SaveGameManager.ISaveFile
 
       public SyncFile()
       {
+      }
+
+      /// <summary>
+      /// The save format version of the running game (SaveGameManager.kSaveGameVersion).
+      /// Read from the loaded game assembly so that two different game builds report different numbers;
+      /// the constant compiled into this plugin is only the fallback.
+      /// </summary>
+      public static uint GameSaveVersion
+      {
+        get
+        {
+          FieldInfo constant = typeof(SaveGameManager).GetField("kSaveGameVersion", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+          if (constant != null && constant.IsLiteral && constant.GetRawConstantValue() is uint version)
+          {
+            return version;
+          }
+
+          return SaveGameManager.kSaveGameVersion;
+        }
       }
 
       public bool TryReadMetaData()

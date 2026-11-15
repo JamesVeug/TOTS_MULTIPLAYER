@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-38 | Critical | World sync | Received world is ignored because `SyncFile.SaveVersion` is 0 |
 | BUG-05 | High | Pipeline | Pre-send hooks also run on every receiver |
 | BUG-06 | High | Transport | `CreateRoom` always reports success |
 | BUG-07 | High | Transport | Disconnect during connect is reported as success |
@@ -48,13 +47,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Critical
-
-### BUG-38 — Received world is ignored because `SyncFile.SaveVersion` is 0
-`Example/Services/SaveGameManagerService/SyncFile.cs:15` · Verified against game code
-
-`LoadOperation.Read` switches on `m_File.SaveVersion` and only reads for versions 2–5. `SyncFile.SaveVersion` is a get-only auto-property, so it is 0 and no system receives data: neither `ReadSaveGame` nor `ReadEmptySaveGame` runs.
-
-**Fix:** report the game's current save version (5, `kSaveGameVersion`), ideally sent by the host alongside the bytes so mismatched game versions can be rejected.
 
 ---
 
