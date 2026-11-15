@@ -1,6 +1,6 @@
 # Simulated players (bots)
 
-**Status:** bots connect and join; they interfere with the real client in several ways and are spawned unconditionally.
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default). Bots connect and join; they still share process-wide state with the real client (BUG-26).
 
 ## Key files
 
@@ -37,15 +37,14 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 
 `SimulatedSaveGameManagerService.GetBytes` reads the newest save file from disk instead of running a save operation (used if a bot is host). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything.
 
-`Plugin.OnWorldLoaded` creates one bot per world load and has it join the current room. `NetworkMetre` lists bots and their state.
+With `Debug` / `Spawn Test Bot` on, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is never destroyed and is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
 
 ## Known issues
 
-- BUG-11 — bots are created unconditionally in the shipping code path and never destroyed.
 - BUG-26 — `SimulatedPlayerManager` is never registered as a player listener on the bot's own layer, so greetings never fire; some base-class paths still raise events on the global bus.
 - A bot counts as a concurrent user against the Photon app's CCU allowance.
 - If a bot were ever the host, `SimulatedSaveGameManagerService.GetBytes` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
 
 ## Suggested direction
 
-Gate bots behind a config flag or debug hotkey. For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.
+A debug hotkey to spawn, move and remove bots would be more useful than the one-shot config flag (F-94). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.

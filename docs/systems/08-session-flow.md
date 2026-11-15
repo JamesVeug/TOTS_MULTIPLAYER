@@ -54,7 +54,7 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 
 ### World loaded
 
-`Plugin.OnWorldLoaded` creates a simulated player and has it join the current room (see `11-bots.md`).
+`Plugin.OnWorldLoaded` does nothing unless the `Debug` / `Spawn Test Bot` config entry is on. Then, if the client is in a room and no bot exists yet, it creates one simulated player and has it join the current room (see `11-bots.md`).
 
 ### Quitting
 
@@ -64,7 +64,7 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 
 - Going offline is only reported in the log; there is no in-game message (F-55). When Photon is unreachable, Continue and Load appear to do nothing for up to 10 seconds before the save loads.
 - `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
-- BUG-11 — **New Game** is not patched, so the world loads without a room and `OnWorldLoaded` throws on `CurrentRoom.Name`. A debug bot is spawned on every world load.
+- **New Game** is not patched, so a new game always starts offline (`BACKLOG.md` 1.12).
 - BUG-24 — the Multiplayer button waits forever if the sync never arrives; there is no progress or error UI.
 - BUG-25 — if no room exists, `JoinRandomRoom` falls back to creating one, leaving the "joiner" hosting an empty room with no world.
 - Joining is random. There is no room code entry, password or friend invite, and every user of the mod in the same region shares one pool of rooms.

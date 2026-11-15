@@ -42,7 +42,7 @@ Status reflects the code as read, not behaviour observed in the game.
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| F-90 | In-process simulated players | Partial | BUG-11, 26 |
+| F-90 | In-process simulated players | Partial | opt-in via config; BUG-26 |
 | F-91 | On-screen network overlay | Built | always on |
 | F-92 | Save/load tracing patches | Built | always on, noisy |
 | F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | wrong metadata |

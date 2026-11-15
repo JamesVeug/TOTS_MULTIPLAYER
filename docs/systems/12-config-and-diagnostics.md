@@ -18,6 +18,7 @@
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect |
 | `Photon` / `Room Name` | `"My World"` | **No** — rooms get random names |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room |
+| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading (see `11-bots.md`) |
 
 `Fixed Region` is restricted to the display names in the `regions` table and mapped to a Photon region code.
 

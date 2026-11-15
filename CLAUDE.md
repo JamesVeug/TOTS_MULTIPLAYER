@@ -104,7 +104,7 @@ Adding a new packet type touches: `PacketCodes` (in the `RealtimeService` projec
 - **World sync** (`SaveGameManagerService` + `SyncFile`): the host serializes the entire save through the game's `SaveGameManager.SaveOperation` into an in-memory `ISaveFile`, ships it as the service's sync payload, and the client loads it with `SaveGameManager.LoadGame` + `LoadWorld`.
 - **Per-player save data** (`SaveData/`): `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem` registered through ModdingTools when `InventoryManager.OnEnable` fires. It stores shared inventories plus a `NetworkPlayerData` per Photon `UserID`. `PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return before `InitializePlayer`, so this manager decides whether to create the local player or a remote one.
 - **Remote players**: `CreateRemotePlayer` instantiates the game's player prefab under an inactive parent and attaches `RemotePlayer`. Patches check for that component to skip `Player.Awake` and NPC activation handling for non-local players.
-- **Bots** (`Bot/`): `Plugin.OnWorldLoaded` spawns a `SimulatedPlayer` — a second, in-process client with its own `PhotonService` — that joins the current room, for testing without a second machine.
+- **Bots** (`Bot/`): with the `Debug` / `Spawn Test Bot` config entry on, `Plugin.OnWorldLoaded` spawns one `SimulatedPlayer` — a second, in-process client with its own `PhotonService` — that joins the current room, for testing without a second machine. Off by default.
 - **Config** (`Configs.cs`): BepInEx config entries for region, player name, room name, max players.
 
 ### Harmony conventions

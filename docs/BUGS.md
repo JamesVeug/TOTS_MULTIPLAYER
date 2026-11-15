@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-11 | High | Session | `OnWorldLoaded` throws outside a room; spawns a bot every load |
 | BUG-12 | High | Services | Sync packet carries the wrong sequence table |
 | BUG-13 | High | Services | `m_IsSynced` is never cleared |
 | BUG-14 | Medium | Services | One-byte sequence and actor IDs overflow |
@@ -45,13 +44,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-11 — `OnWorldLoaded` throws outside a room; spawns a bot every load
-`Plugin.cs:57-62` · Confirmed
-
-`RealtimeManager.Instance.CurrentRoom.Name` is dereferenced unconditionally. **New Game** is not patched to create a room, so `CurrentRoom` is null there. The handler also creates a `SimulatedPlayer` on every world load and never destroys it.
-
-**Fix:** guard on `HasJoinedRoom`; move bot creation behind a debug option.
 
 ### BUG-12 — Sync packet carries the wrong sequence table
 `Example/Services/SyncPacketService.cs:71-98` · Confirmed

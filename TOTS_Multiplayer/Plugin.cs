@@ -60,6 +60,26 @@ internal class Plugin : BaseUnityPlugin
     private void OnWorldLoaded(LoadingWorldCompletedEvent obj)
     {
         Logger.LogInfo($"World loaded");
+
+        // The test bot is a debugging aid for trying multiplayer on one machine. Off unless asked for in the config.
+        if (!Configs.Debug_SpawnTestBot)
+        {
+            return;
+        }
+
+        // A world can load without a room: New Game, multiplayer turned off, or Photon unreachable
+        if (!RealtimeManager.Instance.HasJoinedRoom || RealtimeManager.Instance.CurrentRoom == null)
+        {
+            Logger.LogInfo("Not in a room, so not spawning the test bot");
+            return;
+        }
+
+        // One bot for the whole session, not one more per world load
+        if (LocalSimulatedPlayerManager.Instance.SimulatedPlayers.Count > 0)
+        {
+            return;
+        }
+
         SimulatedPlayer simulatedPlayer = LocalSimulatedPlayerManager.Instance.Create();
         simulatedPlayer.JoinRoom(RealtimeManager.Instance.CurrentRoom.Name);
     }
