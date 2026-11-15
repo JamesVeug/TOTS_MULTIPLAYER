@@ -1136,13 +1136,11 @@ namespace RealtimeService.Scripts.PhotonService {
 
         public void OnPlayerEnteredRoom(Player newPlayer)
         {
-            // Notify listeners about the new player entering the room
+            // Notify listeners about the new player entering the room.
+            // This is about another player: it must not complete a local join that is still waiting
+            // (OnJoinedRoom and the failure callbacks do that).
             IPlayer player = GetOrCreatePhotonPlayer(newPlayer);
-            if (onInternalJoinRoomResult != null)
-            {
-                onInternalJoinRoomResult.Invoke(Result.Success);
-            }
-            
+
             foreach (var listener in m_PlayerChangedListeners)
             {
                 listener.OnPlayerStatusChanged(player, PlayerChangeType.Joined);
@@ -1171,10 +1169,7 @@ namespace RealtimeService.Scripts.PhotonService {
                 }
             }
 
-            if (onInternalLeaveRoomResult != null)
-            {
-                onInternalLeaveRoomResult.Invoke(Result.Success);
-            }
+            // Another player leaving does not complete a local LeaveRoom; OnLeftRoom does.
         }
 
         public void OnRoomPropertiesUpdate(Hashtable propertiesThatChanged)
