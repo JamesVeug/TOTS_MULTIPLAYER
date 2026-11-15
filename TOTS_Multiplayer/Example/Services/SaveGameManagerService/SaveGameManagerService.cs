@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
+using Cysharp.Threading.Tasks;
 using RealtimeService.Scripts.utils;
 using TotS;
 using TotS.SaveGame;
@@ -25,31 +26,53 @@ namespace RealtimeService
             // OnReceivedPacket<MessageNetworkEvent>(OnReceiveMessage);
         }
 
-        public override void GetSyncPacketData(BinaryWriter writer)
+        // The world save made by PrepareSyncPacketData for the sync packet that is about to be written
+        private byte[] m_SyncBytes = Array.Empty<byte>();
+
+        public override async UniTask PrepareSyncPacketData()
         {
-            writer.Write(GetBytes());
+            m_SyncBytes = await GetBytes();
         }
 
-        public virtual byte[] GetBytes()
+        public override void GetSyncPacketData(BinaryWriter writer)
         {
-            Debug.Log("SaveGameManagerService make a save to: " + TemporaryFilePathWrite);
-            SyncFile file = new SyncFile();
-            SaveGameManager.SaveOperation saveOperation = new SaveGameManager.SaveOperation(SaveGameManager.Instance, file);
-            while (!saveOperation.IsDone)
-            {
-                saveOperation.Update();
-            }
+            writer.Write(m_SyncBytes);
+        }
 
-            if (!File.Exists(TemporaryFilePathWrite))
+        /// <summary>
+        /// Saves the world into memory and returns the bytes.
+        /// The save is handed to the game's SaveGameManager, which advances it one step per frame like any other save.
+        /// Some systems (StreamingManager) need several frames to settle before they can write.
+        /// </summary>
+        public virtual async UniTask<byte[]> GetBytes()
+        {
+            SaveGameManager manager = SaveGameManager.Instance;
+            if (manager == null)
             {
-                Debug.LogError("Could not find file to get save bytes: " + TemporaryFilePathWrite);
+                Debug.LogError("SaveGameManagerService: no SaveGameManager, sending an empty world");
                 return Array.Empty<byte>();
             }
 
-            Queue<int> v;
-            
+            // Never overlap a save or load the game is already running
+            await UniTask.WaitUntil(() => manager == null || manager.IsIdle);
+            if (manager == null)
+            {
+                return Array.Empty<byte>();
+            }
+
+            SyncFile file = new SyncFile();
+            SaveGameManager.SaveOperation saveOperation = new SaveGameManager.SaveOperation(manager, file);
+            manager.m_CurrentOperation = saveOperation; // SaveGameManager.Update drives it and clears it when done
+            await UniTask.WaitUntil(() => manager == null || saveOperation.IsDone);
+
             byte[] bytes = file.results;
-            Debug.Log("SaveGameManagerService Saved bytes of size " + bytes.Length + " from file: " + TemporaryFilePathWrite);
+            if (bytes == null)
+            {
+                Debug.LogError("SaveGameManagerService: the save operation produced no data");
+                return Array.Empty<byte>();
+            }
+
+            Debug.Log("SaveGameManagerService saved the world into " + bytes.Length + " bytes");
             return bytes;
         }
 

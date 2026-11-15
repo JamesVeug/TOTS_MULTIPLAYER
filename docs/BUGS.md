@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-01 | Critical | World sync | Host sends an empty world |
 | BUG-02 | Critical | World sync | Client never gives received bytes to the loader |
 | BUG-03 | Critical (masked) | Bots | Bot sync runs a load against the host's real save manager |
 | BUG-04 | Critical | Events | Network events are never registered under BepInEx |
@@ -53,15 +52,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Critical
-
-### BUG-01 — Host sends an empty world
-`Example/Services/SaveGameManagerService/SaveGameManagerService.cs:33-54` · Confirmed
-
-`GetBytes` runs a `SaveOperation` into an in-memory `SyncFile`, then checks `File.Exists(TemporaryFilePathWrite)`. Nothing writes that file, so the method logs an error and returns an empty array. It only "works" if a stale file from an older build is still in the temp folder.
-
-Verified against game code: `SaveOperation.Write` builds the stream and calls `ISaveFile.AsyncWrite`, so `file.results` does hold the save once the operation is done. The game itself drives save operations one `Update` per frame; the tight `while (!IsDone) Update()` loop here will hang if any system queues an async task during pre- or post-write (check at runtime). Constructing a `SaveOperation` directly also bypasses the manager's `m_CurrentOperation` guard, so it can overlap a real save or load.
-
-**Fix:** drop the file check and return `file.results`; drive the operation from a coroutine/UniTask and wait for the manager to be idle first.
 
 ### BUG-02 — Client never gives received bytes to the loader
 `SaveGameManagerService.cs:56-81`, `SyncFile.cs:43-47` · Verified against game code

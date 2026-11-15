@@ -15,7 +15,7 @@
 A `MonoBehaviour` on the `RealtimeManager` object that owns a slice of replicated state. It:
 
 - registers packet handlers in `StartListeningForPackets()` with `OnPreSendPacket<T>` (returns `bool`, can cancel) and `OnReceivedPacket<T>`;
-- can serialize its whole state for a late joiner (`GetSyncPacketData`) and restore it (`SyncUsingPacketDataFromHost`);
+- can serialize its whole state for a late joiner (`GetSyncPacketData`, preceded by an awaited `PrepareSyncPacketData` for state that takes several frames to gather) and restore it (`SyncUsingPacketDataFromHost`);
 - has a `ServiceTypes` enum value used to address sync packets.
 
 In `Awake` it finds the connection controller, the `IRealtimeLayer` and the dispatcher, and calls `dispatcher.AddService(this)`.

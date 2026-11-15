@@ -74,6 +74,8 @@ namespace RealtimeService
             int actorID = obj.Packet.OriginalSender.ActorID;
             foreach (ANetworkService service in m_NetworkDispatcher.Services)
             {
+                await service.PrepareSyncPacketData();
+
                 using (var memoryStream = new MemoryStream())
                 {
                     using (var writer = new BinaryWriter(memoryStream, Encoding.UTF8, true))

@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** designed and partly written; the transfer does not work end to end yet (BUG-01, BUG-02).
+**Status:** designed and partly written; the transfer does not work end to end yet (BUG-02, BUG-38).
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -29,7 +29,7 @@ Everything below depends on these rules:
 
 `SaveGameManagerService` is an `ANetworkService` whose sync payload is the entire save.
 
-**Host (`GetBytes`)** — creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), runs the game's `SaveGameManager.SaveOperation` against it in a tight loop until `IsDone`, and returns `file.results`.
+**Host (`PrepareSyncPacketData` → `GetBytes`)** — waits until the game's `SaveGameManager` is idle, creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), starts a `SaveGameManager.SaveOperation` against it and installs it as the manager's `m_CurrentOperation`. The game then advances it one step per frame like any other save, and no other save or load can overlap it. When it is done the bytes in `file.results` are cached, and `GetSyncPacketData` writes them. Like every save, it ends with the game rotating old autosaves.
 
 **Client (`SyncUsingPacketDataFromHost`)** — reads the remaining bytes, writes them to a temp file, creates a `SyncFile`, calls `SaveGameManager.Instance.LoadGame(file, false)` and `TotsSystemGameStates.LoadWorld()`.
 
@@ -62,7 +62,6 @@ It stores:
 
 Most of these were checked against the decompiled game source.
 
-- BUG-01 — `GetBytes` returns an empty array unless a stale temp file happens to exist.
 - BUG-02 — the client never hands the received bytes to its `SyncFile`; the load throws.
 - BUG-38 — `SyncFile.SaveVersion` is 0, so the game skips the read step entirely.
 - BUG-03 — an in-process bot runs the same client-side load against the host's real `SaveGameManager`.
