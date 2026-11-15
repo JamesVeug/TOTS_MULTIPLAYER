@@ -14,19 +14,19 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 ```
 
 - **A full build of `TOTS_Multiplayer` deploys.** Its `Deploy` target (AfterTargets=Build) packages the DLLs into `bin\<Config>\net48\NexusMods\` and then copies them into the game's `BepInEx\plugins\Multiplayer\` folder. Use the `-t:Compile` form to check that code compiles; it builds the three library projects and compiles the plugin but never reaches `Deploy`. Only deploy when the user wants to test in game.
-- The build needs the game installed. `Directory.Path.props` (git-ignored, imported by `Directory.Build.props`) sets `TOTSPath`; game assemblies are referenced from `$(TOTSPath)\TotS_Data\Managed\`. The deploy destination `BepInExPath` is hardcoded separately in `TOTS_Multiplayer.csproj`.
+- The build needs the game installed. `Directory.Path.props` (git-ignored, imported by `Directory.Build.props`) sets `TOTSPath`; game assemblies are referenced from `$(TOTSPath)\TotS_Data\Managed\`. The deploy destination `BepInExPath` is `$(TOTSPath)\BepInEx\`.
 - The **ModdingTools** mod must be installed in the game (`$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`) — it is a compile-time and runtime dependency (`TOTS_ModdingTools` namespace, e.g. `ModdedSaveManager.AddCustomSaveSystem`).
 - `Assembly-CSharp.dll` and `ArticyRuntime.dll` are referenced with `Publicize="true"` (BepInEx.AssemblyPublicizer), so private/internal game members are directly accessible from plugin code and patches.
 - There are no tests and no linter. Verification means running the game and reading `$(TOTSPath)\BepInEx\LogOutput.log`. Claude cannot run the game: say plainly when a change is compiled but untested in game.
-- Expected warnings: `MSB3245` for `Photon3Unity3D` (the HintPaths in `RealtimeService.csproj` and `TOTS_Multiplayer.csproj` point at paths that no longer exist; the real DLL is `Photon\PhotonLibs\Photon3Unity3D.dll`).
+- The plugin's version is `<Version>` in `TOTS_Multiplayer.csproj`; `Plugin.PLUGIN_VERSION` reads it through the generated `TOTS_Multiplayer.PluginInfo` class. `manifest.json` and `CHANGELOG.md` are updated by hand.
 
 ### Language versions
 
 `TOTS_Multiplayer` compiles with `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new` are used). `Photon`, `PhotonServiceLayer` and `RealtimeService` are **C# 7.3** — don't use newer syntax there. All target `net48`.
 
-## Stale files — do not trust
+## Other files
 
-The root `README.md`/`README.txt` (Against The Storm API) and `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` (ModdingTools mod) were copied from other projects and do not describe this mod. Same for `<Description>`/`<Version>` in `TOTS_Multiplayer.csproj`. `TOTS_Multiplayer/Scripts/` is empty.
+The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` and `icon.png` are copied into the release package by the `Deploy` target, so they are player-facing. `TOTS_Multiplayer/LICENSE` and `icon.png` came from other projects and have not been reviewed. `TOTS_Multiplayer/Scripts/` is empty.
 
 ## Decompiled reference code
 

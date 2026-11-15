@@ -22,7 +22,8 @@ internal class Plugin : BaseUnityPlugin
 {
     public const string PLUGIN_GUID = "TOTS.Multiplayer";
     public const string PLUGIN_NAME = "Multiplayer";
-    public const string PLUGIN_VERSION = "0.1.0";
+    // Generated at build time from <Version> in TOTS_Multiplayer.csproj (BepInEx.PluginInfoProps)
+    public const string PLUGIN_VERSION = TOTS_Multiplayer.PluginInfo.PLUGIN_VERSION;
         
     public static Plugin Instance;
     public static PacketDatabase PacketDatabase;

@@ -1,42 +1,39 @@
-# Against The Storm API
+# Tales of the Shire Multiplayer
 
-This repository contains all the content used to easily mod Against The Storm.
+An unofficial BepInEx 5 mod (`Multiplayer.dll`) that adds online multiplayer to *Tales of the Shire*, using Photon Realtime.
 
-Download API and ExampleMod packages from ThunderStore for free under `Manual Download` 
+**Status: early prototype.** The code paths for hosting a world and joining it exist, but none of it has been confirmed working in the running game. It is not ready for players. Back up your saves before running it.
 
-https://thunderstore.io/c/against-the-storm/p/ATS_API_Devs/
+## Layout
 
-## [ATS_API](https://github.com/JamesVeug/AgainstTheStormAPI/tree/master/ATS_API)
+| Folder | Contents |
+|---|---|
+| `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and the networking framework (under `Example/`) |
+| `PhotonServiceLayer/` | Photon implementation of the transport interface |
+| `RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
+| `Photon/` | Vendored Photon Realtime SDK |
+| `docs/` | Documentation: one page per system, known bugs, backlog, design alternatives |
 
-This mod is designed to be used in conjunction with other mods that wish to add new content to the game. 
+## Requirements
 
-It provides a number of useful functions for adding new things to the game in a way that takes removes the struggles of understanding the Against the Storm code base and more.
+- *Tales of the Shire* (Steam) with BepInEx 5 installed
+- The [ModdingTools mod](https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3/), installed in the game; it is needed to build and to run
 
-Use this to save yourself HEAPS the pain of understanding the ATS codebase and why adding stuff doesn't work and giving up in the end. 
+## Building
 
-[See the wiki](https://github.com/JamesVeug/AgainstTheStormAPI/blob/master/ATS_API/WIKI/WIKI.md) for code examples on how to use the API.
+Create `Directory.Path.props` in the repository root with the path to your game install (see `docs/systems/01-build-and-deploy.md`), then:
 
-## [ExampleMod](https://github.com/JamesVeug/AgainstTheStormAPI/tree/master/ExampleMod)
-
-Contains an example mod that uses the API to add new content to the game. 
-
-If you are wanting to get started with modding the game then this mod can be copy+pasted then edit to include all the content you need.
-
-
-## Discord
-If you require help with a mod, have ideas you want to share, want to report a problem or want to contribute to the modding scene you can join our discord.
-
-https://discord.com/invite/ZfVWG86gsJ
-
-## Build
-
-Before opening the solution, you need to create a file named `Directory.Path.props` in the root of the repository. This file should specify the path to your ATS game executable. Below is an example of how to set it up (the content of this file):
-```xml
-<Project>
-  <PropertyGroup>
-    <StormPath>C:\Program Files (x86)\Steam\steamapps\common\Against the Storm</StormPath>
-  </PropertyGroup>
-</Project>
 ```
-Make sure to replace the StormPath value with the actual installation path of your game.
+dotnet build TOTS_Multiplayer\TOTS_Multiplayer.csproj -t:Compile   # compile only
+dotnet build TOTS_Multiplayer.sln                                  # compile AND copy the mod into the game
+```
 
+A full build deploys into the game's `BepInEx\plugins\Multiplayer\` folder.
+
+## Documentation
+
+Start with `docs/README.md`. `CLAUDE.md` is a condensed guide to the architecture and conventions.
+
+## Licence
+
+See `LICENSE` and `TOTS_Multiplayer/LICENSE`. The Photon SDK under `Photon/` has its own terms.

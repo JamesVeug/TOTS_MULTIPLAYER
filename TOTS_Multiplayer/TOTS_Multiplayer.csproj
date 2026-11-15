@@ -4,11 +4,12 @@
         <TargetFramework>net48</TargetFramework>
         <LangVersion>7.3</LangVersion>
         <AssemblyName>Multiplayer</AssemblyName>
-        <Description>Mod that adds helper methods for other mods and fixes/QOL changes for the game</Description>
-        <Version>0.1.2</Version>
+        <Description>Online multiplayer for Tales of the Shire (early prototype)</Description>
+        <!-- The one place the plugin's version is set. Plugin.PLUGIN_VERSION reads it through the generated PluginInfo class. Keep manifest.json and CHANGELOG.md in step by hand. -->
+        <Version>0.1.0</Version>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <LangVersion>latest</LangVersion>
-        <BepInExPath>C:\Program Files (x86)\Steam\steamapps\common\TOTS\BepInEx\</BepInExPath>
+        <BepInExPath>$(TOTSPath)\BepInEx\</BepInExPath>
         <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER</DefineConstants>
         <ImplicitUsings>disable</ImplicitUsings>
     </PropertyGroup>
@@ -54,7 +55,8 @@
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/protobuf-net.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/BepInEx\plugins\ModdingTools/ModdingTools.dll" Publicize="false" private="false" />
         <Reference Include="Photon3Unity3D">
-          <HintPath>Scripts\Online\Photon\PhotonLibs\Photon3Unity3D.dll</HintPath>
+          <HintPath>..\Photon\PhotonLibs\Photon3Unity3D.dll</HintPath>
+          <Private>false</Private>
         </Reference>
     </ItemGroup>
       

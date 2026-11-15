@@ -32,7 +32,7 @@ Runs after every build of `TOTS_Multiplayer`:
 2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png` into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`.
 3. Copies that tree into `$(BepInExPath)\plugins\`, i.e. the live game install.
 
-`BepInExPath` is hardcoded in the csproj and does not derive from `TOTSPath`.
+`BepInExPath` is `$(TOTSPath)\BepInEx\`.
 
 ## Commands
 
@@ -63,8 +63,7 @@ The game must have BepInEx 5 and ModdingTools installed. `Decompiled/` is also g
 
 ## Known issues
 
-- Two `Photon3Unity3D` HintPaths point at folders that no longer exist (`RealtimeService.csproj`, `TOTS_Multiplayer.csproj`). The build survives because the DLL arrives transitively. See BUG-33.
 - `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The three library projects really are C# 7.3.
-- Packaging copies a `README.md`, `CHANGELOG.md` and `manifest.json` that describe a different mod (ModdingTools). See BUG-33.
-- `PLUGIN_VERSION` in `Plugin.cs` (`0.1.0`) and `<Version>` in the csproj (`0.1.2`) disagree.
-- `BepInExPath` in the csproj is hardcoded rather than derived from `TOTSPath`, so the deploy step only works for the default Steam location.
+- The version lives in the csproj (`<Version>`, which `Plugin.PLUGIN_VERSION` picks up through the generated `PluginInfo` class) and again, by hand, in `manifest.json` and `CHANGELOG.md`.
+- `manifest.json` has no `website_url` (the mod has no page yet) and cannot express the ModdingTools requirement beyond its description.
+- `TOTS_Multiplayer/LICENSE` (MIT, another project's copyright line) and `icon.png` were copied from other projects and still need replacing or confirming (`BACKLOG.md` 6.4).

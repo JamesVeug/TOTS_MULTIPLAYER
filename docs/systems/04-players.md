@@ -44,5 +44,4 @@ Changing your own properties goes the other way: `PlayerPropertiesChangedNetwork
 
 - A client that joins a room gets `OnPlayerListChanged`, not a `Joined` event per existing player. Code that needs everyone present has to listen for `PlayerListChangedNetworkEvent` as well (remote-hobbit creation does).
 - `PlayerStatusNetworkEvent` has only `Joined` and `Left`; a player going *inactive* is reported as `Joined`.
-- `PlayerManager.Awake` calls `DontDestroyOnLoad` on a non-root object, which Unity ignores with a warning. BUG-33.
 - The player name comes only from the BepInEx config; the config text promises a fallback to the save's hobbit name that is not implemented.

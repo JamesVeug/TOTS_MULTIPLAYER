@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-33 | Low | Build | Stale metadata, paths and version numbers |
 | BUG-34 | Low | Diagnostics | Log spam |
 | BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
 | BUG-40 | Low | Build | No `BepInDependency` on ModdingTools |
@@ -28,13 +27,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Low
-
-### BUG-33 — Stale metadata, paths and version numbers
-- `README.md`, `README.txt`, `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` describe other projects.
-- `Plugin.PLUGIN_VERSION` is `0.1.0`; the csproj says `0.1.2`. csproj `<Description>` is from another mod.
-- `Photon3Unity3D` HintPaths in `RealtimeService.csproj` and `TOTS_Multiplayer.csproj` point at missing folders.
-- `Example/PlayerManager/PlayerManager.cs:23` calls `DontDestroyOnLoad` on a non-root object.
-- `BepInExPath` duplicates `TOTSPath`.
 
 ### BUG-40 — No `BepInDependency` on ModdingTools
 `Plugin.cs:19-21` · Confirmed

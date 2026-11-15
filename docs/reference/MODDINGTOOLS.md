@@ -42,4 +42,3 @@ With ModdingTools' `AutoContinueSave` option on, the legal screen is skipped and
 
 - **No declared dependency.** `Plugin.cs` has no `[BepInDependency("TOTS.ModdingTools")]`, so BepInEx neither orders the two plugins nor reports a clear error when ModdingTools is missing (BUG-40).
 - **Content mods change game data.** Two players with different JSON item or shop mods will disagree about items. A join handshake should compare loaded content (F-42).
-- **Version drift.** The repo's copied `manifest.json`/`README.md` describe ModdingTools 0.1.2; the installed build is 0.4.0.

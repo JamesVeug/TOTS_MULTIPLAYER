@@ -45,7 +45,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-90 | In-process simulated players | Built | opt-in via config; untested in game |
 | F-91 | On-screen network overlay | Built | always on |
 | F-92 | Save/load tracing patches | Built | always on, noisy |
-| F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | wrong metadata |
+| F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | deploys on every full build |
 
 ## Proposed
 
