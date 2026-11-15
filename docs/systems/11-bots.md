@@ -35,17 +35,16 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 - answers chat messages that `@mention` it and end in `?`;
 - has greeting/goodbye handlers for player status changes.
 
-`SimulatedSaveGameManagerService.GetBytes` reads the newest save file from disk instead of running a save operation (used if a bot is host).
+`SimulatedSaveGameManagerService.GetBytes` reads the newest save file from disk instead of running a save operation (used if a bot is host). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything.
 
 `Plugin.OnWorldLoaded` creates one bot per world load and has it join the current room. `NetworkMetre` lists bots and their state.
 
 ## Known issues
 
-- BUG-03 — when a bot syncs as a client it runs the inherited `SyncUsingPacketDataFromHost`, which calls the real `SaveGameManager.LoadGame` and `LoadWorld` in the host's process. With a bot spawned per world load, this can loop.
 - BUG-11 — bots are created unconditionally in the shipping code path and never destroyed.
 - BUG-26 — `SimulatedPlayerManager` is never registered as a player listener on the bot's own layer, so greetings never fire; some base-class paths still raise events on the global bus.
 - A bot counts as a concurrent user against the Photon app's CCU allowance.
 
 ## Suggested direction
 
-Gate bots behind a config flag or debug hotkey, and give the bot a no-op save service. For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.
+Gate bots behind a config flag or debug hotkey. For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.

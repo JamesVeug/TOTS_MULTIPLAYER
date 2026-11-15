@@ -116,7 +116,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 | Option | For | Against |
 |---|---|---|
-| **In-process bot on Photon (current)** | Exercises the real transport | Shares statics and the game's singletons with the host (BUG-03, 26); uses a real connection slot |
+| **In-process bot on Photon (current)** | Exercises the real transport | Shares statics and the game's singletons with the host (BUG-26); uses a real connection slot |
 | **In-process bot on `MockRealtimeService`** | No network; deterministic; already in the repo | Mock is incomplete; does not test Photon behaviour |
 | **Two game instances** | Real client behaviour, including world load and rendering | Needs a second BepInEx profile/config and enough memory; Steam may refuse a second launch |
 | **Unit tests outside the game** | Fast feedback on sequencing and serialization | Only covers code with no Unity or game types |

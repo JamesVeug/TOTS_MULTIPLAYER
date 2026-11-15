@@ -9,7 +9,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | ID | Severity | Area | One-line |
 |---|---|---|---|
 | BUG-02 | Critical | World sync | Client never gives received bytes to the loader |
-| BUG-03 | Critical (masked) | Bots | Bot sync runs a load against the host's real save manager |
 | BUG-04 | Critical | Events | Network events are never registered under BepInEx |
 | BUG-31 | Critical | Save data | Loading a vanilla save with the mod empties the shared inventories |
 | BUG-38 | Critical | World sync | Received world is ignored because `SyncFile.SaveVersion` is 0 |
@@ -77,15 +76,6 @@ The client writes the payload to `TemporaryFilePathRead`, then creates a fresh `
 It can also happen mid-session: `SaveGameManager.AddSystem` replays the read on a system added after data was loaded, and ModdingTools re-adds every custom system whenever `AudioManager.EnableSFX` runs.
 
 **Fix:** never clear inventories the vanilla system owns. See `ALTERNATIVES.md` §6. **Back up saves before testing with the mod.**
-
-### BUG-03 — Bot sync runs a load against the host's real save manager
-`Bot/SimulatedSaveGameManagerService.cs`, `Plugin.cs:57-62` · Verified against game code
-
-`SimulatedSaveGameManagerService` only overrides `GetBytes`. When a bot joins as a client and receives its `ServiceSync`, the inherited `SyncUsingPacketDataFromHost` calls the real `SaveGameManager.Instance.LoadGame` in the host's process.
-
-Today BUG-02 masks the worst of it: `LoadGame` clears the host's cached system data, then throws before `LoadWorld()`. Once BUG-02 is fixed, the bot will reload the host's world, and because `Plugin.OnWorldLoaded` spawns a new bot on every world load, that can repeat indefinitely.
-
-**Fix:** override `SyncUsingPacketDataFromHost` in the simulated service to discard the data; stop auto-spawning bots (BUG-11).
 
 ### BUG-04 — Network events are never registered under BepInEx
 `Example/NetworkEvents/*.cs` (each `Init`), `Example/NetworkEventDispatcher.cs:44-56` · Check at runtime (high confidence)

@@ -34,7 +34,7 @@ Exit test: host loads a save; a second machine presses Multiplayer and ends up i
 | 1.7 | Chunk (and probably compress) the world payload across several packets with a progress indicator | F-12, `ALTERNATIVES.md` §2 |
 | 1.8 | Send each service's own sequence table; clear `m_IsSynced` on leave | BUG-12, 13 |
 | 1.9 | Replace the fixed 5 s / 1 s sync delays with "request when ready" | — |
-| 1.10 | Remove automatic bot spawn; make the bot's save service a no-op; guard `OnWorldLoaded` | BUG-03, 11 |
+| 1.10 | Remove automatic bot spawn; guard `OnWorldLoaded` (the bot's save service already discards the world) | BUG-11 |
 | 1.11 | Decide what joining means when no room exists (error, not silent host) | BUG-25 |
 | 1.12 | Create a room for **New Game** too, or explicitly keep it offline | BUG-11 |
 

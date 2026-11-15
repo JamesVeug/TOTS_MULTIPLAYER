@@ -64,7 +64,6 @@ Most of these were checked against the decompiled game source.
 
 - BUG-02 — the client never hands the received bytes to its `SyncFile`; the load throws.
 - BUG-38 — `SyncFile.SaveVersion` is 0, so the game skips the read step entirely.
-- BUG-03 — an in-process bot runs the same client-side load against the host's real `SaveGameManager`.
 - BUG-31 — loading a vanilla save with the mod installed empties the shared inventories. **Back up saves.**
 - BUG-18 — the save system is created and registered again on every `InventoryManager.OnEnable`.
 - BUG-19 — the player data read from the save is discarded; saves with a multiplayer block load with no player.
