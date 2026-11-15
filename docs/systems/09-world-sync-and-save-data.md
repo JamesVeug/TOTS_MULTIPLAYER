@@ -52,10 +52,10 @@ It stores:
 
 `PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return right after `ReadVersionVx`, before `InitializePlayer`. Player creation then belongs to `NetworkPlayerSaveDataManager`:
 
-- **`ReadSaveGame`** (save already has multiplayer data) — for each stored player: local `UserID` → `CreateLocalPlayer` from the stored data; a player who is in the room now → `CreateRemotePlayer`; anyone else gets no hobbit.
+- **`ReadSaveGame`** (save already has multiplayer data) — for each stored player: local `UserID` → `CreateLocalPlayer` from the stored data; a player who is in the room now → `CreateRemotePlayer`; anyone else gets no hobbit and their record is dropped.
 - **`ReadEmptySaveGame`** (vanilla save or new game) — only the local player.
 - Both end in **`EnsureLocalPlayer`**: if the game still has no active player, it is created from the game's own `PlayerManager.m_PlayerData`, and when the client is in a room the local hobbit is recorded in `AllPlayerData` with its `Player`, `PlayerData` and `PlayerName`. This holds even if the block cannot be read. A load must never end without a local hobbit, whether the save has no record for this user or the game is offline.
-- **`OnNetworkPlayerEvent`** — when another player joins while a world is loaded, creates their data (if missing) and their hobbit, and stores both.
+- Both then call **`SyncRemotePlayersWithRoom`**, which also runs on every player join, leave and list change: it drops the record and hobbit of anyone who is not in the room and creates them for everyone who is (see `10-remote-players.md`).
 
 ### Writing
 

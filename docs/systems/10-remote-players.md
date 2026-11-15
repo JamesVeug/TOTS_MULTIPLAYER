@@ -1,6 +1,6 @@
 # Remote players (in-world hobbits)
 
-**Status:** a remote hobbit can be instantiated; it does not move, animate or get cleaned up.
+**Status:** a remote hobbit is created for each other player in the room and removed when they leave or the world unloads; it does not move or animate. Untested in game.
 
 ## Key files
 
@@ -24,6 +24,16 @@
 
 `CreateLocalPlayer(playerData)` simply calls the game's `InitializePlayer` and `SetPlayerName`.
 
+### Lifecycle
+
+The rule (`NetworkPlayerSaveDataManager.Network.cs`): while a world is loaded, every *other* player in the room has exactly one hobbit, and nobody else has one. `SyncRemotePlayersWithRoom` enforces it and is idempotent. It runs:
+
+- at the end of every read of the save system (world load), which covers players who were already in the room;
+- on every `PlayerStatusNetworkEvent` (someone joined or left);
+- on every `PlayerListChangedNetworkEvent` (we joined a room, or disconnected).
+
+It does nothing until the save system has been read for the loaded world, so joins that happen in the main menu or during loading are picked up by that read. A hobbit is destroyed only if it carries the `RemotePlayer` component, so the game's own hobbit can never be removed this way. When the world unloads (`InventoryManager.OnDisable`), all remote hobbits are destroyed immediately, while the game's `PlayerManager` still exists for `Player.OnDestroy` to call.
+
 ### Why `Player.Awake` must be skipped (from the game source)
 
 `TotS.Player` is a singleton by construction: `Awake` sets `Player.Instance` if it is null and otherwise **destroys its own GameObject**. A second hobbit cannot exist unless that check is bypassed. `CharacterBase.Awake` is empty, so skipping `Player.Awake` loses nothing else.
@@ -39,13 +49,10 @@ Other single-player assumptions to keep in mind:
 
 - **Movement and animation.** No packet carries position, rotation or animation state.
 - **Appearance.** The remote hobbit uses the prefab default; character customisation is not transferred.
-- **Removal.** Nothing destroys a hobbit when its player leaves, and hobbits are parented under a persistent object so they survive world reloads.
-- **Existing players.** A client joining a populated room gets no `Joined` events for players already present (BUG-35).
 - **Interaction.** The prefab still carries input, camera, movement and hand components built for the local player. `SetPlayer` disables `PlayerCamera` and logs every component on the prefab to help find what else needs disabling.
 
 ## Known issues
 
 - BUG-41 — the hobbit is activated while still inactive, so its art root is not set up and its state is reset on enable.
 - BUG-27 — `SetPlayer` looks up the network player when none is passed but then tests the parameter, so the lookup result is never used for naming.
-- BUG-35 — no cleanup on leave; no creation for pre-existing players.
 - `RemotePlayer` is declared in the global namespace.

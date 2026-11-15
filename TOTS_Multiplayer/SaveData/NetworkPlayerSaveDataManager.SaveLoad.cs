@@ -163,8 +163,11 @@ public partial class NetworkPlayerSaveDataManager
             AllPlayerData.Clear();
 
             // No multiplayer data in this save: a single player save, or a new game.
-            // The only player is the local one.
+            // The only stored player is the local one.
             EnsureLocalPlayer();
+
+            m_WorldReady = true;
+            SyncRemotePlayersWithRoom();
         }
         catch (Exception e)
         {
@@ -205,6 +208,9 @@ public partial class NetworkPlayerSaveDataManager
         try
         {
             EnsureLocalPlayer();
+
+            m_WorldReady = true;
+            SyncRemotePlayersWithRoom();
         }
         catch (Exception e)
         {
@@ -247,7 +253,7 @@ public partial class NetworkPlayerSaveDataManager
             {
                 data.Player = CreateRemotePlayer(data.UserID);
             }
-            // Otherwise the player is not here: no hobbit. WriteSaveGame leaves hobbit-less records out.
+            // Otherwise the player is not here: no hobbit, and SyncRemotePlayersWithRoom drops the record.
         }
     }
 

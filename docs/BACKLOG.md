@@ -46,7 +46,7 @@ Exit test: two players walk around and each sees the other's hobbit move, with t
 |---|---|---|
 | 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done); give players a stable identity (set Photon `AuthValues.UserId`) | BUG-22 |
 | 2.2 | Settle inventory ownership: ~~vanilla owns shared inventories~~ (done); mod stores only additional players | `ALTERNATIVES.md` §6 |
-| 2.3 | Create hobbits for players already in the room on join; destroy on leave; clear on world unload | BUG-35 |
+| 2.3 | ~~Create hobbits for players already in the room on join; destroy on leave; clear on world unload~~ (done, untested in game) | — |
 | 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |
 | 2.5 | Animation state replication | F-21 |
 | 2.6 | Appearance (character creator data, clothing) in player data and on join | F-22 |

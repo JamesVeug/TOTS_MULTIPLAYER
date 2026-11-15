@@ -15,7 +15,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
 | BUG-33 | Low | Build | Stale metadata, paths and version numbers |
 | BUG-34 | Low | Diagnostics | Log spam |
-| BUG-35 | Medium | Remote players | No cleanup on leave; none created for existing players |
 | BUG-36 | Medium | Security | Packet sender identity and authority are not enforced |
 | BUG-37 | Medium | Security | Rooms are public and shared by every install |
 | BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
@@ -40,11 +39,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
 
 **Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
-
-### BUG-35 — Remote hobbits: no cleanup, none for existing players
-`SaveData/NetworkPlayerSaveDataManager.Network.cs`, `NetworkPlayerSaveDataManager.cs:77-98` · Confirmed
-
-Only `Joined` is handled. Hobbits are never destroyed on `Left`, and they are parented under a persistent object. A joining client receives a player list, not `Joined` events, so it never creates hobbits for players already present unless they are in the save.
 
 ### BUG-41 — Remote hobbit is activated before it is enabled
 `SaveData/NetworkPlayerSaveDataManager.cs:77-98` · Verified against game code

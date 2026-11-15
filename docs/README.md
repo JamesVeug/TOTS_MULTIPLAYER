@@ -15,7 +15,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |
 | 08 | [Session flow and game hooks](systems/08-session-flow.md) | Wired; no error handling or UI |
 | 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Transfer written, untested; save data unreliable |
-| 10 | [Remote players](systems/10-remote-players.md) | Spawns a static hobbit |
+| 10 | [Remote players](systems/10-remote-players.md) | Static hobbit per player in the room; untested |
 | 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid; untested since the fixes |
 | 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Works; one unused entry |
 
@@ -27,7 +27,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 
 ## Planning
 
-- [BUGS.md](BUGS.md) — 13 defects found by code reading, with locations and suggested fixes.
+- [BUGS.md](BUGS.md) — 12 defects found by code reading, with locations and suggested fixes.
 - [BACKLOG.md](BACKLOG.md) — work ordered into milestones M0–M6, each with an exit test.
 - [FEATURES.md](FEATURES.md) — what exists and how complete it is; proposed features.
 - [ALTERNATIVES.md](ALTERNATIVES.md) — ten design decisions with options and a recommendation each.

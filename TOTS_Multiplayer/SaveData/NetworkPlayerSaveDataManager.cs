@@ -35,11 +35,13 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     {
         Instance = this;
         NetworkEvents<PlayerStatusNetworkEvent>.Listen(OnNetworkPlayerEvent);
+        NetworkEvents<PlayerListChangedNetworkEvent>.Listen(OnNetworkPlayerListEvent);
     }
 
     private void OnDestroy()
     {
         NetworkEvents<PlayerStatusNetworkEvent>.Ignore(OnNetworkPlayerEvent);
+        NetworkEvents<PlayerListChangedNetworkEvent>.Ignore(OnNetworkPlayerListEvent);
         if (Instance == this)
         {
             Instance = null;
@@ -76,7 +78,15 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     /// </summary>
     public static void Unregister()
     {
-        if (Instance != null && SaveGameManager.Exists)
+        if (Instance == null)
+        {
+            return;
+        }
+
+        // The remote hobbits live under a persistent object, so they have to be taken down with the world
+        Instance.RemoveAllRemotePlayers();
+
+        if (SaveGameManager.Exists)
         {
             SaveGameManager.Instance.RemoveSystem(Instance);
         }
