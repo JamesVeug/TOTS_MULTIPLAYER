@@ -41,7 +41,9 @@ Both ways of loading a save are intercepted with Harmony prefixes:
 - `FrontEndMainMenuPage.OnContinue`
 - `LoadGameButton.OnButtonClicked`
 
-Each prefix returns `false` the first time, awaits `Connection.CreateRoom()`, then re-runs the original load (a static `loading` flag lets the second call through). The loader is now the room's host.
+Each prefix returns `false` the first time, tries `Connection.CreateRoom()`, then re-runs the original load (a static `loading` flag lets the second call through). If the room is created the loader is its host.
+
+Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 seconds for the room: if creation fails, the save loads offline with a warning in the log; if it is merely slow, the save loads and the attempt continues in the background, so the player becomes host whenever it succeeds. With `Multiplayer` / `Active` set to `false` the prefixes pass straight through, no Multiplayer button is added and `NetworkManager` does not connect.
 
 ### Joining
 
@@ -60,7 +62,8 @@ Each prefix returns `false` the first time, awaits `Connection.CreateRoom()`, th
 
 ## Known issues
 
-- BUG-10 — if `CreateRoom` fails (offline, Photon down, CCU limit) the save never loads, so single-player is blocked. `Configs.Multiplayer_Active` is not consulted anywhere.
+- Going offline is only reported in the log; there is no in-game message (F-55). When Photon is unreachable, Continue and Load appear to do nothing for up to 10 seconds before the save loads.
+- `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
 - BUG-11 — **New Game** is not patched, so the world loads without a room and `OnWorldLoaded` throws on `CurrentRoom.Name`. A debug bot is spawned on every world load.
 - BUG-24 — the Multiplayer button waits forever if the sync never arrives; there is no progress or error UI.
 - BUG-25 — if no room exists, `JoinRandomRoom` falls back to creating one, leaving the "joiner" hosting an empty room with no world.

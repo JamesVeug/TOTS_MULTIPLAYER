@@ -44,11 +44,11 @@ On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or
 
 ### Startup
 
-`NetworkManager.Start` sets the local player's name (from config) and colour, then calls `Connection.ConnectToServer()`. Nothing else happens until the main menu patches create or join a room (see `08-session-flow.md`).
+`NetworkManager.Start` sets the local player's name (from config) and colour, then calls `Connection.ConnectToServer()` (skipped when `Multiplayer` / `Active` is `false`). Nothing else happens until the main menu patches create or join a room (see `08-session-flow.md`).
 
 ## Known issues
 
 - `RejoinRoom` defaults to `createIfNotExists: true`. If the room has gone by the time a dropped client comes back, the client recreates it under the same name and becomes host of an empty room with whatever world it has loaded. Whether that is wanted is undecided (`BACKLOG.md` 4.4).
 - `RoomManager.OnRoomStatusChanged(Left)` dereferences `CurrentRoom` without a null check. BUG-28.
-- `Configs.Photon_RoomName` exists but is never used; room names are always random. BUG-10 notes.
+- `Configs.Photon_RoomName` exists but is never used; room names are always random.
 - The `State` value is informational only. Automatic recovery is single-flight, but nothing guards against other overlapping requests (for example a menu action during a reconnect).

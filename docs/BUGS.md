@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-10 | High | Session | Single-player is blocked when Photon is unreachable |
 | BUG-11 | High | Session | `OnWorldLoaded` throws outside a room; spawns a bot every load |
 | BUG-12 | High | Services | Sync packet carries the wrong sequence table |
 | BUG-13 | High | Services | `m_IsSynced` is never cleared |
@@ -46,15 +45,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-10 — Single-player is blocked when Photon is unreachable
-`Patches/FrontEndMainMenuPage_Patches.cs:58-117` · Confirmed
-
-Continue and Load are intercepted and only proceed after `CreateRoom` succeeds. On failure the handler logs and returns; the save never loads.
-
-Related: `Configs.Multiplayer_Active` and `Configs.Photon_RoomName` are never read.
-
-**Fix:** honour `Multiplayer_Active`; on failure fall through to the normal load and tell the player they are offline.
 
 ### BUG-11 — `OnWorldLoaded` throws outside a room; spawns a bot every load
 `Plugin.cs:57-62` · Confirmed

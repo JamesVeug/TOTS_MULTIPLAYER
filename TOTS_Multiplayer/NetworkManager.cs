@@ -42,6 +42,12 @@ public class NetworkManager : MonoBehaviour
 
     private void Start()
     {
+        if (!Configs.Multiplayer_Active)
+        {
+            Debug.Log("Multiplayer is turned off in the config. Not connecting to Photon.");
+            return;
+        }
+
         ConnectToServerAsync().Forget();
     }
     

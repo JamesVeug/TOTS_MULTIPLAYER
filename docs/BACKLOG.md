@@ -15,7 +15,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 | 0.3 | Fix the `Photon3Unity3D` HintPaths; derive `BepInExPath` from `TOTSPath` | BUG-33 |
 | 0.4 | Make deploy opt-in (for example `-p:Deploy=true`) or a separate target | — |
 | 0.5 | Add a debug config section; gate `NetworkMetre`, trace patches and breadcrumb logs behind it | BUG-34 |
-| 0.6 | Honour `Multiplayer.Active`; never block a single-player load on Photon | BUG-10 |
+| 0.6 | ~~Honour `Multiplayer.Active`; never block a single-player load on Photon~~ (done, untested in game) | — |
 | 0.7 | Fix the default region | BUG-17 |
 
 ## M1 — A second player can join a hosted world

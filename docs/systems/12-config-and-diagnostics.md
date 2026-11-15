@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly; two entries are unused and one default is wrong. Diagnostics are always on.
+**Status:** config binds correctly; one entry is unused and one default is wrong. Diagnostics are always on.
 
 ## Key files
 
@@ -13,7 +13,7 @@
 
 | Section / key | Default | Used? |
 |---|---|---|
-| `Multiplayer` / `Active` | `true` | **No** — never read |
+| `Multiplayer` / `Active` | `true` | Yes — `false` turns off the Photon connection, the Multiplayer button and hosting on load |
 | `Photon` / `Fixed Region` | `"us"` (see BUG-17) | Yes, read once at plugin start |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect |
 | `Photon` / `Room Name` | `"My World"` | **No** — rooms get random names |
