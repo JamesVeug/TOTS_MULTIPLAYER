@@ -22,7 +22,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-07 | Room properties (max players, visibility, open) | Built | no UI |
 | F-08 | Typed packets with authority and sequencing rules | Partial | sequencing recovery unfinished (`06-network-services.md`) |
 | F-09 | Late-join sync handshake per service | Built | fixed 5 s / 1 s delays; untested in game |
-| F-10 | Ping measurement | Built | BUG-29 |
+| F-10 | Ping measurement | Built | transport round-trip time; untested in game |
 | F-11 | Transport abstraction (`IRealtimeLayer`) with Photon and mock implementations | Built | mock not wired in |
 
 ### Game integration

@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-29 | Low | Transport | Ping traffic grows with the square of player count |
 | BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
 | BUG-33 | Low | Build | Stale metadata, paths and version numbers |
 | BUG-34 | Low | Diagnostics | Log spam |
@@ -30,9 +29,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Low
-
-### BUG-29 — Ping traffic grows with the square of player count
-`PhotonService.cs:309-331`, `:1216-1238` · Confirmed. Every client raises a `PING` event to `ReceiverGroup.All` each second, then writes a custom property that Photon broadcasts again. The inline comment says "only send to others, not myself", which is neither what the code does nor what it needs.
 
 ### BUG-32 — Wrong `__instance` type in quit patch
 `Patches/LorebookOptionsQuit_Patches.cs:13-16` · Confirmed. Patches on `TotsGameStates` declare `SaveGameManager __instance`. Unused, so harmless today.

@@ -1,6 +1,6 @@
 # Transport layer
 
-**Status:** connect, create/join room and custom packets work in principle; several result-handling bugs.
+**Status:** connect, create/join room and custom packets are wired, with results and timeouts reported; untested in game since the fixes.
 
 ## Key files
 
@@ -40,7 +40,7 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ### Ping
 
-`PhotonPingServer` calls `PhotonService.Ping()` once per second while in a room. The ping is a `PING` event carrying a timestamp, raised to `ReceiverGroup.All`. When the sender gets its own event back it writes the round-trip time into its `PING` custom property, which Photon then broadcasts as a property change.
+`PhotonPingServer` calls `PhotonService.Ping()` once per second while in a room. `Ping` reads the transport's own round-trip time (`LoadBalancingPeer.RoundTripTime`) and writes it into the local player's `PING` custom property, which Photon broadcasts as a property change, but only when it has moved by 10 ms or more since the last value published. No event is sent; the `PING` event code is still recognised and ignored.
 
 ## Extension points
 
@@ -49,5 +49,5 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ## Known issues
 
-BUG-29 in `BUGS.md`. The ones that matter most:
+Nothing open in `BUGS.md`.
 

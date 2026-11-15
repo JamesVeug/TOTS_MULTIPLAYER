@@ -80,7 +80,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 | 4.5 | ~~Enforce authority on send; verify original sender~~ (done, untested in game). Host-side validation of packet contents is F-44 | — |
 | 4.6 | ~~Fix the transport callbacks that complete the wrong waiter~~ (done, untested in game) | — |
 | 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |
-| 4.8 | Cheaper ping | BUG-29 |
+| 4.8 | ~~Cheaper ping~~ (done, untested in game) | — |
 | 4.9 | Mod and game version check on join | F-42 |
 
 ## M5 — Session UX

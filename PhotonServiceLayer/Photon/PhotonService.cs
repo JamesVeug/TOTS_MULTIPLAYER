@@ -53,6 +53,10 @@ namespace RealtimeService.Scripts.PhotonService {
         private ConnectionHandler m_ConnectionHandler = null;
         private IRealtimePlayerProperties m_LocalPlayerProperties = null;
 
+        // The local ping is republished to the room only when it has moved by at least this much
+        private const long PingPublishThresholdMs = 10;
+        private long m_LastPublishedPing = -1000;
+
         private void Awake()
         {
             m_instanceID = ++TOTAL_SERVICES;
@@ -370,26 +374,8 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             else if (code == PhotonEventCode.PING)
             {
-                if (eventData.Sender == localPlayer.ActorNumber)
-                {
-                    if (eventData.CustomData is byte[] data && data.Length == sizeof(long))
-                    {
-                        long timestamp = BitConverter.ToInt64(data, 0);
-                        long currentTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-                        long ping = currentTime - timestamp;
-
-                        Hashtable hashtable = new Hashtable();
-                        hashtable["PING"] = ping;
-                        if (!localPlayer.SetCustomProperties(hashtable))
-                        {
-                            LogError($"Failed to set ping property for player {localPlayer.NickName}");
-                        }
-                    }
-                    else
-                    {
-                        LogError($"Received ping event with invalid data: {eventData.CustomData}");
-                    }
-                }
+                // No longer sent: ping is taken from the transport's own round-trip time (see Ping).
+                // Ignored rather than reported as unsupported, in case a player runs an older build.
             }
             else if (code == PhotonEventCode.PropertiesChanged)
             {
@@ -1118,6 +1104,7 @@ namespace RealtimeService.Scripts.PhotonService {
         {
             Log("Joined room successfully with name: " + m_LoadBalancingClient.CurrentRoom.Name);
             m_CurrentRoom = new PhotonRoom(m_LoadBalancingClient.CurrentRoom, m_ActivePlayers);
+            m_LastPublishedPing = -1000; // publish our ping afresh in this room
 
             if (!LocalPlayerIsHost)
             {
@@ -1326,19 +1313,25 @@ namespace RealtimeService.Scripts.PhotonService {
                 return;
             }
             
-            // Send ping to myself so I can measure my own ping
-            RaiseEventOptions options = new RaiseEventOptions
-            {
-                Receivers = ReceiverGroup.All, // Only send to others, not myself
-                // TargetActors = new[] { LoadBalancingClient.LocalPlayer.ActorNumber } // Send to myself
-            };
-            
-            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            byte[] packed = BitConverter.GetBytes(timestamp);
+            // The transport already measures the round trip to the server, so no event has to be sent.
+            // (Raising a PING event to everyone made every client's ping cost one message per player.)
+            long ping = m_LoadBalancingClient.LoadBalancingPeer.RoundTripTime;
 
-            if (!m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.PING, packed, options, SendOptions.SendReliable))
+            // The custom property is broadcast to every player, so only publish a change worth showing
+            if (Math.Abs(ping - m_LastPublishedPing) < PingPublishThresholdMs)
             {
-                LogError("Failed to send ping.");
+                return;
+            }
+
+            Hashtable hashtable = new Hashtable();
+            hashtable["PING"] = ping;
+            if (m_LoadBalancingClient.LocalPlayer.SetCustomProperties(hashtable))
+            {
+                m_LastPublishedPing = ping;
+            }
+            else
+            {
+                LogError($"Failed to set ping property for player {m_LoadBalancingClient.LocalPlayer.NickName}");
             }
         }
 
