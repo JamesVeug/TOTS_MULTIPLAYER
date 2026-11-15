@@ -56,7 +56,7 @@ It stores:
 - **`ReadEmptySaveGame`** (vanilla save, first time in multiplayer) — creates data for the local player, and creates the local hobbit from `PlayerManager.m_PlayerData` if none is active. It does not touch the game's inventories.
 - **`OnNetworkPlayerEvent`** — when a player joins who has no stored data, creates data and a hobbit for them.
 
-`NetworkPlayerData.WriteSaveGame` / `ReadSaveGame` reuse the game's `PlayerManager` serializer by temporarily swapping `m_ActivePlayer` / `m_PlayerData`.
+`NetworkPlayerData.WriteSaveGame` / `ReadSaveGame` reuse the game's `PlayerManager` serializer by temporarily swapping `m_ActivePlayer` / `m_PlayerData`. On read, the `PlayerData` object the game creates is kept on the `NetworkPlayerData` (with its `PlayerName`) and the game's own `m_PlayerData` is restored in a `finally`.
 
 ### Diagnostics patches
 
@@ -64,9 +64,8 @@ It stores:
 
 ## Known issues
 
-Most of these were checked against the decompiled game source. The per-player save data is still unreliable (BUG-19, BUG-20): **back up saves before testing with the mod.**
+Most of these were checked against the decompiled game source. The per-player save data is still unreliable (BUG-20): **back up saves before testing with the mod.**
 
-- BUG-19 — the player data read from the save is discarded; saves with a multiplayer block load with no player.
 - BUG-20 — data for a newly joined player is incomplete; saving then throws and leaves `PlayerManager.m_ActivePlayer` null.
 - BUG-21 — `PostReadSaveGame` runs twice per system.
 - BUG-22 — the transpiler only intercepts version-2 player data.

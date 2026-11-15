@@ -8,7 +8,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 | # | Item | Refs |
 |---|---|---|
-| 0.0 | ~~Stop the mod emptying shared inventories on vanilla saves~~ (done, untested in game). **Still back up saves before any test** | BUG-19, 20 |
+| 0.0 | ~~Stop the mod emptying shared inventories on vanilla saves~~ (done, untested in game). **Still back up saves before any test** | BUG-20 |
 | 0.1 | ~~Put the repo under git with a `.gitignore`~~ (done). Add a remote and push | — |
 | 0.1b | Declare the ModdingTools dependency | BUG-40 |
 | 0.2 | Replace the copied README, CHANGELOG, manifest and csproj description with ones for this mod; single source for the version number | BUG-33 |
@@ -44,7 +44,7 @@ Exit test: two players walk around and each sees the other's hobbit move, with t
 
 | # | Item | Refs |
 |---|---|---|
-| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done) | BUG-19, 20, 21, 22 |
+| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done) | BUG-20, 21, 22 |
 | 2.2 | Settle inventory ownership: ~~vanilla owns shared inventories~~ (done); mod stores only additional players | `ALTERNATIVES.md` §6 |
 | 2.3 | Create hobbits for players already in the room on join; destroy on leave; clear on world unload | BUG-35 |
 | 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |

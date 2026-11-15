@@ -78,23 +78,25 @@ public class NetworkPlayerData
     /// </summary>
     public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
     {
-        // Read Hobbit data
-        // Player oldActivePlayer = PlayerManager.Instance.m_ActivePlayer;
-        // PlayerName oldActivePlayerName = PlayerManager.Instance.m_PlayerName;
-        PlayerManager.PlayerData playerData = PlayerManager.Instance.m_PlayerData;
-        
-        // PlayerManager.Instance.m_ActivePlayer = Player;
-        // PlayerManager.Instance.m_PlayerName = PlayerName;
-        PlayerManager.Instance.m_PlayerData = PlayerData;
-        
-        ISaveGameSystem playerManagerSaveSystem = PlayerManager.Instance; 
-        int playerVersion = reader.ReadInt32();
-        playerManagerSaveSystem.ReadSaveGame(context, reader, playerVersion); // Just creates m_PlayerData
-        
-        // PlayerManager.Instance.m_ActivePlayer = oldActivePlayer;
-        // PlayerManager.Instance.m_PlayerName = oldActivePlayerName;
-        PlayerManager.Instance.m_PlayerData = playerData;
-        
+        // Read Hobbit data with the game's own PlayerManager reader.
+        // It leaves the result in PlayerManager.m_PlayerData (a new object each time), which belongs to the
+        // game's own player, so that field is put back afterwards whatever happens.
+        PlayerManager.PlayerData gamePlayerData = PlayerManager.Instance.m_PlayerData;
+        try
+        {
+            ISaveGameSystem playerManagerSaveSystem = PlayerManager.Instance;
+            int playerVersion = reader.ReadInt32();
+            playerManagerSaveSystem.ReadSaveGame(context, reader, playerVersion); // Just creates m_PlayerData
+
+            // Keep what was read before the field is restored
+            PlayerData = PlayerManager.Instance.m_PlayerData;
+            PlayerName = PlayerData != null ? PlayerData.PlayerName : null;
+        }
+        finally
+        {
+            PlayerManager.Instance.m_PlayerData = gamePlayerData;
+        }
+                
         // Other
         PlayerCurrency = reader.ReadInt32();
         int inventoryCount = reader.ReadInt32();

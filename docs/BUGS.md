@@ -12,7 +12,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
 | BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
 | BUG-17 | Medium | Config | Default region resolves to Asia |
-| BUG-19 | High | Save data | Player data read from the save is discarded |
 | BUG-20 | High | Save data | Incomplete player data makes a save fail and leaves the game with no active player |
 | BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
@@ -41,13 +40,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-19 — Player data read from the save is discarded
-`SaveData/NetworkPlayerData.cs:79-110`, `SaveData/NetworkPlayerSaveDataManager.SaveLoad.cs:102-136` · Verified against game code
-
-The game's `ReadVersionV1/V2` assign a *new* `PlayerData` object to `PlayerManager.m_PlayerData`. `NetworkPlayerData.ReadSaveGame` then restores the previous value without keeping the new one, so its own `PlayerData` stays null (`PlayerData` is a class). `ReadVersionV1` then calls `CreateLocalPlayer(null)`, which throws on `playerData.Rotation`. The game swallows that exception (BUG-39), so a save that has a multiplayer block loads with no player and no error in the log.
-
-**Fix:** `PlayerData = PlayerManager.Instance.m_PlayerData;` before restoring.
 
 ### BUG-20 — Incomplete player data makes a save fail and leaves the game with no active player
 `SaveData/NetworkPlayerSaveDataManager.Network.cs:11-58`, `NetworkPlayerData.cs:51-74` · Verified against game code
