@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly; one entry is unused and one default is wrong. Diagnostics are always on.
+**Status:** config binds correctly; one entry (`Room Name`) is unused. Diagnostics are always on.
 
 ## Key files
 
@@ -14,7 +14,7 @@
 | Section / key | Default | Used? |
 |---|---|---|
 | `Multiplayer` / `Active` | `true` | Yes — `false` turns off the Photon connection, the Multiplayer button and hosting on load |
-| `Photon` / `Fixed Region` | `"us"` (see BUG-17) | Yes, read once at plugin start |
+| `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect |
 | `Photon` / `Room Name` | `"My World"` | **No** — rooms get random names |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room |
@@ -36,7 +36,7 @@ Runtime output goes to `$(TOTSPath)\BepInEx\LogOutput.log`.
 
 ## Known issues
 
-- BUG-17 — the default region `"us"` is not in the acceptable-values list, so BepInEx substitutes the first entry (`Asia`).
+- Installs that ran an older build have `Fixed Region = Asia` in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
 - BUG-34 — log volume: `LoadOperation.Update` logs every tick during a load.
 - `NetworkMetre` takes its font from `TMP_Settings.defaultFontAsset.sourceFontFile`, which can be null in a player build; the overlay would then render nothing.
 - The Photon AppId is compiled in. Every install shares one Photon app and its concurrent-user allowance.

@@ -106,7 +106,9 @@ internal static class Configs
         m_Multiplayer_Active = Bind("Multiplayer", "Active", true, 
             "When turned on You'll be able to play online. When turned off all online functionality will be disabled. Requires reopening your game.");
         
-        m_Photon_FixedRegion = Bind("Photon", "Fixed Region", "us", 
+        // The value is a display name from the regions table, not a Photon region code.
+        // A default that is not in the list makes BepInEx fall back to the first entry (Asia).
+        m_Photon_FixedRegion = Bind("Photon", "Fixed Region", DefaultRegionDisplayName, 
             "Which region to connect to. Regions closer to you get better ping but all players need to be on the same region.Requires reopening your game.",
             regions.Select(a=>a.DisplayName).ToArray());
         
@@ -132,6 +134,8 @@ internal static class Configs
     {
         return m_ConfigFile.Bind(section, key, defaultValue, new ConfigDescription(description, new AcceptableValueList<T>(choices)));
     }
+
+    private const string DefaultRegionDisplayName = "USA, East";
 
     private readonly static PhotonRegion[] regions = new PhotonRegion[]
     {

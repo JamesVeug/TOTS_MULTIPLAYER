@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-17 | Medium | Config | Default region resolves to Asia |
 | BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
 | BUG-23 | Medium | Transport | Other players' join/leave complete local waits |
@@ -40,13 +39,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Medium
-
-### BUG-17 — Default region resolves to Asia
-`Configs.cs:106-108`, `:19-27` · Confirmed (BepInEx behaviour assumed)
-
-The default value is the code `"us"`, but the acceptable values are display names (`"USA, East"` …). BepInEx replaces an invalid value with the first acceptable one, `"Asia"`.
-
-**Fix:** default to `"USA, East"`, or pick the best region automatically.
 
 ### BUG-21 — `PostReadSaveGame` runs twice
 `Patches/SaveGameManager_Patches.cs:112-129` · Verified against game code
