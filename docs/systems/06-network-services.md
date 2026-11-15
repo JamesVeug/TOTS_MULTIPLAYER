@@ -55,9 +55,9 @@ Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, star
 
 ## Known issues
 
-Nothing open in `BUGS.md`. These are part of the unfinished sequencing design rather than isolated defects:
+BUG-43 in `BUGS.md` covers these two, which are part of the unfinished sequencing design:
 
 - A packet parked while the service was un-synced is replayed only when its sequence ID equals the expected one for its sender. For `Host` and `None` packets nothing advances that expected ID on a client, so at most one parked packet per sender is replayed; chat sent while a client is still syncing can be lost.
 - After a sync, parked packets with an ID `<=` the synced *next* ID are dropped, which also drops the first packet sent after the snapshot.
 
-Open TODOs in `ANetworkService.cs:77-81`: per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.
+Open TODOs at the top of `ANetworkService` (above `m_NextSequenceID`): per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

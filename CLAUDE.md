@@ -49,7 +49,7 @@ The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `
 
 ## Further documentation
 
-`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options). Check `BUGS.md` before debugging a system — several core paths (world sync, per-player save data) are known not to work yet. Keep these pages in step with code changes.
+`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options). Check `BUGS.md` before debugging a system. The 41 bugs of the first code review were fixed without running the game, so the core paths (world sync, per-player save data, remote hobbits) are written but unverified; expect to find more when they first run. Keep these pages in step with code changes.
 
 ## Architecture
 

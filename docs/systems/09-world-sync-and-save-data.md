@@ -78,8 +78,8 @@ Because the game swallows every exception a save system throws:
 
 Most of these were checked against the decompiled game source. None of the save-data code has run in the game since these fixes: **back up saves before testing with the mod.**
 
-- Per-player data does not survive a session: the Photon `UserID` it is keyed on changes with every connection. A returning player is treated as new.
-- A joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
+- BUG-42 — per-player data does not survive a session: the Photon `UserID` it is keyed on changes with every connection. A returning player is treated as new.
+- BUG-44 — a joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
 
 ## Open design questions
 

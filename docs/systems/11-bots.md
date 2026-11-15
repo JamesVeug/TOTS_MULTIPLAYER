@@ -42,7 +42,7 @@ With `Debug` / `Spawn Test Bot` on, `Plugin.OnWorldLoaded` creates one bot the f
 ## Known issues
 
 - A bot counts as a concurrent user against the Photon app's CCU allowance.
-- If a bot were ever the host, `SimulatedSaveGameManagerService.GetBytes` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
+- BUG-49 — if a bot were ever the host, `SimulatedSaveGameManagerService.GetBytes` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
 
 ## Suggested direction
 

@@ -29,7 +29,7 @@ Each raises the matching event on the `NetworkEvents<T>` bus. `NetworkManager` o
 - `PhotonService` stores object listeners but never calls them. Only `MockRealtimeService` does.
 - `PacketCodes.NetworkObjectCreate/Destroy/Update` are not in the `PacketDatabase`.
 - The `Broadcast` methods on the object events are commented out and `Serialize()` returns `null`.
-- Host rebroadcast is a TODO (`NetworkObjectCollection.cs:44`, `:63`).
+- Host rebroadcast is a TODO (in `NetworkObjectCollection.OnObjectDestroyed` and `OnObjectUpdated`).
 
 ## Known issues
 

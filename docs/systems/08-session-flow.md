@@ -1,6 +1,6 @@
 # Session flow and game hooks
 
-**Status:** hosting on load and joining from the main menu are wired; error handling and UI feedback are missing.
+**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Untested in game since the fixes.
 
 ## Key files
 
@@ -63,10 +63,10 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 ## Known issues
 
 - Going offline is only reported in the log; there is no in-game message (F-55). When Photon is unreachable, Continue and Load appear to do nothing for up to 10 seconds before the save loads.
-- `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
+- BUG-45 — `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
 - **New Game** is not patched, so a new game always starts offline (`BACKLOG.md` 1.12).
 - The Multiplayer button gives no progress or error UI: a failed or timed-out join is only visible in the log.
 - The room name is the only invitation and the only protection: anyone who knows it (and uses the same region and Photon app) can join. It has to be typed into the config file or the ModdingTools Mods tab; there is no in-game code entry, password or friend invite. Two players hosting under the same name clash: the second one's room is refused and they play offline.
 - By default every install still shares one Photon app and its concurrent-user allowance (`Photon` / `App Id` lets a group use its own).
-- ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
+- BUG-46 — ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
 - The client loads the received world the way the game's Load button does (`LoadGame(file, reloadWorld: true)` then `LoadWorld()`). That is right for a join from the main menu; a resync while already in a world has not been considered.

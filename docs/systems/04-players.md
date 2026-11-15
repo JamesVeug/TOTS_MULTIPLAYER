@@ -1,6 +1,6 @@
 # Network players
 
-**Status:** player list, host changes and property changes work for the main client.
+**Status:** player list, host changes and property changes are wired for the main client and for bots.
 
 This is the *network* view of a player (name, actor ID, host flag). The in-world hobbit is covered in `10-remote-players.md`.
 
@@ -24,7 +24,7 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 ## Identifiers
 
 - **ActorID** — Photon actor number. Changes if a player leaves and rejoins.
-- **UserID** — Photon user ID; used as the key for per-player save data. **Not stable**: the plugin sets no `AuthValues.UserId`, so Photon issues a new one on every connection.
+- **UserID** — Photon user ID; used as the key for per-player save data. **Not stable** (BUG-42): the plugin sets no `AuthValues.UserId`, so Photon issues a new one on every connection.
 - **UniqueID** — small integer the host assigns per room and publishes as the `UID` custom property. Used to refer to players in synced data (for example chat history).
 
 ## How it works
@@ -43,5 +43,5 @@ Changing your own properties goes the other way: `PlayerPropertiesChangedNetwork
 ## Known issues
 
 - A client that joins a room gets `OnPlayerListChanged`, not a `Joined` event per existing player. Code that needs everyone present has to listen for `PlayerListChangedNetworkEvent` as well (remote-hobbit creation does).
-- `PlayerStatusNetworkEvent` has only `Joined` and `Left`; a player going *inactive* is reported as `Joined`.
+- BUG-48 — `PlayerStatusNetworkEvent` has only `Joined` and `Left`; a player going *inactive* is reported as `Joined`.
 - The player name comes only from the BepInEx config; the config text promises a fallback to the save's hobbit name that is not implemented.

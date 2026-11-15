@@ -2,6 +2,8 @@
 
 Ordered by milestone. Each milestone is "done" when its exit test passes in the running game. Bug IDs refer to `BUGS.md`; feature IDs to `FEATURES.md`.
 
+> Items struck through were done on branch `fix/bugs`. "Done" there means written and compiling; none of it has been run in the game, so each milestone's exit test is still to be passed.
+
 ## M0 — Hygiene
 
 Exit test: a clean clone builds, and a build does not surprise anyone.
@@ -44,12 +46,12 @@ Exit test: two players walk around and each sees the other's hobbit move, with t
 
 | # | Item | Refs |
 |---|---|---|
-| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done); give players a stable identity (set Photon `AuthValues.UserId`) | — |
+| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done); give players a stable identity (set Photon `AuthValues.UserId`) | BUG-42 |
 | 2.2 | Settle inventory ownership: ~~vanilla owns shared inventories~~ (done); mod stores only additional players | `ALTERNATIVES.md` §6 |
 | 2.3 | ~~Create hobbits for players already in the room on join; destroy on leave; clear on world unload~~ (done, untested in game) | — |
 | 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |
 | 2.5 | Animation state replication | F-21 |
-| 2.6 | Appearance (character creator data, clothing) in player data and on join | F-22 |
+| 2.6 | Appearance (character creator data, clothing) in player data and on join | F-22; BUG-44 |
 | 2.7 | Audit which `Player` components a remote hobbit needs disabled (~~fix activation order~~ done) | `10-remote-players.md` |
 | 2.8 | Name tag above remote hobbits | F-23 |
 
@@ -74,7 +76,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 | # | Item | Refs |
 |---|---|---|
 | 4.1 | ~~Widen sequence and actor IDs; fix the out-of-order drain~~ (done, untested in game) | — |
-| 4.2 | Implement missing-packet recovery ("light sync" / "full sync") and correct replay of packets parked during sync, or drop custom sequencing in favour of the transport's ordering | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs:77-81` |
+| 4.2 | Implement missing-packet recovery ("light sync" / "full sync") and correct replay of packets parked during sync (BUG-43), or drop custom sequencing in favour of the transport's ordering | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs:77-81` |
 | 4.3 | Host migration: hand over sequence state and world authority, or end the session cleanly | F-40 |
 | 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone | F-41 |
 | 4.5 | ~~Enforce authority on send; verify original sender~~ (done, untested in game). Host-side validation of packet contents is F-44 | — |
@@ -108,9 +110,9 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 
 | Location | Note |
 |---|---|
-| `Example/Services/ANetworkService.cs:77-81` | local and per-player sequence IDs; verify sequence; light sync; full sync |
-| `ANetworkService.cs:191` | drop parked packets already covered by a sync |
-| `Example/RealtimeConnectionController.cs:65` | sync state before sending a request |
-| `Example/NetworkObjectCollection.cs:44`, `:63` | host rebroadcast of object destroy/update |
-| `SaveData/NetworkPlayerData.cs:49`, `:77` | local vs remote players when saving/loading |
-| `RealtimeService/.../Mock/MockRealtimeService.cs:57`, `:100`, `:127`, `:195` | mock layer gaps |
+| `Example/Services/ANetworkService.cs`, above `m_NextSequenceID` | local and per-player sequence IDs; verify sequence; light sync; full sync |
+| `ANetworkService.SyncUsingPacket` | drop parked packets already covered by a sync (BUG-43) |
+| `Example/RealtimeConnectionController.cs`, `SendRequest` | sync state before sending a request |
+| `Example/NetworkObjectCollection.cs`, `OnObjectDestroyed` and `OnObjectUpdated` | host rebroadcast of object destroy/update |
+| `SaveData/NetworkPlayerData.cs`, `WriteSaveGame` and `ReadSaveGame` | local vs remote players when saving/loading |
+| `RealtimeService/.../Mock/MockRealtimeService.cs` (four places) | mock layer gaps |

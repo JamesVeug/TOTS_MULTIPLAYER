@@ -20,7 +20,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-05 | Auto reconnect / rejoin | Partial | no resync; recreates the room if it has gone |
 | F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only |
 | F-07 | Room properties (max players, visibility, open) | Built | no UI |
-| F-08 | Typed packets with authority and sequencing rules | Partial | sequencing recovery unfinished (`06-network-services.md`) |
+| F-08 | Typed packets with authority and sequencing rules | Partial | BUG-43 (sequencing recovery unfinished) |
 | F-09 | Late-join sync handshake per service | Built | fixed 5 s / 1 s delays; untested in game |
 | F-10 | Ping measurement | Built | transport round-trip time; untested in game |
 | F-11 | Transport abstraction (`IRealtimeLayer`) with Photon and mock implementations | Built | mock not wired in |
@@ -30,7 +30,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F-12 | Transfer the host's world to a joining client | Partial | untested in game; single packet |
-| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | no stable player identity; untested in game |
+| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | BUG-42 (no stable player identity); untested in game |
 | F-14 | Spawn a hobbit for a remote player | Partial | follows the room; static, default look; untested in game |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
 | F-16 | Text chat transport and history sync | Partial | no UI |
