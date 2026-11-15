@@ -34,6 +34,8 @@ byte 2   original sender actor ID (0 = none)
 byte 3+  payload
 ```
 
+All three send methods build this with one helper, `PhotonService.Pack`; the payload may be empty.
+
 On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenceID, originalSender)` and calls every `IRealtimePacketListener`.
 
 ### Ping
@@ -47,7 +49,6 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ## Known issues
 
-BUG-09, 14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
+BUG-14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
 
-- Broadcasting a packet with an empty payload throws.
 - No operation has a timeout.

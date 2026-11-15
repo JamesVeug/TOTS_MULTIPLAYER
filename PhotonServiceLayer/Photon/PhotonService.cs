@@ -446,14 +446,7 @@ namespace RealtimeService.Scripts.PhotonService {
                 TargetActors = new[] { actorID }
             };
             
-            byte[] packed = new byte[data.Length + sizeof(byte) + sizeof(byte) + sizeof(byte)];
-            packed[0] = (byte)code;
-            packed[1] = sequenceID;
-            packed[2] = originallyFromActorID;
-            if (data.Length > 0)
-            {
-                data.CopyTo(packed, sizeof(byte) + sizeof(byte) + sizeof(byte));
-            }
+            byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
 
             Log("Sending custom packet with code: " + code + " to actor ID: " + actorID);
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
@@ -478,13 +471,30 @@ namespace RealtimeService.Scripts.PhotonService {
                 TargetActors = actorIDs
             };
 
-            byte[] packed = new byte[data.Length + sizeof(byte) + sizeof(byte) + sizeof(byte)];
-            BitConverter.GetBytes((byte)code).CopyTo(packed, 0);
-            BitConverter.GetBytes(sequenceID).CopyTo(packed, sizeof(byte));
-            BitConverter.GetBytes(originallyFromActorID).CopyTo(packed, sizeof(byte) + sizeof(byte));
-            data.CopyTo(packed, sizeof(byte) + sizeof(byte) + sizeof(byte));
-            
+            byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
+
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
+        }
+
+        /// <summary>
+        /// Builds the wire format of a game packet: [packet code][sequence ID][original sender actor ID][payload].
+        /// The payload may be empty.
+        /// </summary>
+        private static byte[] Pack(PacketCodes code, byte sequenceID, byte originallyFromActorID, byte[] data)
+        {
+            const int headerSize = 3;
+            int dataLength = data != null ? data.Length : 0;
+
+            byte[] packed = new byte[headerSize + dataLength];
+            packed[0] = (byte)code;
+            packed[1] = sequenceID;
+            packed[2] = originallyFromActorID;
+            if (dataLength > 0)
+            {
+                Buffer.BlockCopy(data, 0, packed, headerSize, dataLength);
+            }
+
+            return packed;
         }
 
         public void BroadcastPacket(PacketCodes code, byte[] data, bool includeLocalPlayer, byte sequenceID, byte originallyFromActorID = 0)
@@ -500,12 +510,8 @@ namespace RealtimeService.Scripts.PhotonService {
                 Receivers = includeLocalPlayer ? ReceiverGroup.All : ReceiverGroup.Others
             };
 
-            byte[] packed = new byte[data.Length + sizeof(byte) + sizeof(byte) + sizeof(byte)];
-            BitConverter.GetBytes((byte)code).CopyTo(packed, 0);
-            BitConverter.GetBytes(sequenceID).CopyTo(packed, sizeof(byte));
-            BitConverter.GetBytes(originallyFromActorID).CopyTo(packed, sizeof(byte) + sizeof(byte));
-            data.CopyTo(packed, sizeof(byte) + sizeof(byte) + sizeof(byte));
-            
+            byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
+
             bool sent = m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
             if (!sent)
             {

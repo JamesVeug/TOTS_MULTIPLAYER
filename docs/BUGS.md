@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-09 | High | Transport | Broadcasting an empty payload throws |
 | BUG-10 | High | Session | Single-player is blocked when Photon is unreachable |
 | BUG-11 | High | Session | `OnWorldLoaded` throws outside a room; spawns a bot every load |
 | BUG-12 | High | Services | Sync packet carries the wrong sequence table |
@@ -47,13 +46,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-09 — Broadcasting an empty payload throws
-`PhotonService.cs:461-487`, `:489-517` · Confirmed
-
-The header is written with `BitConverter.GetBytes((byte)x)`. There is no `byte` overload, so each call yields two bytes. The writes overlap and happen to produce the right header, but the third write needs index 3, which does not exist when the payload is empty: `ArgumentException`. The single-target `SendCustomPacket` overload (`:448-455`) writes the bytes directly and is correct.
-
-**Fix:** use the same direct assignments in all three methods; factor out one `Pack` helper.
 
 ### BUG-10 — Single-player is blocked when Photon is unreachable
 `Patches/FrontEndMainMenuPage_Patches.cs:58-117` · Confirmed
