@@ -77,7 +77,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 | 4.2 | Implement missing-packet recovery ("light sync" / "full sync") and correct replay of packets parked during sync, or drop custom sequencing in favour of the transport's ordering | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs:77-81` |
 | 4.3 | Host migration: hand over sequence state and world authority, or end the session cleanly | F-40 |
 | 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone | F-41 |
-| 4.5 | Enforce authority on send; verify original sender on the host | BUG-36 |
+| 4.5 | ~~Enforce authority on send; verify original sender~~ (done, untested in game). Host-side validation of packet contents is F-44 | — |
 | 4.6 | ~~Fix the transport callbacks that complete the wrong waiter~~ (done, untested in game) | — |
 | 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |
 | 4.8 | Cheaper ping | BUG-29 |
@@ -110,8 +110,6 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 |---|---|
 | `Example/Services/ANetworkService.cs:77-81` | local and per-player sequence IDs; verify sequence; light sync; full sync |
 | `ANetworkService.cs:191` | drop parked packets already covered by a sync |
-| `Example/NetworkEventDispatcher.cs:137` | check local permission before sending |
-| `PhotonServiceLayer/Photon/PhotonService.cs:292` | make original sender host-authoritative |
 | `Example/RealtimeConnectionController.cs:65` | sync state before sending a request |
 | `Example/NetworkObjectCollection.cs:44`, `:63` | host rebroadcast of object destroy/update |
 | `SaveData/NetworkPlayerData.cs:49`, `:77` | local vs remote players when saving/loading |

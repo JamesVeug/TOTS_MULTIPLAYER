@@ -36,7 +36,7 @@ byte 9+    payload
 
 All three send methods build this with one helper, `PhotonService.Pack`; the payload may be empty.
 
-On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenceID, originalSender)` and calls every `IRealtimePacketListener`.
+On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenceID, originalSender)` and calls every `IRealtimePacketListener`. `sender` is the actor number Photon's server stamped on the event. `originalSender` is the header field only when the packet came from the host; otherwise it is the sender. An event from an actor that is not in the player list is dropped.
 
 ### Ping
 

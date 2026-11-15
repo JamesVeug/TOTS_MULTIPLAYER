@@ -323,21 +323,41 @@ namespace RealtimeService.Scripts.PhotonService {
                     PacketCodes packetCode = (PacketCodes)reader.ReadByte();
                     int sequenceID = reader.ReadInt32();
                     int middleManActorID = reader.ReadInt32();
-                    IPlayer originalSender = GetPhotonPlayerByActorID(middleManActorID);
-                    if (originalSender == null)
-                    {
-                        if (middleManActorID != 0)
-                        {
-                            LogError($"Received custom event with invalid original sender actor ID: {middleManActorID}");
-                        }
 
-                        originalSender = sender; // TODO: Make this host authoritive so people can't force other people to do naughty stuff
-                    }
-                    else
+                    // eventData.Sender is stamped by the Photon server and can be trusted.
+                    // The original-sender field is written by the sending client and cannot.
+                    if (sender == null)
                     {
-                        Log($"Received custom event with code: {packetCode} from player {sender?.Name} (Actor ID: {eventData.Sender})");
+                        LogWarning($"Ignoring custom event with code: {packetCode} from unknown actor {eventData.Sender}");
+                        return;
                     }
-                    
+
+                    // Only the host relays packets on behalf of other players, so the field is honoured
+                    // only on packets that really came from the host. From anyone else the packet is
+                    // attributed to the player who sent it, whatever the header claims.
+                    IPlayer originalSender = sender;
+                    if (middleManActorID != 0 && middleManActorID != eventData.Sender)
+                    {
+                        if (sender.IsHost)
+                        {
+                            IPlayer relayedFor = GetPhotonPlayerByActorID(middleManActorID);
+                            if (relayedFor != null)
+                            {
+                                originalSender = relayedFor;
+                            }
+                            else
+                            {
+                                LogError($"Received custom event with invalid original sender actor ID: {middleManActorID}");
+                            }
+                        }
+                        else
+                        {
+                            LogWarning($"Player {sender.Name} (actor {eventData.Sender}) sent {packetCode} claiming to be actor {middleManActorID}. Only the host relays; treating it as their own packet.");
+                        }
+                    }
+
+                    Log($"Received custom event with code: {packetCode} from player {sender.Name} (Actor ID: {eventData.Sender})");
+
                     Packet packet = new Packet(GetLocalPlayer(), sender, sequenceID, originalSender);
                     foreach (IRealtimePacketListener listener in m_ReceivePacketListeners) {
                         listener.OnReceivePacketFromLayer(reader, packet, packetCode);

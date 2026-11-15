@@ -36,6 +36,7 @@ MessageNetworkEvent.Broadcast("hi")
  → NetworkEventDispatcher.OnLocalPlayerRequestSendingPacket
      build Packet(local, local), construct the event via Activator
      look up authority/sequencing in PacketDatabase        (missing → error, drop)
+     OnlyHost packet and we are not host                    (warning, drop)
      find first service with OnPreSendPacket<T> for the code (none → silent drop)
      invoke pre-send callback; false → cancel
      → every service with OnReceivedPacket<T>: ANetworkService.OnReceivePacket(event, local, local, seqType)
@@ -72,6 +73,5 @@ Some events never travel as packets and are raised directly on the bus by manage
 
 ## Known issues
 
-- The send-side permission check is commented out; only receivers enforce authority.
-- `originalSender` is taken from the packet header and is not verified (TODO in `PhotonService.cs:292`).
+- Trust model: the Photon-stamped sender is trusted, and the host is trusted completely. A packet's `originalSender` header is honoured only on packets from the host (the only relay); from anyone else the packet is attributed to its real sender. Senders check authority before sending and receivers check it again. A modified *host* can still do anything; there is no validation of what a packet asks for (F-44).
 - Dispatch uses `Activator.CreateInstance` and `MethodInfo.Invoke` per packet; acceptable for chat, expensive for movement.
