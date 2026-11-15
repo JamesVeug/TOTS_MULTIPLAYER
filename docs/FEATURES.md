@@ -30,7 +30,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F-12 | Transfer the host's world to a joining client | Partial | untested in game; single packet |
-| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | BUG-21, 22; no stable player identity |
+| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | BUG-22; no stable player identity |
 | F-14 | Spawn a hobbit for a remote player | Partial | static; BUG-35 |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
 | F-16 | Text chat transport and history sync | Partial | no UI |

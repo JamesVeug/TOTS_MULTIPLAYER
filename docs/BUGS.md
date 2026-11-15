@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
 | BUG-23 | Medium | Transport | Other players' join/leave complete local waits |
 | BUG-24 | Medium | Transport | No timeouts anywhere |
@@ -39,13 +38,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Medium
-
-### BUG-21 — `PostReadSaveGame` runs twice
-`Patches/SaveGameManager_Patches.cs:112-129` · Verified against game code
-
-The prefix calls `m_System.PostReadSaveGame(context)` inside a try/catch and then returns `true`; the original `SystemInfo.PostRead` calls it again. For example `PlayerManager.UpdatePlayerFromSave` (appearance, saved recipes, unlock strings) runs twice per load.
-
-**Fix:** return `false` from the prefix.
 
 ### BUG-22 — Transpiler only intercepts version-2 player data
 `Patches/PlayerManager_Patches.cs:56-68` · Verified against the game's IL

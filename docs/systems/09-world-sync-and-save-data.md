@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** the world transfer is written end to end but has never been run in game, and it still travels as one packet. Multi-player save data is written but untested, and does not persist a player across sessions (BUG-21, BUG-22 open).
+**Status:** the world transfer is written end to end but has never been run in game, and it still travels as one packet. Multi-player save data is written but untested, and does not persist a player across sessions (BUG-22 open).
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -67,7 +67,7 @@ Records of players who are not present are **not** carried forward. That is deli
 
 ### Diagnostics patches
 
-`SaveGameManager_Patches` logs each stage of `LoadOperation`, catches exceptions from `SystemInfo.ReadStreamData`, and wraps `PostReadSaveGame` in a try/catch.
+`SaveGameManager_Patches` logs each stage of `LoadOperation`, catches exceptions from `SystemInfo.ReadStreamData`, and replaces `SystemInfo.PostRead` with a version that logs an exception from `PostReadSaveGame` instead of swallowing it (the prefix makes the call itself and skips the original).
 
 ## Known issues
 
@@ -75,7 +75,6 @@ Most of these were checked against the decompiled game source. None of the save-
 
 - Per-player data does not survive a session: the Photon `UserID` it is keyed on changes with every connection. A returning player is treated as new.
 - A joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
-- BUG-21 — `PostReadSaveGame` runs twice per system.
 - BUG-22 — the transpiler only intercepts version-2 player data.
 - BUG-39 — the exception-logging finalizer never fires, so the failures above are silent.
 

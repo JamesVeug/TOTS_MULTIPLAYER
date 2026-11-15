@@ -27,7 +27,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 
 ## Planning
 
-- [BUGS.md](BUGS.md) — 19 defects found by code reading, with locations and suggested fixes.
+- [BUGS.md](BUGS.md) — 18 defects found by code reading, with locations and suggested fixes.
 - [BACKLOG.md](BACKLOG.md) — work ordered into milestones M0–M6, each with an exit test.
 - [FEATURES.md](FEATURES.md) — what exists and how complete it is; proposed features.
 - [ALTERNATIVES.md](ALTERNATIVES.md) — ten design decisions with options and a recommendation each.

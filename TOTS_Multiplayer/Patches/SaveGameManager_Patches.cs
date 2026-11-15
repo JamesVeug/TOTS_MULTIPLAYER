@@ -113,6 +113,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerSystemInfo_PostRead_Prefix(SaveGameManager.SystemInfo __instance, SaveGameContext context)
     {
+        // This replaces the original, which makes the same call inside an empty catch.
+        // The only difference is that an exception is logged here instead of vanishing.
         if (__instance.m_System != null)
         {
             try
@@ -125,6 +127,8 @@ public static class SaveGameManager_Patches
                 Debug.LogError("[SaveGameManager.SystemInfo] Exception when PostReading: " + __instance.Key);
             }
         }
-        return true;
+
+        // Skip the original: letting it run would call PostReadSaveGame a second time
+        return false;
     }
 }
