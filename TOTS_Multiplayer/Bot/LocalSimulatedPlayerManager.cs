@@ -25,15 +25,12 @@ namespace Multiplayer
             go.transform.SetParent(RealtimeManager.Instance.transform);
             go.gameObject.SetActive(false);
 
-            Debug.Log("B");
             SimulatedPlayer p = go.AddComponent<SimulatedPlayer>();
             p.RealtimeConfig = RealtimeManager.Instance.RealtimeConfig;
         
-            Debug.Log("C");
             SimulatedNetworkEventDispatcher dispatcher = go.AddComponent<SimulatedNetworkEventDispatcher>();
             dispatcher.PacketDatabase = Plugin.PacketDatabase;
         
-            Debug.Log("D");
             SimulatedRealtimeConnectionController controller = go.AddComponent<SimulatedRealtimeConnectionController>();
             SimulatedRoomManager roomManager = go.AddComponent<SimulatedRoomManager>();
             SimulatedPlayerManager playerManager = go.AddComponent<SimulatedPlayerManager>();
@@ -43,18 +40,15 @@ namespace Multiplayer
             SimulatedSaveGameManagerService simulatedSaveGameManagerService = go.AddComponent<SimulatedSaveGameManagerService>();
 
 
-            Debug.Log("E");
             GameObject service = new GameObject("PhotonService");
             service.transform.SetParent(go.transform);
             ConnectionHandler handler = service.AddComponent<ConnectionHandler>();
             PhotonService photonService = service.AddComponent<PhotonService>();
             PhotonPingServer ping = service.AddComponent<PhotonPingServer>();
 
-            Debug.Log("F");
             p.gameObject.SetActive(true);
             p.RealtimeConfig = RealtimeManager.Instance.RealtimeConfig;
         
-            Debug.Log("G");
             SimulatedPlayers.Add(p);
 
             return p;

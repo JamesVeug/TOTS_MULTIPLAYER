@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly and every entry is used. Diagnostics are always on.
+**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the overlay is always on.
 
 ## Key files
 
@@ -20,6 +20,7 @@
 | `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room |
 | `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading (see `11-bots.md`) |
+| `Debug` / `Trace Logging` | `false` | Yes — switches the detailed traces below on |
 
 `Fixed Region` is restricted to the display names in the `regions` table and mapped to a Photon region code.
 
@@ -30,16 +31,17 @@
 ## Diagnostics
 
 - **`NetworkMetre`** — a full-screen overlay canvas (sorting order 32767) with a legacy `Text` showing connection state, room name and player count, the player list, and each bot's state. Always visible.
-- **Logging** — services and controllers log through `IRealtimeLayer.Log*`, which prefixes `[PhotonService][instanceID]`; that is how main-client and bot output are told apart. Many patches and save-data methods log letter breadcrumbs (`"A"`, `"B"`, …).
-- **`SaveGameManager_Patches`** — traces every step of the game's load operation.
-- **`PlayerManager_Patches`** — dumps the patched IL at startup.
-- **`Plugin`** — logs a stack trace whenever the game's active player changes.
+- **Logging** — services and controllers log through `IRealtimeLayer.Log*`, which prefixes `[PhotonService][instanceID]`; that is how main-client and bot output are told apart. Every packet sent or received is still logged.
+- **Trace logging** (`Debug` / `Trace Logging`, off by default):
+  - `SaveGameManager_Patches` traces every step of the game's load operation, including one line per `LoadOperation.Update`.
+  - `PlayerManager_Patches` dumps the patched IL at startup.
+  - `Plugin` adds a stack trace to its "active player changed" line.
+  - `RemotePlayer` lists every component on a new remote hobbit and adds stack traces to its disable/destroy lines.
 
 Runtime output goes to `$(TOTSPath)\BepInEx\LogOutput.log`.
 
 ## Known issues
 
 - Installs that ran an older build have `Fixed Region = Asia` in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
-- BUG-34 — log volume: `LoadOperation.Update` logs every tick during a load.
 - `NetworkMetre` takes its font from `TMP_Settings.defaultFontAsset.sourceFontFile`, which can be null in a player build; the overlay would then render nothing.
 - Unless `Photon` / `App Id` is set, every install shares the built-in Photon app and its concurrent-user allowance.

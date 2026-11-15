@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-34 | Low | Diagnostics | Log spam |
 | BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
 | BUG-40 | Low | Build | No `BepInDependency` on ModdingTools |
 
@@ -41,6 +40,3 @@ The plugin uses ModdingTools types (`ModdedSaveManager`) but declares no `[BepIn
 The finalizer on `SystemInfo.ReadStreamData` is meant to log exceptions from save systems. The game catches and discards those exceptions one level down, inside `InternalRead` and `InternalReadEmpty` (and likewise in `Write`, `PreRead`, `PostRead`, …), so nothing ever reaches `ReadStreamData`. Failures in `NetworkPlayerSaveDataManager.ReadSaveGame` and `WriteSaveGame` are therefore silent.
 
 **Fix:** wrap this mod's own `ISaveGameSystem` methods in try/catch that logs and rethrows; for game systems, patch the inner methods with a transpiler or log from prefixes around the specific system calls.
-
-### BUG-34 — Log spam
-`Patches/SaveGameManager_Patches.cs:34-40` logs on every `LoadOperation.Update`; `PlayerManager_Patches.cs:62-66` dumps IL; `Plugin.cs:64-67` logs a stack trace per player change; breadcrumb logs throughout `SaveData/` and `Bot/`.

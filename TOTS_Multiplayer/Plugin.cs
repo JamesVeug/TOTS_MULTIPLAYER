@@ -87,7 +87,11 @@ internal class Plugin : BaseUnityPlugin
 
     private void PlayerManagerOnPlayerChanged(Player oldPlayer, Player newPlayer)
     {
-        Logger.LogInfo($"TotS.Player changed from {oldPlayer} to {newPlayer}\n" + Environment.StackTrace);
+        Logger.LogInfo($"TotS.Player changed from {oldPlayer} to {newPlayer}");
+        if (Configs.Debug_TraceLogging)
+        {
+            Logger.LogInfo(Environment.StackTrace);
+        }
     }
 
     private void CreateRealtimeManager()

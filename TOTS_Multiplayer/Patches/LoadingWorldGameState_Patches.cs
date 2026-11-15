@@ -12,8 +12,5 @@ public static class LoadingWorldGameState_Patches
     public static void LoadCompletePostfix(LoadingWorldGameState __instance)
     {
         Debug.Log("LoadCompletePostfix");
-        // SimulatedPlayer p = LocalSimulatedPlayerManager.Instance.Create();
-        // p.JoinRoom(RealtimeManager.Instance.CurrentRoom.Name); // Join the room we're in right now
-        Debug.Log("Created simulated player and they are joining the game");
     }
 }

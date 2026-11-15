@@ -14,7 +14,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 | 0.2 | ~~Replace the copied README, CHANGELOG, manifest and csproj description with ones for this mod; single source for the version number~~ (done; manifest and changelog still carry the version by hand) | — |
 | 0.3 | ~~Fix the `Photon3Unity3D` HintPaths; derive `BepInExPath` from `TOTSPath`~~ (done) | — |
 | 0.4 | Make deploy opt-in (for example `-p:Deploy=true`) or a separate target | — |
-| 0.5 | Add a debug config section; gate `NetworkMetre`, trace patches and breadcrumb logs behind it | BUG-34 |
+| 0.5 | Add a debug config section (done); gate ~~trace patches and breadcrumb logs~~ (done) and `NetworkMetre` (still always on) behind it | — |
 | 0.6 | ~~Honour `Multiplayer.Active`; never block a single-player load on Photon~~ (done, untested in game) | — |
 | 0.7 | ~~Fix the default region~~ (done) | — |
 

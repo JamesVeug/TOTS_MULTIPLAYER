@@ -172,7 +172,7 @@ public partial class NetworkPlayerSaveDataManager
         catch (Exception e)
         {
             Debug.LogException(e);
-            Debug.Log("[NetworkPlayerSaveDataManagerDone] Exception when reading empty save\n" + Environment.StackTrace);
+            Debug.LogError("[NetworkPlayerSaveDataManager] Exception when reading empty save");
         }
 
         Debug.Log("ActivePlayer exists: " + (PlayerManager.Instance.ActivePlayer != null));

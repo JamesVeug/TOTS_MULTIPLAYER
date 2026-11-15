@@ -83,10 +83,13 @@ public static class PlayerManager_Patches
         codes.Insert(meetingPoint, call);
         codes.Insert(meetingPoint + 1, new CodeInstruction(System.Reflection.Emit.OpCodes.Ret));
 
-        Debug.Log("After changes:");
-        foreach (CodeInstruction code in codes)
+        if (Configs.Debug_TraceLogging)
         {
-            Debug.Log(" - " + code.ToString());
+            Debug.Log("PlayerManager.ReadSaveGame after changes:");
+            foreach (CodeInstruction code in codes)
+            {
+                Debug.Log(" - " + code.ToString());
+            }
         }
 
         return codes;
@@ -95,6 +98,9 @@ public static class PlayerManager_Patches
     private static readonly MethodInfo PostReadPlayerManagerDataMethod = typeof(PlayerManager_Patches).GetMethod(nameof(PlayerManagerReadData), BindingFlags.Public | BindingFlags.Static);
     public static void PlayerManagerReadData()
     {
-        Debug.Log("Post read player manager data:");
+        if (Configs.Debug_TraceLogging)
+        {
+            Debug.Log("Post read player manager data:");
+        }
     }
 }

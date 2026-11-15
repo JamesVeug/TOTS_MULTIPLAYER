@@ -43,9 +43,13 @@ public class RemotePlayer : MonoBehaviour
             camera.enabled = false;
         }
 
-        foreach (MonoBehaviour component in totsPlayer.GetComponents<MonoBehaviour>())
+        // The inventory of what a hobbit is made of, for deciding what a remote one should have switched off
+        if (Multiplayer.Configs.Debug_TraceLogging)
         {
-            Log($"Found component: {component.GetType().Name}");
+            foreach (MonoBehaviour component in totsPlayer.GetComponents<MonoBehaviour>())
+            {
+                Log($"Found component: {component.GetType().Name}");
+            }
         }
     }
 
@@ -53,7 +57,7 @@ public class RemotePlayer : MonoBehaviour
     {
         StringBuilder builder = new StringBuilder();
         builder.Append($"RemotePlayer {this.gameObject.name}: {message}");
-        if (includeStacktrace)
+        if (includeStacktrace && Multiplayer.Configs.Debug_TraceLogging)
         {
             builder.AppendLine(Environment.StackTrace);
         }

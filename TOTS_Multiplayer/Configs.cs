@@ -92,8 +92,12 @@ internal static class Configs
 
     public static bool Debug_SpawnTestBot => m_Debug_SpawnTestBot.Value;
 
+    /// <summary>Detailed traces for mod development: save loading step by step, patched IL, remote hobbit components, stack traces.</summary>
+    public static bool Debug_TraceLogging => m_Debug_TraceLogging != null && m_Debug_TraceLogging.Value;
+
     private static ConfigEntry<bool> m_Multiplayer_Active;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
+    private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<string> m_Photon_FixedRegion;
     private static ConfigEntry<string> m_Photon_PlayerName;
     private static ConfigEntry<string> m_Photon_RoomName;
@@ -127,6 +131,9 @@ internal static class Configs
                         
         m_Photon_MaxPlayers = Bind("Photon", "Max Players", 10,
             "When you create a new room this is the maximum amount of players that can be in the room at once.");
+
+        m_Debug_TraceLogging = Bind("Debug", "Trace Logging", false,
+            "For mod development. When turned on, the log gets detailed traces: every step of loading a save, the patched game code, the parts of each remote hobbit, and stack traces. Requires reopening your game.");
 
         m_Debug_SpawnTestBot = Bind("Debug", "Spawn Test Bot", false,
             "For mod development. When turned on, a simulated second player joins your room the first time a world finishes loading. It uses a second connection to the server.");

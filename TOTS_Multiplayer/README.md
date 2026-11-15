@@ -36,6 +36,7 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 | Photon / Max Players | Player limit of the room you host |
 | Photon / App Id | Advanced: use your own Photon app instead of the shared one |
 | Debug / Spawn Test Bot | For mod development |
+| Debug / Trace Logging | For mod development: much more detail in the log |
 
 ## Known limitations
 

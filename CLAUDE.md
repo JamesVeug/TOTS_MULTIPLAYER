@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A BepInEx 5 plugin (`Multiplayer.dll`, GUID `TOTS.Multiplayer`) that adds online multiplayer to the Unity game *Tales of the Shire* using Photon Realtime. It is an early work-in-progress prototype: many Harmony patches only log, and `Debug.Log("A")`-style tracing is everywhere.
+A BepInEx 5 plugin (`Multiplayer.dll`, GUID `TOTS.Multiplayer`) that adds online multiplayer to the Unity game *Tales of the Shire* using Photon Realtime. It is an early work-in-progress prototype: many Harmony patches only log, and the noisy ones are silent unless the `Debug` / `Trace Logging` config entry is on.
 
 ## Build
 

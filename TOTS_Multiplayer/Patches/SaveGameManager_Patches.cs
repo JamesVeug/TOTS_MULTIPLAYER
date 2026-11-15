@@ -12,6 +12,10 @@ using UnityEngine;
 
 namespace Multiplayer;
 
+/// <summary>
+/// Mostly tracing: the prefixes that only log do nothing unless Debug / Trace Logging is on in the config.
+/// The two at the bottom (the ReadStreamData finalizer and the PostRead prefix) always run.
+/// </summary>
 [HarmonyPatch]
 public static class SaveGameManager_Patches
 {
@@ -19,6 +23,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManager_LoadStartedInternal_Prefix(SaveGameManager __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager] LoadStartedInternal");
         return true;
     }
@@ -27,6 +33,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManager_LoadEndedInternal_Prefix(SaveGameManager __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager] LoadEndedInternal");
         return true;
     }
@@ -35,6 +43,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerLoadOperation_Update_Prefix(SaveGameManager.LoadOperation __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager.LoadOperation] Update. State: " + __instance.m_State + " IsDone: " + __instance.IsDone);
         return true;
     }
@@ -43,6 +53,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerLoadOperation_Read_Prefix(SaveGameManager.LoadOperation __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager.LoadOperation] Read");
         return true;
     }
@@ -51,6 +63,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerLoadOperation_ReadData_Prefix(SaveGameManager.LoadOperation __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager.LoadOperation] ReadData");
      
         StringBuilder  sb = new StringBuilder();
@@ -67,6 +81,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManager_GetSystemInfo_Prefix(SaveGameManager __instance, string key)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager] GetSystemInfo " + key);
         return true;
     }
@@ -75,6 +91,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerLoadOperation_ReadEmpty_Prefix(SaveGameManager.LoadOperation __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager.LoadOperation] ReadEmpty");
         return true;
     }
@@ -83,6 +101,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerLoadOperation_PostRead_Prefix(SaveGameManager.LoadOperation __instance)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         Debug.Log("[SaveGameManager.LoadOperation] PostRead");
         return true;
     }
@@ -91,6 +111,8 @@ public static class SaveGameManager_Patches
     [HarmonyPrefix]
     public static bool SaveGameManagerSystemInfo_SetSystem_Prefix(SaveGameManager.SystemInfo __instance, ISaveGameSystem system)
     {
+        if (!Configs.Debug_TraceLogging) return true;
+
         MemoryStream stream = __instance.m_StreamData;
         long size = stream == null ? 0 : stream.Length;
         Debug.Log("[SaveGameManager.SystemInfo] SetSystem " + system.GetType().Name + " Stream size: " + size);
