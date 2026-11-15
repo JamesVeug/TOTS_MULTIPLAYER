@@ -27,20 +27,14 @@ public class RemotePlayer : MonoBehaviour
         this.totsPlayer = totsPlayer;
         this.userID = userID;
 
-        if (networkPlayer == null)
+        // No network player given: look them up by user ID (and use what the lookup found)
+        if (networkPlayer == null && RealtimeService.PlayerManager.Instance != null)
         {
-            this.networkPlayer = RealtimeService.PlayerManager.Instance.GetPlayerByUserID(userID);
+            networkPlayer = RealtimeService.PlayerManager.Instance.GetPlayerByUserID(userID);
         }
-        
-        if (networkPlayer != null)
-        {
-            this.networkPlayer = networkPlayer;
-            this.gameObject.name = networkPlayer.Name;
-        }
-        else
-        {
-            this.gameObject.name = userID;
-        }
+
+        this.networkPlayer = networkPlayer;
+        this.gameObject.name = networkPlayer != null ? networkPlayer.Name : userID;
         
         Log("SetPlayer components");
 

@@ -14,7 +14,7 @@
 
 1. Gets the spawn location from the game's `PlayerManager`.
 2. Creates an **inactive** temporary parent and instantiates `PlayerManager.m_PlayerPrefab` under it, so `Awake` is deferred.
-3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object and disables `PlayerCamera`.
+3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object after the network player (looked up by user ID when not passed in; the user ID itself if they are unknown) and disables `PlayerCamera`.
 4. Reparents the hobbit under `RealtimeManager`, which wakes it up (`Awake`, then `OnEnable`, where `CharacterBase` finds its art and sets its state to `Awake`), then calls `player.Activate(false)` and destroys the temporary parent. The order matters: activated while still inactive, the hobbit finds no art and its `Activated` state is wiped by `OnEnable`.
 
 `RemotePlayer` is a marker component. Patches test for it:
@@ -54,5 +54,4 @@ Other single-player assumptions to keep in mind:
 
 ## Known issues
 
-- BUG-27 — `SetPlayer` looks up the network player when none is passed but then tests the parameter, so the lookup result is never used for naming.
 - `RemotePlayer` is declared in the global namespace.

@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-27 | Low | Remote players | `SetPlayer` ignores its own lookup |
 | BUG-28 | Low | Rooms | Null dereference in `RoomManager` |
 | BUG-29 | Low | Transport | Ping traffic grows with the square of player count |
 | BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
@@ -32,9 +31,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Low
-
-### BUG-27 — `RemotePlayer.SetPlayer` ignores its own lookup
-`RemotePlayer.cs:25-43` · Confirmed. The fallback lookup assigns the field, but the next `if` tests the parameter, so the object is named after the `userID`.
 
 ### BUG-28 — Null dereference in `RoomManager`
 `Example/RoomManager/RoomManager.cs:40-45`, `:51-57` · Confirmed. `CurrentRoom.Name` on `Left` and `Room.Name` on property change assume a room exists.
