@@ -1,0 +1,153 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using TotS;
+using TotS.Inventory;
+using TotS.SaveGame;
+using UnityEngine;
+
+namespace Multiplayer;
+
+public partial class NetworkPlayerSaveDataManager
+{
+    public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
+    {
+        Debug.Log("[NetworkPlayerSaveDataManagerDone] WriteSaveGame");
+        writer.Write(SharedInventories.Count);
+        foreach (Inventory inventory in SharedInventories)
+        {
+            writer.Write(inventory.ID);
+            inventory.WriteSaveGame(writer);
+        }
+
+        writer.Write(AllPlayerData.Count);
+        foreach (NetworkPlayerData data in AllPlayerData)
+        {
+            // Meta Data - kinda
+            writer.Write(data.UserID);
+
+            data.WriteSaveGame(context, writer);
+        }
+    }
+
+    public void ReadEmptySaveGame(SaveGameContext context)
+    {
+        Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame");
+        try
+        {
+            for (var i = 0; i < SharedInventories.Count; i++)
+            {
+                SharedInventories[i].ClearSaveGame();
+            }
+
+            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame A");
+            AllPlayerData.Clear();
+
+            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame B");
+            // Make player data for since its a new game
+            NetworkPlayerData localPlayerData = new NetworkPlayerData();
+            localPlayerData.UserID = RealtimeService.PlayerManager.Instance.LocalPlayer.UserID;
+            localPlayerData.Player = PlayerManager.Instance.ActivePlayer;
+
+            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame C");
+            // Point all the inventories to our list
+            foreach (Inventory t in localPlayerData.Inventories)
+            {
+                t.ClearSaveGame();
+            }
+
+            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame C");
+            AllPlayerData.Add(localPlayerData);
+
+            Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame E");
+            if (PlayerManager.Instance.ActivePlayer == null)
+            {
+                Debug.Log("[NetworkPlayerSaveDataManagerDone] No Active player. Making a local player");
+
+                // A player character was made so this is the first time we are playing a single player save, multiplayer
+                CreateLocalPlayer(PlayerManager.Instance.m_PlayerData);
+            }
+            else
+            {
+                Debug.Log("[NetworkPlayerSaveDataManagerDone] Active player found. Not making a local player");
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            Debug.Log("[NetworkPlayerSaveDataManagerDone] Exception when reading empty save\n" + Environment.StackTrace);
+        }
+
+        Debug.Log("ActivePlayer exists: " + (PlayerManager.Instance.ActivePlayer != null));
+        Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame Done");
+    }
+
+    public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
+    {
+        Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadSaveGame");
+        switch (version)
+        {
+            case 1:
+                ReadVersionV1(context, reader, version);
+                break;
+            default:
+                Debug.LogError("Unhandled NetworkPlayerSaveDataManager version " + version);
+                break;
+        }
+
+        Debug.Log("ActivePlayer exists: " + (PlayerManager.Instance.ActivePlayer != null));
+        Debug.Log("Done reading modded network players");
+    }
+
+    private void ReadVersionV1(SaveGameContext context, BinaryReader reader, int version)
+    {
+        int inventoryCount = reader.ReadInt32();
+        for (int i = 0; i < inventoryCount; i++)
+        {
+            string key = reader.ReadString();
+            Inventory value = SharedInventories.FirstOrDefault(a => a.ID == key);
+            if (value != null)
+            {
+                value.ReadSaveGame(reader);
+            }
+        }
+
+        string localPlayerUserID = RealtimeService.PlayerManager.Instance.LocalPlayer.UserID;
+
+        int playerDataCount = reader.ReadInt32();
+        for (int i = 0; i < playerDataCount; i++)
+        {
+            NetworkPlayerData data = new NetworkPlayerData();
+            data.UserID = reader.ReadString();
+            data.ReadSaveGame(context, reader, version);
+
+            bool isLocal = data.UserID.Equals(localPlayerUserID, StringComparison.OrdinalIgnoreCase);
+            if (isLocal)
+            {
+                CreateLocalPlayer(data.PlayerData);
+            }
+            else
+            {
+                CreateRemotePlayer(data.UserID);
+            }
+
+            AllPlayerData.Add(data);
+        }
+    }
+
+    public void PostReadSaveGame(SaveGameContext context)
+    {
+    }
+
+    public void PostWriteSaveGame(SaveGameContext context)
+    {
+    }
+
+    public void PreReadSaveGame(SaveGameContext context)
+    {
+    }
+
+    public void PreWriteSaveGame(SaveGameContext context)
+    {
+    }
+}

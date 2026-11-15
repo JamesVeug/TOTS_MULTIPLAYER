@@ -1,0 +1,120 @@
+﻿using System;
+using BepInEx;
+using HarmonyLib;
+using Photon.Realtime;
+using RealtimeService;
+using RealtimeService.Scenes;
+using RealtimeService.Scripts;
+using RealtimeService.Scripts.PhotonService;
+using TOTS_ModdingTools;
+using TotS;
+using TotS.Events;
+using UnityEngine;
+using Player = TotS.Player;
+using PlayerManager = RealtimeService.PlayerManager;
+using RoomManager = RealtimeService.RoomManager;
+
+namespace Multiplayer;
+
+[HarmonyPatch]
+[BepInPlugin(PLUGIN_GUID, PLUGIN_NAME, PLUGIN_VERSION)]
+internal class Plugin : BaseUnityPlugin
+{
+    public const string PLUGIN_GUID = "TOTS.Multiplayer";
+    public const string PLUGIN_NAME = "Multiplayer";
+    public const string PLUGIN_VERSION = "0.1.0";
+        
+    public static Plugin Instance;
+    public static PacketDatabase PacketDatabase;
+    private Harmony harmony;
+
+
+    private void Awake()
+    {
+        Instance = this;
+        Logger.LogInfo("Loading TOTS Multiplayer...");
+        
+        Configs.InitializeConfigs(Config);
+        
+        harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly, PLUGIN_GUID);
+
+        CreateRealtimeManager();
+        
+        gameObject.AddComponent<NetworkManager>();
+        gameObject.AddComponent<LocalSimulatedPlayerManager>();
+        
+        GameObject networkMetre = new GameObject("NetworkMetre");
+        networkMetre.transform.SetParent(transform);
+        networkMetre.AddComponent<NetworkMetre>();
+        
+        TotS.PlayerManager.PlayerChanged += PlayerManagerOnPlayerChanged;
+        
+        GameEvents<LoadingWorldCompletedEvent>.Listen(OnWorldLoaded);
+        
+        Logger.LogInfo("Loaded TOTS Multiplayer!");
+    }
+
+    private void OnWorldLoaded(LoadingWorldCompletedEvent obj)
+    {
+        Logger.LogInfo($"World loaded");
+        SimulatedPlayer simulatedPlayer = LocalSimulatedPlayerManager.Instance.Create();
+        simulatedPlayer.JoinRoom(RealtimeManager.Instance.CurrentRoom.Name);
+    }
+
+    private void PlayerManagerOnPlayerChanged(Player oldPlayer, Player newPlayer)
+    {
+        Logger.LogInfo($"TotS.Player changed from {oldPlayer} to {newPlayer}\n" + Environment.StackTrace);
+    }
+
+    private void CreateRealtimeManager()
+    {
+        GameObject realtimeManager =  new GameObject();
+        realtimeManager.name = "RealtimeManager";
+        realtimeManager.transform.SetParent(transform);
+
+        GameObject photon = new GameObject();
+        photon.name = "PhotonService";
+        photon.transform.SetParent(realtimeManager.transform);
+
+        ConnectionHandler connectionHandler = photon.AddComponent<ConnectionHandler>();
+        PhotonService photonService = photon.AddComponent<PhotonService>();
+        PhotonPingServer photonPingServer = photon.AddComponent<PhotonPingServer>();
+        
+        // Depends on IRealtimeLayer
+        RealtimeConnectionController connectionController = realtimeManager.AddComponent<RealtimeConnectionController>();
+        
+
+        PlayerManager playerManager = realtimeManager.AddComponent<PlayerManager>();
+        RoomManager roomManager = realtimeManager.AddComponent<RoomManager>();
+        NetworkObjectCollection objectCollection = realtimeManager.AddComponent<NetworkObjectCollection>();
+        
+        // Depends on IRealtimeLayer, PlayerManager, RoomManager, NetworkObjectCollection
+        RealtimeManager manager = realtimeManager.AddComponent<RealtimeManager>();
+
+        RealtimeConfig config = ScriptableObject.CreateInstance<RealtimeConfig>();
+        config.AppId = "fb102f09-dafd-439a-8690-8857e64c7f9f";
+        config.FixedRegion = Configs.Photon_FixedRegion.Code;
+        config.EmptyRoomTTL = 1;
+        config.PlayerTTL = 1;
+        config.MaxPlayers = Configs.Photon_MaxPlayers;
+        manager.SetRealtimeConfig(config);
+        
+        
+        NetworkEventDispatcher dispatcher = realtimeManager.AddComponent<NetworkEventDispatcher>();
+        
+        PacketDatabase = ScriptableObject.CreateInstance<PacketDatabase>();
+        PacketDatabase.Packets = new PacketDatabase.PacketTypeData[]
+        {
+            new (PacketCodes.ChatMessage, Authority.Everyone, SequencedType.Host),
+            new (PacketCodes.ChatMessagesSynced, Authority.OnlyHost, SequencedType.Host),
+            new (PacketCodes.RequestSyncServices, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.ServiceSync, Authority.OnlyHost, SequencedType.None),
+        };
+        dispatcher.PacketDatabase = PacketDatabase;
+        
+        HostPacketService hostPacketService = realtimeManager.AddComponent<HostPacketService>();
+        MessagingPacketService messagingPacketService = realtimeManager.AddComponent<MessagingPacketService>();
+        SaveGameManagerService saveGameManagerService = realtimeManager.AddComponent<SaveGameManagerService>();
+        SyncPacketService syncPacketService = realtimeManager.AddComponent<SyncPacketService>();
+    }
+}

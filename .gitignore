@@ -1,0 +1,18 @@
+# Build output
+bin/
+obj/
+
+# IDE and per-user files
+.vs/
+.idea/
+*.user
+*.suo
+
+# Per-machine game path (see docs/systems/01-build-and-deploy.md)
+Directory.Path.props
+
+# Decompiled game and third-party code: reference only, never commit or redistribute
+Decompiled/
+
+# Claude Code local settings
+.claude/settings.local.json

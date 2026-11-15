@@ -1,0 +1,1309 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using ExitGames.Client.Photon;
+using Photon.Realtime;
+using RealtimeService.Scenes;
+using RealtimeService.Service;
+using UnityEngine;
+using ErrorCode = Photon.Realtime.ErrorCode;
+using Hashtable = ExitGames.Client.Photon.Hashtable;
+
+namespace RealtimeService.Scripts.PhotonService {
+    [RequireComponent(typeof(ConnectionHandler))]
+    public class PhotonService : MonoBehaviour, IRealtimeLayer, IConnectionCallbacks, IMatchmakingCallbacks, IInRoomCallbacks
+    {
+        private static int TOTAL_SERVICES = 0;
+        
+        public int InstanceID => m_instanceID;
+        public bool IsConnected => m_LoadBalancingClient != null && m_LoadBalancingClient.IsConnectedAndReady;
+        public bool LocalPlayerIsHost => m_LoadBalancingClient != null && m_LoadBalancingClient.LocalPlayer.IsMasterClient;
+        public int LocalPlayerActorID => m_LoadBalancingClient != null ? m_LoadBalancingClient.LocalPlayer.ActorNumber : -1;
+        public bool HasJoinedRoom => m_LoadBalancingClient != null && m_LoadBalancingClient.InRoom;
+        public List<IPlayer> ActivePlayers => m_ActivePlayers;
+        public IRoom CurrentRoom => m_CurrentRoom;
+        
+        private readonly List<IRealtimePacketListener> m_ReceivePacketListeners = new List<IRealtimePacketListener>();
+        private readonly List<IPlayerChangedListener> m_PlayerChangedListeners = new List<IPlayerChangedListener>();
+        private readonly List<IRealtimeConnectionChangedListener> m_ConnectionChangedListeners = new List<IRealtimeConnectionChangedListener>();
+        private readonly List<IRealtimeObjectUpdateListener> m_ObjectsUpdatedChangedListeners = new List<IRealtimeObjectUpdateListener>();
+        private readonly List<IRoomChangedListener> m_RoomChangedListeners = new List<IRoomChangedListener>();
+
+        private Action<Result> onInternalJoinRoomResult;
+        private Action<Result> onInternalConnectionChangedResult;
+        private Action<Result> onInternalLeaveRoomResult;
+        
+        private int m_instanceID = 0;
+        private RealtimeConfig m_Config;
+        
+        private IRoom m_CurrentRoom = null;
+        
+        private List<IPlayer> m_ActivePlayers = new List<IPlayer>();
+        private Dictionary<int, IPlayer> m_AllPlayers = new Dictionary<int, IPlayer>();
+        private int m_NextPlayerUniqueID = 1; // Unique ID for players, starts at 1
+        private Dictionary<string, int> m_PlayerUserIDToUniqueID = new Dictionary<string, int> ();
+        private IPlayer m_LocalPlayer = null;
+        private IPlayer m_HostPlayer = null;
+        
+        private MyLoadBalancingClient m_LoadBalancingClient = null;
+        private ConnectionHandler m_ConnectionHandler = null;
+        private IRealtimePlayerProperties m_LocalPlayerProperties = null;
+
+        private void Awake()
+        {
+            m_instanceID = ++TOTAL_SERVICES;
+        }
+
+        public void Update()
+        {
+            if (m_LoadBalancingClient != null)
+            {
+                m_LoadBalancingClient.Service();
+            }
+        }
+
+        public void SetConfig(RealtimeConfig config)
+        {
+            m_Config = config;
+        }
+
+        public IPlayer GetLocalPlayer()
+        {
+            return m_LocalPlayer;
+        }
+
+        public IPlayer GetHostPlayer()
+        {
+            return m_HostPlayer;
+        }
+        
+        public IPlayer GetPlayerByActorID(int actorID)
+        {
+            for (int i = 0; i < m_ActivePlayers.Count; i++)
+            {
+                if (m_ActivePlayers[i].ActorID == actorID)
+                {
+                    return m_ActivePlayers[i];
+                }
+            }
+            return null;
+        }
+
+        public IPlayer GetPlayerByUniqueID(int playerUniqueID)
+        {
+            m_AllPlayers.TryGetValue(playerUniqueID, out IPlayer v);
+            return v;
+        }
+
+        private Hashtable ActorPropertiesToHashTable(IRealtimePlayerProperties properties)
+        {
+            Hashtable hashtable = new Hashtable();
+            if(properties.HasProperty(PlayerPropertyTypes.UserID))
+                hashtable[(byte)PhotonActorProperties.UserId] = properties.UserID;
+            
+            if(properties.HasProperty(PlayerPropertyTypes.IsActive))
+                hashtable[(byte)PhotonActorProperties.IsInactive] = !properties.IsActive;
+            
+            if(properties.HasProperty(PlayerPropertyTypes.TextColor))
+                hashtable["TextColor"] = "#" + ColorUtility.ToHtmlStringRGB(properties.TextColor);
+            
+            if(properties.HasProperty(PlayerPropertyTypes.Ping))
+                hashtable["PING"] = properties.Ping;
+            
+            if(properties.HasProperty(PlayerPropertyTypes.UniqueID))
+                hashtable["UID"] = properties.UniqueID;
+            
+            return hashtable;
+        }
+
+        public void SetLocalPlayerDetails(IRealtimePlayerProperties properties)
+        {
+            m_LocalPlayerProperties = properties;
+            if (m_LoadBalancingClient != null)
+            {
+                if(properties.TryGetProperty(PlayerPropertyTypes.Name, out string playerName))
+                    m_LoadBalancingClient.LocalPlayer.NickName = playerName;
+
+                
+                Hashtable hashtable = ActorPropertiesToHashTable(properties);
+                if (hashtable.Count > 0)
+                {
+                    m_LoadBalancingClient.LocalPlayer.SetCustomProperties(hashtable);
+
+                    string details = "";
+                    foreach (var prop in hashtable)
+                    {
+                        if (prop.Key is byte)
+                        {
+                            details += $"{prop.Key}({(PhotonActorProperties)prop.Key}): {prop.Value}, ";
+                        }
+                        else
+                        {
+                            details += $"{prop.Key}: {prop.Value}, ";
+                        }
+                    }
+                }
+            }
+        }
+        
+        private Hashtable RoomPropertiesToHashTable(IRealtimeRoomProperties properties)
+        {
+            Hashtable hashtable = new Hashtable();
+
+            if (properties.HasMaxPlayers)
+                hashtable["MaxPlayers"] = properties.MaxPlayers;
+            if (properties.HasIsVisible)
+                hashtable["IsVisible"] = properties.IsVisible;
+            if (properties.HasIsOpen)
+                hashtable["IsOpen"] = properties.IsOpen;
+            if (properties.HasMasterClientId)
+                hashtable["MasterClientId"] = properties.MasterClientId;
+            if (properties.HasPlayerCount)
+                hashtable["PlayerCount"] = properties.PlayerCount;
+            if (properties.HasPlayerTtl)
+                hashtable["PlayerTtl"] = properties.PlayerTtl;
+            if (properties.HasEmptyRoomTtl)
+                hashtable["EmptyRoomTtl"] = properties.EmptyRoomTtl;
+
+            return hashtable;
+        }
+
+        public void SetRoomProperties(IRealtimeRoomProperties properties)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot set room properties, not connected to server.");
+                return;
+            }
+
+            if (m_CurrentRoom == null)
+            {
+                LogError("No current room to set properties for.");
+                return;
+            }
+            
+            // NOTE: Can not change the name of room once its made
+
+            Hashtable hashtable = RoomPropertiesToHashTable(properties);
+
+            if (!m_LoadBalancingClient.CurrentRoom.SetCustomProperties(hashtable))
+            {
+                Log("Failed to set room properties.");
+            }
+        }
+
+        public async UniTask<Result> ConnectToServer()
+        {
+            m_LoadBalancingClient = new MyLoadBalancingClient(m_instanceID);
+            m_LoadBalancingClient.AddCallbackTarget(this);
+            SetLocalPlayerDetails(m_LocalPlayerProperties);
+
+            AppSettings appSettings = new AppSettings();
+            appSettings.AppIdRealtime = m_Config.AppId;
+            appSettings.FixedRegion = m_Config.FixedRegion;
+            // appSettings.Protocol = ConnectionProtocol.Tcp; // UDP by default
+
+            if (!m_LoadBalancingClient.ConnectUsingSettings(appSettings))
+            {
+                LogError("Error while connecting to Photon server. Reason: " + m_LoadBalancingClient.DebugReturnString);
+                return Result.Failure(-1, "Error while connecting to Photon server. Reason: " + m_LoadBalancingClient.DebugReturnString);
+            }
+            m_LoadBalancingClient.EventReceived += OnEventReceived;
+            Log("Connecting to server.");
+
+            // Wait for the connection
+            Result connectionResult = default;
+            bool waitingForConnection = true;
+            void ConnectionChanged(Result result)
+            {
+                Log($"Connection changed: {result}");
+                waitingForConnection = false;
+                connectionResult = result;
+            }
+            
+            onInternalConnectionChangedResult += ConnectionChanged;
+            while (waitingForConnection)
+            {
+                await UniTask.Delay(100);
+            }
+            onInternalConnectionChangedResult -= ConnectionChanged;
+            if (!connectionResult)
+            {
+                LogError($"Failed to connect to Photon server: {connectionResult.Message}");
+                return connectionResult;
+            }
+
+            // Setup connection
+            m_ConnectionHandler = GetComponent<ConnectionHandler>();
+            if (m_ConnectionHandler != null)
+            {
+                m_ConnectionHandler.Client = m_LoadBalancingClient;
+                m_ConnectionHandler.StartFallbackSendAckThread();
+            }
+
+            
+            Log("Connected to Photon server successfully.");
+            return Result.Success;
+        }
+
+        private void OnEventReceived(EventData eventData)
+        {
+            string parameters = "";
+            
+            // See PhotonParameterCode for what each code means
+            // if (eventData.Parameters != null)
+            // {
+            //     foreach (var param in eventData.Parameters)
+            //     {
+            //         byte key = param.Key;
+            //         parameters += $"{key}({(PhotonParameterCode)key}): {param.Value}, ";
+            //     }
+            // }
+            
+            
+            PhotonEventCode code = (PhotonEventCode)eventData.Code;
+            if (code == PhotonEventCode.AppStats || code == PhotonEventCode.Join)
+            {
+                return;
+            }
+            
+            Player localPlayer = m_LoadBalancingClient.LocalPlayer;
+            IPlayer sender = GetPhotonPlayerByActorID(eventData.Sender);
+            // Log($"Event received: {eventData.Code}({code}) from player {sender?.Name} with data: {eventData.CustomData} and parameters: {parameters}");
+            if (code == PhotonEventCode.CUSTOM)
+            {
+                if (eventData.CustomData is byte[] data && data.Length > 0)
+                {
+                    BinaryReader reader = new BinaryReader(new MemoryStream(data));
+                    PacketCodes packetCode = (PacketCodes)reader.ReadByte();
+                    byte sequenceID = reader.ReadByte();
+                    int middleManActorID = (int)reader.ReadByte();
+                    IPlayer originalSender = GetPhotonPlayerByActorID(middleManActorID);
+                    if (originalSender == null)
+                    {
+                        if (middleManActorID != 0)
+                        {
+                            LogError($"Received custom event with invalid original sender actor ID: {middleManActorID}");
+                        }
+
+                        originalSender = sender; // TODO: Make this host authoritive so people can't force other people to do naughty stuff
+                    }
+                    else
+                    {
+                        Log($"Received custom event with code: {packetCode} from player {sender?.Name} (Actor ID: {eventData.Sender})");
+                    }
+                    
+                    Packet packet = new Packet(GetLocalPlayer(), sender, sequenceID, originalSender);
+                    foreach (IRealtimePacketListener listener in m_ReceivePacketListeners) {
+                        listener.OnReceivePacketFromLayer(reader, packet, packetCode);
+                    }
+                }
+                else
+                {
+                    LogError($"Received custom event with invalid data with code: {eventData.Code}({code})");
+                }
+            }
+            else if (code == PhotonEventCode.PING)
+            {
+                if (eventData.Sender == localPlayer.ActorNumber)
+                {
+                    if (eventData.CustomData is byte[] data && data.Length == sizeof(long))
+                    {
+                        long timestamp = BitConverter.ToInt64(data, 0);
+                        long currentTime = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                        long ping = currentTime - timestamp;
+
+                        Hashtable hashtable = new Hashtable();
+                        hashtable["PING"] = ping;
+                        if (!localPlayer.SetCustomProperties(hashtable))
+                        {
+                            LogError($"Failed to set ping property for player {localPlayer.NickName}");
+                        }
+                    }
+                    else
+                    {
+                        LogError($"Received ping event with invalid data: {eventData.CustomData}");
+                    }
+                }
+            }
+            else if (code == PhotonEventCode.PropertiesChanged)
+            {
+                if (eventData.Parameters.TryGetValue((byte)PhotonParameterCode.Properties, out var actorPropertiesChanged))
+                {
+                    // Affected player : TargetActorNr
+                    int TargetActorNr = (int)eventData.Parameters[(byte)PhotonParameterCode.TargetActorNr];
+                    IPlayer affectedPlayer = GetPhotonPlayerByActorID(TargetActorNr);
+                    
+                    PhotonPlayerProperties photonProperties = new PhotonPlayerProperties((Hashtable)actorPropertiesChanged);
+                    // Log($"Player properties changed for {sender.Name} with properties: {photonProperties}");
+                    foreach (IPlayerChangedListener listener in m_PlayerChangedListeners)
+                    {
+                        listener.OnPlayerPropertiesChanged(affectedPlayer, photonProperties);
+                    }
+                }
+                else if (eventData.Parameters.TryGetValue((byte)PhotonParameterCode.GameProperties, out var roomPropertiesChanged))
+                {
+                    PhotonRoomProperties photonProperties = new PhotonRoomProperties((Hashtable)roomPropertiesChanged);
+                    foreach (IRoomChangedListener listener in m_RoomChangedListeners)
+                    {
+                        listener.OnRoomPropertiesChanged(m_CurrentRoom, photonProperties);
+                    }
+                }
+            }
+            else
+            {
+                LogWarning($"Received unsupported event code: {eventData.Code}({code})");
+                
+            }
+        }
+
+        private IPlayer GetPhotonPlayerByActorID(int senderActorID)
+        {
+            return m_ActivePlayers.FirstOrDefault(a=>a.ActorID == senderActorID);
+        }
+
+        public async UniTask<Result> Disconnect()
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnected)
+            {
+                LogWarning("Not connected to Photon server, nothing to disconnect from.");
+                return Result.Success;
+            }
+            
+            bool waitingForDisconnect = true;
+            Result disconnectResult = default;
+            void OnDisconnectEvent(Result result)
+            {
+                waitingForDisconnect = false;
+                disconnectResult = result;
+            }
+            
+            Log("Disconnecting from Photon server...");
+            onInternalConnectionChangedResult += OnDisconnectEvent;
+            m_LoadBalancingClient.Disconnect();
+            while (waitingForDisconnect)
+            {
+                await UniTask.Delay(100);
+            }
+            onInternalConnectionChangedResult -= OnDisconnectEvent;
+            
+            if (!disconnectResult)
+            {
+                LogError($"Failed to disconnect from Photon server: {disconnectResult.Message}");
+                return disconnectResult;
+            }
+            
+            
+            Log("Disconnected from Photon server successfully.");
+            return Result.Success;
+        }
+
+        public void AddOnReceivePacketListener(IRealtimePacketListener listener)
+        {
+            if (listener == null || m_ReceivePacketListeners.Contains(listener))
+            {
+                return;
+            }
+            m_ReceivePacketListeners.Add(listener);
+        }
+
+        public void RemoveOnReceivePacketListener(IRealtimePacketListener listener)
+        {
+            if (listener == null || !m_ReceivePacketListeners.Contains(listener))
+            {
+                return;
+            }
+            m_ReceivePacketListeners.Remove(listener);
+        }
+
+        public void SendCustomPacket(PacketCodes code, byte[] data, int actorID, byte sequenceID = 0, byte originallyFromActorID = 0)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot send packet, not connected to server.");
+                return;
+            }
+
+            if (actorID <= 0)
+            {
+                LogError("Actor ID must be greater than 0.");
+                return;
+            }
+
+            Player targetPlayer = m_LoadBalancingClient.CurrentRoom.GetPlayer(actorID);
+            if (targetPlayer == null)
+            {
+                LogError($"Player with Actor ID {actorID} not found in the room.");
+                return;
+            }
+            
+            RaiseEventOptions options = new RaiseEventOptions
+            {
+                TargetActors = new[] { actorID }
+            };
+            
+            byte[] packed = new byte[data.Length + sizeof(byte) + sizeof(byte) + sizeof(byte)];
+            packed[0] = (byte)code;
+            packed[1] = sequenceID;
+            packed[2] = originallyFromActorID;
+            if (data.Length > 0)
+            {
+                data.CopyTo(packed, sizeof(byte) + sizeof(byte) + sizeof(byte));
+            }
+
+            Log("Sending custom packet with code: " + code + " to actor ID: " + actorID);
+            m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
+        }
+
+        public void SendCustomPacket(PacketCodes code, byte[] data, int[] actorIDs, byte sequenceID = 0, byte originallyFromActorID = 0)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot send packet, not connected to server.");
+                return;
+            }
+
+            if (actorIDs == null || actorIDs.Length == 0)
+            {
+                LogError("Actor IDs array cannot be null or empty.");
+                return;
+            }
+
+            RaiseEventOptions options = new RaiseEventOptions
+            {
+                TargetActors = actorIDs
+            };
+
+            byte[] packed = new byte[data.Length + sizeof(byte) + sizeof(byte) + sizeof(byte)];
+            BitConverter.GetBytes((byte)code).CopyTo(packed, 0);
+            BitConverter.GetBytes(sequenceID).CopyTo(packed, sizeof(byte));
+            BitConverter.GetBytes(originallyFromActorID).CopyTo(packed, sizeof(byte) + sizeof(byte));
+            data.CopyTo(packed, sizeof(byte) + sizeof(byte) + sizeof(byte));
+            
+            m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
+        }
+
+        public void BroadcastPacket(PacketCodes code, byte[] data, bool includeLocalPlayer, byte sequenceID, byte originallyFromActorID = 0)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot broadcast packet, not connected to server.");
+                return;
+            }
+
+            RaiseEventOptions options = new RaiseEventOptions
+            {
+                Receivers = includeLocalPlayer ? ReceiverGroup.All : ReceiverGroup.Others
+            };
+
+            byte[] packed = new byte[data.Length + sizeof(byte) + sizeof(byte) + sizeof(byte)];
+            BitConverter.GetBytes((byte)code).CopyTo(packed, 0);
+            BitConverter.GetBytes(sequenceID).CopyTo(packed, sizeof(byte));
+            BitConverter.GetBytes(originallyFromActorID).CopyTo(packed, sizeof(byte) + sizeof(byte));
+            data.CopyTo(packed, sizeof(byte) + sizeof(byte) + sizeof(byte));
+            
+            bool sent = m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
+            if (!sent)
+            {
+                LogError($"Failed to send broadcast packet with code: {code}");
+            }
+            else
+            {
+                Log($"Broadcast packet sent with code: {code}");
+            }
+        }
+
+        public void AddOnPlayerChangedListener(IPlayerChangedListener listener)
+        {
+            if (listener == null || m_PlayerChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_PlayerChangedListeners.Add(listener);
+        }
+
+        public void RemoveOnPlayerChangedListener(IPlayerChangedListener listener)
+        {
+            if (listener == null || !m_PlayerChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_PlayerChangedListeners.Remove(listener);
+        }
+
+        public void AddOnConnectionChangedListener(IRealtimeConnectionChangedListener listener)
+        {
+            if (listener == null || m_ConnectionChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_ConnectionChangedListeners.Add(listener);
+        }
+
+        public void RemoveOnConnectionChangedListener(IRealtimeConnectionChangedListener listener)
+        {
+            if (listener == null || !m_ConnectionChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_ConnectionChangedListeners.Remove(listener);
+        }
+
+        public void AddOnNetworkObjectChangeListener(IRealtimeObjectUpdateListener listener)
+        {
+            if (listener == null || m_ObjectsUpdatedChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_ObjectsUpdatedChangedListeners.Add(listener);
+        }
+
+        public void RemoveOnNetworkObjectChangeListener(IRealtimeObjectUpdateListener listener)
+        {
+            if (listener == null || !m_ObjectsUpdatedChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_ObjectsUpdatedChangedListeners.Remove(listener);
+        }
+        
+        public void AddOnRoomChangedListener(IRoomChangedListener listener)
+        {
+            if (listener == null || m_RoomChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_RoomChangedListeners.Add(listener);
+        }
+        
+        public void RemoveOnRoomChangedListener(IRoomChangedListener listener)
+        {
+            if (listener == null || !m_RoomChangedListeners.Contains(listener))
+            {
+                return;
+            }
+            m_RoomChangedListeners.Remove(listener);
+        }
+
+        public async UniTask<Result> CreateRoom()
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot create room, not connected to server.");
+                return Result.Failure(-1, "Not connected to server.");
+            }
+            
+            bool waiting = true;
+            Result joinResult = default;
+            void OnJoinRandomRoomEvent(Result result)
+            {
+                waiting = false;
+                joinResult = result;
+            }
+            
+            // Create room since we expect it to not exist
+            var newRoomArgs = CreateNewRoomParams();
+            Log("Creating room : " + newRoomArgs.RoomName);
+            if (!m_LoadBalancingClient.OpCreateRoom(newRoomArgs))
+            {
+                LogError( $"Failed to create room: {newRoomArgs.RoomName}");
+                return Result.Failure(-1, $"Create room: {newRoomArgs.RoomName}");
+            }
+            
+            onInternalJoinRoomResult += OnJoinRandomRoomEvent;
+
+            while (waiting)
+            {
+                await UniTask.Delay(100);
+            }
+
+            onInternalJoinRoomResult -= OnJoinRandomRoomEvent;
+            
+            Log( $"Created room: {newRoomArgs.RoomName}");
+            return Result.Success;
+        }
+        
+        public async UniTask<Result> JoinRandomRoom()
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot join random room, not connected to server.");
+                return Result.Failure(-1, "Not connected to server.");
+            }
+
+            bool waiting = true;
+            Result joinResult = default;
+            void OnJoinRandomRoomEvent(Result result)
+            {
+                waiting = false;
+                joinResult = result;
+            }
+
+            if (!m_LoadBalancingClient.OpJoinRandomRoom())
+            {
+                LogError("Failed to join random room. Reason: " + m_LoadBalancingClient.DebugReturnString);
+                return Result.Failure(-1, "Failed to join random room. Reason: " + m_LoadBalancingClient.DebugReturnString);
+            }
+            
+            onInternalJoinRoomResult += OnJoinRandomRoomEvent;
+
+            while (waiting)
+            {
+                await UniTask.Delay(100);
+            }
+
+            onInternalJoinRoomResult -= OnJoinRandomRoomEvent;
+            return joinResult;
+        }
+
+        public async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot join room, not connected to server.");
+                return Result.Failure(-1, "Not connected to server.");
+            }
+
+            bool exists = true; // assume it exists since only want the first person to try and create it
+            bool userIDExists = false;
+            bool waiting = true;
+            Result joinResult = default;
+            void OnJoinRoomEvent(Result result)
+            {
+                waiting = false;
+                joinResult = result;
+            }
+
+            int retries = 3;
+            while (retries > 0)
+            {
+                retries--;
+                if (!exists)
+                {
+                    // Create room since we expect it to not exist
+                    var newRoomArgs = CreateNewRoomParams();
+                    if (!m_LoadBalancingClient.OpCreateRoom(newRoomArgs))
+                    {
+                        LogError( $"Create room: {roomName}");
+                        return Result.Failure(-1, $"Create room: {roomName}");
+                    }
+
+                    Log( $"Creating room: {roomName}");
+                }
+                else if (userIDExists)
+                {
+                    if (!m_LoadBalancingClient.OpRejoinRoom(roomName))
+                    {
+                        LogError( $"Failed to rejoin room: {roomName}");
+                        return Result.Failure(-1, $"Failed to rejoin room: {roomName}");
+                    }
+                    
+                    Log( $"Joining room: {roomName}");
+                }
+                else
+                {
+                    EnterRoomParams enterRoomParams = new EnterRoomParams
+                    {
+                        RoomName = roomName
+                    };
+
+                    if (!m_LoadBalancingClient.OpJoinRoom(enterRoomParams))
+                    {
+                        if (m_LoadBalancingClient.State == ClientState.Joined)
+                        {
+                            // This happens. NO idea why
+                            return Result.Success;
+                        }
+                        LogError( $"Failed to join room: {roomName}");
+                        return Result.Failure(-1, $"Failed to join room: {roomName}");
+                    }
+
+                    Log( $"Joining room: {roomName}");
+                }
+
+                // Wait for response from Photon
+                onInternalJoinRoomResult += OnJoinRoomEvent;
+                while (waiting)
+                {
+                    await UniTask.Delay(100);
+                }
+                onInternalJoinRoomResult -= OnJoinRoomEvent;
+
+                if (joinResult.Successful)
+                {
+                    break;
+                }
+
+                await UniTask.Delay(1000); // Wait 1 second before retrying
+                
+                if (joinResult.ErrorCode == ErrorCode.GameDoesNotExist && createIfNotExists)
+                {
+                    exists = false;
+                }
+                else if (joinResult.ErrorCode == ErrorCode.GameIdAlreadyExists)
+                {
+                    exists = true;
+                }
+                else if (joinResult.ErrorCode == ErrorCode.JoinFailedFoundInactiveJoiner)
+                {
+                    userIDExists = true;
+                }
+            }
+
+            if (!joinResult.Successful)
+            {
+                LogError( $"[{joinResult.ErrorCode}] {joinResult.Message}");
+            }
+            
+            return joinResult;
+        }
+
+        private EnterRoomParams CreateNewRoomParams()
+        {
+            string guid = Guid.NewGuid().ToString().Substring(0, 5);
+            
+            EnterRoomParams newRoomArgs = new EnterRoomParams
+            {
+                RoomName = guid,
+                RoomOptions = new RoomOptions
+                {
+                    IsVisible = true,
+                    PublishUserId = true,
+                    EmptyRoomTtl = m_Config.EmptyRoomTTL * 1000,
+                    PlayerTtl = m_Config.PlayerTTL * 1000,
+                    MaxPlayers = m_Config.MaxPlayers // Set your desired max players
+                }
+            };
+            return newRoomArgs;
+        }
+
+        public void OnConnected()
+        {
+            Log("Connected");
+        }
+
+        public void OnConnectedToMaster()
+        {
+            Log("Connected to Photon Master server.");
+            // Optionally, join a lobby or create/join a room here
+            ConnectionResult connectionResult = ConnectionResult.Connected();
+            if(onInternalConnectionChangedResult != null)
+            {
+                onInternalConnectionChangedResult.Invoke(Result.Success);
+            }
+            
+            foreach (var listener in m_ConnectionChangedListeners)
+            {
+                listener.OnConnectionChanged(connectionResult);
+            }
+        }
+
+        public void OnDisconnected(DisconnectCause cause)
+        {
+            LogWarning($"Disconnected from Photon server. Cause: {cause}");
+            ConnectionResult.Reason reason = ConvertDisconnectToReason(cause);
+            string message = m_LoadBalancingClient.DebugReturnString;
+            ConnectionResult connectionResult = ConnectionResult.Disconnected(reason, message);
+            
+            m_LoadBalancingClient = null;
+            m_ConnectionHandler = null;
+            if(onInternalConnectionChangedResult != null)
+            {
+                onInternalConnectionChangedResult.Invoke(Result.Success);
+            }
+            
+            foreach (var listener in m_ConnectionChangedListeners)
+            {
+                listener.OnConnectionChanged(connectionResult);
+            }
+        }
+
+        private ConnectionResult.Reason ConvertDisconnectToReason(DisconnectCause cause)
+        {
+            switch (cause)
+            {
+                case DisconnectCause.None:
+                    return ConnectionResult.Reason.Unknown;
+                case DisconnectCause.ExceptionOnConnect:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.DnsExceptionOnConnect:
+                    return ConnectionResult.Reason.NetworkError;
+                case DisconnectCause.ServerAddressInvalid:
+                    return ConnectionResult.Reason.NetworkError;
+                case DisconnectCause.Exception:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.SendException:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.ReceiveException:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.ServerTimeout:
+                    return ConnectionResult.Reason.ServerTimeout;
+                case DisconnectCause.ClientTimeout:
+                    return ConnectionResult.Reason.ClientTimeout;
+                case DisconnectCause.DisconnectByServerLogic:
+                    return ConnectionResult.Reason.ServerError;
+                case DisconnectCause.DisconnectByServerReasonUnknown:
+                    return ConnectionResult.Reason.ServerError;
+                case DisconnectCause.InvalidAuthentication:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.CustomAuthenticationFailed:
+                    return ConnectionResult.Reason.AuthenticationError;
+                case DisconnectCause.AuthenticationTicketExpired:
+                    return ConnectionResult.Reason.AuthenticationError;
+                case DisconnectCause.MaxCcuReached:
+                    return ConnectionResult.Reason.ServiceError;
+                case DisconnectCause.InvalidRegion:
+                    return ConnectionResult.Reason.ServiceError;
+                case DisconnectCause.OperationNotAllowedInCurrentState:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.DisconnectByClientLogic:
+                    return ConnectionResult.Reason.ManualDisconnection;
+                case DisconnectCause.DisconnectByOperationLimit:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.DisconnectByDisconnectMessage:
+                    return ConnectionResult.Reason.ClientError;
+                case DisconnectCause.ApplicationQuit:
+                    return ConnectionResult.Reason.ManualDisconnection;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(cause), cause, null);
+            }
+        }
+
+        public void OnRegionListReceived(RegionHandler regionHandler)
+        {
+            Log("Region list received from Photon server.");
+            // You can use the regionHandler to select a region if needed
+            regionHandler.PingMinimumOfRegions(this.OnRegionPingCompleted, null);
+        }
+
+        public void OnCustomAuthenticationResponse(Dictionary<string, object> data)
+        {
+            Log("Custom authentication response received from Photon server.");
+            // Handle custom authentication response data here
+        }
+
+        public void OnCustomAuthenticationFailed(string PhotonLogMessage)
+        {
+            LogError($"Custom authentication failed: {PhotonLogMessage}");
+            // Handle custom authentication failure here
+        }
+
+        /// <summary>A callback of the RegionHandler, provided in OnRegionListReceived.</summary>
+        /// <param name="regionHandler">The regionHandler wraps up best region and other region relevant info.</param>
+        private void OnRegionPingCompleted(RegionHandler regionHandler)
+        {
+            Log("OnRegionPingCompleted " + regionHandler.BestRegion);
+            Log("RegionPingSummary: " + regionHandler.SummaryToCache);
+            m_LoadBalancingClient.ConnectToRegionMaster(regionHandler.BestRegion.Code);
+        }
+
+        public void OnFriendListUpdate(List<FriendInfo> friendList)
+        {
+            Log("Friend list updated.");
+            // Handle friend list updates if needed
+            // This is not typically used in a game context, but can be useful for social features
+        }
+
+        public void OnCreatedRoom()
+        {
+            Log("Room created successfully with name: " + m_LoadBalancingClient.CurrentRoom.Name);
+            m_CurrentRoom = new PhotonRoom(m_LoadBalancingClient.CurrentRoom, m_ActivePlayers);
+            
+            // Notify listeners that a room has been created
+            foreach (IRoomChangedListener listener in m_RoomChangedListeners)
+            {
+                listener.OnRoomStatusChanged(m_CurrentRoom, RoomChangeType.Created);
+            }
+        }
+
+        public void OnCreateRoomFailed(short returnCode, string message)
+        {
+            // LogError($"Failed to create room. Return code: {returnCode}, Message: {message}");
+            // Notify listeners about the failure to create a room
+
+            if (onInternalJoinRoomResult != null)
+            {
+                onInternalJoinRoomResult(Result.Failure(returnCode, $"Failed to create room with code {returnCode}: {message}"));
+            }
+        }
+        
+        private PhotonPlayer GetOrCreatePhotonPlayer(Player player)
+        {
+            IPlayer existingPlayer = m_ActivePlayers.FirstOrDefault(p => p.UserID == player.UserId);
+            if (existingPlayer != null)
+            {
+                return (PhotonPlayer)existingPlayer;
+            }
+
+            // Find a player that previously left the room
+            PhotonPlayer newPlayer = null;
+            if (m_PlayerUserIDToUniqueID.TryGetValue(player.UserId, out int uniqueID))
+            {
+                if (m_AllPlayers.TryGetValue(uniqueID, out IPlayer leftPlayer))
+                {
+                    newPlayer = (PhotonPlayer)leftPlayer;
+                }
+            }
+            
+            // We joined and didn't record their info yet
+            if (player.CustomProperties.ContainsKey("UID"))
+            {
+                uniqueID = (int)player.CustomProperties["UID"];
+                m_PlayerUserIDToUniqueID[player.UserId] = uniqueID; // Update the mapping
+                if (m_AllPlayers.TryGetValue(uniqueID, out IPlayer existingPlayerByUID))
+                {
+                    newPlayer = (PhotonPlayer)existingPlayerByUID;
+                }
+                else
+                {
+                    newPlayer = new PhotonPlayer(player, uniqueID);
+                    m_AllPlayers[uniqueID] = newPlayer;
+                }
+            }
+            
+            // Make a new player object if they have never been seen before
+            if (newPlayer == null)
+            {
+                uniqueID = m_NextPlayerUniqueID++;
+                m_PlayerUserIDToUniqueID[player.UserId] = uniqueID;
+                
+                // Update unique ID for everyone
+                if (LocalPlayerIsHost)
+                {
+                    PhotonPlayerProperties properties = new PhotonPlayerProperties(player.CustomProperties);
+                    properties.SetProperty(PlayerPropertyTypes.UniqueID, uniqueID);
+                    Log($"Setting unique ID {uniqueID} for player {player.NickName}");
+                    Hashtable hashTable = ActorPropertiesToHashTable(properties);
+                    if (!player.SetCustomProperties(hashTable))
+                    {
+                        LogError($"Failed to set unique ID {uniqueID} for player {player.NickName}");
+                    }
+                }
+
+
+                newPlayer = new PhotonPlayer(player, uniqueID);
+                m_AllPlayers[uniqueID] = newPlayer;
+            }
+            
+            if (newPlayer.IsLocal)
+            {
+                m_LocalPlayer = newPlayer;
+            }
+
+            if (newPlayer.IsHost)
+            {
+                m_HostPlayer = newPlayer;
+            }
+                
+            if (m_LoadBalancingClient.CurrentRoom.GetPlayer(player.ActorNumber) != null)
+            {
+                m_ActivePlayers.Add(newPlayer);
+                m_ActivePlayers.Sort((a,b)=>a.ActorID - b.ActorID);
+            }
+            return newPlayer;
+        }
+
+        public void OnJoinedRoom()
+        {
+            Log("Joined room successfully with name: " + m_LoadBalancingClient.CurrentRoom.Name);
+            m_CurrentRoom = new PhotonRoom(m_LoadBalancingClient.CurrentRoom, m_ActivePlayers);
+
+            if (!LocalPlayerIsHost)
+            {
+                m_NextPlayerUniqueID = m_LoadBalancingClient.CurrentRoom.Players.Values.Max(a=>
+                {
+                    if (a.CustomProperties.TryGetValue("UID", out object uidValue))
+                    {
+                        return (int)uidValue;
+                    }
+                    return -1;
+                }) + 1;
+                Log($"I joined not as the host and next player unique ID set to: {m_NextPlayerUniqueID}");
+            }
+            
+            // Populate the players list with the current room's players
+            m_ActivePlayers.Clear();
+            foreach (Player player in m_LoadBalancingClient.CurrentRoom.Players.Values)
+            {
+                GetOrCreatePhotonPlayer(player);
+            }
+
+            foreach (IPlayer player in m_ActivePlayers)
+            {
+                Log($"Player in room: {player.Name} (ActorID: {player.ActorID})");
+            }
+            
+            foreach (var listener in m_PlayerChangedListeners)
+            {
+                listener.OnPlayerListChanged(m_ActivePlayers);
+            }
+            
+            foreach (var listener in m_RoomChangedListeners)
+            {
+                listener.OnRoomStatusChanged(m_CurrentRoom, RoomChangeType.Joined);
+            }
+
+            if (onInternalJoinRoomResult != null)
+            {
+                onInternalJoinRoomResult.Invoke(Result.Success);
+            }
+        }
+
+        public void OnJoinRoomFailed(short returnCode, string message)
+        {
+            // Notify listeners about the failure to join a room
+            // Optionally, you can try to create a room here if joining fails
+            Log($"Failed to join room. Return code: {returnCode}, Message: {message}");
+            
+            if (onInternalJoinRoomResult != null)
+            {
+                onInternalJoinRoomResult.Invoke(Result.Failure(returnCode, $"Failed to join room with code {message}"));
+            }
+        }
+
+        public void OnJoinRandomFailed(short returnCode, string message)
+        {
+            Log("OnJoinRandomFailed message " + message);
+            if (!m_LoadBalancingClient.OpCreateRoom(CreateNewRoomParams()))
+            {
+                onInternalJoinRoomResult.Invoke(Result.Failure(returnCode, $"Failed to create a room after failing to join random room with code {message}"));
+            }
+        }
+
+        public void OnLeftRoom()
+        {
+            Log("Left room successfully.");
+            // Notify listeners that the player has left the room
+            m_CurrentRoom = null;
+            m_AllPlayers.Clear();
+            ActivePlayers.Clear();
+            m_NextPlayerUniqueID = 1;
+
+            if (onInternalLeaveRoomResult != null)
+            {
+                onInternalLeaveRoomResult.Invoke(Result.Success);
+            }
+            
+            foreach (var listener in m_RoomChangedListeners)
+            {
+                listener.OnRoomStatusChanged(m_CurrentRoom, RoomChangeType.Left);
+            }
+        }
+
+        public void OnPlayerEnteredRoom(Player newPlayer)
+        {
+            // Notify listeners about the new player entering the room
+            IPlayer player = GetOrCreatePhotonPlayer(newPlayer);
+            if (onInternalJoinRoomResult != null)
+            {
+                onInternalJoinRoomResult.Invoke(Result.Success);
+            }
+            
+            foreach (var listener in m_PlayerChangedListeners)
+            {
+                listener.OnPlayerStatusChanged(player, PlayerChangeType.Joined);
+            }
+        }
+
+        public void OnPlayerLeftRoom(Player otherPlayer)
+        {
+            // Notify listeners about the player leaving the room
+            IPlayer player = GetOrCreatePhotonPlayer(otherPlayer);
+            if (!m_LoadBalancingClient.CurrentRoom.Players.ContainsKey(otherPlayer.ActorNumber))
+            {
+                Log($"Player {otherPlayer.NickName} left the room.");
+                m_ActivePlayers.Remove(player);
+                foreach (var listener in m_PlayerChangedListeners)
+                {
+                    listener.OnPlayerStatusChanged(player, PlayerChangeType.Left);
+                }
+            }
+            else
+            {
+                Log($"Player {otherPlayer.NickName} is now inactive.");
+                foreach (var listener in m_PlayerChangedListeners)
+                {
+                    listener.OnPlayerStatusChanged(player, PlayerChangeType.Inactive);
+                }
+            }
+
+            if (onInternalLeaveRoomResult != null)
+            {
+                onInternalLeaveRoomResult.Invoke(Result.Success);
+            }
+        }
+
+        public void OnRoomPropertiesUpdate(Hashtable propertiesThatChanged)
+        {
+            Log("Room properties updated.");
+            
+            if (m_CurrentRoom == null)
+            {
+                LogError("No current room to update properties for.");
+                return;
+            }
+            
+            // Handle room properties update if needed
+            // This can include changes to the room name, max players, etc.
+            foreach (DictionaryEntry entry in propertiesThatChanged)
+            {
+                Log($"Property {entry.Key} changed to {entry.Value}");
+            }
+            
+            
+            // Update the current room's properties
+            PhotonRoomProperties roomProperties = new PhotonRoomProperties(propertiesThatChanged);
+            foreach (IRoomChangedListener listener in m_RoomChangedListeners)
+            {
+                listener.OnRoomPropertiesChanged(m_CurrentRoom, roomProperties);
+            }
+        }
+
+        void IInRoomCallbacks.OnPlayerPropertiesUpdate(Player targetPlayer, Hashtable changedProps)
+        {
+            // string changedPropsString = string.Join(", ", changedProps.Select(entry => $"{(PhotonActorProperties)entry.Key}: {entry.Value}"));
+            // Log($"Player properties updated for {targetPlayer.NickName}. Changed properties: {changedPropsString}");
+            // // Handle player properties update if needed
+            // // This can include changes to player custom properties, like score, status, etc.
+            // IPlayer player = new PhotonPlayer(targetPlayer);
+            // foreach (var listener in m_PlayerChangedListeners)
+            // {
+            //     listener.OnPlayerPropertiesChanged(player, changedProps);
+            // }
+        }
+
+        public void OnMasterClientSwitched(Player newMasterClient)
+        {
+            Log($"Master client switched to {newMasterClient.NickName}.");
+            // Notify listeners about the master client switch
+            PhotonPlayer photonPlayer = SetPhotonPlayer(newMasterClient);
+            foreach (var listener in m_PlayerChangedListeners)
+            {
+                listener.OnHostStatusChanged(photonPlayer);
+            }
+        }
+
+        private PhotonPlayer SetPhotonPlayer(Player newPlayer)
+        {
+            for (var i = 0; i < m_ActivePlayers.Count; i++)
+            {
+                var player = m_ActivePlayers[i];
+                if (player.UserID == newPlayer.UserId)
+                {
+                    var photonPlayer = ((PhotonPlayer)player);
+                    photonPlayer.SetPlayer(newPlayer);
+                    if (photonPlayer.IsLocal)
+                    {
+                        m_LocalPlayer = photonPlayer;
+                    }
+
+                    if (photonPlayer.IsHost)
+                    {
+                        m_HostPlayer = photonPlayer;
+                    }
+
+                    return photonPlayer;
+                }
+            }
+
+            PhotonPlayer newPhotonPlayer = GetOrCreatePhotonPlayer(newPlayer);
+            return newPhotonPlayer;
+        }
+
+        public void Ping()
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot send ping, not connected to server.");
+                return;
+            }
+            
+            // Send ping to myself so I can measure my own ping
+            RaiseEventOptions options = new RaiseEventOptions
+            {
+                Receivers = ReceiverGroup.All, // Only send to others, not myself
+                // TargetActors = new[] { LoadBalancingClient.LocalPlayer.ActorNumber } // Send to myself
+            };
+            
+            long timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            byte[] packed = BitConverter.GetBytes(timestamp);
+
+            if (!m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.PING, packed, options, SendOptions.SendReliable))
+            {
+                LogError("Failed to send ping.");
+            }
+        }
+
+        public async UniTask<Result> LeaveRoom(bool becomeInactive = false)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
+            {
+                LogError("Cannot leave room, not connected to server.");
+                return Result.Failure(-1, "Not connected to server.");
+            }
+
+            if (!m_LoadBalancingClient.InRoom)
+            {
+                LogWarning("Not in a room to leave.");
+                return Result.Failure(-1, "Not in a room to leave.");
+            }
+
+            if (!m_LoadBalancingClient.OpLeaveRoom(becomeInactive))
+            {
+                LogError("Failed to leave room. Reason: " + m_LoadBalancingClient.DebugReturnString);
+                return Result.Failure(-1, "Failed to leave room. Reason: " + m_LoadBalancingClient.DebugReturnString);
+            }
+
+            Log("Leaving room...");
+                    
+            // Wait for the leave room event
+            bool waiting = true;
+            Result leaveResult = default;
+            void OnLeaveRoomEvent(Result result)
+            {
+                waiting = false;
+                leaveResult = result;
+            }
+                    
+            onInternalLeaveRoomResult += OnLeaveRoomEvent;
+                    
+            while (waiting)
+            {
+                await UniTask.Delay(100);
+            }
+                    
+            onInternalLeaveRoomResult -= OnLeaveRoomEvent;
+            return leaveResult;
+        }
+
+        public void Log(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+            Debug.Log($"[PhotonService][{m_instanceID}] {message}", this);
+        }
+
+        public void LogWarning(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+            Debug.LogWarning($"[PhotonService][{m_instanceID}] {message}", this);
+        }
+
+        public void LogError(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return;
+            }
+            Debug.LogError($"[PhotonService][{m_instanceID}] {message}", this);
+        }
+    }
+}

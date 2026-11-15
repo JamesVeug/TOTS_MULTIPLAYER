@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 76bd756d80f0477a842c5149d1554051, type: 3}
+  m_Name: PacketDatabase
+  m_EditorClassIdentifier: 
+  Packets:
+  - PacketCode: 40
+    Authority: 1
+    SequencedType: 1
+  - PacketCode: 41
+    Authority: 2
+    SequencedType: 1
+  - PacketCode: 1
+    Authority: 1
+    SequencedType: 0
+  - PacketCode: 2
+    Authority: 2
+    SequencedType: 0
