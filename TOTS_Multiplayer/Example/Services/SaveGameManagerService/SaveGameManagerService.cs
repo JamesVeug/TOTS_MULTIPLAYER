@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.IO;
 using Cysharp.Threading.Tasks;
 using RealtimeService.Scripts.utils;
@@ -12,8 +11,6 @@ namespace RealtimeService
 {
     public class SaveGameManagerService : ANetworkService
     {
-        private string TemporaryFilePathWrite => Path.Combine(Application.temporaryCachePath, "MultiplayerSaveFile_Write.tots");
-        private string TemporaryFilePathRead => Path.Combine(Application.temporaryCachePath, "MultiplayerSaveFile_Read.tots");
         public override ServiceTypes ServiceType => ServiceTypes.SaveGameManagerService;
 
         protected override void StartListeningForPackets()
@@ -78,21 +75,31 @@ namespace RealtimeService
 
         public override bool SyncUsingPacketDataFromHost(BinaryReader reader)
         {
-            Debug.Log("SaveGameManagerService syncing data: " + TemporaryFilePathWrite);
             try
             {
-                if (!Directory.Exists(Path.GetDirectoryName(TemporaryFilePathRead)))
+                byte[] bytes = reader.ReadAllBytes();
+                Debug.Log("SaveGameManagerService received a world of " + bytes.Length + " bytes from the host");
+                if (bytes.Length == 0)
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(TemporaryFilePathRead));
+                    LogError("The host sent an empty world. Not loading it.");
+                    return false;
                 }
 
-                byte[] bytes = reader.ReadAllBytes();
-                Debug.Log("SaveGameManagerService writing temporary file of size " + bytes.Length + " at file: " + TemporaryFilePathWrite);
-                File.WriteAllBytes(TemporaryFilePathRead, bytes);
+                SaveGameManager manager = SaveGameManager.Instance;
+                if (!manager.IsIdle)
+                {
+                    // LoadGame silently does nothing while another save or load is running
+                    LogError("The game is busy saving or loading. Not loading the world sent by the host.");
+                    return false;
+                }
 
                 SyncFile file = new SyncFile();
-                file.TryReadMetaData();
-                SaveGameManager.Instance.LoadGame(file, false);
+                file.results = bytes;
+
+                // The same two calls as the game's own Load button.
+                // reloadWorld must be true: with false the game runs the whole load in a tight loop inside LoadGame,
+                // and the streaming tasks it waits on only finish across frames.
+                manager.LoadGame(file, reloadWorld: true);
                 Singleton<TotsSystemGameStates>.Instance.LoadWorld();
                 return true;
             }

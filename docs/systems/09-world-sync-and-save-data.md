@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** designed and partly written; the transfer does not work end to end yet (BUG-02, BUG-38).
+**Status:** designed and partly written; the transfer does not work end to end yet (BUG-38).
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -31,7 +31,7 @@ Everything below depends on these rules:
 
 **Host (`PrepareSyncPacketData` → `GetBytes`)** — waits until the game's `SaveGameManager` is idle, creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), starts a `SaveGameManager.SaveOperation` against it and installs it as the manager's `m_CurrentOperation`. The game then advances it one step per frame like any other save, and no other save or load can overlap it. When it is done the bytes in `file.results` are cached, and `GetSyncPacketData` writes them. Like every save, it ends with the game rotating old autosaves.
 
-**Client (`SyncUsingPacketDataFromHost`)** — reads the remaining bytes, writes them to a temp file, creates a `SyncFile`, calls `SaveGameManager.Instance.LoadGame(file, false)` and `TotsSystemGameStates.LoadWorld()`.
+**Client (`SyncUsingPacketDataFromHost`)** — reads the remaining bytes into a `SyncFile` and makes the same two calls as the game's Load button: `SaveGameManager.Instance.LoadGame(file, reloadWorld: true)` and `TotsSystemGameStates.LoadWorld()`. An empty payload, or a save manager that is busy, is refused. `reloadWorld` has to be `true`: with `false` the game runs the load in a tight loop, and the streaming tasks it waits on only finish across frames.
 
 The payload travels as a single `ServiceSync` Photon event.
 
@@ -62,7 +62,6 @@ It stores:
 
 Most of these were checked against the decompiled game source.
 
-- BUG-02 — the client never hands the received bytes to its `SyncFile`; the load throws.
 - BUG-38 — `SyncFile.SaveVersion` is 0, so the game skips the read step entirely.
 - BUG-31 — loading a vanilla save with the mod installed empties the shared inventories. **Back up saves.**
 - BUG-18 — the save system is created and registered again on every `InventoryManager.OnEnable`.

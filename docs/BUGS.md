@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-02 | Critical | World sync | Client never gives received bytes to the loader |
 | BUG-04 | Critical | Events | Network events are never registered under BepInEx |
 | BUG-31 | Critical | Save data | Loading a vanilla save with the mod empties the shared inventories |
 | BUG-38 | Critical | World sync | Received world is ignored because `SyncFile.SaveVersion` is 0 |
@@ -51,15 +50,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Critical
-
-### BUG-02 — Client never gives received bytes to the loader
-`SaveGameManagerService.cs:56-81`, `SyncFile.cs:43-47` · Verified against game code
-
-The client writes the payload to `TemporaryFilePathRead`, then creates a fresh `SyncFile` whose `results` is null and passes it to `LoadGame`. `LoadGame` first calls `ClearSystemsData()`, then the `LoadOperation` constructor calls `AsyncRead`, where `stream.Write(results, …)` throws on null. The service's catch logs it and returns `false`; `LoadWorld()` is never reached and the save manager is left with its system data cleared.
-
-`TryReadMetaData()` is not used by the load path, so its `false` return is harmless.
-
-**Fix:** `file.results = bytes;` and skip the temp file. Then fix BUG-38, or the data is still ignored.
 
 ### BUG-38 — Received world is ignored because `SyncFile.SaveVersion` is 0
 `Example/Services/SaveGameManagerService/SyncFile.cs:15` · Verified against game code
@@ -233,7 +223,7 @@ The early return is inserted after `call ReadVersionV2`. In the game's IL the ve
 
 Every async operation polls a flag forever. A lost callback hangs the caller.
 
-The Multiplayer button's `WaitWhile(() => m_CurrentOperation == null)` can never finish: the client calls `LoadGame(file, reloadWorld: false)`, and the game runs that operation to completion synchronously and nulls `m_CurrentOperation` before returning (verified against game code).
+The Multiplayer button's `WaitWhile(() => m_CurrentOperation == null)` finishes only when the world sync starts a load (the client now calls `LoadGame(file, reloadWorld: true)`, which leaves `m_CurrentOperation` set). If the sync never arrives or is refused, it waits forever.
 
 ### BUG-25 — Random join silently becomes "host an empty room"
 `PhotonService.cs:1067-1074` · Confirmed

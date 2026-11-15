@@ -67,4 +67,4 @@ Each prefix returns `false` the first time, awaits `Connection.CreateRoom()`, th
 - Joining is random. There is no room code entry, password or friend invite, and every user of the mod in the same region shares one pool of rooms.
 - BUG-32 — the quit patch declares `__instance` with the wrong type.
 - ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
-- The client loads with `LoadGame(file, reloadWorld: false)` followed by `LoadWorld()`, while every menu path in the game uses `reloadWorld: true`. Which is right for a join has not been tested.
+- The client loads the received world the way the game's Load button does (`LoadGame(file, reloadWorld: true)` then `LoadWorld()`). That is right for a join from the main menu; a resync while already in a world has not been considered.
