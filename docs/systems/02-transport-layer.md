@@ -49,5 +49,5 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ## Known issues
 
-BUG-25, 29 in `BUGS.md`. The ones that matter most:
+BUG-29 in `BUGS.md`. The ones that matter most:
 

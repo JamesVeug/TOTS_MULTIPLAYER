@@ -1151,10 +1151,12 @@ namespace RealtimeService.Scripts.PhotonService {
 
         public void OnJoinRandomFailed(short returnCode, string message)
         {
-            Log("OnJoinRandomFailed message " + message);
-            if (!m_LoadBalancingClient.OpCreateRoom(CreateNewRoomParams()))
+            // Reported as a failure. Creating a room here instead would turn a player who asked to join
+            // somebody's game into the host of an empty room with no world loaded.
+            Log($"Failed to join a random room. Return code: {returnCode}, Message: {message}");
+            if (onInternalJoinRoomResult != null)
             {
-                onInternalJoinRoomResult.Invoke(Result.Failure(returnCode, $"Failed to create a room after failing to join random room with code {message}"));
+                onInternalJoinRoomResult.Invoke(Result.Failure(returnCode, $"No room to join: {message}"));
             }
         }
 

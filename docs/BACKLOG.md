@@ -35,7 +35,7 @@ Exit test: host loads a save; a second machine presses Multiplayer and ends up i
 | 1.8 | ~~Send each service's own sequence table; clear `m_IsSynced` on leave~~ (done, untested in game) | — |
 | 1.9 | Replace the fixed 5 s / 1 s sync delays with "request when ready" | — |
 | 1.10 | ~~Remove automatic bot spawn; make the bot's save service a no-op; guard `OnWorldLoaded`~~ (done, untested in game) | — |
-| 1.11 | Decide what joining means when no room exists (error, not silent host) | BUG-25 |
+| 1.11 | ~~Decide what joining means when no room exists (error, not silent host)~~ (done: it is an error, shown only in the log) | — |
 | 1.12 | Create a room for **New Game** too, or explicitly keep it offline (today it is offline) | — |
 
 ## M2 — Players can see each other

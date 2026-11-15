@@ -9,7 +9,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | ID | Severity | Area | One-line |
 |---|---|---|---|
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
-| BUG-25 | Medium | Session | Random join silently becomes "host an empty room" |
 | BUG-26 | Medium | Bots | Bot player manager unwired; global event cross-talk |
 | BUG-27 | Low | Remote players | `SetPlayer` ignores its own lookup |
 | BUG-28 | Low | Rooms | Null dereference in `RoomManager` |
@@ -43,11 +42,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The early return is inserted after `call ReadVersionV2`. In the game's IL the version-1 case and the default case branch (`br.s`) to the instruction *after* that point, so they skip the inserted return and still run `InitializePlayer`. The game currently writes version 2, so only old saves are affected.
 
 **Fix:** insert at the branch target with its labels moved onto the inserted call, or replace the method with a prefix.
-
-### BUG-25 — Random join silently becomes "host an empty room"
-`PhotonService.cs:1067-1074` · Confirmed
-
-`OnJoinRandomFailed` creates a room. A player who pressed Multiplayer when no room exists becomes host with no world loaded. The failure branch also invokes `onInternalJoinRoomResult` without a null check.
 
 ### BUG-26 — Bot player manager unwired; global event cross-talk
 `Bot/LocalSimulatedPlayerManager.cs`, `Bot/SimulatedPlayerManager.cs:11-15`, `Example/PlayerManager/PlayerManager.cs:38-45`, `PlayerManager.Events.cs:43-58` · Confirmed
