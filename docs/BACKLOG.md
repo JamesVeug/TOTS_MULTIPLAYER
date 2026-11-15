@@ -26,7 +26,7 @@ Exit test: host loads a save; a second machine presses Multiplayer and ends up i
 |---|---|---|
 | 1.1 | ~~Register network event types explicitly at plugin start~~ (done, untested in game) | — |
 | 1.2 | ~~Stop running pre-send hooks on receive~~ (done, untested in game) | — |
-| 1.3 | Correct transport results: `CreateRoom`, disconnect-during-connect, `JoinRoom` retries, empty-payload packing | BUG-06, 07, 08, 09 |
+| 1.3 | Correct transport results: ~~`CreateRoom`~~ (done), disconnect-during-connect, `JoinRoom` retries, empty-payload packing | BUG-07, 08, 09 |
 | 1.4 | Add timeouts to every awaited transport operation and to the Multiplayer button | BUG-24 |
 | 1.5 | ~~Host: return the real save bytes; drive the save operation without blocking~~ (done, untested in game) | — |
 | 1.6 | ~~Client: load from the received bytes, reporting a valid save version~~ (done, untested in game) | — |

@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-06 | High | Transport | `CreateRoom` always reports success |
 | BUG-07 | High | Transport | Disconnect during connect is reported as success |
 | BUG-08 | High | Transport | `JoinRoom` retries broken; create path ignores the room name |
 | BUG-09 | High | Transport | Broadcasting an empty payload throws |
@@ -50,13 +49,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-06 — `CreateRoom` always reports success
-`PhotonServiceLayer/Photon/PhotonService.cs:591-627` · Confirmed
-
-The method captures `joinResult` from the callback and then returns `Result.Success` unconditionally. A refused create (name clash, CCU limit) looks like success; callers then dereference `CurrentRoom`.
-
-**Fix:** `return joinResult;`.
 
 ### BUG-07 — Disconnect during connect is reported as success
 `PhotonService.cs:198-250`, `:804-822` · Confirmed

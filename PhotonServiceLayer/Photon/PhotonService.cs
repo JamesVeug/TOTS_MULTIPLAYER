@@ -621,9 +621,15 @@ namespace RealtimeService.Scripts.PhotonService {
             }
 
             onInternalJoinRoomResult -= OnJoinRandomRoomEvent;
+
+            if (!joinResult.Successful)
+            {
+                LogError($"Failed to create room: {newRoomArgs.RoomName}. [{joinResult.ErrorCode}] {joinResult.Message}");
+                return joinResult;
+            }
             
             Log( $"Created room: {newRoomArgs.RoomName}");
-            return Result.Success;
+            return joinResult;
         }
         
         public async UniTask<Result> JoinRandomRoom()

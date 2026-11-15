@@ -47,9 +47,8 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ## Known issues
 
-BUG-06, 07, 08, 09, 14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
+BUG-07, 08, 09, 14, 23, 24, 25, 29 in `BUGS.md`. The ones that matter most:
 
-- `CreateRoom` reports success even when Photon refused.
 - A disconnect during connect is reported as a successful connection.
 - `JoinRoom` retries are broken and its create path ignores the requested name.
 - Broadcasting a packet with an empty payload throws.

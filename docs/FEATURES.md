@@ -14,7 +14,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F-01 | Connect to Photon in a configurable region | Partial | BUG-07, BUG-17 |
-| F-02 | Create a room when a save is loaded | Partial | BUG-06, BUG-10 |
+| F-02 | Create a room when a save is loaded | Partial | BUG-10 |
 | F-03 | Join a random room from the main menu | Partial | BUG-25; no room choice |
 | F-04 | Leave room on quit | Built | fire-and-forget |
 | F-05 | Auto reconnect / rejoin | Partial | BUG-08 |
