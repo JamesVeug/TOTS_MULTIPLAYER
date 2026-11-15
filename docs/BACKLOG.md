@@ -1,0 +1,118 @@
+# Backlog
+
+Ordered by milestone. Each milestone is "done" when its exit test passes in the running game. Bug IDs refer to `BUGS.md`; feature IDs to `FEATURES.md`.
+
+## M0 — Hygiene
+
+Exit test: a clean clone builds, and a build does not surprise anyone.
+
+| # | Item | Refs |
+|---|---|---|
+| 0.0 | **Stop the mod emptying shared inventories on vanilla saves; back up saves before any test** | BUG-31 |
+| 0.1 | ~~Put the repo under git with a `.gitignore`~~ (done). Add a remote and push | — |
+| 0.1b | Declare the ModdingTools dependency | BUG-40 |
+| 0.2 | Replace the copied README, CHANGELOG, manifest and csproj description with ones for this mod; single source for the version number | BUG-33 |
+| 0.3 | Fix the `Photon3Unity3D` HintPaths; derive `BepInExPath` from `TOTSPath` | BUG-33 |
+| 0.4 | Make deploy opt-in (for example `-p:Deploy=true`) or a separate target | — |
+| 0.5 | Add a debug config section; gate `NetworkMetre`, trace patches and breadcrumb logs behind it | BUG-34 |
+| 0.6 | Honour `Multiplayer.Active`; never block a single-player load on Photon | BUG-10 |
+| 0.7 | Fix the default region | BUG-17 |
+
+## M1 — A second player can join a hosted world
+
+Exit test: host loads a save; a second machine presses Multiplayer and ends up in the same world, with chat working both ways.
+
+| # | Item | Refs |
+|---|---|---|
+| 1.1 | Register network event types explicitly at plugin start | BUG-04 |
+| 1.2 | Stop running pre-send hooks on receive | BUG-05 |
+| 1.3 | Correct transport results: `CreateRoom`, disconnect-during-connect, `JoinRoom` retries, empty-payload packing | BUG-06, 07, 08, 09 |
+| 1.4 | Add timeouts to every awaited transport operation and to the Multiplayer button | BUG-24 |
+| 1.5 | Host: return the real save bytes; drive the save operation without blocking | BUG-01 |
+| 1.6 | Client: load from the received bytes, reporting a valid save version | BUG-02, 38 |
+| 1.6b | Log exceptions from this mod's own save-system methods | BUG-39 |
+| 1.7 | Chunk (and probably compress) the world payload across several packets with a progress indicator | F-12, `ALTERNATIVES.md` §2 |
+| 1.8 | Send each service's own sequence table; clear `m_IsSynced` on leave | BUG-12, 13 |
+| 1.9 | Replace the fixed 5 s / 1 s sync delays with "request when ready" | — |
+| 1.10 | Remove automatic bot spawn; make the bot's save service a no-op; guard `OnWorldLoaded` | BUG-03, 11 |
+| 1.11 | Decide what joining means when no room exists (error, not silent host) | BUG-25 |
+| 1.12 | Create a room for **New Game** too, or explicitly keep it offline | BUG-11 |
+
+## M2 — Players can see each other
+
+Exit test: two players walk around and each sees the other's hobbit move, with the right look, and it disappears when they leave.
+
+| # | Item | Refs |
+|---|---|---|
+| 2.1 | Per-player save data round-trips correctly; one save system instance | BUG-18, 19, 20, 21, 22 |
+| 2.2 | Settle inventory ownership (vanilla owns shared inventories; mod stores only additional players) | BUG-31; `ALTERNATIVES.md` §6 |
+| 2.3 | Create hobbits for players already in the room on join; destroy on leave; clear on world unload | BUG-35 |
+| 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |
+| 2.5 | Animation state replication | F-21 |
+| 2.6 | Appearance (character creator data, clothing) in player data and on join | F-22 |
+| 2.7 | Audit which `Player` components a remote hobbit needs disabled; fix activation order | `10-remote-players.md`; BUG-41 |
+| 2.8 | Name tag above remote hobbits | F-23 |
+
+## M3 — The world is shared
+
+Exit test: an action by one player (plant, harvest, place, buy, cook, advance the day) is visible to the other and survives save/load by the host.
+
+| # | Item | Refs |
+|---|---|---|
+| 3.1 | Choose the replication model (events vs state deltas vs network objects) | `ALTERNATIVES.md` §2, §3 |
+| 3.2 | Time of day, calendar, weather, sleep/day transition rules | F-30 |
+| 3.3 | Shared inventories and storage | F-31 |
+| 3.4 | Garden, foraging, fishing spots | F-32 |
+| 3.5 | Decoration / placeables | F-33 |
+| 3.6 | Shops, currency, mail | F-34 |
+| 3.7 | Quests, relationships, shared meals: decide shared vs per-player | F-35 |
+| 3.8 | NPC position and schedule sync, host-simulated | F-36 |
+| 3.9 | Only the host writes the world save; clients save nothing or only their own slice | F-37 |
+
+## M4 — Robustness
+
+| # | Item | Refs |
+|---|---|---|
+| 4.1 | Widen sequence and actor IDs; fix the out-of-order drain | BUG-14, 15 |
+| 4.2 | Implement missing-packet recovery ("light sync" / "full sync") or drop custom sequencing in favour of the transport's ordering | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs:77-81` |
+| 4.3 | Host migration: hand over sequence state and world authority, or end the session cleanly | F-40 |
+| 4.4 | Reconnect to the same room and resync | BUG-08; F-41 |
+| 4.5 | Enforce authority on send; verify original sender on the host | BUG-36 |
+| 4.6 | Fix the transport callbacks that complete the wrong waiter | BUG-23 |
+| 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |
+| 4.8 | Cheaper ping | BUG-29 |
+| 4.9 | Mod and game version check on join | F-42 |
+
+## M5 — Session UX
+
+| # | Item | Refs |
+|---|---|---|
+| 5.1 | Room code shown to the host; code entry for joiners | F-50; BUG-37 |
+| 5.2 | Private rooms / password | F-51 |
+| 5.3 | In-game lobby or player list panel | F-52 |
+| 5.4 | Chat UI | F-53 |
+| 5.5 | Kick from UI; make kick routable | BUG-16; F-54 |
+| 5.6 | Connection status and error messages in the game's own UI style | F-55 |
+| 5.7 | Confirm the plugin's settings show up in the ModdingTools "Mods" tab; tidy labels and descriptions | F-56; `reference/MODDINGTOOLS.md` |
+
+## M6 — Release
+
+| # | Item |
+|---|---|
+| 6.1 | Decide on the network provider and its cost/limits for public use (`ALTERNATIVES.md` §1) |
+| 6.2 | Player-facing install and troubleshooting guide |
+| 6.3 | Nexus package contents and dependency declaration on ModdingTools |
+| 6.4 | Licence check for redistributing the Photon SDK source and DLLs |
+
+## TODOs already in the code
+
+| Location | Note |
+|---|---|
+| `Example/Services/ANetworkService.cs:77-81` | local and per-player sequence IDs; verify sequence; light sync; full sync |
+| `ANetworkService.cs:191` | drop parked packets already covered by a sync |
+| `Example/NetworkEventDispatcher.cs:137` | check local permission before sending |
+| `PhotonServiceLayer/Photon/PhotonService.cs:292` | make original sender host-authoritative |
+| `Example/RealtimeConnectionController.cs:65` | sync state before sending a request |
+| `Example/NetworkObjectCollection.cs:44`, `:63` | host rebroadcast of object destroy/update |
+| `SaveData/NetworkPlayerData.cs:49`, `:77` | local vs remote players when saving/loading |
+| `RealtimeService/.../Mock/MockRealtimeService.cs:57`, `:100`, `:127`, `:195` | mock layer gaps |

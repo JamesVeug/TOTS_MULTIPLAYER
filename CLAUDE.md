@@ -1,0 +1,112 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A BepInEx 5 plugin (`Multiplayer.dll`, GUID `TOTS.Multiplayer`) that adds online multiplayer to the Unity game *Tales of the Shire* using Photon Realtime. It is an early work-in-progress prototype: many Harmony patches only log, and `Debug.Log("A")`-style tracing is everywhere.
+
+## Build
+
+```
+dotnet build TOTS_Multiplayer\TOTS_Multiplayer.csproj -t:Compile   # compile everything, no deploy
+dotnet build TOTS_Multiplayer.sln                                  # build AND deploy into the game
+```
+
+- **A full build of `TOTS_Multiplayer` deploys.** Its `Deploy` target (AfterTargets=Build) packages the DLLs into `bin\<Config>\net48\NexusMods\` and then copies them into the game's `BepInEx\plugins\Multiplayer\` folder. Use the `-t:Compile` form to check that code compiles; it builds the three library projects and compiles the plugin but never reaches `Deploy`. Only deploy when the user wants to test in game.
+- The build needs the game installed. `Directory.Path.props` (git-ignored, imported by `Directory.Build.props`) sets `TOTSPath`; game assemblies are referenced from `$(TOTSPath)\TotS_Data\Managed\`. The deploy destination `BepInExPath` is hardcoded separately in `TOTS_Multiplayer.csproj`.
+- The **ModdingTools** mod must be installed in the game (`$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`) — it is a compile-time and runtime dependency (`TOTS_ModdingTools` namespace, e.g. `ModdedSaveManager.AddCustomSaveSystem`).
+- `Assembly-CSharp.dll` and `ArticyRuntime.dll` are referenced with `Publicize="true"` (BepInEx.AssemblyPublicizer), so private/internal game members are directly accessible from plugin code and patches.
+- There are no tests and no linter. Verification means running the game and reading `$(TOTSPath)\BepInEx\LogOutput.log`. Claude cannot run the game: say plainly when a change is compiled but untested in game.
+- Expected warnings: `MSB3245` for `Photon3Unity3D` (the HintPaths in `RealtimeService.csproj` and `TOTS_Multiplayer.csproj` point at paths that no longer exist; the real DLL is `Photon\PhotonLibs\Photon3Unity3D.dll`).
+
+### Language versions
+
+`TOTS_Multiplayer` compiles with `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new` are used). `Photon`, `PhotonServiceLayer` and `RealtimeService` are **C# 7.3** — don't use newer syntax there. All target `net48`.
+
+## Stale files — do not trust
+
+The root `README.md`/`README.txt` (Against The Storm API) and `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` (ModdingTools mod) were copied from other projects and do not describe this mod. Same for `<Description>`/`<Version>` in `TOTS_Multiplayer.csproj`. `TOTS_Multiplayer/Scripts/` is empty.
+
+## Decompiled reference code
+
+`Decompiled/` (git-ignored) holds ILSpy output for the game and its dependencies. **Read the game's implementation before writing or changing a Harmony patch** — several bugs in this repo came from guessing.
+
+| Folder | Contents |
+|---|---|
+| `Decompiled/Assembly-CSharp/` | The game (~3,500 files; game code under `TotS/`) |
+| `Decompiled/ModdingTools/` | The ModdingTools mod this plugin depends on |
+| `Decompiled/Facepunch.Steamworks.Win64/` | Steam wrapper the game ships |
+| `Decompiled/Assembly-CSharp-firstpass/`, `WW.Core.Runtime/`, `WDebugCore/` | Supporting game/studio code |
+
+- Not part of the solution, never compiled. Do not edit it, and do not copy game code into the plugin.
+- Copyrighted: never commit it or include it in a release package.
+- One file per type: find a class with `Glob` (`Decompiled/**/PlayerManager.cs`).
+- The game swallows exceptions in every save-system callback (empty `catch`), so failures there are silent.
+- For a transpiler, check real IL, not decompiled C#: `ilspycmd -il "<Managed>\Assembly-CSharp.dll"` and search the output.
+
+`docs/reference/DECOMPILED.md` has the regenerate commands; `docs/reference/GAME-CODE-MAP.md` is a guided tour of the game code (states, events, save systems, player); `docs/reference/MODDINGTOOLS.md` covers the ModdingTools APIs this plugin uses.
+
+## Further documentation
+
+`docs/README.md` indexes one page per system (`docs/systems/`), plus `docs/BUGS.md` (known defects by `BUG-nn` ID), `docs/BACKLOG.md` (milestones), `docs/FEATURES.md` and `docs/ALTERNATIVES.md` (design options). Check `BUGS.md` before debugging a system — several core paths (world sync, event registration) are known not to work yet. Keep these pages in step with code changes.
+
+## Architecture
+
+Four projects, layered bottom-up:
+
+| Project | Role |
+|---|---|
+| `Photon` | Vendored Photon Realtime SDK source (`LoadBalancingClient` etc.) plus prebuilt `Photon3Unity3D.dll`. Third-party; avoid editing. |
+| `RealtimeService` | Transport-agnostic contracts: `IRealtimeLayer`, `IPlayer`, `IRoom`, listener interfaces, `Packet`, `PacketCodes`, `Authority`, `Result`, and an in-memory `MockRealtimeService`. `Attributes_Fascade/` stubs out Unity-editor attributes (`ShowInInspector`, `ReadOnly`) so ported code compiles. |
+| `PhotonServiceLayer` | `PhotonService` — the `IRealtimeLayer` implementation over Photon. |
+| `TOTS_Multiplayer` | The plugin: game integration (`Multiplayer` namespace) **plus** the high-level networking framework under `Example/` (`RealtimeService.*` namespaces). |
+
+`TOTS_Multiplayer/Example/` is a port of a standalone Unity networking sample. Despite the folder name, it is the live framework (`RealtimeManager`, `NetworkEventDispatcher`, services, `PlayerManager`, `RoomManager`). The `Example*UI`/`ExampleScene` scripts in it are leftovers from the sample.
+
+### Name collisions to watch
+
+- `RealtimeService.PlayerManager` / `RoomManager` / `Player` vs the game's `TotS.PlayerManager` / `TotS.Player` vs `Photon.Realtime.Player`. Files resolve these with `using` aliases or full qualification.
+- `Bot/` (namespace `Multiplayer`) and `Example/Bot/` (namespace `RealtimeService`) contain same-named `Simulated*` classes. The plugin uses the `Multiplayer` versions, except `SimulatedNetworkEventDispatcher` which only exists in `Example/Bot/`.
+
+### Component wiring (`Plugin.CreateRealtimeManager`)
+
+Everything is built in code at plugin `Awake`, not from prefabs:
+
+```
+Plugin GameObject
+├─ NetworkManager, LocalSimulatedPlayerManager, (later) NetworkPlayerSaveDataManager
+├─ NetworkMetre
+└─ RealtimeManager   ← RealtimeConnectionController, PlayerManager, RoomManager,
+   │                   NetworkObjectCollection, RealtimeManager, NetworkEventDispatcher,
+   │                   + ANetworkService components
+   └─ PhotonService  ← ConnectionHandler, PhotonService (IRealtimeLayer), PhotonPingServer
+```
+
+Components find each other with `GetComponent<>()` on the same object and `GetComponentInChildren<IRealtimeLayer>()` in their own `Awake`, which runs immediately on `AddComponent`. **The `AddComponent` order in `Plugin.cs` is therefore load-bearing** — a component must be added after everything its `Awake` looks up. `LocalSimulatedPlayerManager.Create` works around this for bots by building the object inactive and activating it at the end.
+
+### Packet / event pipeline
+
+- A network message is an `INetworkEvent` struct (in `Example/NetworkEvents/`) with a `PacketCodes` value, a `(Packet, BinaryReader)` deserializing constructor, a `(Packet, args…)` constructor, and `Serialize()`.
+- Sending: `XNetworkEvent.Broadcast(args)` → `BroadcastNetworkEvent` → `NetworkEventDispatcher.OnLocalPlayerRequestSendingPacket`. Receiving: `IRealtimeLayer` → `NetworkEventDispatcher.OnReceivePacketFromLayer`.
+- Both paths look up the code in `PacketDatabase` (authority + sequencing; populated in `Plugin.cs`), then look for an `ANetworkService` that registered `OnPreSendPacket<T>` for that code. **If no service has a pre-send callback, the packet is silently dropped.** If the callback returns `true`, every service with `OnReceivedPacket<T>` for that code gets it via `ANetworkService.OnReceivePacket`.
+- `ANetworkService.OnReceivePacket` applies sequencing (`SequencedType`): `Host` = non-hosts send to the host, the host stamps a sequence ID and rebroadcasts, everyone processes on receipt from the host; `Sender` = per-sender sequence IDs with out-of-order packets queued; `None` = process immediately. Outgoing packets are queued and drained in `Update` (`m_PacketsToSendPerFrame`).
+- After a service processes an event it calls `NetworkEventDispatcher.ProcessNetworkEvent`, which raises `NetworkEvents<T>` for app-level subscribers (`NetworkEvents<T>.Listen/Ignore`, as in `NetworkManager.cs`).
+- Services stay un-synced (incoming packets queued) until `SetSynced()`. The host is synced on room join; a client's `SyncPacketService` sends `RequestSyncServices` to the host, which replies with one `ServiceSync` packet per service containing sequence IDs plus that service's `GetSyncPacketData`, consumed by `SyncUsingPacketDataFromHost`.
+
+Adding a new packet type touches: `PacketCodes` (in the `RealtimeService` project), a new `INetworkEvent` struct, a `PacketDatabase` entry in `Plugin.cs`, and a service registering both `OnPreSendPacket` and `OnReceivedPacket`. Adding a new service also needs a `ANetworkService.ServiceTypes` entry and an `AddComponent` in both `Plugin.CreateRealtimeManager` and `LocalSimulatedPlayerManager.Create`.
+
+Event structs self-register into `NetworkEventDispatcher.AllNetworkEvents` via `[RuntimeInitializeOnLoadMethod]`. Nothing in the repo calls those `Init` methods explicitly, and Unity normally only runs that attribute for assemblies baked into the player build — so confirm in `LogOutput.log` that `NetworkEvents<T>` listeners actually fire before relying on them for a new event.
+
+### Game integration (`Multiplayer` namespace)
+
+- **Session flow** (`Patches/FrontEndMainMenuPage_Patches.cs`): `NetworkManager` connects to Photon at startup. Continue / Load Game are intercepted to `CreateRoom` first (player becomes host), then run the original load. A cloned "Multiplayer" main-menu button calls `JoinRandomRoom`. Quitting leaves the room (`LorebookOptionsQuit_Patches.cs`).
+- **World sync** (`SaveGameManagerService` + `SyncFile`): the host serializes the entire save through the game's `SaveGameManager.SaveOperation` into an in-memory `ISaveFile`, ships it as the service's sync payload, and the client loads it with `SaveGameManager.LoadGame` + `LoadWorld`.
+- **Per-player save data** (`SaveData/`): `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem` registered through ModdingTools when `InventoryManager.OnEnable` fires. It stores shared inventories plus a `NetworkPlayerData` per Photon `UserID`. `PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return before `InitializePlayer`, so this manager decides whether to create the local player or a remote one.
+- **Remote players**: `CreateRemotePlayer` instantiates the game's player prefab under an inactive parent and attaches `RemotePlayer`. Patches check for that component to skip `Player.Awake` and NPC activation handling for non-local players.
+- **Bots** (`Bot/`): `Plugin.OnWorldLoaded` spawns a `SimulatedPlayer` — a second, in-process client with its own `PhotonService` — that joins the current room, for testing without a second machine.
+- **Config** (`Configs.cs`): BepInEx config entries for region, player name, room name, max players.
+
+### Harmony conventions
+
+Patches live in `Patches/<GameType>_Patches.cs` as static `[HarmonyPatch]` classes, applied in bulk by `Harmony.CreateAndPatchAll(assembly)` in `Plugin.Awake`. Explicit interface implementations are patched by string name (e.g. `"TotS.SaveGame.ISaveGameSystem.ReadSaveGame"`).

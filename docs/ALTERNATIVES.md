@@ -1,0 +1,137 @@
+# Alternative solutions
+
+Design choices in the current code, what else could be done, and a recommendation for each. Facts about third-party services (limits, pricing) are from general knowledge and should be checked against current documentation before deciding.
+
+## 1. Network provider
+
+**Current:** Photon Realtime cloud, vendored SDK, one hardcoded AppId.
+
+| Option | For | Against |
+|---|---|---|
+| **Photon Realtime (keep)** | Already working; relay handles NAT; rooms and matchmaking built in | One AppId shared by every install; the free plan has a small concurrent-user cap, so public release needs a paid plan or per-user AppIds; message-size and rate limits constrain world transfer; SDK redistribution terms |
+| **Steam networking via Facepunch.Steamworks** | The game ships `Facepunch.Steamworks.Win64.dll` and initialises it itself (`TotS/PublishingPlatforms/Steam/SteamManager.cs` calls `SteamClient.Init`); the bundled build includes `SteamMatchmaking` (lobbies), `SteamNetworkingSockets` (relayed connections) and `SteamFriends` (invites, overlay) — see `Decompiled/Facepunch.Steamworks.Win64/Steamworks/`; free relay; no shared quota | Steam copies only; new `IRealtimeLayer` to write; needs a Steam ID ↔ player mapping in place of Photon `UserID` |
+| **Direct UDP library (LiteNetLib, ENet)** | No third-party service or limits; small, fast | Host must port-forward or you run a relay/punch server; no matchmaking |
+| **Epic Online Services P2P** | Free relay and lobbies, store-agnostic | Extra SDK and account setup inside a mod; more integration work than Steam |
+| **Full netcode framework (Mirror, FishNet, Netcode for GameObjects)** | Mature replication, RPCs, ownership | Built around prefabs and `NetworkBehaviour`s authored in the editor; a poor fit for patching an existing game from a plugin |
+
+**Recommendation:** keep Photon while the prototype matures, since `IRealtimeLayer` already isolates it. Before a public release, add a Steam implementation as a second `IRealtimeLayer` and make it the default on Steam; it removes the shared-quota problem and gives invites for free. Keep the AppId configurable either way.
+
+## 2. Getting a joiner into the host's world
+
+**Current:** serialize the whole save and send it in one packet at join; nothing afterwards.
+
+| Option | For | Against |
+|---|---|---|
+| **Whole save, single packet (current)** | Reuses the game's save code; very little to write | Will exceed message-size limits on real saves; no progress; snapshot only |
+| **Whole save, chunked and compressed** | Same simplicity; works at any size; progress bar | Still a snapshot; join time grows with save size |
+| **Per-system snapshots** (each `ISaveGameSystem` blob as its own service payload) | Smaller pieces; systems can resync independently later | Need to enumerate and order systems; more plumbing |
+| **Snapshot at join + live replication afterwards** | The only option that gives a shared world | Requires choosing a replication model (§3) and touching each game system |
+| **Out-of-band save sharing** (players copy the file) | Zero code | Not multiplayer; drifts immediately |
+
+**Recommendation:** chunked, compressed whole-save transfer for the join step (smallest change that makes M1 real), then per-system live replication added system by system.
+
+## 3. Ordering and authority
+
+**Current:** custom per-service sequence IDs; `Host` mode relays every packet through the host.
+
+| Option | For | Against |
+|---|---|---|
+| **Custom sequencing (current)** | Transport-independent; explicit host ordering | Half-built (TODOs, BUG-12 to 15); duplicates what a reliable ordered transport already does; host relay doubles latency |
+| **Rely on the transport's reliable ordered delivery; host-relay only where global order matters** | Much less code; per-sender order is free | Global order across senders still needs the host for those specific packets |
+| **Host-authoritative requests** (client asks, host applies and broadcasts the result) | Clear ownership; natural place for validation; fits a host-owned save | Every action needs a request and a result message; input feels delayed without prediction |
+| **Owner-authoritative objects** (each object has an owner who broadcasts its state) | Good for hobbits and carried items | Conflicts on shared objects need rules |
+| **Lock-step / deterministic simulation** | Tiny bandwidth | The game was not built deterministic; impractical from a plugin |
+
+**Recommendation:** owner-authoritative for each player's hobbit (unreliable, unsequenced), host-authoritative requests for world changes, and drop `Sender`/`Owned` sequencing unless a concrete need appears.
+
+## 4. Representing other players in the world
+
+**Current:** instantiate the full player prefab and suppress `Player.Awake`.
+
+| Option | For | Against |
+|---|---|---|
+| **Full player prefab, Awake skipped (current)** | Correct model, animator and clothing rig for free | Many components assume they are the one local player; each needs finding and disabling; uninitialised state is fragile |
+| **Full prefab, selectively disable components after a normal Awake** | Components are in a valid state | Must stop it registering as the active player and grabbing input and camera |
+| **Stripped puppet** (copy only the visual hierarchy, animator and avatar) | Nothing game-logic related to misbehave | Must rebuild appearance setup and drive the animator manually |
+| **NPC-based proxy** (spawn a villager-style character) | NPC code already tolerates many instances | NPCs bring schedules, dialogue and interaction that must be suppressed; may not match player customisation |
+
+**Recommendation:** try the stripped puppet. The log dump already in `RemotePlayer.SetPlayer` lists the prefab's components, which is the inventory needed to decide.
+
+## 5. Registering network events
+
+**Current:** `[RuntimeInitializeOnLoadMethod]` per event struct, reflection for construction and dispatch.
+
+| Option | For | Against |
+|---|---|---|
+| **Runtime-initialize attribute (current)** | Self-registering in a normal Unity project | Not invoked for BepInEx-loaded assemblies (BUG-04) |
+| **Explicit list in `Plugin.Awake`** | Obvious, greppable, no engine dependence | One line to remember per new event |
+| **Assembly scan for `INetworkEvent`** | Automatic; helper already exists | Startup reflection cost; static classes must be excluded |
+| **Generic registration with typed delegates** (`Register<T>(code, reader => new T(...))`) | No per-packet reflection or boxing; compile-time checked | Larger refactor of dispatcher and services |
+
+**Recommendation:** assembly scan now (smallest fix), typed delegates when movement packets make per-packet cost matter.
+
+## 6. Storing more than one player in a save
+
+**Current:** a custom `ISaveGameSystem` inside the game's save, plus a transpiler that removes player creation from the vanilla loader.
+
+| Option | For | Against |
+|---|---|---|
+| **Custom system inside the save (current)** | One file; travels with the world transfer | Vanilla still writes its own single-player block and inventories, so data is duplicated and ownership is unclear (BUG-31); transpiler is brittle across game updates |
+| **Sidecar file per save** | Vanilla save stays untouched and loadable without the mod | Two files to keep together; must be sent separately on join |
+| **Each client keeps its own character; host keeps the world** | Simple ownership; players carry their hobbit between worlds | Opens the door to edited characters; host cannot show offline players |
+| **Prefix that fully replaces `PlayerManager.ReadSaveGame`/`WriteSaveGame`** | No IL surgery; explicit | Must track the game's format on every update |
+
+**Recommendation:** keep the in-save system but make ownership explicit — vanilla owns the host player and shared inventories exactly as in single-player; the custom block stores *only additional* players. That removes the transpiler and the risk to existing saves.
+
+## 7. Finding a session
+
+**Current:** join a random visible room.
+
+| Option | For | Against |
+|---|---|---|
+| **Random room (current)** | No UI | Strangers; unusable once more than one group plays |
+| **Room code** | The 5-character name already exists; tiny UI | Players exchange a code out of band |
+| **Named room from config** | `Photon_RoomName` already exists | Editing a config file; name clashes |
+| **Lobby browser** | Discoverable public games | UI work; needs moderation tools |
+| **Steam invites** | Best experience for friends | Requires §1 Steam option |
+
+**Recommendation:** room code first, invisible rooms by default; Steam invites if the Steam transport is adopted.
+
+## 8. Building the component graph
+
+**Current:** `AddComponent` in a fixed order; each `Awake` looks up siblings.
+
+| Option | For | Against |
+|---|---|---|
+| **Ordered `AddComponent` (current)** | No assets needed | Silent null references if the order changes; duplicated for bots |
+| **Build inactive, then activate** | Removes ordering constraints; already used for bots | `Awake` order among siblings is still unspecified, but all lookups succeed |
+| **Explicit `Init(dependencies)` after construction** | Dependencies visible and testable | Touches every component |
+| **Prefab in an AssetBundle** | Editable in the Unity editor | Needs a Unity project and bundle pipeline |
+
+**Recommendation:** one shared factory that builds the stack inactive and activates it, used for both the main client and bots.
+
+## 9. Testing multiplayer on one machine
+
+**Current:** a bot client inside the game process, on real Photon.
+
+| Option | For | Against |
+|---|---|---|
+| **In-process bot on Photon (current)** | Exercises the real transport | Shares statics and the game's singletons with the host (BUG-03, 26); uses a real connection slot |
+| **In-process bot on `MockRealtimeService`** | No network; deterministic; already in the repo | Mock is incomplete; does not test Photon behaviour |
+| **Two game instances** | Real client behaviour, including world load and rendering | Needs a second BepInEx profile/config and enough memory; Steam may refuse a second launch |
+| **Unit tests outside the game** | Fast feedback on sequencing and serialization | Only covers code with no Unity or game types |
+
+**Recommendation:** two game instances for end-to-end checks, unit tests for `ANetworkService` sequencing and packet serialization, and keep the bot only as an opt-in chat/roster tool.
+
+## 10. Packet serialization
+
+**Current:** hand-written `BinaryWriter`/`BinaryReader` per event.
+
+| Option | For | Against |
+|---|---|---|
+| **Hand-written binary (current)** | Compact; no dependencies | Easy to mismatch (see `ServiceSyncNetworkEvent` read vs write); no versioning |
+| **protobuf-net** | Already shipped with the game and referenced by the plugin; schema evolution; compact | Attribute or runtime model setup; reflection warm-up |
+| **JSON (Newtonsoft, also shipped)** | Trivial to debug | Large and slow; fine for rare messages only |
+| **Shared helper layer over `BinaryWriter`** | Keeps the format; removes repetition | Still unversioned |
+
+**Recommendation:** stay hand-written for high-rate packets (movement), use protobuf-net for structured, evolving payloads (player data, world deltas), and add a protocol version to the join handshake.

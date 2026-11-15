@@ -1,0 +1,110 @@
+# Features
+
+Status reflects the code as read, not behaviour observed in the game.
+
+- **Built** — code path is complete.
+- **Partial** — written, but blocked by a listed bug or missing a piece.
+- **Stub** — types or hooks exist; no behaviour.
+- **Missing** — nothing in the repo.
+
+## Current
+
+### Networking core
+
+| ID | Feature | Status | Notes |
+|---|---|---|---|
+| F-01 | Connect to Photon in a configurable region | Partial | BUG-07, BUG-17 |
+| F-02 | Create a room when a save is loaded | Partial | BUG-06, BUG-10 |
+| F-03 | Join a random room from the main menu | Partial | BUG-25; no room choice |
+| F-04 | Leave room on quit | Built | fire-and-forget |
+| F-05 | Auto reconnect / rejoin | Partial | BUG-08 |
+| F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only |
+| F-07 | Room properties (max players, visibility, open) | Built | no UI |
+| F-08 | Typed packets with authority and sequencing rules | Partial | BUG-04, 05, 14, 15 |
+| F-09 | Late-join sync handshake per service | Partial | BUG-12, 13 |
+| F-10 | Ping measurement | Built | BUG-29 |
+| F-11 | Transport abstraction (`IRealtimeLayer`) with Photon and mock implementations | Built | mock not wired in |
+
+### Game integration
+
+| ID | Feature | Status | Notes |
+|---|---|---|---|
+| F-12 | Transfer the host's world to a joining client | Partial | BUG-01, 02; single packet |
+| F-13 | Multi-player save data (shared + per-player inventories, per-player hobbit data) | Partial | BUG-18–22, 31 |
+| F-14 | Spawn a hobbit for a remote player | Partial | static; BUG-35 |
+| F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
+| F-16 | Text chat transport and history sync | Partial | no UI; BUG-04, 05 |
+| F-17 | `!name` chat command | Partial | BUG-05 |
+| F-18 | Kick player | Stub | BUG-16 |
+| F-19 | Replicated network objects | Stub | dormant, see `07-network-objects.md` |
+
+### Tooling
+
+| ID | Feature | Status | Notes |
+|---|---|---|---|
+| F-90 | In-process simulated players | Partial | BUG-03, 11, 26 |
+| F-91 | On-screen network overlay | Built | always on |
+| F-92 | Save/load tracing patches | Built | always on, noisy |
+| F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | wrong metadata |
+
+## Proposed
+
+Grouped to match `BACKLOG.md` milestones.
+
+### Seeing each other (M2)
+
+| ID | Feature |
+|---|---|
+| F-20 | Position and rotation sync with interpolation |
+| F-21 | Animation sync (locomotion, tools, sitting, eating) |
+| F-22 | Appearance and clothing sync |
+| F-23 | Name tags; optional player colour |
+| F-24 | Map markers for other players |
+
+### Shared world (M3)
+
+| ID | Feature |
+|---|---|
+| F-30 | Shared clock, calendar and weather; rule for sleeping/ending the day |
+| F-31 | Shared storage and pantry; per-player backpack |
+| F-32 | Shared garden, foraging and fishing state |
+| F-33 | Shared home decoration and placeables |
+| F-34 | Shops, currency and mail (shared or per player, to decide) |
+| F-35 | Quests, relationships, clubs and shared meals (shared or per player, to decide) |
+| F-36 | NPC movement and schedules driven by the host |
+| F-37 | Host-owned world save; clients keep only their own character slice |
+| F-38 | Co-op cooking and shared meals with several hobbits |
+| F-39 | Trading / giving items between players |
+
+### Robustness (M4)
+
+| ID | Feature |
+|---|---|
+| F-40 | Host migration, or a clean "host left" ending |
+| F-41 | Rejoin after a drop without losing progress |
+| F-42 | Version handshake: mod version, game version, and content-mod list |
+| F-43 | Packet rate limiting and size guards |
+| F-44 | Host-side validation of client actions |
+
+### Session UX (M5)
+
+| ID | Feature |
+|---|---|
+| F-50 | Room code: host sees it, joiner types it |
+| F-51 | Private / password rooms |
+| F-52 | Lobby and player list UI |
+| F-53 | Chat window |
+| F-54 | Kick / ban from the UI |
+| F-55 | Connection status and error dialogs |
+| F-56 | Settings in the ModdingTools "Mods" tab — ModdingTools already builds this from every plugin's BepInEx config entries, so it may only need confirming in game and tidying of labels |
+| F-57 | Steam friend invites and "Join game" (depends on `ALTERNATIVES.md` §1) |
+| F-58 | Emotes or quick-chat |
+
+### Tooling
+
+| ID | Feature |
+|---|---|
+| F-94 | Debug menu: spawn/remove bot, force resync, dump service state |
+| F-95 | Offline test harness on `MockRealtimeService` |
+| F-96 | Unit tests for sequencing and serialization (logic that needs no game) |
+| F-97 | Packet log with sizes and rates |

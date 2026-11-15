@@ -1,0 +1,70 @@
+# Session flow and game hooks
+
+**Status:** hosting on load and joining from the main menu are wired; error handling and UI feedback are missing.
+
+## Key files
+
+- `TOTS_Multiplayer/Plugin.cs`
+- `TOTS_Multiplayer/NetworkManager.cs`
+- `TOTS_Multiplayer/Patches/FrontEndMainMenuPage_Patches.cs`
+- `TOTS_Multiplayer/Patches/LorebookOptionsQuit_Patches.cs`
+- `TOTS_Multiplayer/Patches/LoadingWorldGameState_Patches.cs`, `GameManager_Patches.cs` — logging only.
+
+## How the game moves between menu and world (from the game source)
+
+- `TotsSystemGameStates` owns four states: Legal, FrontEnd, InWorld, Quitting. `LoadWorld()` disables FrontEnd and enables InWorld; `LoadFrontEnd()` does the reverse.
+- Entering InWorld starts the streaming world scene behind a loading screen (`LoadingWorldGameState`). Systems that implement `IWorldLoadingScreenHoldable` (for example `PlayerManager`, while the player is being moved) can hold the loading screen open. `LoadingWorldCompletedEvent` is raised when it finishes; `ExitInWorldGameEvent` when leaving.
+- The three menu entry points all pair a save-manager call with `LoadWorld()`:
+  - **New Game** — `SaveGameManager.NewGame(reloadWorld: true)`
+  - **Continue** — `LoadGame(mostRecentFile, reloadWorld: true)`
+  - **Load** — `LoadGameButton.OnButtonClicked` → `LoadGame(file, reloadWorld: true)`
+- Game-wide events use `TotS.Events.GameEvents<T>` (`Listen` / `Ignore` / `Raise`), the model for this plugin's `NetworkEvents<T>`.
+
+See `docs/reference/GAME-CODE-MAP.md` for more.
+
+## Lifecycle
+
+### Plugin start (`Plugin.Awake`)
+
+1. Bind BepInEx config.
+2. `Harmony.CreateAndPatchAll` on the whole assembly.
+3. Build the `RealtimeManager` hierarchy in code (order matters; see `CLAUDE.md`).
+4. Add `NetworkManager`, `LocalSimulatedPlayerManager`, `NetworkMetre`.
+5. Subscribe to `TotS.PlayerManager.PlayerChanged` (logs a stack trace) and `LoadingWorldCompletedEvent`.
+
+`NetworkManager.Start` then connects to Photon.
+
+### Hosting
+
+Both ways of loading a save are intercepted with Harmony prefixes:
+
+- `FrontEndMainMenuPage.OnContinue`
+- `LoadGameButton.OnButtonClicked`
+
+Each prefix returns `false` the first time, awaits `Connection.CreateRoom()`, then re-runs the original load (a static `loading` flag lets the second call through). The loader is now the room's host.
+
+### Joining
+
+`FrontEndMainMenuPage.Awake` is prefixed to clone the Load button into a **Multiplayer** button. Clicking it:
+
+1. `Connection.JoinRandomRoom()`.
+2. Waits until `SaveGameManager.Instance.m_CurrentOperation` is non-null, i.e. until the world sync kicks off a load (see `09-world-sync-and-save-data.md`).
+
+### World loaded
+
+`Plugin.OnWorldLoaded` creates a simulated player and has it join the current room (see `11-bots.md`).
+
+### Quitting
+
+`TotsGameStates.ExitGame` and `RestartGame` are prefixed to call `Connection.LeaveRoom()` if in a room.
+
+## Known issues
+
+- BUG-10 — if `CreateRoom` fails (offline, Photon down, CCU limit) the save never loads, so single-player is blocked. `Configs.Multiplayer_Active` is not consulted anywhere.
+- BUG-11 — **New Game** is not patched, so the world loads without a room and `OnWorldLoaded` throws on `CurrentRoom.Name`. A debug bot is spawned on every world load.
+- BUG-24 — the Multiplayer button waits forever if the sync never arrives; there is no progress or error UI.
+- BUG-25 — if no room exists, `JoinRandomRoom` falls back to creating one, leaving the "joiner" hosting an empty room with no world.
+- Joining is random. There is no room code entry, password or friend invite, and every user of the mod in the same region shares one pool of rooms.
+- BUG-32 — the quit patch declares `__instance` with the wrong type.
+- ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
+- The client loads with `LoadGame(file, reloadWorld: false)` followed by `LoadWorld()`, while every menu path in the game uses `reloadWorld: true`. Which is right for a join has not been tested.

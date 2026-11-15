@@ -1,0 +1,81 @@
+# World sync and save data
+
+**Status:** designed and partly written; the transfer does not work end to end yet (BUG-01, BUG-02).
+
+Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
+
+## Key files
+
+- `TOTS_Multiplayer/Example/Services/SaveGameManagerService/SaveGameManagerService.cs`, `SyncFile.cs`
+- `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` (+ `.SaveLoad.cs`, `.Network.cs`)
+- `TOTS_Multiplayer/SaveData/NetworkPlayerData.cs`
+- `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs`, `InventoryManager_Patches.cs`, `SaveGameManager_Patches.cs`
+
+## The game's save pipeline (from `Decompiled/Assembly-CSharp/TotS/SaveGame/SaveGameManager.cs`)
+
+Everything below depends on these rules:
+
+- **Systems.** Each `ISaveGameSystem` registers with `SaveGameManager.AddSystem` under a string key; the manager keeps one `SystemInfo` slot per key, in registration order. Most game systems register in `OnEnable` and unregister in `OnDisable`.
+- **Late registration replays the load.** If data has already been read, `AddSystem` immediately runs `PreRead` → `ReadSaveGame` (or `ReadEmptySaveGame` if the save had no block for that key) → `PostRead` on the new system.
+- **File format.** Metadata (written by the `ISaveFile`), system count, then per system: key, byte length, `[int version][system data]`.
+- **Save.** `SaveOperation`: pre-write all systems → write the stream and hand it to `ISaveFile.AsyncWrite` → post-write. Normally advanced one step per frame from `SaveGameManager.Update`.
+- **Load.** `LoadGame(file, reloadWorld)` clears cached system data, then `LoadOperation`: `ISaveFile.AsyncRead` → pre-read → read → post-read. The read step only happens for `ISaveFile.SaveVersion` 2–5. With `reloadWorld: false` the whole operation runs synchronously inside `LoadGame`; with `true` it is advanced per frame while `LoadWorld()` loads the scene.
+- **Read order** is the order of the `SystemInfo` list, so a system registered later reads later.
+- **Exceptions are swallowed.** Every call into a system (`PreRead`, `ReadSaveGame`, `ReadEmptySaveGame`, `PostRead`, `WriteSaveGame`, …) is wrapped in an empty `catch`. A system that throws while writing gets an empty block. Nothing is logged.
+- **Player.** `PlayerManager.ReadSaveGame` replaces `m_PlayerData` with a new object, then calls `InitializePlayer` and `SetPlayerName`. `PostReadSaveGame` applies appearance and unlocks. It always writes version 2.
+- **ModdingTools.** `ModdedSaveManager.AddCustomSaveSystem` forwards to `AddSystem` and remembers the system, re-adding all remembered systems whenever `AudioManager.EnableSFX` runs.
+
+## 1. World transfer
+
+`SaveGameManagerService` is an `ANetworkService` whose sync payload is the entire save.
+
+**Host (`GetBytes`)** — creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), runs the game's `SaveGameManager.SaveOperation` against it in a tight loop until `IsDone`, and returns `file.results`.
+
+**Client (`SyncUsingPacketDataFromHost`)** — reads the remaining bytes, writes them to a temp file, creates a `SyncFile`, calls `SaveGameManager.Instance.LoadGame(file, false)` and `TotsSystemGameStates.LoadWorld()`.
+
+The payload travels as a single `ServiceSync` Photon event.
+
+## 2. Multi-player save data
+
+The vanilla save holds one player. `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem` (key `NetworkPlayerSaveData`, version 1) registered through ModdingTools' `ModdedSaveManager.AddCustomSaveSystem` from a postfix on `InventoryManager.OnEnable`.
+
+It stores:
+
+- **Shared inventories** — `Tools`, `Storage`, `ChickenTrough`, `Mailbox`, `Pantry`, `Quest`, `Recipes`.
+- **`AllPlayerData`** — one `NetworkPlayerData` per Photon `UserID`: the game's own `PlayerManager` save blob, currency, and personal inventories (`Backpack`, `Wardrobe`, `Gardening`, `SeedBag`).
+
+### Taking over player creation
+
+`PlayerManager_Patches` transpiles the game's `PlayerManager.ReadSaveGame` to return right after `ReadVersionVx`, before `InitializePlayer`. Player creation then belongs to `NetworkPlayerSaveDataManager`:
+
+- **`ReadSaveGame`** (save already has multiplayer data) — for each stored player: local `UserID` → `CreateLocalPlayer`; otherwise → `CreateRemotePlayer`.
+- **`ReadEmptySaveGame`** (vanilla save, first time in multiplayer) — clears inventories, creates data for the local player, and creates the local hobbit from `PlayerManager.m_PlayerData` if none is active.
+- **`OnNetworkPlayerEvent`** — when a player joins who has no stored data, creates data and a hobbit for them.
+
+`NetworkPlayerData.WriteSaveGame` / `ReadSaveGame` reuse the game's `PlayerManager` serializer by temporarily swapping `m_ActivePlayer` / `m_PlayerData`.
+
+### Diagnostics patches
+
+`SaveGameManager_Patches` logs each stage of `LoadOperation`, catches exceptions from `SystemInfo.ReadStreamData`, and wraps `PostReadSaveGame` in a try/catch.
+
+## Known issues
+
+Most of these were checked against the decompiled game source.
+
+- BUG-01 — `GetBytes` returns an empty array unless a stale temp file happens to exist.
+- BUG-02 — the client never hands the received bytes to its `SyncFile`; the load throws.
+- BUG-38 — `SyncFile.SaveVersion` is 0, so the game skips the read step entirely.
+- BUG-03 — an in-process bot runs the same client-side load against the host's real `SaveGameManager`.
+- BUG-31 — loading a vanilla save with the mod installed empties the shared inventories. **Back up saves.**
+- BUG-18 — the save system is created and registered again on every `InventoryManager.OnEnable`.
+- BUG-19 — the player data read from the save is discarded; saves with a multiplayer block load with no player.
+- BUG-20 — data for a newly joined player is incomplete; saving then throws and leaves `PlayerManager.m_ActivePlayer` null.
+- BUG-21 — `PostReadSaveGame` runs twice per system.
+- BUG-22 — the transpiler only intercepts version-2 player data.
+- BUG-39 — the exception-logging finalizer never fires, so the failures above are silent.
+
+## Open design questions
+
+- A whole save in one Photon event will hit message-size limits; chunking or compression is needed. See `ALTERNATIVES.md` §2.
+- A save snapshot only gets a joiner to the host's state at one moment. Nothing replicates changes afterwards.
+- Who saves? Today every client would write its own copy of everything.

@@ -1,0 +1,54 @@
+# Connection and rooms
+
+**Status:** state machine and room tracking work; reconnect behaviour is risky.
+
+## Key files
+
+- `TOTS_Multiplayer/Example/RealtimeConnectionController.cs`
+- `TOTS_Multiplayer/Example/RealtimeManager.cs`
+- `TOTS_Multiplayer/Example/RoomManager/RoomManager.cs`, `Room.cs`, `RoomProperties.cs`
+- `TOTS_Multiplayer/NetworkManager.cs` — kicks off the initial connection.
+
+## How it works
+
+### RealtimeManager
+
+Singleton façade (`RealtimeManager.Instance`). In `Awake` it looks up its sibling components and registers them as listeners on the `IRealtimeLayer`:
+
+| Component | Registered as |
+|---|---|
+| `PlayerManager` | player listener |
+| `RealtimeConnectionController` | connection listener + room listener |
+| `RoomManager` | room listener |
+| `NetworkObjectCollection` | network-object listener |
+
+It exposes `Connection`, `CurrentRoom`, `LocalPlayer`, `HasJoinedRoom`, `RealtimeConfig`.
+
+### RealtimeConnectionController
+
+Wraps layer calls in `SendRequest`, which:
+
+1. Connects first if the request needs a connection and there isn't one.
+2. Joins the remembered room first if the request needs a room.
+3. Calls the request up to `TotalRetries` (3) times, 1 s apart.
+
+It tracks a `State` enum (`Disconnected` … `JoinedRoom`, `LeavingRoom`) for display, and remembers `m_RoomName` / `m_PreviousRoomName`.
+
+On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or `ReconnectToServer()`. Manual disconnects and kicks do not reconnect.
+
+### RoomManager / Room
+
+`RoomManager` keeps a `Room` snapshot (`Name`, `PlayerCount`, `MaxPlayers`, `IsVisible`, `IsOpen`, `MasterClientId`, TTLs) and raises `RoomStatusChangedNetworkEvent` and `RoomPropertiesChangesNetworkEvent` on the `NetworkEvents<T>` bus.
+
+`RoomProperties` is a sparse property bag: each setter flips a `HasX` flag so only changed fields are sent.
+
+### Startup
+
+`NetworkManager.Start` sets the local player's name (from config) and colour, then calls `Connection.ConnectToServer()`. Nothing else happens until the main menu patches create or join a room (see `08-session-flow.md`).
+
+## Known issues
+
+- `RejoinRoom` defaults to `createIfNotExists: true`, and the layer's create path uses a new random name, so a dropped client can end up alone in a fresh room. BUG-08.
+- `RoomManager.OnRoomStatusChanged(Left)` dereferences `CurrentRoom` without a null check. BUG-28.
+- `Configs.Photon_RoomName` exists but is never used; room names are always random. BUG-10 notes.
+- The `State` value is informational only; nothing guards against overlapping requests.
