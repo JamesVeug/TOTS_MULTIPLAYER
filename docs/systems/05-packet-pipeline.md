@@ -15,7 +15,7 @@
 
 - **`PacketCodes`** — one byte identifying the message type.
 - **`INetworkEvent`** — a struct with a `PacketCode`, a `(Packet, BinaryReader)` constructor for receiving, a `(Packet, args…)` constructor for sending, and `Serialize()`.
-- **`PacketDatabase`** — per code: `Authority` (`Everyone` / `OnlyHost`) and `SequencedType` (`None` / `Host` / `Sender` / `Owned`).
+- **`PacketDatabase`** — per code: `Authority` (`Everyone` / `OnlyHost`) and `SequencedType` (`None` / `Host` / `Sender`; `Owned` exists in the enum but is not implemented, and the dispatcher refuses packets registered with it).
 - **`NetworkEvents<T>`** — a static, process-wide pub/sub bus: `Listen`, `Ignore`, `Raise`.
 
 Currently registered in `Plugin.cs`:
@@ -26,6 +26,7 @@ Currently registered in `Plugin.cs`:
 | `ChatMessagesSynced` | OnlyHost | Host |
 | `RequestSyncServices` | Everyone | None |
 | `ServiceSync` | OnlyHost | None |
+| `KickPlayer` | OnlyHost | None |
 
 ## Send path
 
@@ -71,7 +72,6 @@ Some events never travel as packets and are raised directly on the bus by manage
 
 ## Known issues
 
-- BUG-16 — `KickPlayer` has no database row and no pre-send callback, so it cannot be sent.
 - The send-side permission check is commented out; only receivers enforce authority.
 - `originalSender` is taken from the packet header and is not verified (TODO in `PhotonService.cs:292`).
 - Dispatch uses `Activator.CreateInstance` and `MethodInfo.Invoke` per packet; acceptable for chat, expensive for movement.

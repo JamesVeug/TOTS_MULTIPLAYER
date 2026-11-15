@@ -27,7 +27,7 @@ In `Awake` it finds the connection controller, the `IRealtimeLayer` and the disp
 | `Host` | Not host: send to host only, do not process yet. Host: queue a broadcast, process now. | Host: queue a rebroadcast with the original sender attached, process now. Client: process if it came from the host. |
 | `Sender` | Queue a broadcast with own sequence ID, process now. | Process if the sequence ID is the next expected one for that sender; otherwise park it in the out-of-order list. |
 | `None` | Process now. | Process now. |
-| `Owned` | Not handled (logs an error). | Not handled. |
+| `Owned` | Not implemented: the dispatcher logs an error and does not send. | Not implemented: the dispatcher refuses the packet. |
 
 Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Parked packets are retried in `Update` once the expected sequence ID catches up; each is removed from the list before it is replayed with its own sequence ID, and one whose sender has left is dropped.
 
@@ -43,7 +43,7 @@ Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, star
 
 ## The concrete services
 
-- **HostPacketService** — on `KickPlayerNetworkEvent`: host forwards it to the target; the target leaves the room.
+- **HostPacketService** — kick. `KickPlayerNetworkEvent.Broadcast(actorID)` on the host passes the pre-send check (host only), and the host sends the packet to the target; the target leaves the room. Nothing calls `Broadcast` yet (no UI, and the `!kick` chat command is a stub).
 - **MessagingPacketService** — keeps the chat log. Pre-send hook parses `!` commands (`!name <newName>` changes the local player's name; host commands are a stub). Sync data is the full message list keyed by player `UniqueID`. Raises `MessagesSyncedNetworkEvent` after a sync.
 - **SyncPacketService** — the handshake above. No state of its own.
 - **SaveGameManagerService** — sync payload is the whole world save.
@@ -55,9 +55,7 @@ Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, star
 
 ## Known issues
 
-BUG-16 in `BUGS.md`: kick is not routable.
-
-Not in `BUGS.md` because they are part of the unfinished sequencing design rather than isolated defects:
+Nothing open in `BUGS.md`. These are part of the unfinished sequencing design rather than isolated defects:
 
 - A packet parked while the service was un-synced is replayed only when its sequence ID equals the expected one for its sender. For `Host` and `None` packets nothing advances that expected ID on a client, so at most one parked packet per sender is replayed; chat sent while a client is still syncing can be lost.
 - After a sync, parked packets with an ID `<=` the synced *next* ID are dropped, which also drops the first packet sent after the snapshot.

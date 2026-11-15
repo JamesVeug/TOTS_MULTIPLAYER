@@ -132,6 +132,7 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.ChatMessagesSynced, Authority.OnlyHost, SequencedType.Host),
             new (PacketCodes.RequestSyncServices, Authority.Everyone, SequencedType.None),
             new (PacketCodes.ServiceSync, Authority.OnlyHost, SequencedType.None),
+            new (PacketCodes.KickPlayer, Authority.OnlyHost, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         

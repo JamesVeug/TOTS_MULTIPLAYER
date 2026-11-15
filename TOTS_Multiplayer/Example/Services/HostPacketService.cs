@@ -11,7 +11,20 @@ namespace RealtimeService
 
         protected override void StartListeningForPackets()
         {
+            // Without a pre-send callback the dispatcher drops the packet before it is sent
+            OnPreSendPacket<KickPlayerNetworkEvent>(OnPreSendKickPlayer);
             OnReceivedPacket<KickPlayerNetworkEvent>(OnKickPlayer);
+        }
+
+        private bool OnPreSendKickPlayer(KickPlayerNetworkEvent kickPlayer)
+        {
+            if (!m_RealtimeLayer.LocalPlayerIsHost)
+            {
+                m_RealtimeLayer.LogWarning("KickPlayerNetworkEvent: only the host can kick a player.");
+                return false;
+            }
+
+            return true;
         }
 
         private void OnKickPlayer(KickPlayerNetworkEvent kickPlayer)

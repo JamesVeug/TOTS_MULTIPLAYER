@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
 | BUG-17 | Medium | Config | Default region resolves to Asia |
 | BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
 | BUG-22 | Low | Save data | Transpiler only intercepts version-2 player data |
@@ -41,11 +40,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Medium
-
-### BUG-16 — Kick cannot be sent; `Owned` sequencing unhandled
-`Plugin.cs:106-112`, `Example/Services/HostPacketService.cs:12-15`, `ANetworkService.cs:319-322` · Confirmed
-
-`PacketCodes.KickPlayer` has no `PacketDatabase` row and `HostPacketService` registers no pre-send callback, so `KickPlayerNetworkEvent.Broadcast` logs "Packet not found" and stops. `SequencedType.Owned` falls into the error branch.
 
 ### BUG-17 — Default region resolves to Asia
 `Configs.cs:106-108`, `:19-27` · Confirmed (BepInEx behaviour assumed)

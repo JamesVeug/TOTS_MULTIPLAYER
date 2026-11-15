@@ -35,7 +35,7 @@ Status reflects the code as read, not behaviour observed in the game.
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
 | F-16 | Text chat transport and history sync | Partial | no UI |
 | F-17 | `!name` chat command | Built | untested in game |
-| F-18 | Kick player | Stub | BUG-16 |
+| F-18 | Kick player | Partial | routable; nothing triggers it yet; untested in game |
 | F-19 | Replicated network objects | Stub | dormant, see `07-network-objects.md` |
 
 ### Tooling

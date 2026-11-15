@@ -91,7 +91,7 @@ Exit test: an action by one player (plant, harvest, place, buy, cook, advance th
 | 5.2 | Private rooms / password | F-51 |
 | 5.3 | In-game lobby or player list panel | F-52 |
 | 5.4 | Chat UI | F-53 |
-| 5.5 | Kick from UI; make kick routable | BUG-16; F-54 |
+| 5.5 | Kick from UI or chat command (the packet itself is routable now) | F-54 |
 | 5.6 | Connection status and error messages in the game's own UI style | F-55 |
 | 5.7 | Confirm the plugin's settings show up in the ModdingTools "Mods" tab; tidy labels and descriptions | F-56; `reference/MODDINGTOOLS.md` |
 
