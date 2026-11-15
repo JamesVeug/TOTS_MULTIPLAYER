@@ -13,7 +13,7 @@ public static class TotsGameStates_Patches
     [HarmonyPatch(typeof(TotsGameStates), nameof(TotsGameStates.ExitGame))]
     [HarmonyPatch(typeof(TotsGameStates), nameof(TotsGameStates.RestartGame))]
     [HarmonyPrefix]
-    public static bool SaveGameManager_LoadStartedInternal_Prefix(SaveGameManager __instance)
+    public static bool TotsGameStates_Quit_Prefix()
     {
         if (RealtimeManager.Instance.HasJoinedRoom)
         {

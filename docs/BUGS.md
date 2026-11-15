@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-32 | Low | Patches | Wrong `__instance` type in quit patch |
 | BUG-33 | Low | Build | Stale metadata, paths and version numbers |
 | BUG-34 | Low | Diagnostics | Log spam |
 | BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
@@ -29,9 +28,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## Low
-
-### BUG-32 — Wrong `__instance` type in quit patch
-`Patches/LorebookOptionsQuit_Patches.cs:13-16` · Confirmed. Patches on `TotsGameStates` declare `SaveGameManager __instance`. Unused, so harmless today.
 
 ### BUG-33 — Stale metadata, paths and version numbers
 - `README.md`, `README.txt`, `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` describe other projects.

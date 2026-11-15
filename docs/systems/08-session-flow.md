@@ -68,6 +68,5 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 - The Multiplayer button gives no progress or error UI: a failed or timed-out join is only visible in the log.
 - The room name is the only invitation and the only protection: anyone who knows it (and uses the same region and Photon app) can join. It has to be typed into the config file or the ModdingTools Mods tab; there is no in-game code entry, password or friend invite. Two players hosting under the same name clash: the second one's room is refused and they play offline.
 - By default every install still shares one Photon app and its concurrent-user allowance (`Photon` / `App Id` lets a group use its own).
-- BUG-32 — the quit patch declares `__instance` with the wrong type.
 - ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
 - The client loads the received world the way the game's Load button does (`LoadGame(file, reloadWorld: true)` then `LoadWorld()`). That is right for a join from the main menu; a resync while already in a world has not been considered.
