@@ -42,7 +42,7 @@ The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `
 - Not part of the solution, never compiled. Do not edit it, and do not copy game code into the plugin.
 - Copyrighted: never commit it or include it in a release package.
 - One file per type: find a class with `Glob` (`Decompiled/**/PlayerManager.cs`).
-- The game swallows exceptions in every save-system callback (empty `catch`), so failures there are silent.
+- The game swallows exceptions in every save-system callback (empty `catch`), so failures there are silent. This mod's own save system logs what it throws before the game discards it; with `Debug` / `Trace Logging` on, `SaveExceptionLogging_Patches` logs the game systems' swallowed exceptions too.
 - For a transpiler, check real IL, not decompiled C#: `ilspycmd -il "<Managed>\Assembly-CSharp.dll"` and search the output.
 
 `docs/reference/DECOMPILED.md` has the regenerate commands; `docs/reference/GAME-CODE-MAP.md` is a guided tour of the game code (states, events, save systems, player); `docs/reference/MODDINGTOOLS.md` covers the ModdingTools APIs this plugin uses.

@@ -8,7 +8,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-39 | Low | Diagnostics | Save-exception finalizer can never fire |
 | BUG-40 | Low | Build | No `BepInDependency` on ModdingTools |
 
 ---
@@ -33,10 +32,3 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The plugin uses ModdingTools types (`ModdedSaveManager`) but declares no `[BepInDependency("TOTS.ModdingTools")]`. BepInEx therefore does not guarantee load order, and a missing ModdingTools shows up as a type-load exception from a patch instead of a clear "missing dependency" message.
 
 **Fix:** add `[BepInDependency("TOTS.ModdingTools")]` to `Plugin`.
-
-### BUG-39 — Save-exception finalizer can never fire
-`Patches/SaveGameManager_Patches.cs:100-110` · Verified against game code
-
-The finalizer on `SystemInfo.ReadStreamData` is meant to log exceptions from save systems. The game catches and discards those exceptions one level down, inside `InternalRead` and `InternalReadEmpty` (and likewise in `Write`, `PreRead`, `PostRead`, …), so nothing ever reaches `ReadStreamData`. Failures in `NetworkPlayerSaveDataManager.ReadSaveGame` and `WriteSaveGame` are therefore silent.
-
-**Fix:** wrap this mod's own `ISaveGameSystem` methods in try/catch that logs and rethrows; for game systems, patch the inner methods with a transpiler or log from prefixes around the specific system calls.

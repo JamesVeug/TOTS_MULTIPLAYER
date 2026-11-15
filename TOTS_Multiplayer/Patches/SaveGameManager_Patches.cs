@@ -14,7 +14,7 @@ namespace Multiplayer;
 
 /// <summary>
 /// Mostly tracing: the prefixes that only log do nothing unless Debug / Trace Logging is on in the config.
-/// The two at the bottom (the ReadStreamData finalizer and the PostRead prefix) always run.
+/// The PostRead prefix at the bottom always runs. See SaveExceptionLogging_Patches for the exceptions the game swallows.
 /// </summary>
 [HarmonyPatch]
 public static class SaveGameManager_Patches
@@ -117,18 +117,6 @@ public static class SaveGameManager_Patches
         long size = stream == null ? 0 : stream.Length;
         Debug.Log("[SaveGameManager.SystemInfo] SetSystem " + system.GetType().Name + " Stream size: " + size);
         return true;
-    }
-    
-    [HarmonyPatch(typeof(SaveGameManager.SystemInfo), nameof(SaveGameManager.SystemInfo.ReadStreamData))]
-    [HarmonyFinalizer]
-    public static Exception SaveGameManagerSystemInfo_ReadStreamData_Finalizer(Exception __exception)
-    {
-        if (__exception != null)
-        {
-            Debug.LogException(__exception);
-        }
-
-        return __exception;
     }
     
     [HarmonyPatch(typeof(SaveGameManager.SystemInfo), nameof(SaveGameManager.SystemInfo.PostRead))]

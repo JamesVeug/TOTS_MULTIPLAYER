@@ -67,7 +67,12 @@ Records of players who are not present are **not** carried forward. That is deli
 
 ### Diagnostics patches
 
-`SaveGameManager_Patches` logs each stage of `LoadOperation`, catches exceptions from `SystemInfo.ReadStreamData`, and replaces `SystemInfo.PostRead` with a version that logs an exception from `PostReadSaveGame` instead of swallowing it (the prefix makes the call itself and skips the original).
+`SaveGameManager_Patches` logs each stage of `LoadOperation` (only with `Debug` / `Trace Logging` on) and replaces `SystemInfo.PostRead` with a version that logs an exception from `PostReadSaveGame` instead of swallowing it (the prefix makes the call itself and skips the original).
+
+Because the game swallows every exception a save system throws:
+
+- `NetworkPlayerSaveDataManager.WriteSaveGame`, `ReadSaveGame` and `ReadEmptySaveGame` log whatever they throw and then rethrow it, so the game's own clean-up still happens. This is always on.
+- `SaveExceptionLogging_Patches` covers the game's systems. It transpiles `SystemInfo.PreWrite`, `Write`, `PostWrite`, `PreRead`, `MigrateData`, `InternalRead` and `InternalReadEmpty`: the `pop` that begins each empty `catch` becomes a call that logs the exception. It rewrites the game's save code, so it is applied only when `Debug` / `Trace Logging` is on.
 
 ## Known issues
 
@@ -75,7 +80,6 @@ Most of these were checked against the decompiled game source. None of the save-
 
 - Per-player data does not survive a session: the Photon `UserID` it is keyed on changes with every connection. A returning player is treated as new.
 - A joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
-- BUG-39 — the exception-logging finalizer never fires, so the failures above are silent.
 
 ## Open design questions
 

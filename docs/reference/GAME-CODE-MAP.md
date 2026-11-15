@@ -157,6 +157,6 @@ Registration timing also varies: most systems add themselves in `OnEnable` and r
 | `PlayerManager.ReadSaveGame` (explicit interface impl) | `PlayerManager_Patches.cs` — transpiler, take over player creation |
 | `Player.Awake`, `NPCPerformanceManager.OnCharacterActivationEvent` | `Player_Patches.cs` — allow remote hobbits |
 | `InventoryManager.OnEnable`, `.OnDisable`, `.ReadEmptySaveGame` | `InventoryManager_Patches.cs` — register the multiplayer save system for the world, and remove it when the world goes |
-| `SaveGameManager` and its nested `LoadOperation` / `SystemInfo` | `SaveGameManager_Patches.cs` — tracing |
+| `SaveGameManager` and its nested `LoadOperation` / `SystemInfo` | `SaveGameManager_Patches.cs` — tracing; `SaveExceptionLogging_Patches.cs` — logs swallowed exceptions (trace mode only) |
 | `LoadingWorldGameState.LoadComplete`, `GameManager.InstantiateManagers` | logging only |
 | `LoadingWorldCompletedEvent` (listener, not a patch) | `Plugin.OnWorldLoaded` |

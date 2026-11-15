@@ -30,7 +30,7 @@ Exit test: host loads a save; a second machine presses Multiplayer and ends up i
 | 1.4 | ~~Add timeouts to every awaited transport operation and to the Multiplayer button~~ (done, untested in game) | — |
 | 1.5 | ~~Host: return the real save bytes; drive the save operation without blocking~~ (done, untested in game) | — |
 | 1.6 | ~~Client: load from the received bytes, reporting a valid save version~~ (done, untested in game) | — |
-| 1.6b | Log exceptions from this mod's own save-system methods | BUG-39 |
+| 1.6b | ~~Log exceptions from this mod's own save-system methods~~ (done, untested in game) | — |
 | 1.7 | Chunk (and probably compress) the world payload across several packets with a progress indicator | F-12, `ALTERNATIVES.md` §2 |
 | 1.8 | ~~Send each service's own sequence table; clear `m_IsSynced` on leave~~ (done, untested in game) | — |
 | 1.9 | Replace the fixed 5 s / 1 s sync delays with "request when ready" | — |

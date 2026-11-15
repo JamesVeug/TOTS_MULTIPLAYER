@@ -34,6 +34,7 @@
 - **Logging** — services and controllers log through `IRealtimeLayer.Log*`, which prefixes `[PhotonService][instanceID]`; that is how main-client and bot output are told apart. Every packet sent or received is still logged.
 - **Trace logging** (`Debug` / `Trace Logging`, off by default):
   - `SaveGameManager_Patches` traces every step of the game's load operation, including one line per `LoadOperation.Update`.
+  - `SaveExceptionLogging_Patches` is applied, logging exceptions that the game's save systems throw and the game swallows.
   - `PlayerManager_Patches` dumps the patched IL at startup.
   - `Plugin` adds a stack trace to its "active player changed" line.
   - `RemotePlayer` lists every component on a new remote hobbit and adds stack traces to its disable/destroy lines.

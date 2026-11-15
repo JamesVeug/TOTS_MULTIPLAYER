@@ -104,7 +104,56 @@ public partial class NetworkPlayerSaveDataManager
         }
     }
 
+    // The game calls every save system inside an empty catch, so an exception from one of these three
+    // methods would vanish without a trace. Each logs what it throws and then passes it on, so the game
+    // still does its own clean-up (for a failed write: an empty block rather than half of one).
+
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
+    {
+        try
+        {
+            WriteSaveGameCore(context, writer);
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(WriteSaveGame), e);
+            throw;
+        }
+    }
+
+    public void ReadEmptySaveGame(SaveGameContext context)
+    {
+        try
+        {
+            ReadEmptySaveGameCore(context);
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(ReadEmptySaveGame), e);
+            throw;
+        }
+    }
+
+    public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
+    {
+        try
+        {
+            ReadSaveGameCore(context, reader, version);
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(ReadSaveGame), e);
+            throw;
+        }
+    }
+
+    private static void LogSaveSystemException(string method, Exception e)
+    {
+        Debug.LogException(e);
+        Debug.LogError("[NetworkPlayerSaveDataManager] " + method + " failed. The game ignores this silently; the exception is above.");
+    }
+
+    private void WriteSaveGameCore(SaveGameContext context, BinaryWriter writer)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] WriteSaveGame");
 
@@ -153,7 +202,7 @@ public partial class NetworkPlayerSaveDataManager
         }
     }
 
-    public void ReadEmptySaveGame(SaveGameContext context)
+    private void ReadEmptySaveGameCore(SaveGameContext context)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame");
         try
@@ -175,11 +224,11 @@ public partial class NetworkPlayerSaveDataManager
             Debug.LogError("[NetworkPlayerSaveDataManager] Exception when reading empty save");
         }
 
-        Debug.Log("ActivePlayer exists: " + (PlayerManager.Instance.ActivePlayer != null));
+        Debug.Log("ActivePlayer exists: " + (PlayerManager.Exists && PlayerManager.Instance.ActivePlayer != null));
         Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame Done");
     }
 
-    public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
+    private void ReadSaveGameCore(SaveGameContext context, BinaryReader reader, int version)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadSaveGame");
 
@@ -217,7 +266,7 @@ public partial class NetworkPlayerSaveDataManager
             Debug.LogException(e);
         }
 
-        Debug.Log("ActivePlayer exists: " + (PlayerManager.Instance.ActivePlayer != null));
+        Debug.Log("ActivePlayer exists: " + (PlayerManager.Exists && PlayerManager.Instance.ActivePlayer != null));
         Debug.Log("Done reading modded network players");
     }
 
