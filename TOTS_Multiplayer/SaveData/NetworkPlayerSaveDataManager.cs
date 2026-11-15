@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using RealtimeService.Events;
 using RealtimeService.Scripts;
+using TOTS_ModdingTools;
 using TotS;
 using TotS.SaveGame;
 using UnityEngine;
@@ -27,6 +28,9 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     public int GetSystemVersion => 1;
     public string GetSystemKey => "NetworkPlayerSaveData";
 
+    // ModdedSaveManager keeps every system it is given in a list for good, so it gets this one exactly once
+    private static bool s_AddedToModdedSaveManager;
+
     private void Awake()
     {
         Instance = this;
@@ -36,6 +40,46 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     private void OnDestroy()
     {
         NetworkEvents<PlayerStatusNetworkEvent>.Ignore(OnNetworkPlayerEvent);
+        if (Instance == this)
+        {
+            Instance = null;
+        }
+    }
+
+    /// <summary>
+    /// Called every time a world's InventoryManager is enabled.
+    /// There is one NetworkPlayerSaveDataManager for the life of the plugin; it is created on first use and
+    /// (re)registered with the game's SaveGameManager for the new world. If the save has already been read,
+    /// the game replays PreRead / Read / PostRead on it straight away, as it does for its own late systems.
+    /// </summary>
+    public static void Register()
+    {
+        if (Instance == null)
+        {
+            Plugin.Instance.gameObject.AddComponent<NetworkPlayerSaveDataManager>(); // Awake sets Instance
+        }
+
+        if (!s_AddedToModdedSaveManager)
+        {
+            s_AddedToModdedSaveManager = true;
+            ModdedSaveManager.AddCustomSaveSystem(Instance); // adds it to the SaveGameManager as well
+        }
+        else if (SaveGameManager.Exists)
+        {
+            SaveGameManager.Instance.AddSystem(Instance);
+        }
+    }
+
+    /// <summary>
+    /// Called when the world's InventoryManager is disabled. The save block read from the file stays in the
+    /// SaveGameManager and is written back untouched while this system is not registered.
+    /// </summary>
+    public static void Unregister()
+    {
+        if (Instance != null && SaveGameManager.Exists)
+        {
+            SaveGameManager.Instance.RemoveSystem(Instance);
+        }
     }
 
     public static void CreateLocalPlayer(PlayerManager.PlayerData playerData)

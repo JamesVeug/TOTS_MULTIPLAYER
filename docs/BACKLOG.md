@@ -44,7 +44,7 @@ Exit test: two players walk around and each sees the other's hobbit move, with t
 
 | # | Item | Refs |
 |---|---|---|
-| 2.1 | Per-player save data round-trips correctly; one save system instance | BUG-18, 19, 20, 21, 22 |
+| 2.1 | Per-player save data round-trips correctly; ~~one save system instance~~ (done) | BUG-19, 20, 21, 22 |
 | 2.2 | Settle inventory ownership: ~~vanilla owns shared inventories~~ (done); mod stores only additional players | `ALTERNATIVES.md` §6 |
 | 2.3 | Create hobbits for players already in the room on join; destroy on leave; clear on world unload | BUG-35 |
 | 2.4 | Transform replication: unreliable, unsequenced, rate-limited, interpolated | F-20 |

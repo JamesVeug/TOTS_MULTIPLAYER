@@ -9,7 +9,7 @@ Game code lives in namespace `TotS` (about 2,900 files). The biggest areas: `UI`
 Patterns used everywhere:
 
 - **`Singleton<T>`** (`Singleton.cs`) — most managers. `Singleton<X>.Instance`, `Singleton<X>.Exists`.
-- **Managers are prefabs** instantiated by `TotS/GameManager.cs` (`InstantiateManagers`), some surviving world unload and some not.
+- **Managers are prefabs.** `TotS/SystemManager.cs` instantiates the boot-level ones once (`SaveGameManager`, `StreamingManager`, `TotsSystemGameStates`, `UnlockManager`, …). `TotS/GameManager.cs` (`InstantiateManagers`) lives in the world scene and instantiates the gameplay ones (`PlayerManager`, `InventoryManager`, `ItemManager`, `QuestManager`, …) on every world load; they are destroyed when the world unloads.
 - **`WDebug<T>`** — each manager declares a nested `WDebug` logger class.
 - **protobuf-net** for most persistent data (`[ProtoContract]` classes, `Serializer.SerializeWithLengthPrefix`).
 - **UniTask** for async.
@@ -156,7 +156,7 @@ Registration timing also varies: most systems add themselves in `OnEnable` and r
 | `TotsGameStates.ExitGame`, `.RestartGame` | `LorebookOptionsQuit_Patches.cs` — leave room |
 | `PlayerManager.ReadSaveGame` (explicit interface impl) | `PlayerManager_Patches.cs` — transpiler, take over player creation |
 | `Player.Awake`, `NPCPerformanceManager.OnCharacterActivationEvent` | `Player_Patches.cs` — allow remote hobbits |
-| `InventoryManager.OnEnable`, `.ReadEmptySaveGame` | `InventoryManager_Patches.cs` — register the multiplayer save system |
+| `InventoryManager.OnEnable`, `.OnDisable`, `.ReadEmptySaveGame` | `InventoryManager_Patches.cs` — register the multiplayer save system for the world, and remove it when the world goes |
 | `SaveGameManager` and its nested `LoadOperation` / `SystemInfo` | `SaveGameManager_Patches.cs` — tracing |
 | `LoadingWorldGameState.LoadComplete`, `GameManager.InstantiateManagers` | logging only |
 | `LoadingWorldCompletedEvent` (listener, not a patch) | `Plugin.OnWorldLoaded` |

@@ -1,6 +1,5 @@
 ﻿using System;
 using HarmonyLib;
-using TOTS_ModdingTools;
 using TotS.SaveGame;
 using UnityEngine;
 
@@ -20,9 +19,19 @@ public static class InventoryManager_Patches
     [HarmonyPostfix]
     public static void InventoryManager_OnEnable_Postfix()
     {
-        Debug.Log("InventoryManager OnEnable. Adding NetworkPlayerSaveDataManager");
-        NetworkPlayerSaveDataManager playerSaveDataManager = Plugin.Instance.gameObject.AddComponent<NetworkPlayerSaveDataManager>();
-        ModdedSaveManager.AddCustomSaveSystem(playerSaveDataManager);
+        // InventoryManager belongs to the world: a new one is enabled on every world load,
+        // and it has just registered itself with the SaveGameManager.
+        Debug.Log("InventoryManager OnEnable. Registering NetworkPlayerSaveDataManager");
+        NetworkPlayerSaveDataManager.Register();
+    }
+
+    [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), nameof(TotS.Inventory.InventoryManager.OnDisable))]
+    [HarmonyPostfix]
+    public static void InventoryManager_OnDisable_Postfix()
+    {
+        // The world is going away. Step out of the SaveGameManager like the game's own world systems do,
+        // so the next load does not read this system before the new world's managers exist.
+        NetworkPlayerSaveDataManager.Unregister();
     }
     
     [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), "TotS.SaveGame.ISaveGameSystem.ReadEmptySaveGame", new Type[]{typeof(SaveGameContext)})]

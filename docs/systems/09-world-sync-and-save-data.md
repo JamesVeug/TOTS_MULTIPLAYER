@@ -23,7 +23,7 @@ Everything below depends on these rules:
 - **Read order** is the order of the `SystemInfo` list, so a system registered later reads later.
 - **Exceptions are swallowed.** Every call into a system (`PreRead`, `ReadSaveGame`, `ReadEmptySaveGame`, `PostRead`, `WriteSaveGame`, …) is wrapped in an empty `catch`. A system that throws while writing gets an empty block. Nothing is logged.
 - **Player.** `PlayerManager.ReadSaveGame` replaces `m_PlayerData` with a new object, then calls `InitializePlayer` and `SetPlayerName`. `PostReadSaveGame` applies appearance and unlocks. It always writes version 2.
-- **ModdingTools.** `ModdedSaveManager.AddCustomSaveSystem` forwards to `AddSystem` and remembers the system, re-adding all remembered systems whenever `AudioManager.EnableSFX` runs.
+- **ModdingTools.** `ModdedSaveManager.AddCustomSaveSystem` forwards to `AddSystem` and remembers the system, re-adding all remembered systems whenever `AudioManager.EnableSFX` runs. In the game that happens once, at boot, at the end of `SystemManager`'s manager setup.
 
 ## 1. World transfer
 
@@ -39,7 +39,9 @@ The payload travels as a single `ServiceSync` Photon event.
 
 ## 2. Multi-player save data
 
-The vanilla save holds one player. `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem` (key `NetworkPlayerSaveData`, version 1) registered through ModdingTools' `ModdedSaveManager.AddCustomSaveSystem` from a postfix on `InventoryManager.OnEnable`.
+The vanilla save holds one player. `NetworkPlayerSaveDataManager` is a custom `ISaveGameSystem` (key `NetworkPlayerSaveData`, version 1). There is one instance for the life of the plugin.
+
+The game's `GameManager` and the managers it instantiates (`PlayerManager`, `InventoryManager`, …) are world-scoped: created on every world load and destroyed when the world unloads. A postfix on `InventoryManager.OnEnable` calls `NetworkPlayerSaveDataManager.Register()`, which creates the instance on first use and registers it — through ModdingTools' `ModdedSaveManager.AddCustomSaveSystem` the first time (ModdingTools keeps every system it is given, so it must get this one exactly once), and with `SaveGameManager.AddSystem` on later world loads. A postfix on `InventoryManager.OnDisable` calls `Unregister()`, so the system is registered only while a world's managers exist, like the game's own world systems. Because the instance outlives a world, each read starts by clearing `AllPlayerData`.
 
 It stores:
 
@@ -64,7 +66,6 @@ It stores:
 
 Most of these were checked against the decompiled game source. The per-player save data is still unreliable (BUG-19, BUG-20): **back up saves before testing with the mod.**
 
-- BUG-18 — the save system is created and registered again on every `InventoryManager.OnEnable`.
 - BUG-19 — the player data read from the save is discarded; saves with a multiplayer block load with no player.
 - BUG-20 — data for a newly joined player is incomplete; saving then throws and leaves `PlayerManager.m_ActivePlayer` null.
 - BUG-21 — `PostReadSaveGame` runs twice per system.

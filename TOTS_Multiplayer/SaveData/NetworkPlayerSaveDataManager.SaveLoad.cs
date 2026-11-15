@@ -97,6 +97,9 @@ public partial class NetworkPlayerSaveDataManager
 
     private void ReadVersionV1(SaveGameContext context, BinaryReader reader, int version)
     {
+        // This object outlives the world it was last read for, and the game can replay a read
+        AllPlayerData.Clear();
+
         // Blocks written before the household inventories were left to InventoryManager carry a copy of them.
         // Step over it. It must never be applied: InventoryManager has already loaded the real ones.
         int inventoryCount = reader.ReadInt32();

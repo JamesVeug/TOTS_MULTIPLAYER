@@ -12,7 +12,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-15 | Medium (latent) | Services | Out-of-order drain can spin forever |
 | BUG-16 | Medium | Services | Kick cannot be sent; `Owned` sequencing unhandled |
 | BUG-17 | Medium | Config | Default region resolves to Asia |
-| BUG-18 | High | Save data | Save system re-added on every `InventoryManager.OnEnable` |
 | BUG-19 | High | Save data | Player data read from the save is discarded |
 | BUG-20 | High | Save data | Incomplete player data makes a save fail and leaves the game with no active player |
 | BUG-21 | Medium | Save data | `PostReadSaveGame` runs twice |
@@ -42,13 +41,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 ---
 
 ## High
-
-### BUG-18 — Save system re-added on every `InventoryManager.OnEnable`
-`Patches/InventoryManager_Patches.cs:19-26` · Verified against game code
-
-Each `OnEnable` adds another `NetworkPlayerSaveDataManager` component and registers it with `ModdedSaveManager`. `Instance` is overwritten and event listeners accumulate. The game keeps one slot per system key, so the save does not get duplicate blocks, but ModdingTools keeps every instance in a list and re-adds them all on `AudioManager.EnableSFX`; each re-add after a load replays `PreRead`/`Read`/`PostRead` on that instance (see BUG-31).
-
-**Fix:** create once (check `Instance`) and register once.
 
 ### BUG-19 — Player data read from the save is discarded
 `SaveData/NetworkPlayerData.cs:79-110`, `SaveData/NetworkPlayerSaveDataManager.SaveLoad.cs:102-136` · Verified against game code
