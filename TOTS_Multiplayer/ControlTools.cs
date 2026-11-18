@@ -41,7 +41,8 @@ internal static partial class ControlTools
         Add(addTool, "status",
             "The Multiplayer mod's state: transport (Photon or Steam), connection, the room (name, players, whether this player hosts), " +
             "every player in it with their user and actor ids, the join handshake (sync: phase, timings, parked packets), the test bots, " +
-            "the remote hobbits in the world, the shared clock (G-10: who runs it, votes, corrections, refused changes), and the config (room name, player name, max players).",
+            "the remote hobbits in the world, the shared clock (G-10: who runs it, votes, corrections, refused changes), the area table (G-11: for every area the host or a client has loaded, " +
+            "who decides it, its owner and replicas, and the host's decision log), and the config (room name, player name, max players).",
             (Func<string, string>)Status, null, readOnly: true);
 
         Add(addTool, "host",
@@ -164,6 +165,7 @@ internal static partial class ControlTools
 
         RegisterInspection(addTool);
         RegisterItems(addTool);
+        RegisterAreas(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)
@@ -257,6 +259,8 @@ internal static partial class ControlTools
             itemIds = Safe(ItemIdReport),
             // The shared clock (G-10): role, the host's rule and votes, a client's corrections and refused changes
             clock = Safe(ClockReport),
+            // Who decides each area (G-11): the host's table of areas the host or a client has loaded, owners, replicas, the decision log
+            areas = Safe(AreaReport),
             config = new
             {
                 roomName = Configs.Photon_RoomName,

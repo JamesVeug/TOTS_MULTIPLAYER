@@ -32,6 +32,9 @@ Currently registered in `Plugin.cs`:
 | `PlayerLook` | Everyone | Host (a player's look, from its owner; `PlayerLookService`, G-08) |
 | `Clock` | OnlyHost | None (the host's clock, at every change and every 2 s, with a counter; sent by `ClockService` itself, G-10) |
 | `ClockVote` | Everyone | None (whether a client's game would run the clock, to the host only; sent by `ClockService` itself, G-10) |
+| `ClaimArea` | Everyone | None (a client loaded an area, to the host only; sent by `AreaClaimService` itself, G-11) |
+| `ReleaseArea` | Everyone | None (a client started unloading an area, to the host only; `AreaClaimService`, G-11) |
+| `AreaTable` | OnlyHost | None (who decides each area and who has it loaded, at every change, with a counter; `AreaClaimService`, G-11) |
 
 ## Send path
 

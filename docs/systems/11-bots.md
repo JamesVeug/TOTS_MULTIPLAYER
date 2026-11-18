@@ -1,6 +1,6 @@
 # Simulated players (bots)
 
-**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_move` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. A bot can walk a hobbit of its own: it sends the movement packets a player's game sends, so the host shows it moving. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19); walking a circle, points, a far point, warps and stopping, seen moving on the host (2026-11-19, H-02).
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_move` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. A bot can walk a hobbit of its own: it sends the movement packets a player's game sends, so the host shows it moving. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19); walking a circle, points, a far point, warps and stopping, seen moving on the host (2026-11-19, H-02); two bots claiming one area at once, the first claim to reach the host granted (2026-11-19, G-11).
 
 ## Key files
 
@@ -8,6 +8,7 @@
 - `TOTS_Multiplayer/Bot/SimulatedPlayer.cs` and the `Simulated*` subclasses (namespace `Multiplayer`).
 - `TOTS_Multiplayer/Bot/SimulatedHobbitMovementService.cs` — the bot's movement: receives, and walks its own hobbit along a path (namespace `RealtimeService`).
 - `TOTS_Multiplayer/Bot/SimulatedPlayerLookService.cs` — the bot's look service: takes the snapshot part, sends no look and dresses no hobbit (G-08).
+- `TOTS_Multiplayer/Bot/SimulatedAreaClaimService.cs` — the bot's area service: takes the area table, claims nothing by itself (it shares the host's scenes); `multiplayer_test_area_race` makes it claim (G-11).
 - `TOTS_Multiplayer/Example/Bot/SimulatedNetworkEventDispatcher.cs` — the only class used from `Example/Bot/`.
 - `TOTS_Multiplayer/Example/Bot/*` — the original sample's versions (namespace `RealtimeService`); compiled but unused.
 
@@ -24,7 +25,8 @@ SimulatedPlayer (inactive while being built)
  ├ SimulatedPlayer, SimulatedNetworkEventDispatcher
  ├ SimulatedRealtimeConnectionController, SimulatedRoomManager, SimulatedPlayerManager
  ├ HostPacketService, SimulatedMessagingPacketService, SyncPacketService, SimulatedSaveGameManagerService,
- │ SimulatedHobbitMovementService, SimulatedPlayerLookService, SimulatedItemIdService, SimulatedClockService
+ │ SimulatedHobbitMovementService, SimulatedPlayerLookService, SimulatedItemIdService, SimulatedClockService,
+ │ SimulatedAreaClaimService
  └ PhotonService child: ConnectionHandler, PhotonService, PhotonPingServer
 ```
 
@@ -57,7 +59,9 @@ A bot has no hobbit in its game (it runs in the host's game, whose hobbit is the
 
 ## Control tools
 
-The control tools (`13-control-tools.md`) spawn a bot into the current room at any time (`SimulatedPlayer.JoinRoomAsync`, which returns whether it joined), walk it (above), and remove one or all: the bot is taken out of `SimulatedPlayers`, leaves its room, disconnects (a manual disconnect is not recovered from) and its object is destroyed. The host's remote hobbit for it goes when it leaves.
+The control tools (`13-control-tools.md`) spawn a bot into the current room at any time (`SimulatedPlayer.JoinRoomAsync`, which returns whether it joined), walk it (above), and remove one or all: the bot is taken out of `SimulatedPlayers`, leaves its room, disconnects (a manual disconnect is not recovered from) and its object is destroyed. The host's remote hobbit for it goes when it leaves, and the areas it claimed are released (handed on if it owned them).
+
+`multiplayer_test_area_race {scene}` (G-11) has two or more bots claim one area in the same frame, through their own connections, to check that the host grants it to the first claim to arrive. Which bot's claim arrives first is up to Photon: each connection sends at its own next service tick, so it is not always the first sent.
 
 ## Known issues
 

@@ -198,6 +198,12 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.Clock, Authority.OnlyHost, SequencedType.None),
             // Whether a client's game would run the clock (G-10), to the host only; sent by ClockService itself
             new (PacketCodes.ClockVote, Authority.Everyone, SequencedType.None),
+            // A client loaded or unloaded an area (G-11), to the host only; sent by AreaClaimService itself, in order on
+            // one reliable channel
+            new (PacketCodes.ClaimArea, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.ReleaseArea, Authority.Everyone, SequencedType.None),
+            // The host's area table (G-11): the whole table each time, with a counter; sent by AreaClaimService itself
+            new (PacketCodes.AreaTable, Authority.OnlyHost, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -209,5 +215,6 @@ internal class Plugin : BaseUnityPlugin
         PlayerLookService playerLookService = realtimeManager.AddComponent<PlayerLookService>();
         ItemIdService itemIdService = realtimeManager.AddComponent<ItemIdService>();
         ClockService clockService = realtimeManager.AddComponent<ClockService>();
+        AreaClaimService areaClaimService = realtimeManager.AddComponent<AreaClaimService>();
     }
 }
