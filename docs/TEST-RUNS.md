@@ -2,6 +2,44 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — the harness launches both copies (H-01), Photon, one machine
+
+Backlog H-01: the TOTS_MCP bridge launching, tracking and quitting two copies of the game itself, the manual recipe of the run below turned into tools. Driven over stdio by a test driver running a build of the new bridge (the agent's own `tots` tools were the old bridge).
+
+**Setup:** Multiplayer 0.1.0 (the build of commit 869926b), TOTS_Control and ModdingTools as installed. Save "MrPlayer Tunnelly 04th Summer 1390, 09_30 AM", backed up first (`20261119-023331-before-h01`). `BepInEx_P2` was left from the run below. No game running at the start.
+
+**What was done:** `game_transport {transport: Photon, bot: false}`; `game_quickstart` (A); `game_launch {instance: 2}`; `game_quickstart {join_multiplayer: true}` (on B, the selected instance); `multiplayer_status` on B and `mod_call {tool: multiplayer_status, instance: 1}` on A; `game_status`; `read_log` on B and on A; in a new bridge process `game_select_instance {instance: 2}`, `read_log`, `game_quit`; then `save_discard_new`, `game_quit {instance: 1}`, `save_restore`, `save_backups {verify}`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| Switching A to Photon for the run, and back | `Transport = Photon (was Steam)`, `Spawn Test Bot = false (was true)`; at the end `Restored ... Transport = Steam, Spawn Test Bot = true (the file is byte-identical to before the change)` |
+| A started through Steam and hosting | `game_quickstart`: launched through Steam, Continue, player can move after 39 s; `multiplayer_status` on A: room `E9E4B322`, `localIsHost: true` |
+| **`game_launch {instance: 2}`** refreshing B's config and starting B beside A | `config: Port = 8766, Auto Continue Save = false, Transport = Photon, Spawn Test Bot = false, Player Name = Player2, Room Name = E9E4B322`; `launched instance 2 with Steam's launch environment (pid 47780)`; control server up at 8766 after 2.2 s. The pid from the start was B's game process: the stub ran the game in place |
+| **`game_quickstart {join_multiplayer: true}`** on B, through the Multiplayer button | `pressed Multiplayer`, in the world with the player able to move after 56 s; B's log: `[SyncPacketService] I joined the room. Requesting sync.`, `received a world of 484852 bytes (save version 5) from the host`, `[SaveGameManagerService] Service is now synced with the host.` |
+| Each copy listing the other | B: `localIsHost: false`, players `Player` (host) and `Player2`, a remote hobbit `Player`; A: players `Player` and `Player2`, a remote hobbit `Player2` |
+| Telling the processes apart | `game_status`: instance 1 pid 52608, instance 2 pid 47780, both servers up, instance 2 selected |
+| **`read_log` per instance** | on B (selected): B's join lines above; with `instance: 1`: A's `Created and Joined room: E9E4B322`, `Player Player2 Joined` |
+| **`game_quit` on B only** | `Instance 2 quit (pid 47780). Still running: instance 1 (port 8765, pid 52608).` in 6.2 s; A's `game_status` still `InWorld` |
+| A dropping B's hobbit when B left | A's log: `Player Player2 left the room.`, `RemotePlayer Player2: OnDisable`, `OnDestroy` |
+| `game_quit` on A with its exit code | `The game (instance 1) quit (pid 52608, exit code 0). No copy of the game is running now.` |
+| Saves untouched | `save_discard_new`: nothing written since the backup; `save_restore`: already matches; verify: 17/17 identical |
+
+### Problems seen
+
+- **An exception on B as it quit:** `NullReferenceException` in `CharacterAnimator.get_RunUpdate` (from `ScriptsUpdater.Update`), right after `RemotePlayer Player: OnDestroy` (BUG-54). Once, at quit only.
+- **BUG-48 seen in the game:** A logged `Player Player2 is now inactive.` then `Player status changed: Player2 status: Joined` and `Player Player2 Joined` just before B left.
+- **`room.playerCount` was 1 on A** with two players again (BUG-51).
+- **Both hobbits at the pond spawn on B** (its own and its copy of A's), as in the run below (G-05, G-21).
+- The first `game_quit` reported no exit code for B (the bridge did not keep a process handle); fixed before A's quit, which reported `exit code 0`.
+
+### Not exercised
+
+- Creating `BepInEx_P2` from nothing in the game folder (it existed; junction creation and the config edits were checked against a scratch folder with `TOTS_PATH`).
+- Starting A while B runs (the bridge then starts A with Steam's launch environment), `game_launch {arguments}`, a third instance, and `TOTS_CONTROL_PORT` in the launch environment (added after the run).
+- The installed bridge in a new Claude session (it was rebuilt after the run and answered `tools/list` over stdio).
+
 ## 2026-11-19 — two game instances, a real client joins, Photon, one machine
 
 The first time a second copy of the game ran beside the first, and the first real client join. Driven by an agent through TOTS_Control on both copies (ports 8765 and 8766) and the installed TOTS_MCP bridge (`game_api`, `game_select_instance`). How it is done is in `TESTING.md`.

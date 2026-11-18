@@ -47,7 +47,7 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 | F-92 | Save/load tracing patches | Built | off unless `Debug` / `Trace Logging` is on |
 | F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | deploys on every full build; seen working |
 | F-98 | Control tools for AI agents (status, host, join, leave, configure, bots) | Built | registered with TOTS_Control (TOTS_MCP repo) when it is installed, unused without it; all seen in game, a successful join from a second instance included (`systems/13-control-tools.md`) |
-| F-99 | Two game instances on one machine as host and client | Built | a recipe, not code (`TESTING.md`): Steam's launch environment and a second BepInEx folder; seen 2026-11-19; harness support is backlog H-01 |
+| F-99 | Two game instances on one machine as host and client | Built | a recipe, not code (`TESTING.md`): Steam's launch environment and a second BepInEx folder; seen 2026-11-19; the TOTS_MCP bridge launches and tracks both copies since H-01 (`game_launch {instance: 2}`) |
 
 ## Proposed
 

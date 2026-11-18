@@ -1,8 +1,8 @@
 # Testing two players on one machine
 
-**Status:** works on Photon, seen 2026-11-19 (`TEST-RUNS.md`): two copies of the game ran side by side, the second joined the first's room through the Multiplayer mod and loaded its world. The Steam transport cannot be tested this way (both copies are the same Steam user).
+**Status:** works on Photon, seen 2026-11-19 (`TEST-RUNS.md`): two copies of the game ran side by side, the second joined the first's room through the Multiplayer mod and loaded its world. Since H-01 (the same day) the TOTS_MCP bridge launches and tracks both copies itself. The Steam transport cannot be tested this way (both copies are the same Steam user).
 
-The harness (TOTS_Control and the TOTS_MCP bridge, see `systems/13-control-tools.md`) drives both copies: instance A on port 8765, instance B on port 8766. Every "done means" in `BACKLOG.md` is written for this setup.
+The harness (TOTS_Control and the TOTS_MCP bridge, see `systems/13-control-tools.md`) drives both copies: instance A (bridge instance 1) on port 8765, instance B (instance 2) on port 8766. Every "done means" in `BACKLOG.md` is written for this setup. The bridge's README, "Two copies of the game", describes the tools in full.
 
 ## Why the obvious way fails
 
@@ -13,43 +13,38 @@ The harness (TOTS_Control and the TOTS_MCP bridge, see `systems/13-control-tools
 
 ## How
 
-1. **Start the second copy with Steam's launch environment.** With `SteamAppId` and `SteamGameId` set to `2016460` (the run also set `SteamOverlayGameId=2016460`, `SteamClientLaunch=1` and `SteamEnv=1`; which of them the stub needs was not narrowed down), the stub runs the game in place instead of handing it to Steam, and command-line arguments arrive.
+1. **Start the second copy with Steam's launch environment.** With `SteamAppId` and `SteamGameId` set to `2016460` (the bridge also sets `SteamOverlayGameId=2016460`, `SteamClientLaunch=1` and `SteamEnv=1`; which of them the stub needs was not narrowed down), the stub runs the game in place, in the started process, instead of handing it to Steam, and command-line arguments arrive.
 2. **Give it its own BepInEx folder.** Doorstop 4.5 (`winhttp.dll`) takes `--doorstop-target-assembly <path>`, and BepInEx takes its root folder from where the preloader is (two folders up). Pointing it at `BepInEx_P2\core\BepInEx.Preloader.dll` gives the copy its own `config\` and `LogOutput.log`. `core`, `plugins` and `patchers` in `BepInEx_P2` are directory junctions to the real ones, so a deploy reaches both copies and nothing is duplicated.
 3. **Configure B differently** in `BepInEx_P2\config\`: `TOTS.Control.cfg` `Port = 8766`; `TOTS.ModdingTools.cfg` `Auto Continue Save = false` (B must stay at the main menu to join); `TOTS.Multiplayer.cfg` `Transport = Photon`, `Player Name = Player2`, `Spawn Test Bot = false`, the same `Room Name` as A.
 4. **A needs Photon too.** The user's own config uses `Transport = Steam`: switch it for the run and put it back afterwards.
 
-Setup, once (PowerShell; the game folder is writable by the user, no admin needed):
+`game_launch {instance: 2}` does steps 1 to 3 on every launch: it creates `BepInEx_P2` or refreshes it (junctions checked, config files A has and B lacks copied, the step-3 entries set, B's other entries kept) and starts B. `game_transport` does step 4.
 
-```powershell
-$G = "C:\Program Files (x86)\Steam\steamapps\common\TOTS"; $P2 = "$G\BepInEx_P2"
-New-Item -ItemType Directory -Force "$P2\config" | Out-Null
-foreach ($d in 'core','plugins','patchers') { New-Item -ItemType Junction -Path "$P2\$d" -Target "$G\BepInEx\$d" | Out-Null }
-Copy-Item "$G\BepInEx\config\*.cfg" "$P2\config\"
-# then edit the four entries of step 3 in $P2\config\
-```
+A run (bridge tools):
 
-A run:
+1. `save_backup` (both copies share the save folder).
+2. `game_transport {transport: "Photon", bot: false}`: A's `Transport` to Photon and its test bot off, the old values remembered.
+3. `game_quickstart`: A starts and Continue hosts the room.
+4. `game_launch {instance: 2}`: B starts and is selected. Then `game_quickstart {join_multiplayer: true}`: B presses the Multiplayer button, joins A's room and loads A's world.
+5. Switch with `game_select_instance {instance: 1}` / `{instance: 2}`, or give one call `instance`: `game_status`, `game_wait`, `game_quit`, `read_log`, `game_api` and `mod_call` take it (`mod_call {tool: "multiplayer_status", instance: 1}`). Every other tool acts on the selected copy. `read_log` reads the selected copy's log (B's is `BepInEx_P2\LogOutput.log`). `game_status` lists both copies with their process ids.
+6. Roll back: `save_discard_new` while the games run, `game_quit {instance: 2}`, `game_quit {instance: 1}` (each reports its own exit and what still runs), `save_restore`, check 17/17, then `game_transport {restore: true}` (it says whether the config file is byte-identical to before).
 
-1. Back up the saves (`save_backup`; both copies share the save folder).
-2. Start A as usual: `game_quickstart` (Continue hosts the room).
-3. Start B:
+`BepInEx_P2` stays in the game folder between runs. Deleting it (`Remove-Item` on the junctions removes the links, not the targets) undoes the setup; the next `game_launch {instance: 2}` makes it again.
+
+Without the bridge (PowerShell), B starts with:
 
 ```powershell
 $G = "C:\Program Files (x86)\Steam\steamapps\common\TOTS"; $env:SteamAppId = '2016460'; $env:SteamGameId = '2016460'; $env:SteamOverlayGameId = '2016460'; $env:SteamClientLaunch = '1'; $env:SteamEnv = '1'; Start-Process "$G\TotS.exe" -WorkingDirectory $G -ArgumentList '--doorstop-target-assembly', "`"$G\BepInEx_P2\core\BepInEx.Preloader.dll`""
 ```
 
-4. `game_select_instance {port: 8766}`, `game_wait main_menu`, then `POST /mods/multiplayer/join` through `game_api` (or the bridge's `multiplayer_join`), then `game_wait player_can_move`. B is in A's world.
-5. Switch between them with `game_select_instance` (8765 / 8766). B's log is `BepInEx_P2\LogOutput.log`; `read_log` only reads A's.
-6. Roll back as usual: `save_discard_new` while the games run, quit both, `save_restore`, check 17/17.
-
-`BepInEx_P2` was left in the game folder after the 2026-11-19 run. Deleting it (`Remove-Item` on the junctions removes the links, not the targets) undoes the setup.
-
 ## What to know
 
 - **Shared save folder.** Both copies read and write `%USERPROFILE%\AppData\LocalLow\WetaWorkshop\TotS\` (saves, `UserPrefs.dat`, `SystemPrefs.dat`), synced by Steam Auto-Cloud. Joining wrote nothing to disk in the 2026-11-19 run, but until clients stop saving (backlog G-20) a night or a save on B writes into the same folder.
-- **Memory.** The two copies used 5.1 GB and 4.3 GB; the 32 GB machine had 1.3 GB free with the user's other programs open.
+- **Memory.** The two copies used 5.1 GB and 4.3 GB; the 32 GB machine had 1.3 GB free with the user's other programs open. Quit both when done.
 - **Same Steam user.** Fine on Photon. The Steam transport needs a second Steam account on a second machine.
-- **Harness gaps** (backlog H-01): `game_launch` and `game_quickstart` only start the game when no `TotS.exe` runs; `game_quit` on one copy reports "still running" while the other runs (it counts processes by name; the copy itself quits); `read_log` reads only A's log; arguments to `game_launch` are lost through the Steam relaunch.
+- **Which process is which.** The bridge reads each `TotS.exe`'s command line: `BepInEx_Pn` in it is instance n, none is instance 1. So it finds copies another session started too.
+- **Launching A while B runs.** Steam would refuse it, so the bridge then starts A with Steam's launch environment as well (also when `game_launch` gets `arguments`, which a launch through Steam drops). Not yet seen in a run.
+- **Sessions see new tools only when they start.** A session opened before the bridge was rebuilt keeps its old tool list; reach a missing tool's route with `game_api`.
 
 ## Other options
 

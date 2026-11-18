@@ -22,6 +22,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-51 | Low | Rooms | `Room.PlayerCount` stays at its value from the join |
 | BUG-52 | Low | Photon | `PhotonService.JoinRoom` tries three times whatever the caller asked, and retries a room that does not exist |
 | BUG-53 | Low | Connection | The connection state stays `JoiningRoom` / `CreatingRoom` after a failed join or create |
+| BUG-54 | Low | Remote hobbits | A client throws in `CharacterAnimator.RunUpdate` as it quits |
 
 ---
 
@@ -85,6 +86,9 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 
 ### BUG-53 — The connection state stays `JoiningRoom` / `CreatingRoom` after a failed request
 `Example/RealtimeConnectionController.cs` · Seen in game 2026-11-19 (after a failed join), confirmed in the code. `SetState` moves to `CreatingRoom` / `JoiningRoom` before the request and back only on a connection change or a room event, which a failed request does not produce. The state is informational (the overlay and `multiplayer_status` show it), so nothing acts on the wrong value yet. **Fix:** set `Connected` (or `Disconnected`) again when a request fails.
+
+### BUG-54 — A client throws in `CharacterAnimator.RunUpdate` as it quits
+The remote hobbit's teardown (`RemotePlayer`) or the game's · Seen in game 2026-11-19 (`TEST-RUNS.md`, H-01 run), once, on instance B quitting from the world. Right after `RemotePlayer Player: OnDisable` / `OnDestroy` the log has `NullReferenceException` at `TotS.CharacterAnimator.get_RunUpdate ()` (`CharacterAnimator.cs:224`), called from `TotS.ScriptsUpdater.ProcessScriptUpdates`. `RunUpdate` reads `enabled` and `gameObject.activeInHierarchy`, which throw on a destroyed component; `CharacterAnimator` unregisters from `ScriptsUpdater` in its `OnDestroy`, so some animator was destroyed without that running, or was updated in the same frame. Which animator (the remote hobbit's, built under an inactive parent, or the local one) is not established. Only at quit so far; A, which removed B's hobbit when B left, logged nothing. **Look at:** whether a remote hobbit's `CharacterAnimator` registers with `ScriptsUpdater` while its `OnDestroy` never runs (an object that was never active), as part of G-07's component audit.
 
 ---
 

@@ -15,7 +15,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 
 | # | Task | Phase |
 |---|---|---|
-| 1 | H-01 Two-instance launch in the harness | Test rig and blocking bugs |
+| 1 | ~~H-01 Two-instance launch in the harness~~ (done 2026-11-19) | Test rig and blocking bugs |
 | 2 | G-01 Stable player identity (BUG-42) | |
 | 3 | G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43) | |
 | 4 | G-03 Chunked, compressed world transfer | |
@@ -60,15 +60,17 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ## Phase 1 — Test rig and the bugs that block the goal
 
-### H-01 — Two-instance launch in the harness
+### H-01 — Two-instance launch in the harness — done 2026-11-19
+- **Done:** seen in the game on 2026-11-19 (`TEST-RUNS.md`), TOTS_MCP commit a2ea37e. `game_launch {instance: 2}`, per-instance `game_quit` / `read_log` / `game_status` / `game_wait`, `instance` on `game_quickstart`, `game_api` and `mod_call`, and `game_transport`; `TESTING.md` uses them. The installed bridge is current: its build now moves the locked DLL aside. Not yet run: launching A while B runs, `arguments`, a third instance.
 - **Needs:** nothing. **Repo:** TOTS_MCP (`TOTS_McpBridge/Game.cs`, `Tools.cs`).
 - **What:** turn the manual recipe in `TESTING.md` into tools. `game_launch {instance: 2}` creates or refreshes `BepInEx_P2` (junctions; config with port 8766, Auto Continue off, a player name, Photon) and starts `TotS.exe` with Steam's launch environment and `--doorstop-target-assembly`. Track each instance's process and port: `game_quit` quits the selected instance and reports that instance's exit (today it counts every `TotS.exe`), `read_log` reads the selected instance's log, `game_quickstart {join_multiplayer: true}` works on instance 2. A helper switches the Multiplayer `Transport` to Photon for a run and back.
-- **Needs the user:** the installed bridge (`TOTS_McpBridge\bin\Release`) is locked by running Claude sessions and is several commits stale (no `save_backup`, no mod tools); it has to be rebuilt with those sessions closed.
+- **Was blocked on:** the installed bridge (`TOTS_McpBridge\bin\Release`) being locked by running Claude sessions. Solved without closing them: Windows lets a loaded DLL be renamed, so the build moves it into `stale\` first. Sessions opened before a rebuild keep their old tools.
 - **Done means:** from no game running, `game_quickstart` (A), then `game_launch {instance: 2}` and `game_quickstart {join_multiplayer: true}` (B) leave both in the world, each listing the other in `multiplayer_status`. `game_quit` on B leaves A running and says B quit. `read_log` on B shows B's join.
 
 ### G-01 — Stable player identity
 - **Needs:** nothing. **Was:** 2.1 (part); BUG-42.
 - **Game / code:** `PhotonService.ConnectToServer` (`AuthValues.UserId`), `Configs` (a per-install ID generated once and kept in the config). B's ID lives in `BepInEx_P2`'s config, so the two instances differ.
+- **Harness:** `game_launch {instance: 2}` keeps B's existing config entries, but a fresh `BepInEx_P2` starts from a copy of A's config files, ID included. Make the bridge's `Game.PrepareInstance` (TOTS_MCP) clear the ID for instance 2 and up, or have the mod regenerate a duplicate.
 - **Authority:** none (identity).
 - **Done means:** A hosts, B joins: the user IDs in `multiplayer_status` on both are the configured ones. B leaves and joins again: same ID. A `multiplayer_leave` then `multiplayer_host`: same ID (on 2026-11-19 it changed).
 
