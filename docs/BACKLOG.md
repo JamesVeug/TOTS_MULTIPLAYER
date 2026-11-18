@@ -16,7 +16,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | # | Task | Phase |
 |---|---|---|
 | 1 | ~~H-01 Two-instance launch in the harness~~ (done 2026-11-19) | Test rig and blocking bugs |
-| 2 | G-01 Stable player identity (BUG-42) | |
+| 2 | ~~G-01 Stable player identity (BUG-42)~~ (done 2026-11-19) | |
 | 3 | G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43) | |
 | 4 | G-03 Chunked, compressed world transfer | |
 | 5 | G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53) | |
@@ -73,6 +73,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Harness:** `game_launch {instance: 2}` keeps B's existing config entries, but a fresh `BepInEx_P2` starts from a copy of A's config files, ID included. Make the bridge's `Game.PrepareInstance` (TOTS_MCP) clear the ID for instance 2 and up, or have the mod regenerate a duplicate.
 - **Authority:** none (identity).
 - **Done means:** A hosts, B joins: the user IDs in `multiplayer_status` on both are the configured ones. B leaves and joins again: same ID. A `multiplayer_leave` then `multiplayer_host`: same ID (on 2026-11-19 it changed).
+- **Done 2026-11-19** (`TEST-RUNS.md`): all three seen. The rejoin also needed `PhotonService` to point a returning player's record at their new actor. Keeping an absent player's record is BUG-55, in G-21.
 
 ### G-02 — Join handshake: request when ready, lose nothing after the snapshot
 - **Needs:** nothing. **Was:** 1.9, BUG-43 (and the replay half of 4.2).
@@ -209,7 +210,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ### G-21 — Leaving and rejoining
 - **Needs:** G-01, G-14, G-20. **Was:** 2.1 (rest), 4.4 (part), F-41; BUG-48.
-- **Game / code:** `NetworkPlayerSaveDataManager` (`SyncRemotePlayersWithRoom`, `WriteSaveGame` drops absent players today), `PlayerStatusNetworkEvent` (BUG-48), `RealtimeConnectionController.RejoinRoom`.
+- **Game / code:** `NetworkPlayerSaveDataManager` (`SyncRemotePlayersWithRoom`, `WriteSaveGame` drops absent players today: BUG-55), `PlayerStatusNetworkEvent` (BUG-48), `RealtimeConnectionController.RejoinRoom`. Photon refuses a join while the player's previous actor is still in the room (32746), which a killed process leaves behind until Photon times it out.
 - **Authority:** host keeps absent players' records; areas the leaver owned are handed on (G-12).
 - **Done means:** B leaves (`multiplayer_leave`): its hobbit goes on A and its areas are handed on. B joins again: its backpack, money, look and position are as they were. A saves, quits, reloads and hosts; B rejoins: the same. B's process killed: A shows B inactive and then gone, never as a new join.
 

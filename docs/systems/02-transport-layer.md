@@ -24,7 +24,7 @@
 | Needs | nothing beyond the mod | the game started through Steam; one Steam account per player |
 | Room | Photon room, joined by name | Steam lobby found by name, plus a relayed connection to the host |
 | Who relays | Photon's server | the host |
-| `UserID` | issued per connection (BUG-42) | the Steam ID: stable |
+| `UserID` | the install's `Multiplayer` / `Player Id`: stable | the Steam ID: stable |
 | Test bot | yes | no (one Steam identity per process) |
 | Host leaves | Photon picks a new master client | the room ends for everyone |
 | Limits | shared app: user cap, message size and rate | 512 KB per Steam message, handled by splitting |
@@ -33,10 +33,11 @@
 
 `PhotonService` wraps a `LoadBalancingClient`:
 
+- **User ID:** `ConnectToServer` sets `AuthValues.UserId` from the local player properties' `UserID` (the config's `Multiplayer` / `Player Id`, from `NetworkManager.GetLocalPlayerProperties`; a bot's is `<Player Id>-bot<n>`) before `ConnectUsingSettings`, so a player has the same user ID in every connection and room. Without one, Photon's server would make one up per connection (a warning is logged). Photon lets one actor per user ID into a room: a join that finds the ID already there fails with 32746 (`JoinFailedFoundActiveJoiner`), and `OnJoinRoomFailed` logs an error that names the two causes (a config copied from another install, or the player's own previous connection still in the room).
 - **Pumping:** `Update()` calls `m_LoadBalancingClient.Service()`. `ConnectionHandler` runs a fallback ack thread.
 - **Async operations:** `ConnectToServer`, `CreateRoom`, `JoinRoom`, `JoinRandomRoom`, `LeaveRoom`, `Disconnect` each send a Photon operation, subscribe a local callback to an internal `Action<Result>`, and poll a flag every 100 ms until a Photon callback fires it or 30 seconds pass (`WaitForCallback`); a timeout is returned as a failed `Result`. A connect that times out abandons its client. A local join completes only on `OnJoinedRoom` or one of the failure callbacks, and a local leave only on `OnLeftRoom`; other players entering or leaving do not complete them. Connect and disconnect have separate completion callbacks: `OnDisconnected` fails a connect that is still waiting and completes a requested disconnect.
 - **Rooms:** created with the name the caller asks for (a random 5-character one if none), `IsVisible = false` so they are not listed and cannot be reached by random matchmaking, `PublishUserId = true`, TTLs and max players from `RealtimeConfig`. `JoinRandomRoom` therefore never finds a room made by this plugin.
-- **Players:** each Photon `Player` is wrapped in a `PhotonPlayer` with a room-scoped `UniqueID` that the host assigns and publishes as the `UID` custom property. `m_ActivePlayers` is sorted by actor number.
+- **Players:** each Photon `Player` is wrapped in a `PhotonPlayer` with a room-scoped `UniqueID` that the host assigns and publishes as the `UID` custom property. `m_ActivePlayers` is sorted by actor number. `GetOrCreatePhotonPlayer` finds an existing record by user ID (a player who left and came back, or the local player's `UID` from an earlier room) and points it at the new Photon `Player`, so it carries the new actor number; before user IDs were stable this path never ran, and when it first did (2026-11-19) the host kept the old actor number and dropped every packet from the rejoined player as coming from an unknown actor. `OnLeftRoom` forgets the user ID to unique ID map with the records it indexes, and a reused `UID` moves the next unique ID past it.
 - **Listeners:** five lists (packet, player, connection, network object, room). `RealtimeManager` and the services register themselves.
 
 ### Wire format

@@ -2,6 +2,42 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — stable player identity (G-01), Photon, one machine
+
+Backlog G-01 (BUG-42): each install connects to Photon with its own `Multiplayer` / `Player Id`. Two instances through the harness (`TESTING.md`); the duplicate-ID case and B's relaunch were driven over stdio with a build of the new bridge, everything else with the agent's own `tots` tools and TOTS_Control's HTTP routes.
+
+**Setup:** Multiplayer 0.1.0 (this task's build), TOTS_Control and ModdingTools as installed. Save "MrPlayer Tunnelly 04th Summer 1390, 09_30 AM", backed up first (`20261119-024620-before-g01`). Neither config had a `Player Id` before the run. `BepInEx_P2` was left from H-01.
+
+**What was done:** `game_transport {transport: Photon, bot: false}`; `game_quickstart` (A). A's `Player Id` written into B's config by hand (what a fresh `BepInEx_P2` copied from A would carry); B launched with the old bridge and joined. B quit; B launched with the new bridge, then `game_quickstart {join_multiplayer: true}`. B `leave` and `join {force: true}`. Both quit; `PhotonService` fixed (below), deployed; both started again; the checks repeated: B joins, B leaves and joins again, B leaves, A `leave` then `host`, B joins. A `bot_spawn` and `bot_remove` on A. Then `save_discard_new`, `game_quit` B and A, `save_restore`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| A generating its ID on first start and connecting with it | config `Player Id = b6d756d4166c47a7bdb0335e4dc8fa69`; log `Connecting with user ID b6d756d4…`; `multiplayer_status` `localPlayer.userId` = `config.playerId` |
+| **Photon refusing a second actor with the same user ID**, and the new error | B (A's ID) failed to join three times: `Return code: 32746, Message: Join failed: UserId 'b6d756d4…' already joined the specified game`, each followed by `Someone in this room already uses the user ID b6d756d4…. Either two installs share a Multiplayer / Player Id …` |
+| **The bridge emptying a copied ID** | `game_launch {instance: 2}` (new bridge): `Player Id was instance 1's (b6d756d4…): emptied, the mod makes a new one at start`; B then generated `a500b49bf9704eb4a89d6a21be19a812` |
+| **A hosts, B joins: the configured IDs on both** | both `multiplayer_status`: A `b6d756d4…` actor 1, B `a500b49b…` actor 2, each `localPlayer.userId` equal to its `config.playerId`; each lists the other under the same IDs, and each has a remote hobbit under the other's ID |
+| The IDs surviving a restart of both games | the same two IDs after the redeploy |
+| **B leaves and joins again: same ID** | B `a500b49b…` as actor 3; A lists `Player2 a500b49b… 3`; B received the world again (`received a world of 484844 bytes`) and `joining` went false within 10 s; no `unknown actor` lines |
+| **A leaves and hosts again: same ID** | A after `leave`: `Connected`, `b6d756d4…`; after `host`: `JoinedRoom`, `b6d756d4…` actor 1. B joined the new room as actor 2 with `a500b49b…`; unique IDs 1 and 2 (`Setting unique ID 1 for player Player`, `2 for player Player2`) |
+| A bot's derived ID | `Bot_1` as `b6d756d4…-bot1`, actor 3, in the room with both players, listed on A and B, with a hobbit on both; `bot_remove` took it out |
+| Saves untouched | `save_discard_new`: nothing written; `save_restore`: 17/17 identical |
+
+### Problems seen
+
+- **The first rejoin never loaded the host's world:** A logged `Ignoring custom event with code: RequestSyncServices from unknown actor 3` and B stayed `joining: true`. With stable user IDs, `PhotonService.GetOrCreatePhotonPlayer` found B's record from its first stay (actor 2) and reused it without pointing it at B's new Photon player. Fixed in this task (`02-transport-layer.md`) and seen working after the redeploy (above). Two related spots were fixed with it, not seen failing: the user ID to unique ID map outlived `OnLeftRoom`, and a reused `UID` property did not advance the next unique ID.
+- Right after the rejoin's world load, B listed no remote hobbit for A for a few seconds; it was there at the next look (the save system recreates it after the load).
+- B's duplicate join was tried three times (BUG-52); `room.playerCount` was 1 on A with two players (BUG-51).
+- A's config gained its `Player Id` entry, so `game_transport {restore: true}` reported the file as different from before the run; `Transport = Steam` and `Spawn Test Bot = true` are back. The hand edit of B's config also left it with mixed line endings for one launch, which made the old bridge report B's entries as `unset`; BepInEx rewrote the file cleanly at start.
+
+### Not exercised
+
+- The Steam transport (its user ID is the Steam ID; nothing changed there).
+- A `BepInEx_P2` created from nothing (the copied ID was written into B's existing config instead).
+- Per-player save data with stable IDs: no save was written, and an absent player's record is still dropped (BUG-55, G-21).
+- A killed process rejoining while Photon still has its old actor (it should fail with 32746 until Photon times the actor out; G-21).
+
 ## 2026-11-19 — the harness launches both copies (H-01), Photon, one machine
 
 Backlog H-01: the TOTS_MCP bridge launching, tracking and quitting two copies of the game itself, the manual recipe of the run below turned into tools. Driven over stdio by a test driver running a build of the new bridge (the agent's own `tots` tools were the old bridge).

@@ -30,7 +30,7 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F-12 | Transfer the host's world to a joining client | Partial | single packet; seen in game both ways: a 485 KB save sent, and loaded by a client (a second instance, 2026-11-19); nothing replicated after the join |
-| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | BUG-42 (no stable player identity); untested in game |
+| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | Player identity stable since G-01; BUG-55 (absent players' records dropped); untested in game |
 | F-14 | Spawn a hobbit for a remote player | Partial | follows the room; static, default look; spawn and removal seen in game, on the host and on a real client |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
 | F-16 | Text chat transport and history sync | Partial | no UI |

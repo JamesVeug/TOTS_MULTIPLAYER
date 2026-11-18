@@ -173,6 +173,8 @@ internal static class ControlTools
             {
                 roomName = Configs.Photon_RoomName,
                 playerName = Configs.Photon_PlayerName,
+                // The user ID Photon connects with (Steam uses the Steam ID instead)
+                playerId = Configs.Multiplayer_PlayerId,
                 maxPlayers = Configs.Photon_MaxPlayers,
                 spawnTestBotOnLoad = Configs.Debug_SpawnTestBot,
             },

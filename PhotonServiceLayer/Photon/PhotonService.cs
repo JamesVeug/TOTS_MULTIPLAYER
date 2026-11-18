@@ -234,6 +234,22 @@ namespace RealtimeService.Scripts.PhotonService {
             m_LoadBalancingClient.AddCallbackTarget(this);
             SetLocalPlayerDetails(m_LocalPlayerProperties);
 
+            // Connect with the player's own user ID. Without one Photon's server makes up a new ID at every
+            // connection, and per-player save data filed under it could never be matched again (BUG-42).
+            // A user ID is fixed for the life of a connection, so it has to be set here, before connecting.
+            string userID;
+            if (m_LocalPlayerProperties != null
+                && m_LocalPlayerProperties.TryGetProperty(PlayerPropertyTypes.UserID, out userID)
+                && !string.IsNullOrWhiteSpace(userID))
+            {
+                m_LoadBalancingClient.AuthValues = new AuthenticationValues(userID.Trim());
+                Log($"Connecting with user ID {userID.Trim()}.");
+            }
+            else
+            {
+                LogWarning("No user ID set: Photon's server will make one up for this connection only.");
+            }
+
             AppSettings appSettings = new AppSettings();
             appSettings.AppIdRealtime = m_Config.AppId;
             appSettings.FixedRegion = m_Config.FixedRegion;
@@ -1026,19 +1042,31 @@ namespace RealtimeService.Scripts.PhotonService {
         
         private PhotonPlayer GetOrCreatePhotonPlayer(Player player)
         {
+            // A record found by user ID is the same person, but it may wrap the Photon player of an earlier
+            // connection or room. Photon allows one actor per user ID in a room, so the player passed in is the
+            // current one: point the record at it, or it keeps the old actor number and every packet from the
+            // player's new actor is dropped as coming from an unknown actor (seen on 2026-11-19, TEST-RUNS.md).
             IPlayer existingPlayer = m_ActivePlayers.FirstOrDefault(p => p.UserID == player.UserId);
             if (existingPlayer != null)
             {
-                return (PhotonPlayer)existingPlayer;
+                PhotonPlayer existing = (PhotonPlayer)existingPlayer;
+                bool actorChanged = existing.ActorID != player.ActorNumber;
+                existing.SetPlayer(player);
+                if (actorChanged)
+                {
+                    m_ActivePlayers.Sort((a,b)=>a.ActorID - b.ActorID);
+                }
+                return existing;
             }
 
-            // Find a player that previously left the room
+            // Find a player that previously left the room (user IDs are stable, so a player who comes back is found)
             PhotonPlayer newPlayer = null;
             if (m_PlayerUserIDToUniqueID.TryGetValue(player.UserId, out int uniqueID))
             {
                 if (m_AllPlayers.TryGetValue(uniqueID, out IPlayer leftPlayer))
                 {
                     newPlayer = (PhotonPlayer)leftPlayer;
+                    newPlayer.SetPlayer(player);
                 }
             }
             
@@ -1047,9 +1075,12 @@ namespace RealtimeService.Scripts.PhotonService {
             {
                 uniqueID = (int)player.CustomProperties["UID"];
                 m_PlayerUserIDToUniqueID[player.UserId] = uniqueID; // Update the mapping
+                // Never hand this number out again (the local player keeps its UID property from an earlier room)
+                m_NextPlayerUniqueID = Math.Max(m_NextPlayerUniqueID, uniqueID + 1);
                 if (m_AllPlayers.TryGetValue(uniqueID, out IPlayer existingPlayerByUID))
                 {
                     newPlayer = (PhotonPlayer)existingPlayerByUID;
+                    newPlayer.SetPlayer(player);
                 }
                 else
                 {
@@ -1152,7 +1183,14 @@ namespace RealtimeService.Scripts.PhotonService {
             // Notify listeners about the failure to join a room
             // Optionally, you can try to create a room here if joining fails
             Log($"Failed to join room. Return code: {returnCode}, Message: {message}");
-            
+            if (returnCode == ErrorCode.JoinFailedFoundActiveJoiner)
+            {
+                // Photon allows one player per user ID in a room
+                LogError($"Someone in this room already uses the user ID {m_LoadBalancingClient?.UserId}. " +
+                         "Either two installs share a Multiplayer / Player Id (a config file copied from another install: empty the entry to get a new ID), " +
+                         "or this player's previous connection is still in the room (wait a few seconds and join again).");
+            }
+
             if (onInternalJoinRoomResult != null)
             {
                 onInternalJoinRoomResult.Invoke(Result.Failure(returnCode, $"Failed to join room with code {message}"));
@@ -1176,6 +1214,7 @@ namespace RealtimeService.Scripts.PhotonService {
             // Notify listeners that the player has left the room
             m_CurrentRoom = null;
             m_AllPlayers.Clear();
+            m_PlayerUserIDToUniqueID.Clear(); // it indexes m_AllPlayers; unique IDs start again in the next room
             ActivePlayers.Clear();
             m_NextPlayerUniqueID = 1;
 

@@ -25,7 +25,7 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 ## Identifiers
 
 - **ActorID** — Photon actor number; on Steam a number the host hands out. Changes if a player leaves and rejoins.
-- **UserID** — the key for per-player save data. On Photon it is the Photon user ID, which is **not stable** (BUG-42): the plugin sets no `AuthValues.UserId`, so Photon issues a new one on every connection. On Steam it is the player's Steam ID, which never changes.
+- **UserID** — the key for per-player save data, the same in every session. On Photon it is the install's `Multiplayer` / `Player Id` (a GUID generated on first run and kept in the config), which `PhotonService.ConnectToServer` sets as `AuthValues.UserId`; a bot's is `<Player Id>-bot<n>`. On Steam it is the player's Steam ID, and the config entry is not used. Photon lets one actor per user ID into a room, so two installs sharing a config file cannot play together until one empties its `Player Id` (seen 2026-11-19: the join fails with 32746 and the log says why). Seen stable in game across a game restart, a client leaving and rejoining, and the host leaving and hosting again (`TEST-RUNS.md`, 2026-11-19).
 - **UniqueID** — small integer the host assigns per room (on Photon published as the `UID` custom property, on Steam sent in the host's player records). Used to refer to players in synced data (for example chat history).
 
 ## How it works

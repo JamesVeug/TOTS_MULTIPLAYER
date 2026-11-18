@@ -38,6 +38,7 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 |---|---|
 | Multiplayer / Active | Turn the online part of the mod off |
 | Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
+| Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
 | Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one |
 | Photon / Player Name | Your name as other players see it |
 | Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with |

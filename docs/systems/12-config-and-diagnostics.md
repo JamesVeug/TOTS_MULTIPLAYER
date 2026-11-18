@@ -15,6 +15,7 @@
 |---|---|---|
 | `Multiplayer` / `Active` | `true` | Yes — `false` turns off the connection, the Multiplayer button and hosting on load |
 | `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
+| `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
 | `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start. Photon only |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
@@ -30,6 +31,8 @@
 `Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with 1-second empty-room and player TTLs. Commented-out properties in `Configs.cs` show the TTLs were meant to be configurable.
 
 `Room Name` is generated on first run (and whenever it is empty or still the old shared default `My World`), so no two installs share a name by accident. Players who want to play together set the same name.
+
+`Player Id` is generated on first run (and whenever it is empty) by `Configs.EnsurePlayerId`. It must differ between installs: Photon lets one actor per user ID into a room, and the host files per-player save data under it. A config file copied from another install carries that install's ID; emptying the entry makes a new one (and the player starts as a new player in every world). The harness's `game_launch` empties instance 2's when it equals instance 1's (`TESTING.md`). ModdingTools shows it in the Mods tab like every other entry.
 
 ## Diagnostics
 

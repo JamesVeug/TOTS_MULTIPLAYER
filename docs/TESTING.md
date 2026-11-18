@@ -15,10 +15,10 @@ The harness (TOTS_Control and the TOTS_MCP bridge, see `systems/13-control-tools
 
 1. **Start the second copy with Steam's launch environment.** With `SteamAppId` and `SteamGameId` set to `2016460` (the bridge also sets `SteamOverlayGameId=2016460`, `SteamClientLaunch=1` and `SteamEnv=1`; which of them the stub needs was not narrowed down), the stub runs the game in place, in the started process, instead of handing it to Steam, and command-line arguments arrive.
 2. **Give it its own BepInEx folder.** Doorstop 4.5 (`winhttp.dll`) takes `--doorstop-target-assembly <path>`, and BepInEx takes its root folder from where the preloader is (two folders up). Pointing it at `BepInEx_P2\core\BepInEx.Preloader.dll` gives the copy its own `config\` and `LogOutput.log`. `core`, `plugins` and `patchers` in `BepInEx_P2` are directory junctions to the real ones, so a deploy reaches both copies and nothing is duplicated.
-3. **Configure B differently** in `BepInEx_P2\config\`: `TOTS.Control.cfg` `Port = 8766`; `TOTS.ModdingTools.cfg` `Auto Continue Save = false` (B must stay at the main menu to join); `TOTS.Multiplayer.cfg` `Transport = Photon`, `Player Name = Player2`, `Spawn Test Bot = false`, the same `Room Name` as A.
+3. **Configure B differently** in `BepInEx_P2\config\`: `TOTS.Control.cfg` `Port = 8766`; `TOTS.ModdingTools.cfg` `Auto Continue Save = false` (B must stay at the main menu to join); `TOTS.Multiplayer.cfg` `Transport = Photon`, `Player Name = Player2`, `Spawn Test Bot = false`, the same `Room Name` as A, and its own `Player Id` (Photon refuses a second actor with the same user ID: B's join fails with 32746). A `Player Id` copied from A has to be emptied; the mod makes a new one when B starts.
 4. **A needs Photon too.** The user's own config uses `Transport = Steam`: switch it for the run and put it back afterwards.
 
-`game_launch {instance: 2}` does steps 1 to 3 on every launch: it creates `BepInEx_P2` or refreshes it (junctions checked, config files A has and B lacks copied, the step-3 entries set, B's other entries kept) and starts B. `game_transport` does step 4.
+`game_launch {instance: 2}` does steps 1 to 3 on every launch: it creates `BepInEx_P2` or refreshes it (junctions checked, config files A has and B lacks copied, the step-3 entries set, a `Player Id` equal to A's emptied, B's other entries kept) and starts B. `game_transport` does step 4.
 
 A run (bridge tools):
 

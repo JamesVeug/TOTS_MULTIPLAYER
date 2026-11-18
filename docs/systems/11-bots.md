@@ -31,7 +31,7 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 
 `SimulatedPlayer`:
 
-- names itself `Bot_N`, connects, and joins a named room, the previous room, or a random one;
+- names itself `Bot_N`, connects with the user ID `<Player Id>-botN` (its own, since Photon lets one actor per user ID into a room, and the same in every session), and joins a named room, the previous room, or a random one;
 - answers chat messages that `@mention` it and end in `?`;
 - greets players who join and says goodbye to players who leave, as chat messages.
 

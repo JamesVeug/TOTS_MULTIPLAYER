@@ -9,7 +9,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | 01 | [Build and deploy](systems/01-build-and-deploy.md) | Working; deploy seen working |
 | 02 | [Transport layer](systems/02-transport-layer.md) | Photon seen working for host and bot; Steam written, never run |
 | 03 | [Connection and rooms](systems/03-connection-and-rooms.md) | Wired; reconnect policy undecided |
-| 04 | [Network players](systems/04-players.md) | Wired; identity not stable across sessions |
+| 04 | [Network players](systems/04-players.md) | Wired; user IDs stable across connections and sessions (seen 2026-11-19) |
 | 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; sync packets seen going both ways between host and bot |
 | 06 | [Network services](systems/06-network-services.md) | Chat, kick and sync wired; sequencing half-built |
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |

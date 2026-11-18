@@ -23,7 +23,7 @@ TOTS_Control serves each tool at `/mods/multiplayer/<name>` and the agent sees i
 
 | Tool | What it does | Refused when |
 |---|---|---|
-| `multiplayer_status` (read-only) | Transport (and the one after a restart, if the config differs), region, connection state, world state, the room (name, player count, max, open, visible, whether this player hosts), the local player, every player in the room (name, user id, actor id, host, local, active, ping, bot), the bots, the remote hobbits (user id, position), the config | never |
+| `multiplayer_status` (read-only) | Transport (and the one after a restart, if the config differs), region, connection state, world state, the room (name, player count, max, open, visible, whether this player hosts), the local player, every player in the room (name, user id, actor id, host, local, active, ping, bot), the bots, the remote hobbits (user id, position), the config (room name, player name, `playerId`, max players, test bot) | never |
 | `multiplayer_host {room?, force?, timeout?}` | `Connection.CreateRoom` now, under the given name or the config's | in a room; a join running; no world loaded unless `force` |
 | `multiplayer_join {room?, force?, timeout?}` | `FrontEndMainMenuPagePatches.JoinRoom`, as the Multiplayer button: join, then wait in the background (120 s) for the host's world to load | in a room; a join running; not at the main menu unless `force` |
 | `multiplayer_leave {timeout?}` | `Connection.LeaveRoom`. The world stays loaded | not in a room |

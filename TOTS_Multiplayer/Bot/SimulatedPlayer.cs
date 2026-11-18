@@ -70,6 +70,9 @@ namespace Multiplayer {
                 Log("Not connected to connecting to photon");
                 PlayerProperties playerPropertyTypes = new PlayerProperties();
                 playerPropertyTypes.Name = botName;
+                // Its own user ID, the same in every session: Photon allows one player per user ID in a room,
+                // and a bot's save record should be found again like a person's
+                playerPropertyTypes.UserID = $"{Configs.Multiplayer_PlayerId}-bot{botIndex}";
 
                 Color[] colors = new Color[10];
                 colors[0] = Color.red;

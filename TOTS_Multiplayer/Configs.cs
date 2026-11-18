@@ -105,6 +105,13 @@ internal static class Configs
     /// </summary>
     public static TransportType Multiplayer_Transport => m_Multiplayer_Transport.Value;
 
+    /// <summary>
+    /// This install's player ID: the user ID it connects to Photon with, generated once and kept in the config,
+    /// so a player is the same player in every session and every room (per-player save data is filed under it).
+    /// Not used on Steam, where the user ID is the Steam ID.
+    /// </summary>
+    public static string Multiplayer_PlayerId => (m_Multiplayer_PlayerId.Value ?? "").Trim();
+
     public static bool Debug_SpawnTestBot => m_Debug_SpawnTestBot.Value;
 
     /// <summary>Detailed traces for mod development: save loading step by step, patched IL, remote hobbit components, stack traces.</summary>
@@ -112,6 +119,7 @@ internal static class Configs
 
     private static ConfigEntry<bool> m_Multiplayer_Active;
     private static ConfigEntry<TransportType> m_Multiplayer_Transport;
+    private static ConfigEntry<string> m_Multiplayer_PlayerId;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<string> m_Photon_FixedRegion;
@@ -132,6 +140,10 @@ internal static class Configs
         // An enum entry: ModdingTools shows it as a dropdown in the Mods tab of the game's settings
         m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Photon,
             "Which network to play over. Photon uses Photon's servers and is the one the test bot works with. Steam uses Steam lobbies and Steam's relay network, and needs every player to have their own Steam account. Everyone in a session must pick the same one. Requires reopening your game.");
+
+        m_Multiplayer_PlayerId = Bind("Multiplayer", "Player Id", "",
+            "Photon only. Who you are to the worlds you join: the host's save keeps your hobbit under this ID. Made up automatically the first time; leave it alone. Every install needs its own, so never copy it to another copy of the game. Emptying it makes a new one, and you start as a new player in every world. On Steam your Steam account is used instead. Requires reopening your game.");
+        EnsurePlayerId();
 
         // The settings below are in the Photon section for historical reasons. Player Name, Room Name and
         // Max Players apply to both transports; renaming the section would throw away every player's values.
@@ -175,6 +187,18 @@ internal static class Configs
         if (string.IsNullOrWhiteSpace(roomName) || roomName == LegacyDefaultRoomName)
         {
             m_Photon_RoomName.Value = Guid.NewGuid().ToString("N").Substring(0, 8).ToUpperInvariant();
+        }
+    }
+
+    /// <summary>
+    /// Gives this install its own player ID if it does not have one yet. Without one, Photon's server would make up
+    /// a new user ID at every connection, and a returning player would never be matched to their saved record.
+    /// </summary>
+    private static void EnsurePlayerId()
+    {
+        if (string.IsNullOrWhiteSpace(m_Multiplayer_PlayerId.Value))
+        {
+            m_Multiplayer_PlayerId.Value = Guid.NewGuid().ToString("N");
         }
     }
 

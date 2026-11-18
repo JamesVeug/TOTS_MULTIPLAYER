@@ -10,7 +10,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-42 | High | Save data | A player's identity changes on every connection |
 | BUG-43 | Medium | Services | Packets parked during sync are mostly never replayed |
 | BUG-44 | Medium | World sync | A joiner's hobbit is a copy of the host's |
 | BUG-45 | Low | Config | `Multiplayer / Active = false` leaves the save patches on |
@@ -23,21 +22,20 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-52 | Low | Photon | `PhotonService.JoinRoom` tries three times whatever the caller asked, and retries a room that does not exist |
 | BUG-53 | Low | Connection | The connection state stays `JoiningRoom` / `CreatingRoom` after a failed join or create |
 | BUG-54 | Low | Remote hobbits | A client throws in `CharacterAnimator.RunUpdate` as it quits |
+| BUG-55 | High | Save data | A player who is not in the room when the host saves loses their record |
 
 ---
 
 ## High
 
-### BUG-42 — A player's identity changes on every connection
-`PhotonServiceLayer/Photon/PhotonService.cs` (`ConnectToServer`), `SaveData/NetworkPlayerSaveDataManager.*` · Confirmed against the vendored SDK
+### BUG-55 — A player who is not in the room when the host saves loses their record
+`SaveData/NetworkPlayerSaveDataManager.SaveLoad.cs` (`WriteSaveGameCore`, `ReadVersionV1`), `SaveData/NetworkPlayerSaveDataManager.Network.cs` (`SyncRemotePlayersWithRoom`) · Confirmed
 
-The plugin never sets `AuthValues.UserId`, so Photon's server issues a new `UserID` each time a client connects (`LoadBalancingClient` logs "Received your UserID from server"). Per-player save data is keyed on that ID, so a returning player never matches their record and is treated as new. Because such records can never be matched, `WriteSaveGame` drops the records of players who are not present instead of letting one orphan per session pile up in the save.
+`WriteSaveGame` writes only players who have a hobbit in the world, and `SyncRemotePlayersWithRoom` removes the record (not only the hobbit) of anyone who is not in the room. So a player who leaves, or is simply not online when the host saves, is gone from the save, and comes back as a new player with an empty backpack and the default look.
 
-**Fix:** generate an ID once per install, keep it in the config, and set `AuthValues.UserId` before `ConnectUsingSettings`. Then stop dropping the records of absent players.
+This was deliberate while BUG-42 stood (the Photon user ID changed with every connection, so such a record could never be matched again). BUG-42 was fixed on 2026-11-19 (G-01): user IDs are stable on both transports now, so the records are worth keeping.
 
-Seen in game on 2026-11-19 (`TEST-RUNS.md`): it also changes within a session, when the player leaves a room and hosts another (leaving reconnects to Photon's master server).
-
-Photon transport only. On the Steam transport the `UserID` is the player's Steam ID, which is stable; `WriteSaveGame` still drops the records of absent players on both, so nothing is remembered between sessions there either until that is changed.
+**Fix (G-21):** keep the records of absent players. A record is written through the game's `PlayerManager` writer, which serializes a `Player` in the world, so a record without a hobbit has to be carried forward as the bytes it was read from; `SyncRemotePlayersWithRoom` should remove only the hobbit.
 
 ---
 

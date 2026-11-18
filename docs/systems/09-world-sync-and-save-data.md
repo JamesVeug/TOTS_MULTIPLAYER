@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** the world transfer is written end to end and still travels as one packet. Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. Not seen: a save with the mod's data being written to disk and read back. Multi-player save data does not persist a player across sessions.
+**Status:** the world transfer is written end to end and still travels as one packet. Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet.
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -46,7 +46,7 @@ The game's `GameManager` and the managers it instantiates (`PlayerManager`, `Inv
 It stores:
 
 - **No household inventories.** `Tools`, `Storage`, `ChickenTrough`, `Mailbox`, `Pantry`, `Quest` and `Recipes` belong to the game's `InventoryManager`, which saves and loads them itself. The block still starts with a shared-inventory count for layout compatibility; it is always written as 0, and a copy found in an older block is stepped over, never applied. The class holds no reference to any vanilla `Inventory`.
-- **`AllPlayerData`** — one `NetworkPlayerData` per Photon `UserID` present in the session: the game's own `PlayerManager` save blob, currency, and personal inventories (`Backpack`, `Wardrobe`, `Gardening`, `SeedBag`).
+- **`AllPlayerData`** — one `NetworkPlayerData` per `UserID` present in the session (the install's `Player Id` on Photon, the Steam ID on Steam): the game's own `PlayerManager` save blob, currency, and personal inventories (`Backpack`, `Wardrobe`, `Gardening`, `SeedBag`).
 
 ### Taking over player creation
 
@@ -61,7 +61,7 @@ It stores:
 
 `WriteSaveGame` writes one record per player **that has a hobbit in the world**. Each record is serialized into its own buffer first, so a player that fails to write is left out rather than corrupting or emptying the block. `NetworkPlayerData.WriteSaveGame` makes the hobbit stand in as `PlayerManager.m_ActivePlayer` while the game's writer runs and restores the real one in a `finally`.
 
-Records of players who are not present are **not** carried forward. That is deliberate: the key is the Photon `UserID`, which Photon issues afresh on every connection (the plugin sets no `AuthValues.UserId`), so a record could never be matched to a returning player anyway, and keeping them would grow the save by one orphan per session. Per-player persistence across sessions needs a stable player identity first.
+Records of players who are not present are **not** carried forward (BUG-55). This was deliberate while the Photon `UserID` changed with every connection, when such a record could never be matched to a returning player; user IDs are stable now (G-01, 2026-11-19), so a returning player should find their record, and keeping absent players' records is G-21's work. A record can only be rewritten through a hobbit today (the game's `PlayerManager` writer serializes a `Player`), so keeping one without a hobbit means carrying its bytes forward as read.
 
 `NetworkPlayerData.WriteSaveGame` / `ReadSaveGame` reuse the game's `PlayerManager` serializer by temporarily swapping `m_ActivePlayer` / `m_PlayerData`. On read, the `PlayerData` object the game creates is kept on the `NetworkPlayerData` (with its `PlayerName`) and the game's own `m_PlayerData` is restored in a `finally`.
 
@@ -78,7 +78,7 @@ Because the game swallows every exception a save system throws:
 
 Most of these were checked against the decompiled game source. None of the save-data code has run in the game since these fixes: **back up saves before testing with the mod.**
 
-- BUG-42 — per-player data does not survive a session: the Photon `UserID` it is keyed on changes with every connection. A returning player is treated as new.
+- BUG-55 — a player who is not in the room when the host saves loses their record, so per-player data does not survive a session yet (G-21).
 - BUG-44 — a joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
 
 ## Open design questions

@@ -72,6 +72,8 @@ public class NetworkManager : MonoBehaviour
     {
         PlayerProperties properties = new PlayerProperties();
         properties.Name = Configs.Photon_PlayerName;
+        // Photon connects with this as its user ID (BUG-42); Steam ignores it and uses the Steam ID
+        properties.UserID = Configs.Multiplayer_PlayerId;
         properties.TextColor = Color.yellow;
         return properties;
     }
