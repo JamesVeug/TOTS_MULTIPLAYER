@@ -2,6 +2,77 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — G-06's open items: barks, memory, GPU, a paused host; G-07 and G-08 checks, Photon, one machine
+
+G-06 left four things unseen (barks and quest signs, memory with both games running, GPU time, a paused host), G-07 two (NPCs stepping round a remote hobbit, camera volumes), G-08 one (a wardrobe change sent again). Driven by an agent through TOTS_Control, with three new tools of this mod (`13-control-tools.md`): `multiplayer_test_triggers` (what the game's "is the player here" triggers counted, which barks started, camera view changes), `multiplayer_perf` (memory and frame timing read inside the game) and `multiplayer_test_npc_walk` (an NPC sent walking through a hobbit). Scratch scripts (not in the repo) sampled both games.
+
+**Setup:** Multiplayer 0.1.0, two builds of this task (the second adds process memory read from Windows, the two GPU sources apart, the bark manager's playing layers; otherwise the build committed). Photon region USA, East. Saves backed up first (`20261119-104258-before-g06-open`). Run 1: A alone with a test bot. Run 2: A hosting from Continue at the Ivy Bush, B joined with the Multiplayer button (its look from `[AutoSave]Balbo Smallburrow`); both clocks paused.
+
+### Barks and quest signs (G-06)
+
+- **What the game has.** With the bot taken round the world, 35 of the 36 world tiles were loaded on A in turn: no `BarkTrigger` anywhere, and the only `QuestPlaceHolderCanvasFade`s are two inactive developer test objects (`DEV_TJM/TJM_TestForceDialogue/…` in the `Tales` scene). No game code creates either. So the patches G-06 added for them guard nothing a player meets; they stay, harmless. What does make barks happen near the player: the bark areas (`BarksLocationArea`, through the area visitors G-07 already keeps remote hobbits out of), and the player prefab's own `BarkerProximityTrigger` (a 5 m sphere, child `BarkTrigger`), which makes the barkers it touches "player proximity barkers", the NPCs the location barks pick from.
+- **Found: BUG-59** (fixed here). A remote hobbit is the player prefab, so it carried that proximity trigger: the NPCs near another player's hobbit became proximity barkers in this game. `BarkerProximityTrigger_Patches` now skips a remote hobbit's trigger, and a remote hobbit's barker touching any such trigger.
+- **Found: BUG-58** (fixed here). The prefab's `PlayerBarker` has the local player's speaker ID, and the bark manager adds by speaker ID with `TryAdd` but removes by speaker ID unconditionally. Reproduced on A with the bot's `PlayerBarker` switched back on (`multiplayer_test_remote_hobbit {component: PlayerBarker, enabled: true}`): it joined A's proximity barkers; switched off (as when a remote hobbit goes), A's own `PlayerBarker` lost its lookup (`lookupOwner: none`): from then on the barks the player speaks in quests (`ActivateBarksAction`) find no barker on the host. `RemotePlayer` now switches the remote hobbit's `PlayerBarker` off before it wakes; seen: the bot's and B's `PlayerBarker` off, A's lookup A's own throughout.
+- **Bot, run 1:** walking from 47 m away into the Ivy Bush yard, the bot's proximity trigger touched eight NPCs and A's hobbit: every event `skipped`, none of those NPCs in A's proximity list; A's own trigger touching the bot's hobbit: `skipped`.
+- **B, run 2 (the done-means test).** A stood 32 m from the Ivy Bush with one NPC near; B stood, then walked for 30 s, among the Ivy Bush NPCs.
+  - On A: 16 proximity events and 14 camera-volume events from B's hobbit, all `skipped`; A's proximity barkers stayed A's own hobbit and its one neighbour; no bark started; `IvyBushBarks` not playing; A's camera view unchanged (2 changes, the last 306 s before).
+  - On B, the same walk: 16 proximity events counted (the NPCs it passed), 5 barks started by an NPC 3 to 7 m from B, `IvyBushBarks` playing, B's view changed 6 times.
+  - Then A walked into the yard: on A, proximity counted for five NPCs, a bark started 2.5 m from A three times, `IvyBushBarks` playing, the view changed 3 times.
+- Not explained: after walking out of the yard, one NPC (`Hbt_Tertiary14`) stayed in A's proximity list 21.9 m away although A's trigger counted its enter and its exit once each. Remote hobbits played no part in it (no skipped event for it). Possibly the game's own speaker-ID keying (`RefCountedBarkers.Remove` checks the barker's speaker ID in the lookup); not looked into.
+
+### Memory with both games running (G-06)
+
+Read inside A by `multiplayer_perf`: Unity's allocator (`Profiler.GetTotalAllocatedMemoryLong` / `Reserved`), `GC.GetTotalMemory`, and the process's private bytes and working set from `K32GetProcessMemoryInfo` (Mono's `Process` gives 0 for them on Windows). Free RAM 0.6 GB with A alone and 1.6 to 2.1 GB with both (Unity editor and Rider were also running); Windows had trimmed A's working set from 3.7 to 2.4 GB, which is why G-06 could not use it. Samples are 10 s each, taken 15 to 20 s after B moved.
+
+| A's state | A's tiles | A: Unity allocated / reserved | A: GC heap | A: private bytes | A: working set |
+|---|---|---|---|---|---|
+| A alone (before B joined) | 4 | 4287 / 4978 MB | 374 MB | 10,595 MB | 3,706 MB |
+| B beside A | 4 | 4321 / 5044 MB | 353 MB | 10,921 MB | 2,382 MB |
+| B at Day Dreamer's Orchard (two readings) | 10 (+6: `World_0_2` to `World_1_4`) | 4347 / 5060 MB | 364-371 MB | 10,965 MB | 2,422 MB |
+| B beside A again | 4 | 4330 / 5060 MB | 395 MB | 10,956 MB | 2,438 MB |
+
+So B's six far tiles cost A about +27 MB of Unity allocation and +44 MB of private bytes, given back (−18 MB allocated) when B came back; reserved and private memory are not returned. B joining (its hobbit, its look, the room) cost A about +34 MB allocated, +326 MB private. B itself: 4.2-4.3 GB allocated, 10.8-10.9 GB private, 4 tiles near A, 6 at the orchard (a client streams only for itself).
+
+### GPU time (G-06)
+
+Readable in this build: `FrameTimingManager.GetLatestTimings` gives `gpuFrameTime` on Direct3D 11 although `FrameTimingManager.IsFeatureEnabled()` says false, and Unity's `GPU Frame Time` counter (`ProfilerRecorder`) gives the same numbers. RTX 4070, 1921 × 1080, vsync on at 60 Hz: every reading was 60 fps (frame p95 16.65-16.8 ms), so the frame rate is capped and the GPU and CPU times are the measure.
+
+| A's state | A: GPU ms (mean / p95) | A: CPU main thread ms | B: GPU ms (mean / p95) |
+|---|---|---|---|
+| A alone | 9.0 / 9.8 | 10.6 | — |
+| B beside A | 12.7 / 14.1, then 9.0 / 11.2 | 14.1, then 12.8 | 13.6 / 14.8, then 8.6 / 9.9 |
+| B at the orchard (A has 10 tiles) | 9.9 / 11.9 and 10.3 / 11.2 | 12.6 | 13.0 / 13.8 |
+
+The two games share one GPU, so the numbers move with what the other draws; the spread between the two "beside" readings (12.7 and 9.0 ms) is larger than any difference between near and far. Six more tiles loaded on the host showed no GPU cost that stands out from that.
+
+### A paused host (G-06, case 1 of the owner rule)
+
+B stood beside A. A opened its pause screen (gamepad Start: the Lorebook, game state `Pause`, `timeScale` 0); B warped to Day Dreamer's Orchard and walked 6 m; A stayed paused for about 70 s, sampled every second; then A closed the screen (gamepad B).
+
+- During the pause B's hobbit on A moved at once: the warp, then the walk at 10 packets a second (the playback runs on real time). A kept sending its own position once a second (its send timing is real time too).
+- A's scene list did not change for the whole pause: 4 tiles, and B's hobbit stayed counted in the 8 streaming zones around the Ivy Bush (no physics step, so no trigger exit or enter). So for as long as a host is paused, a player can stand in an area the host has not loaded: the owner rule's case (G-11).
+- After resuming: within 0.4 s the hobbit was in 12 zones, at 1.0 s A had 7 tiles, at 1.6 s 10 (B's six orchard tiles).
+- Nothing broke on either side: no exception in either log during the run.
+
+### G-07: NPCs step round a remote hobbit
+
+`multiplayer_test_npc_walk` warped a villager to 7 m from the remote hobbit on a flat strip west of the Ivy Bush (x −11, z 4 to 16) and sent it walking through the hobbit to 5 m beyond, with the game's own movement request. With the bot's hobbit: obstacle on, the villager bent its path from about 3 m before and passed at 0.40 m (its radius 0.2 + the obstacle's 0.2), twice; with the obstacle switched off (`multiplayer_test_remote_hobbit {component: NavMeshObstacle, enabled: false}`), it walked straight through (0.01 m). With B's hobbit on A: 0.40 m on, 0.02 m off. Two other runs were cancelled by the villager's own schedule right after the warp.
+
+### G-07: camera volumes
+
+The bot walked through the Ivy Bush's four camera volumes (`Box Col 1` to `3`, `Inside`): 22 enters and exits, all `skipped`; A's camera view did not change (2 changes before and after). A's own hobbit along the same path: counted, 4 view changes. With B in run 2, the same (above).
+
+### G-08: a wardrobe change is sent again
+
+B walked into the home and used the wardrobe (`player_interact_with`), chose a top, pressed Randomise Clothing, then Back and Save Changes & Exit. B's `look.sent` went from 1 to 2 (`changed clothes` in its log) with the wardrobe hash `b28bb9c8` → `2cdf83e0`; A's `look.received` 1 → 2, and A redressed B's hobbit: its `wearing` hashes equal to B's own hobbit's. A screenshot on A shows B's hobbit in the new white shirt and grey breeches.
+
+- **Found: BUG-60** (open): after the wardrobe, B's hobbit has no hair, on B's own screen and so on A's (in G-08's screenshots it had). The wardrobe's preview was already bald before anything was changed.
+- **Seen, for G-20:** "Save Changes & Exit" made B write an autosave of the host's world into the shared save folder (`[AutoSave]Balbo Smallburrow 04th Summer 1390, 09_45 AM`), which rotated one of the folder's old autosaves out. Discarded and restored afterwards.
+
+### After the run
+
+`save_discard_new` deleted B's autosave; both games quit cleanly; `save_restore` put back the rotated-out autosave; all 17 files match the backup. The transport config was restored byte-identical. No exception from this mod in either log.
+
 ## 2026-11-19 — appearance and name tags (G-08), Photon, one machine
 
 Backlog G-08: a joiner wears the look of one of its own saves, each game shows the other players' hobbits in their owners' looks, and each remote hobbit has a name tag. Driven by an agent through TOTS_Control on both copies, with a scratch script (not in the repo) that printed `multiplayer_status` `look` and `remoteHobbits[].look` / `nameTag` from both. A look is compared by its recipe hashes (`dna` / `wardrobe` / `color`, `13-control-tools.md`). The screenshots named below are in the session notes folder (`g08_*.jpg`).

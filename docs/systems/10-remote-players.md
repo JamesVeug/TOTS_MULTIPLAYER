@@ -15,7 +15,8 @@
 - `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs` (`WearJoinerLook`), `CharacterCustomisationManager_Patches.cs` — a joiner wears its own look (BUG-44); closing a wardrobe sends the look again.
 - `TOTS_Multiplayer/RemoteHobbitNameTag.cs` — the player's name over a remote hobbit (G-08).
 - `TOTS_Multiplayer/RemoteHobbitStreaming.cs` — whether the hobbit loads areas around it, and taking it out of the streaming zones when it goes.
-- `TOTS_Multiplayer/Patches/BarkTrigger_Patches.cs`, `QuestPlaceHolderCanvasFade_Patches.cs` — a remote hobbit is not "the real player" for barks and quest signs.
+- `TOTS_Multiplayer/Patches/BarkTrigger_Patches.cs` (also `BarkerProximityTrigger_Patches`, `Barker_StartBark_Patches`), `QuestPlaceHolderCanvasFade_Patches.cs` — a remote hobbit is not "the real player" for barks and quest signs, and its proximity trigger makes no NPC a proximity barker here.
+- `TOTS_Multiplayer/TriggerAudit.cs` — what those triggers and the camera volumes counted, for the control tool `test_triggers`.
 - `TOTS_Multiplayer/Example/Services/HobbitMovementService.cs` — sends the local hobbit, relays (host), hands packets to remote hobbits.
 - `TOTS_Multiplayer/Example/NetworkEvents/HobbitMoveNetworkEvent.cs` — the packet.
 - `TOTS_Multiplayer/Patches/PlayerMovement_Patches.cs` — tells the service when the local hobbit warps.
@@ -38,7 +39,7 @@
 - `Player.Awake` prefix — skips the original for remote hobbits.
 - `NPCPerformanceManager.OnCharacterActivationEvent` prefix — ignores remote hobbits.
 - `Player.Activate` postfix — takes the hobbit's use-animation events back off the `InputManager` (see Animation).
-- `FindAreaVisitor.Find` / `FindAll`, the camera volumes' trigger handlers, `BarkTrigger.IsActualPlayer`, `QuestPlaceHolderCanvasFade` — leave remote hobbits out.
+- `FindAreaVisitor.Find` / `FindAll`, the camera volumes' trigger handlers, `BarkTrigger.IsActualPlayer`, `QuestPlaceHolderCanvasFade`, `BarkerProximityTrigger` — leave remote hobbits out.
 
 `CreateLocalPlayer(playerData)` simply calls the game's `InitializePlayer` and `SetPlayerName`. On a join `EnsureLocalPlayer` then dresses the new local hobbit in the player's own look (Appearance).
 
@@ -115,7 +116,9 @@ A remote hobbit is the whole player prefab. Listed with `multiplayer_test_remote
 |---|---|---|
 | `PlayerMovement`, `NavMeshAgent`, `PlayerCamera` | off | the owner moves it (Movement) |
 | `CharacterAnimator`, `Animator`, `RigBuilder`, the UMA avatar and its rig constraints, footstep and emote sound proxies | on | animated from the owner's state; footsteps are heard |
-| `Holder`, `PlayerLookable`, `PlayerInfo`, `PlayerBarker`, proximity triggers (plants, greetings, animals, chickens) | on | they react to a hobbit being there, which it is (NPCs look at it, plants part, chickens notice it) |
+| `Holder`, `PlayerLookable`, `PlayerInfo`, proximity triggers (plants, greetings, animals, chickens) | on | they react to a hobbit being there, which it is (NPCs look at it, plants part, chickens notice it) |
+| `PlayerBarker` | off | this game's player as a speaker of barks; it has the local player's speaker ID, which is how the bark manager keys barkers, so a remote hobbit's one going removed the local player's (BUG-58) |
+| `BarkerProximityTrigger` (child `BarkTrigger`, a 5 m sphere) | left on, but skipped (`BarkerProximityTrigger_Patches`) | the barkers it touches become this game's player proximity barkers, the NPCs location barks pick from (BUG-59) |
 | `GrassShaderGlobalPostion` | off | sets the one global grass-bending position every frame: two hobbits would fight over it |
 | `PlayerAudioListener`, `AudioListener` | off | the `AudioManager` keeps one listener of the highest priority; an equal second one could take over the sound |
 | `WeatherAmbianceController` | off | starts a rain loop at the hobbit on every weather change |
@@ -128,7 +131,14 @@ A remote hobbit is the whole player prefab. Listed with `multiplayer_test_remote
 
 **A hobbit leaving the streaming zones as it goes (BUG-57):** Unity sends no `OnTriggerExit` for a collider that is destroyed or switched off, so a remote hobbit removed while inside streaming zones left them counted, and their scenes loaded, for good: three test bots removed in far corners left A with 12 extra tiles (seen 2026-11-19). `RemoteHobbitStreaming` hears the same trigger enters and exits as the triggers (it sits on the same collider object) and keeps the set of `StreamingTrigger`s it is inside; in its `OnDisable` (destroy or deactivate) it lowers each one's `m_TriggerCount` by one, as the trigger's own exit would, if the trigger is still enabled and still touching the hobbit (`Physics.ComputePenetration`; bounds for a concave mesh), and logs `Remote hobbit <name>: left N streaming zone(s) as it went`. A hobbit standing in one spot is inside about 12 to 14 triggers.
 
-**Barks and quest signs:** the game's test for "the real player walked in here" is a collider with a `Player` and a streaming agent (`BarkTrigger.IsActualPlayer`, inlined in `QuestPlaceHolderCanvasFade.OnTriggerEnter` / `Exit`). On the host a remote hobbit passes it, so it would register an area's barks, and fade in quest placeholder signs, where the host's player is not. `BarkTrigger_Patches` and `QuestPlaceHolderCanvasFade_Patches` leave remote hobbits out (both on entry and exit, so the counts stay balanced). Compiled; not seen in game (nothing in the harness shows registered barks). `ChickenProximityTrigger` counts any hobbit, which G-07's audit kept: a chicken notices whoever is near it.
+**Barks and quest signs:** the game's test for "the real player walked in here" is a collider with a `Player` and a streaming agent (`BarkTrigger.IsActualPlayer`, inlined in `QuestPlaceHolderCanvasFade.OnTriggerEnter` / `Exit`). On the host a remote hobbit passes it. `BarkTrigger_Patches` and `QuestPlaceHolderCanvasFade_Patches` leave remote hobbits out (both on entry and exit, so the counts stay balanced). In the shipped world neither is used: 35 of the 36 tiles searched in game (2026-11-19) hold no `BarkTrigger` and only two inactive developer test signs, and no code creates them; the patches stay as guards. What makes barks happen near a player is the bark areas (`BarksLocationArea`, an area visitor: kept out above) and the player prefab's `BarkerProximityTrigger`, which adds the barkers it touches to the bark manager's player proximity barkers, the NPCs the location barks pick from. A remote hobbit carried both that trigger and the prefab's `PlayerBarker`:
+
+- **BUG-59 (fixed):** the NPCs near another player's hobbit became proximity barkers in this game, so they could bark here, where this game's player was not, and use up barks. `BarkerProximityTrigger_Patches` skips a remote hobbit's trigger, and a remote hobbit's barker touching any such trigger, on enter and exit alike.
+- **BUG-58 (fixed):** the bark manager keys barkers by speaker ID (`BarkManager.Barkers`: `Add` uses `TryAdd`, `Remove` removes the ID whatever barker asks), and a remote hobbit's `PlayerBarker` has the local player's. Enabled, it registered nothing but joined the proximity barkers (it passes the speaker-ID check); disabled or destroyed, it removed the local player's barker from the lookup, so the barks the player speaks in quests (`ActivateBarksAction`) found no barker. Reproduced on a host with a bot (2026-11-19). `RemotePlayer.SetPlayer` switches the remote hobbit's `PlayerBarker` off before it wakes, so it never registers.
+
+Seen with B walking among the Ivy Bush villagers while A stood away (2026-11-19): on A every proximity and camera-volume event from B's hobbit was skipped, no bark started and the Ivy Bush bark layer did not play; on B the same walk counted and played barks; A walking in then counted and barked. `ChickenProximityTrigger` counts any hobbit, which G-07's audit kept: a chicken notices whoever is near it. `multiplayer_test_triggers` shows all of it (`13-control-tools.md`).
+
+**NPCs and camera volumes, seen (2026-11-19):** a villager sent walking through a remote hobbit (`multiplayer_test_npc_walk`) bent round it and passed at 0.40 m, the two radii; with the hobbit's `NavMeshObstacle` switched off it walked straight through (0.01-0.02 m). A remote hobbit walking through the Ivy Bush's camera volumes left this game's view alone; the local hobbit there changed it.
 
 **Finding a remote hobbit on screen:** look for its name tag, or ask `multiplayer_test_remote_hobbit` (`13-control-tools.md`), which gives `mainCamera.viewport` for each remote hobbit. Before G-08 every remote hobbit had the default look (red hair, a brown dress) and was easy to take for a villager; that cost most of an hour in G-05. A screenshot taken just after the owner warped can still show the hobbit, and its tag, at the old place: playback is a network delay plus 0.15 s behind.
 

@@ -31,8 +31,24 @@ public static class PlayerCameraVolume_Patches
         }
     }
 
-    private static bool Prefix(Collider other)
+    private static bool Prefix(MonoBehaviour __instance, Collider other, MethodBase __originalMethod)
     {
-        return !RemotePlayer.IsPartOfRemoteHobbit(other);
+        bool remote = RemotePlayer.IsPartOfRemoteHobbit(other);
+        if (other != null && other.CompareTag("Player"))
+        {
+            // For the control tool test_triggers
+            TriggerAudit.Record(__instance, "cameraVolume", __originalMethod.Name == "OnTriggerEnter" ? "enter" : "exit", other, remote);
+        }
+
+        return !remote;
     }
+}
+
+/// <summary>Counts the changes of this game's camera view, for checking that remote hobbits cause none (test_triggers).</summary>
+[HarmonyPatch]
+public static class PlayerCamera_SetTargetSettings_Patches
+{
+    [HarmonyPatch(typeof(PlayerCamera), nameof(PlayerCamera.SetTargetSettings))]
+    [HarmonyPostfix]
+    private static void Postfix() => TriggerAudit.CameraSettingsChanged();
 }

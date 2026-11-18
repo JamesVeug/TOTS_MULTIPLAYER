@@ -26,7 +26,7 @@ namespace Multiplayer;
 /// Every handler answers within <see cref="MaxWaitSeconds"/>: TOTS_Control gives a request 30 seconds.
 /// </para>
 /// </summary>
-internal static class ControlTools
+internal static partial class ControlTools
 {
     private const float DefaultWaitSeconds = 20f;
     private const float MaxWaitSeconds = 25f;
@@ -161,6 +161,8 @@ internal static class ControlTools
             (Func<string, Task<string>>)BotRemove,
             "{\"type\": \"object\", \"properties\": {" +
             "\"name\": {\"type\": \"string\", \"description\": \"The bot's name, e.g. Bot_1 (default: every bot).\"}}}");
+
+        RegisterInspection(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)

@@ -79,11 +79,17 @@ public class RemotePlayer : MonoBehaviour
         // - PlayerAudioListener adds its AudioListener to the AudioManager, which keeps one of equal priority and
         //   turns the others off: it could hear the world from the remote hobbit.
         // - WeatherAmbianceController starts a rain loop on every weather change, at the hobbit.
-        // Its AreaVisitors are kept out of this game's areas by AreaVisitor_Patches.
+        // - PlayerBarker is this game's player as a speaker of barks. The bark manager keys barkers by speaker ID, and
+        //   a remote hobbit's has the local player's: registering it adds nothing, but its OnDisable (the remote hobbit
+        //   going) removes the local player's barker from the lookup, and in the proximity list it stands in for the
+        //   local player (BUG-58).
+        // Its AreaVisitors are kept out of this game's areas by AreaVisitor_Patches, its BarkerProximityTrigger by
+        // BarkerProximityTrigger_Patches.
         foreach (Behaviour global in totsPlayer.GetComponentsInChildren<Behaviour>(true))
         {
             // (the AudioListener itself too: the AudioManager, which would have switched it off, never hears of it)
-            if (global is GrassShaderGlobalPostion || global is PlayerAudioListener || global is AudioListener || global is WeatherAmbianceController)
+            if (global is GrassShaderGlobalPostion || global is PlayerAudioListener || global is AudioListener || global is WeatherAmbianceController ||
+                global is TotS.Barks.PlayerBarker)
             {
                 global.enabled = false;
             }
