@@ -29,6 +29,7 @@ Currently registered in `Plugin.cs`:
 | `ServiceSync` | OnlyHost | None (only from a host before G-03; refused by name) |
 | `KickPlayer` | OnlyHost | None |
 | `HobbitMove` | Everyone | None (sent unreliably by `HobbitMovementService` itself) |
+| `PlayerLook` | Everyone | Host (a player's look, from its owner; `PlayerLookService`, G-08) |
 
 ## Send path
 

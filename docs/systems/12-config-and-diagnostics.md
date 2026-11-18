@@ -16,6 +16,7 @@
 | `Multiplayer` / `Active` | `true` | Yes — `false` turns off the connection, the Multiplayer button and hosting on load |
 | `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
 | `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
+| `Multiplayer` / `Appearance Save` | empty | Yes, at each join: the save (its name in the save list, the file name without `.tots`) whose hobbit this player looks like in someone else's world; empty = the save Continue would load (G-08, `10-remote-players.md`, Appearance). Both transports |
 | `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start. Photon only |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |

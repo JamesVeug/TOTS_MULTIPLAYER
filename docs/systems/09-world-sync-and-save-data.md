@@ -87,7 +87,7 @@ Because the game swallows every exception a save system throws:
 Most of these were checked against the decompiled game source. None of the save-data code has run in the game since these fixes: **back up saves before testing with the mod.**
 
 - BUG-55 — a player who is not in the room when the host saves loses their record, so per-player data does not survive a session yet (G-21).
-- BUG-44 — a joining client's own hobbit takes its look from the host's `Player` block (the game applies `m_PlayerData` in `PostReadSaveGame`), so it looks like the host until appearance sync exists (F-22).
+- A joining client's own hobbit took its look from the host's `Player` block (BUG-44, fixed in G-08): on a join `PlayerManager_Patches.WearJoinerLook` swaps the look in the game's `m_PlayerData` for the player's own, read from one of their saves, and dresses the hobbit when this mod makes it. The host keeps each player's look in their record (`NetworkPlayerData.PlayerData`). See `10-remote-players.md`, Appearance.
 
 ## Open design questions
 

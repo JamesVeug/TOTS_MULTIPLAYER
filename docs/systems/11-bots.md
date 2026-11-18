@@ -7,6 +7,7 @@
 - `TOTS_Multiplayer/Bot/LocalSimulatedPlayerManager.cs` — factory.
 - `TOTS_Multiplayer/Bot/SimulatedPlayer.cs` and the `Simulated*` subclasses (namespace `Multiplayer`).
 - `TOTS_Multiplayer/Bot/SimulatedHobbitMovementService.cs` — the bot's movement: receives, and walks its own hobbit along a path (namespace `RealtimeService`).
+- `TOTS_Multiplayer/Bot/SimulatedPlayerLookService.cs` — the bot's look service: takes the snapshot part, sends no look and dresses no hobbit (G-08).
 - `TOTS_Multiplayer/Example/Bot/SimulatedNetworkEventDispatcher.cs` — the only class used from `Example/Bot/`.
 - `TOTS_Multiplayer/Example/Bot/*` — the original sample's versions (namespace `RealtimeService`); compiled but unused.
 
@@ -23,7 +24,7 @@ SimulatedPlayer (inactive while being built)
  ├ SimulatedPlayer, SimulatedNetworkEventDispatcher
  ├ SimulatedRealtimeConnectionController, SimulatedRoomManager, SimulatedPlayerManager
  ├ HostPacketService, SimulatedMessagingPacketService, SyncPacketService, SimulatedSaveGameManagerService,
- │ SimulatedHobbitMovementService
+ │ SimulatedHobbitMovementService, SimulatedPlayerLookService
  └ PhotonService child: ConnectionHandler, PhotonService, PhotonPingServer
 ```
 
@@ -65,4 +66,4 @@ The control tools (`13-control-tools.md`) spawn a bot into the current room at a
 
 ## Suggested direction
 
-The control tools now spawn, move and remove bots at any time; a debug hotkey or menu would do the same for a human tester (F-94). A bot's hobbit has no animation and the default look, like every remote hobbit (G-07, G-08). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.
+The control tools now spawn, move and remove bots at any time; a debug hotkey or menu would do the same for a human tester (F-94). A bot's hobbit has no animation and sends no look: it keeps the prefab's default look on the host, and a joiner dresses it from the host's record of it. It has a name tag like any remote hobbit (G-08). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.

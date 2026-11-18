@@ -1,6 +1,6 @@
 # Remote players (in-world hobbits)
 
-**Status:** a remote hobbit is created for each other player in the room and removed when they leave, when we leave the room, or when the world unloads. It follows its owner's position and facing (G-05), animates from its owner's animation state and shows the tool in its hands (G-07), and has the prefab's default look (G-08). Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined (2026-11-15), and removed when the bot left and when we left the room (2026-11-19); on a real client, a hobbit for the host, and on the host one for the client (2026-11-19, two instances); each hobbit following its owner's walks 0.375 s behind and ending where its owner stopped, and a warp shown at once (2026-11-19, G-05); on the host a remote hobbit loads the areas around it and on a client it does not, and a hobbit removed far away no longer leaves its areas loaded (2026-11-19, G-06); a client's hobbit on the host walking, skipping, holding and pouring the watering can and picking a forageable, and not reacting to the host's own Use (2026-11-19, G-07). Removal on world unload is untested.
+**Status:** a remote hobbit is created for each other player in the room and removed when they leave, when we leave the room, or when the world unloads. It follows its owner's position and facing (G-05), animates from its owner's animation state and shows the tool in its hands (G-07), and wears its owner's look with the player's name over it (G-08). Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined (2026-11-15), and removed when the bot left and when we left the room (2026-11-19); on a real client, a hobbit for the host, and on the host one for the client (2026-11-19, two instances); each hobbit following its owner's walks 0.375 s behind and ending where its owner stopped, and a warp shown at once (2026-11-19, G-05); on the host a remote hobbit loads the areas around it and on a client it does not, and a hobbit removed far away no longer leaves its areas loaded (2026-11-19, G-06); a client's hobbit on the host walking, skipping, holding and pouring the watering can and picking a forageable, and not reacting to the host's own Use (2026-11-19, G-07); a client wearing the look of its own chosen save instead of the host's, each game showing the other's hobbit in its owner's look, and a name tag over each remote hobbit, on both sides and after a rejoin with another save (2026-11-19, G-08). Removal on world unload is untested.
 
 ## Key files
 
@@ -10,6 +10,10 @@
 - `TOTS_Multiplayer/RemoteHobbitAnimation.cs` — feeds the remote hobbit's animator; `RemoteHeldTool`, the tool in its hands.
 - `TOTS_Multiplayer/Patches/AreaVisitor_Patches.cs`, `PlayerCameraVolume_Patches.cs` — a remote hobbit enters none of this game's areas and moves none of its camera volumes.
 - `TOTS_Multiplayer/Patches/CharacterAnimator_Patches.cs` — a destroyed animator still in the game's updater (BUG-54).
+- `TOTS_Multiplayer/PlayerLook.cs` — a hobbit's look: read off a hobbit or out of a save file, sent, applied (G-08).
+- `TOTS_Multiplayer/Example/Services/PlayerLookService.cs`, `.../NetworkEvents/PlayerLookNetworkEvent.cs` — every player's look, sent by its owner and kept by the host (G-08); a test bot has `Bot/SimulatedPlayerLookService.cs`.
+- `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs` (`WearJoinerLook`), `CharacterCustomisationManager_Patches.cs` — a joiner wears its own look (BUG-44); closing a wardrobe sends the look again.
+- `TOTS_Multiplayer/RemoteHobbitNameTag.cs` — the player's name over a remote hobbit (G-08).
 - `TOTS_Multiplayer/RemoteHobbitStreaming.cs` — whether the hobbit loads areas around it, and taking it out of the streaming zones when it goes.
 - `TOTS_Multiplayer/Patches/BarkTrigger_Patches.cs`, `QuestPlaceHolderCanvasFade_Patches.cs` — a remote hobbit is not "the real player" for barks and quest signs.
 - `TOTS_Multiplayer/Example/Services/HobbitMovementService.cs` — sends the local hobbit, relays (host), hands packets to remote hobbits.
@@ -25,8 +29,9 @@
 
 1. Gets the spawn location from the game's `PlayerManager`.
 2. Creates an **inactive** temporary parent and instantiates `PlayerManager.m_PlayerPrefab` under it, so `Awake` is deferred.
-3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object after the network player (looked up by user ID when not passed in; the user ID itself if they are unknown), disables `PlayerCamera`, `PlayerMovement` and the `NavMeshAgent` (see Movement) and the parts that act on the whole game (see What a remote hobbit runs), adds an obstacle for the NPCs in the agent's place, `RemoteHobbitMotion` and `RemoteHobbitAnimation`, and logs the hobbit's components in one line (`RemotePlayer <name>: Components: …`; with trace logging, every behaviour on its children too).
+3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object after the network player (looked up by user ID when not passed in; the user ID itself if they are unknown), disables `PlayerCamera`, `PlayerMovement` and the `NavMeshAgent` (see Movement) and the parts that act on the whole game (see What a remote hobbit runs), adds an obstacle for the NPCs in the agent's place, `RemoteHobbitMotion`, a `RemoteHobbitNameTag` (Name tags) and `RemoteHobbitAnimation`, and logs the hobbit's components in one line (`RemotePlayer <name>: Components: …`; with trace logging, every behaviour on its children too).
 4. Reparents the hobbit under `RealtimeManager`, which wakes it up (`Awake`, then `OnEnable`, where `CharacterBase` finds its art and sets its state to `Awake`), then calls `player.Activate(false)` and destroys the temporary parent. The order matters: activated while still inactive, the hobbit finds no art and its `Activated` state is wiped by `OnEnable`.
+5. Back in `NetworkPlayerSaveDataManager`, `DressRemoteHobbit` dresses it in its owner's look if this game has one (Appearance); otherwise it keeps the default look until the owner's arrives.
 
 `RemotePlayer` is a marker component. Patches test for it:
 
@@ -35,7 +40,7 @@
 - `Player.Activate` postfix — takes the hobbit's use-animation events back off the `InputManager` (see Animation).
 - `FindAreaVisitor.Find` / `FindAll`, the camera volumes' trigger handlers, `BarkTrigger.IsActualPlayer`, `QuestPlaceHolderCanvasFade` — leave remote hobbits out.
 
-`CreateLocalPlayer(playerData)` simply calls the game's `InitializePlayer` and `SetPlayerName`.
+`CreateLocalPlayer(playerData)` simply calls the game's `InitializePlayer` and `SetPlayerName`. On a join `EnsureLocalPlayer` then dresses the new local hobbit in the player's own look (Appearance).
 
 ### Movement (G-05)
 
@@ -80,6 +85,28 @@ The animator reads what `Show` set in the next frame's update. `multiplayer_stat
 
 **Use-animation events:** `Player.Activate` passes the art's `QuickUseAnimationEvent` and `UseAnimationEvent` (the moment a swing or a pour lands) to the `InputManager`, which drives the local player's interaction with them. On a remote hobbit, which now plays its owner's use animations, `Player_Patches` removes both again after `Activate`. The game's input works on `PlayerManager.ActivePlayer` only, so this game's Use never reaches a remote hobbit (seen: A pouring left B's hobbit on A in its hold pose).
 
+### Appearance (G-08)
+
+Each player owns their look: the three UMA recipe strings the game keeps for its hobbit (`DNAJSON` body, `WardrobeJSON` clothes, `ColorJSON` colours), its personality, and the hobbit's own name (what the game's dialogue calls the player). They are what `PlayerManager` writes in its `Player` save block and applies with `DynamicCharacterArt.SetColorJSON` / `SetDNAJSON` / `SetWardrobeJSON` / `SetPersonalityName`. `PlayerLook` holds them; on the network a look is deflated, about 1.2 KB.
+
+**Decision: a joiner's look comes from one of their own saves**, read from disk when they join, before the host's world loads: the save the `Multiplayer` / `Appearance Save` config entry names (its name in the save list: the file name without `.tots`), or, when that is empty, the save Continue would load. With no save to read it is the game's default hobbit, never the host's. A character creator on first join was the alternative; it is left for later: a player needs a save to have a hobbit at all, and the config entry is also the form that two copies of the game sharing one save folder can test. `PlayerLook.ReadFromSave` finds the save through the game's file system (`SaveGameManager.FileSystem`: `GetFiles` by name, `GetMostRecentSaveFile`), opens the file itself, skips the metadata with the game's `SkipMetaData`, walks the system blocks to `Player` and reads it with protobuf as `PlayerManager.ReadVersionV1` / `V2` would (`PersistentDataV1` / `V2`). It does not use `ISaveFile.AsyncRead`, which would make that save the one Continue loads. Only the PC's file system keeps saves as files (`SaveFileSystemWin32`); elsewhere it reports an error and the player gets the default look. `multiplayer_configure {appearanceSave}` checks a name by reading the save.
+
+**The joiner's own hobbit (BUG-44).** A joiner loads the host's save, whose `Player` block is the host's hobbit, and `PlayerManager.PostReadSaveGame` → `UpdatePlayerFromSave` dresses the local hobbit from it: before G-08 every joiner looked like the host. `PlayerManager_Patches.WearJoinerLook` swaps the look and the hobbit's name in the game's record (`PlayerManager.m_PlayerData`, a new object at each read) for the player's own, once per load; later calls only dress. It acts only in a room and not as its host (`IsJoinerLoadingHostWorld`). It is called from two places because the order of the load differs from a normal one: on a join, the world's managers register with the save manager after the snapshot has been read, and each replays its read as it registers, so `PlayerManager`'s post-read runs before this mod's save system has made the hobbit (logged `hobbit not made yet`, 2026-11-19) and dresses nobody. The hobbit was then made with the host's look still in the game's record. So: a prefix on `UpdatePlayerFromSave` covers the order in which the hobbit exists, and `NetworkPlayerSaveDataManager.EnsureLocalPlayer`, right after it makes the local hobbit, dresses it and sets the hobbit's name (`CreateLocalPlayer` named it from the player's record in the host's save: their name in the room). Both log `[PlayerManager_Patches] Joined a world, …`.
+
+**Sending** (`PlayerLookService`, `PlayerLookNetworkEvent`, packet `PlayerLook`: `Authority.Everyone`, `SequencedType.Host`): a joiner sends its look once its world has loaded (the first frame it is synced), read off its own hobbit (`PlayerLook.FromHobbit`, with the getters the game's save writer uses); anyone sends it again 1 s after closing a wardrobe (`CharacterCustomisationManager.CloseWardrobe` postfix; compiled, not seen). A client sends it to the host, which stamps it, keeps it and passes it on.
+
+**Keeping:** every game keeps the others' looks by user ID. The host also writes each into that player's record (`NetworkPlayerSaveDataManager.OnPlayerLook`: the look strings and the hobbit's name in `NetworkPlayerData.PlayerData`), so its save has it; the record is written from the remote hobbit's avatar by the game's own writer. A record is still dropped when its player is not in the room at a save (BUG-55), so a returning player's look comes from their own save again.
+
+**The join snapshot** carries every look the host has: its own, read off its hobbit at the moment of the snapshot, and every other player's in the room. A joiner keeps all but its own before its world loads, so `DressRemoteHobbit` dresses each remote hobbit as the load makes it. After that looks change only by packets, which the snapshot's sequence table orders like any world event.
+
+**Dressing a remote hobbit:** `RemotePlayer.Dress` → `PlayerLook.ApplyTo` (colours, body, clothes, personality, in the game's order; a look the avatar cannot load leaves the default hobbit, as the game does). The look is the owner's as last sent, else the one in their record in this world's save (`DressRemoteHobbit`). A test bot sends no look: on the host its hobbit keeps the default look; a joiner dresses it from the host's record of it.
+
+**Checking it:** `multiplayer_status` `look` (this game's `appearanceSave`, `localHobbit.wearing`, `joinerLook`, `joinerLookError`, `sent`, `lastSent`, `received`, `known`) and `remoteHobbits[].look` (`dressedIn`, `wearing`). A look is summarised by its source, the hobbit's name, the personality and a short hash of each recipe: the same `wearing` hashes on the owner's game and on another mean the same look. The avatar's getters lag a look just applied until UMA has built it (a test bot's default hobbit read just after it was made gave other hashes than a minute later; a joiner's hobbits, a second or so after its load), so compare once the hobbit has been shown.
+
+### Name tags (G-08)
+
+`RemoteHobbitNameTag` shows the player's name in the room (`RealtimeService.Player.Name`, the `Photon` / `Player Name` config entry, read every frame so that a rename shows) over each remote hobbit, bots included. Not the hobbit's own name: that is the dialogue's, and often a localisation key. The labels are TextMesh Pro texts (the game's default font, Fallohide; cream with a dark outline) on one screen-space overlay canvas, `MultiplayerNameTags`, sorting order -100, under the game's own canvases (order 0 and up). Each frame a tag is placed where the main camera sees a point 0.35 m above the top of the hobbit's agent (1.21 m above its feet), 30 px tall up close and 18 px at 40 m (at 1080 lines). It is hidden behind the camera, beyond 60 m, off screen, while the game is paused (`Time.timeScale` 0: the pause menu, modal screens) and while the hobbit is inactive. Drawn on the screen, it shows through walls, which helps to find the other player. `multiplayer_status` `remoteHobbits[].nameTag` gives its text, whether it shows and why not, where it is on screen and the label's state; `look.canvases` lists the screen-space canvases in draw order.
+
 ### What a remote hobbit runs (G-07 audit)
 
 A remote hobbit is the whole player prefab. Listed with `multiplayer_test_remote_hobbit` and checked against the game code (2026-11-19):
@@ -103,7 +130,7 @@ A remote hobbit is the whole player prefab. Listed with `multiplayer_test_remote
 
 **Barks and quest signs:** the game's test for "the real player walked in here" is a collider with a `Player` and a streaming agent (`BarkTrigger.IsActualPlayer`, inlined in `QuestPlaceHolderCanvasFade.OnTriggerEnter` / `Exit`). On the host a remote hobbit passes it, so it would register an area's barks, and fade in quest placeholder signs, where the host's player is not. `BarkTrigger_Patches` and `QuestPlaceHolderCanvasFade_Patches` leave remote hobbits out (both on entry and exit, so the counts stay balanced). Compiled; not seen in game (nothing in the harness shows registered barks). `ChickenProximityTrigger` counts any hobbit, which G-07's audit kept: a chicken notices whoever is near it.
 
-**Finding a remote hobbit on screen:** `multiplayer_test_remote_hobbit` (`13-control-tools.md`) gives `mainCamera.viewport` for each remote hobbit. With the default look (red hair, a brown dress) a remote hobbit is easy to take for a villager; that cost most of an hour in G-05.
+**Finding a remote hobbit on screen:** look for its name tag, or ask `multiplayer_test_remote_hobbit` (`13-control-tools.md`), which gives `mainCamera.viewport` for each remote hobbit. Before G-08 every remote hobbit had the default look (red hair, a brown dress) and was easy to take for a villager; that cost most of an hour in G-05. A screenshot taken just after the owner warped can still show the hobbit, and its tag, at the old place: playback is a network delay plus 0.15 s behind.
 
 ### The weather follows the local hobbit
 
@@ -132,12 +159,12 @@ Other single-player assumptions to keep in mind:
 - `PlayerManager.ActivePlayer`, `PlayerManager.TryGetActivePlayer` and `Singleton<PlayerHandManager>` are used all over the game as "the player". Remote hobbits are invisible to that code, which is what we want, but it also means tools, held items and interactions cannot be shown for them through game systems.
 - `Player.OnDestroy` calls `PlayerManager.DeregisterPlayer(this)`, which only acts if the hobbit is the active one. Destroying a remote hobbit is safe.
 - `Player.Activate` also subscribes the hobbit's "use" animation events to `InputManager` triggers; cut again for remote hobbits (G-07, Animation).
-- `Player.Activate(fromSave: false)` loads the default hobbit look via `PlayerHub.DynamicCharacterArt` (UMA). Appearance for a specific player is applied with `DynamicCharacterArt.SetColorJSON`, `SetDNAJSON`, `SetWardrobeJSON` and `SetPersonalityName` — the same four strings stored in `PlayerManager.PlayerData`, so those are what appearance sync needs to send.
+- `Player.Activate(fromSave: false)` loads the default hobbit look via `PlayerHub.DynamicCharacterArt` (UMA); a remote hobbit is then dressed in its owner's look (Appearance).
 
 ## What is missing
 
 - **Animation, the rest.** Emotes, rig poses and where the head looks are not sent; the tool's hand rig (`Tool.m_ToolRigPrefab`, added to the art's `DynamicRigRoot` on the owner's game) is not added; only tools are shown in the hands, not other carried things (G-07).
-- **Appearance.** The remote hobbit uses the prefab default (red hair, a brown dress); character customisation is not transferred (BUG-44, G-08).
+- **Appearance, the rest.** A look changed at a wardrobe is sent again (compiled, not seen in game). A remote hobbit shows the default look from when it is made until its owner's look arrives (on the host, for the joiner's whole load). No character creator for a player without saves: they get the default hobbit. A test bot has no look of its own.
 - **Interaction.** What a remote hobbit does to the world (gathering, watering a bed) is only its animation here; the effect comes with the world-sync tasks (G-13 onward).
 
 ## Known issues

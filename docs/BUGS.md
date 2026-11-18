@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07). The next new bug is BUG-58.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08). The next new bug is BUG-58.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -12,7 +12,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-44 | Medium | World sync | A joiner's hobbit is a copy of the host's |
 | BUG-45 | Low | Config | `Multiplayer / Active = false` leaves the save patches on |
 | BUG-48 | Low | Players | An inactive player is reported as `Joined` |
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
@@ -31,17 +30,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 This was deliberate while BUG-42 stood (the Photon user ID changed with every connection, so such a record could never be matched again). BUG-42 was fixed on 2026-11-19 (G-01): user IDs are stable on both transports now, so the records are worth keeping.
 
 **Fix (G-21):** keep the records of absent players. A record is written through the game's `PlayerManager` writer, which serializes a `Player` in the world, so a record without a hobbit has to be carried forward as the bytes it was read from; `SyncRemotePlayersWithRoom` should remove only the hobbit.
-
----
-
-## Medium
-
-### BUG-44 — A joiner's hobbit is a copy of the host's
-`Example/Services/SaveGameManagerService/SaveGameManagerService.cs`; the game's `PlayerManager.PostReadSaveGame` · Verified against game code
-
-A joining client loads the host's save. The game's own `Player` block in it describes the host's hobbit, and `PlayerManager.UpdatePlayerFromSave` applies that block's appearance and unlock strings to the client's local hobbit in post-read. Every joiner therefore looks like the host. Remote hobbits, for their part, all use the default look: a red-haired hobbit in a brown dress (seen 2026-11-19, G-05), easy to take for a villager.
-
-**Fix:** carry each player's appearance in their own record and apply it to their hobbit (F-22); for the local player on a client, apply the client's own appearance after the load.
 
 ---
 
@@ -68,6 +56,8 @@ Game code: `TotS.Navigation.NavigationBird.Initialise` (`NavigationBird.cs:81`),
 - It appeared only after the second save load of a session (load, quit to the main menu, load again). The first load of the same session logged no errors.
 - It started before the bot's hobbit existed, so the remote hobbit is not what triggers it.
 - The exception is thrown inside `Animator.SetInteger`, not at the call, which is what Unity does when the `Animator` has been destroyed. That fits pooled birds outliving the world they were made in.
+
+- Seen again on 2026-11-19 (G-08) on instance B's second world load of a session, a forced join from inside a world (`multiplayer_join {force: true}`, the host's world replacing B's): `NullReferenceException` in `NavigationBird.TooFarAwayForFlyIn` (from `TryTurnOn`), and, while the old world unloaded, one in `PinnedTaskTrackerUI.UpdateTrackedVisuals` (from `NPCManager.OnDisable` releasing its NPCs). B's first join of each run logged neither.
 
 Not known: whether the game does this without the mod. The second load also differed in having `Spawn Test Bot` on, and other content mods were installed.
 

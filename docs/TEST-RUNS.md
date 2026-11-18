@@ -2,6 +2,42 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — appearance and name tags (G-08), Photon, one machine
+
+Backlog G-08: a joiner wears the look of one of its own saves, each game shows the other players' hobbits in their owners' looks, and each remote hobbit has a name tag. Driven by an agent through TOTS_Control on both copies, with a scratch script (not in the repo) that printed `multiplayer_status` `look` and `remoteHobbits[].look` / `nameTag` from both. A look is compared by its recipe hashes (`dna` / `wardrobe` / `color`, `13-control-tools.md`). The screenshots named below are in the session notes folder (`g08_*.jpg`).
+
+**Setup:** Multiplayer 0.1.0, two builds of this task (run 1: the first; runs 2 and 3: the joiner's look applied from both places, status diagnostics for the name tags; run 3 also sets the joiner's hobbit name: the build committed). TOTS_Control and ModdingTools as installed. Photon region USA, East. Saves backed up first (`20261119-101253-before-g08`); A's clock paused. A hosted from Continue (`MrPlayer Tunnelly 04th Summer 1390, 09_30 AM`). B: `multiplayer_configure {appearanceSave: "Elgantine Greenhand 08th Summer 1390, 09_30 AM"}` in the main menu (the tool read the save: personality `Personality_Basic`, recipes 3680/2344/1394 chars), then joined with the Multiplayer button.
+
+**What was done:**
+
+| What | Evidence |
+|---|---|
+| Reading a look from a save in the main menu | `configure` answered with the save's hobbit (`CUSTOMISATION_PLAYERFIRSTNAME_OPTION_54 …`, `Personality_Basic`); the game's private save types (`PersistentDataV2`, `SaveFileWin32`) read through the publicised reference without error. `list_saves` still named A's save as the one Continue loads |
+| **Run 1: BUG-44 still there** | B's own hobbit wore A's look (`wearing` `dd64ba3d/31bb9c04/10ca68a9`, A's hashes); `joinerLook` null. The prefix on `UpdatePlayerFromSave` never acted: on a join the game's post-read runs when `PlayerManager` registers, before this mod's save system has made the hobbit |
+| Run 1, the rest already worked | on A, B's look arrived (`received: 1`) and B's hobbit was dressed in what B sent; on B, A's hobbit was dressed from the snapshot (`source: host's save`, A's hashes); both name tags created (`Player2` on A, `Player` on B) |
+| **Run 2: B wears its own look** | B's log: `Joined a world, the game dresses its hobbit: hobbit not made yet, save record has the host's look.`, `This player's hobbit wears its own look, not the host's: save Elgantine Greenhand …`, `Joined a world, this mod made the hobbit: hobbit made, save record already has this player's look.`, `Sending this player's look (joined): … 1176 bytes`. B's `localHobbit.wearing` `dd64ba3d/e240cb7b/c0127e78` = the save's (`joinerLook`) |
+| **On A, B's hobbit has B's look** | `remoteHobbits[Player2].look.dressedIn` source `save Elgantine Greenhand …`, `wearing` `dd64ba3d/e240cb7b/c0127e78`, the same as B's own hobbit. Screenshot `g08_A_sees_B_elgantine.jpg`: B's hobbit (curly ginger hair, brown waistcoat and skirt) beside A's white-haired hobbit, with `Player2` over its head |
+| **On B, A's hobbit has A's look** | `dressedIn` source `host's save`, `wearing` `dd64ba3d/31bb9c04/10ca68a9` = A's own. Screenshot `g08_B_view_elgantine.jpg`: B's hobbit in the middle, A's white-haired hobbit with `Player` over it |
+| B's look against the default | a test bot (`multiplayer_bot_spawn` on A) is never dressed: its hobbit (`wearing` `d4245bad/6eefd08b/f72d5845` once built) looks much like Elgantine's (ginger hair, brown dress). `g08_A_B_vs_default_bot.jpg`: both, tagged `Bot_1` and `Player2` |
+| **A rejoin with another save** | B: `appearanceSave` `[AutoSave]Balbo Smallburrow 01st Summer 1390, 10_30 AM`, `multiplayer_leave`, `multiplayer_join {force: true}` (the host's world replaced B's). B's hobbit and A's copy of it both `dd64ba3d/b28bb9c8/12cd6e40` (the save's); on screen a ginger hobbit in a light shirt and trousers, unlike the bot's dress (`g08_A_sees_B_balbo.jpg`, `g08_B_view_balbo.jpg`). The bot's hobbit on B was dressed from the host's record of it (`source: this world's save`) |
+| **Run 3 (the build committed)** | B joined with the Balbo save: same hashes on both games; B's hobbit name now the save's, `Balbo Smallburrow` (run 2: `Player2`, its name in the room, from its record in the host's save). Screenshots `g08_final_A_view.jpg` (B's hobbit tagged `Player2`) and `g08_final_B_view.jpg` (A's hobbit tagged `Player`, B's own in the middle) |
+| Name tags | every remote hobbit, bots included, tagged with the player's room name in the game's font (`Fallohide SDF`), cream on a dark outline, just above the head; `hiddenBecause` `behind the camera` / `off screen` when out of view. Screen 1921 × 1080; the tag canvas (order -100) is drawn under the game's (`UniStorm Canvas` and `Canvas` 0, `Canvas` 999) |
+| **No exceptions in run 3** | neither log has an exception, including B's quit with dressed hobbits on both sides |
+| Saves and config untouched | `save_discard_new` (each run): nothing written; `save_restore`: already matches, 17 identical. Transport restored; A's config file gained only the new empty `Appearance Save` entry |
+
+### Problems seen
+
+- **The first screenshot after a warp missed B's hobbit** (and its tag): playback is a network delay plus 0.15 s behind, so it was still at the old place. A second screenshot showed both.
+- **Run 2, A's own load** (before anyone joined): one `NullReferenceException` in `BarkPlayer.Init` (from `BarkManager.Start`) and five in `ViewConeFadeManager.DialogueFocusPosition` (`Player.Instance` not set yet). Not seen in run 3; nothing of this task's runs then.
+- **Run 2, B's forced rejoin**: the game's `NavigationBird.TooFarAwayForFlyIn` and, as the old world unloaded, `PinnedTaskTrackerUI.UpdateTrackedVisuals` threw `NullReferenceException` (added to BUG-50: a second world load in a session).
+- The avatar's getters lag a just-applied look: right after a remote hobbit was dressed, `wearing` differed from `dressedIn`; a few seconds later they matched.
+
+### Not exercised
+
+- Changing clothes at a wardrobe (the look is sent again 1 s after the wardrobe closes; compiled only).
+- A player with no saves (default hobbit), a save name that does not exist at join time (configure refuses it), the Steam transport, a third player.
+- Tags while the game is paused, at a distance, or behind walls.
+
 ## 2026-11-19 — remote hobbit animation and component audit (G-07), Photon, one machine
 
 Backlog G-07: each player's hobbit animation and held tool shown on the other's game, and what else the player prefab does on a remote hobbit. Driven by an agent through TOTS_Control on both copies and two scratch scripts (not in the repo): one polled `multiplayer_status` (`remoteHobbits[].animation`) and `multiplayer_test_remote_hobbit` (`animation`, `mainCamera.viewport`) on A, the other took `GET /screenshot` on A whenever B's hobbit was on A's screen. The screenshots named below are in the session notes folder (`g07_*.jpg`).

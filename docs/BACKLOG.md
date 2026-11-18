@@ -24,7 +24,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 7 | ~~H-02 Moving test bot~~ (done 2026-11-19) | |
 | 8 | ~~G-06 Remote hobbits and streaming on the host~~ (done 2026-11-19) | |
 | 9 | ~~G-07 Remote hobbit animation and component audit~~ (done 2026-11-19) | |
-| 10 | G-08 Appearance and name tags (BUG-44) | |
+| 10 | ~~G-08 Appearance and name tags (BUG-44)~~ (done 2026-11-19) | |
 | 11 | G-09 Item ID ranges per player | One clock, areas with owners |
 | 12 | G-10 Shared clock, calendar and weather | |
 | 13 | G-11 Area claims for areas the host has not loaded | |
@@ -127,7 +127,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** each player owns their hobbit's animation state and held tool, sent with the movement.
 - **Done means:** B walks, skips (`player_walk_to {run: true}`) and waters with the can (`garden_water`): screenshots on A show B's hobbit walking, running and holding the can, not sliding. A pressing Use does not animate B's hobbit on A. A 5-minute session shows no exceptions from remote hobbits in either log.
 
-### G-08 — Appearance and name tags
+### G-08 — Appearance and name tags — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), three two-instance runs over Photon; the last on the build that was committed. **Decision:** a joiner's look comes from one of their own saves, read from disk when they join: the save the new config entry `Multiplayer` / `Appearance Save` names, or the one Continue would load when it is empty; with no save, the game's default hobbit, never the host's. A character creator on first join is left for later. The look (the game's three UMA recipe strings, the personality and the hobbit's name, `PlayerLook`) is read from the save's `Player` block without loading it or changing which save Continue loads. **BUG-44** fixed: on a join `PlayerManager_Patches.WearJoinerLook` swaps the look in the game's record for the player's own, from two places, because on a join the game's post-read ran before this mod had made the hobbit (seen in the log). A new `PlayerLookService` (packet `PlayerLook`, Host-sequenced) carries each player's look: a joiner sends its own once its world has loaded, the host keeps it in that player's record and passes it on, the join snapshot carries every look; every game dresses that player's remote hobbit (`RemotePlayer.Dress`). `RemoteHobbitNameTag` shows the player's room name over each remote hobbit (a screen-space TextMesh Pro label, the game's font). Seen, with B's look from `Elgantine Greenhand` and then (after a forced rejoin) `[AutoSave]Balbo Smallburrow`, A from Continue (`MrPlayer Tunnelly`): on A, B's hobbit wearing B's look (recipe hashes equal to B's own hobbit's), with the tag `Player2`; on B, B's own hobbit wearing its save's look and, in the last run, its save's hobbit name, and A's hobbit A's look with the tag `Player`; a test bot's undressed hobbit beside B's for comparison. Screenshots `g08_*.jpg` in the session notes. No exception in either log in the final run, B's quit included. Not done: a look changed at a wardrobe is sent again (compiled, not seen); a remote hobbit wears the default look until its owner's arrives; no player colour; a test bot has no look of its own.
 - **Needs:** G-05. **Was:** 2.6, 2.8, F-22, F-23; BUG-44.
 - **Game:** `DynamicCharacterArt` (`Get/SetDNAJSON`, `Get/SetWardrobeJSON`, `Get/SetColorJSON`, `SetPersonalityName`), `PlayerManager.PlayerData`, `PlayerManager.PostReadSaveGame` (applies the save's look to the local hobbit: the cause of BUG-44).
 - **Authority:** each player owns their look; the host keeps it in that player's `NetworkPlayerData`.

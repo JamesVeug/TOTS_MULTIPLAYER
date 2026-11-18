@@ -112,6 +112,20 @@ internal static class Configs
     /// </summary>
     public static string Multiplayer_PlayerId => (m_Multiplayer_PlayerId.Value ?? "").Trim();
 
+    /// <summary>
+    /// The save whose hobbit this player looks like in someone else's world (G-08): a name from the game's save list (the
+    /// file name without .tots). Empty: the save Continue would load.
+    /// </summary>
+    public static string Multiplayer_AppearanceSave
+    {
+        get => (m_Multiplayer_AppearanceSave?.Value ?? "").Trim();
+        set
+        {
+            m_Multiplayer_AppearanceSave.Value = value ?? "";
+            Plugin.Instance.Config.Save();
+        }
+    }
+
     public static bool Debug_SpawnTestBot => m_Debug_SpawnTestBot.Value;
 
     /// <summary>Detailed traces for mod development: save loading step by step, patched IL, remote hobbit components, stack traces.</summary>
@@ -131,6 +145,7 @@ internal static class Configs
     private static ConfigEntry<bool> m_Multiplayer_Active;
     private static ConfigEntry<TransportType> m_Multiplayer_Transport;
     private static ConfigEntry<string> m_Multiplayer_PlayerId;
+    private static ConfigEntry<string> m_Multiplayer_AppearanceSave;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<bool> m_Debug_HostStreamsForRemoteHobbits;
@@ -156,6 +171,9 @@ internal static class Configs
         m_Multiplayer_PlayerId = Bind("Multiplayer", "Player Id", "",
             "Photon only. Who you are to the worlds you join: the host's save keeps your hobbit under this ID. Made up automatically the first time; leave it alone. Every install needs its own, so never copy it to another copy of the game. Emptying it makes a new one, and you start as a new player in every world. On Steam your Steam account is used instead. Requires reopening your game.");
         EnsurePlayerId();
+
+        m_Multiplayer_AppearanceSave = Bind("Multiplayer", "Appearance Save", "",
+            "Which of your saves your hobbit looks like when you join someone else's game: its name in the game's save list (the save file's name without .tots). Leave it empty to look like the hobbit of the save Continue would load. Read each time you join.");
 
         // The settings below are in the Photon section for historical reasons. Player Name, Room Name and
         // Max Players apply to both transports; renaming the section would throw away every player's values.

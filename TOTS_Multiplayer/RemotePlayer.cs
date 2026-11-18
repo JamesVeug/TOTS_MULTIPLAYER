@@ -54,9 +54,11 @@ public class RemotePlayer : MonoBehaviour
             movement.enabled = false;
         }
 
+        float height = 0f;
         if (totsPlayer.TryGetComponent(out NavMeshAgent agent))
         {
             agent.enabled = false;
+            height = agent.height;
 
             // Without its agent the hobbit is invisible to the NPCs' local avoidance, and they walk into it. A
             // moving (non-carving) obstacle of the agent's size takes its place there; it follows the root by itself.
@@ -89,6 +91,10 @@ public class RemotePlayer : MonoBehaviour
 
         Motion = gameObject.AddComponent<Multiplayer.RemoteHobbitMotion>();
 
+        // The player's name over the hobbit (G-08), a little above the top of its agent
+        NameTag = gameObject.AddComponent<Multiplayer.RemoteHobbitNameTag>();
+        NameTag.Setup(this, height > 0f ? height + 0.35f : Multiplayer.RemoteHobbitNameTag.DefaultHeight);
+
         // Animates it from its owner's animation state, through the game's own animator (G-07)
         Animation = gameObject.AddComponent<Multiplayer.RemoteHobbitAnimation>();
         Animation.Setup(totsPlayer);
@@ -115,6 +121,46 @@ public class RemotePlayer : MonoBehaviour
                 }
             }
         }
+    }
+
+    /// <summary>The player's name in the room (what their name tag shows), or their user ID before it is known.</summary>
+    public string PlayerName
+    {
+        get
+        {
+            string name = networkPlayer?.Name;
+            return string.IsNullOrEmpty(name) ? (userID ?? gameObject.name) : name;
+        }
+    }
+
+    public string UserID => userID;
+
+    /// <summary>The look this hobbit wears (G-08); null while it has the prefab's default look.</summary>
+    public Multiplayer.PlayerLook Look { get; private set; }
+
+    /// <summary>When it was dressed (realtimeSinceStartup), or -1.</summary>
+    public float LookAppliedAt { get; private set; } = -1f;
+
+    /// <summary>The player's name over this hobbit (G-08).</summary>
+    public Multiplayer.RemoteHobbitNameTag NameTag { get; private set; }
+
+    /// <summary>Dresses this hobbit in its owner's look (G-08).</summary>
+    public bool Dress(Multiplayer.PlayerLook look)
+    {
+        if (look == null || totsPlayer == null)
+        {
+            return false;
+        }
+
+        bool applied = look.ApplyTo(totsPlayer);
+        Log((applied ? "dressed in " : "could not be dressed in ") + look);
+        if (applied)
+        {
+            Look = look;
+            LookAppliedAt = Time.realtimeSinceStartup;
+        }
+
+        return applied;
     }
 
     /// <summary>Moves this hobbit from its owner's movement packets.</summary>

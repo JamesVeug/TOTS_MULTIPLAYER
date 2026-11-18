@@ -188,6 +188,8 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.KickPlayer, Authority.OnlyHost, SequencedType.None),
             // Each player sends their own hobbit; unreliable, and a newer one replaces a lost one
             new (PacketCodes.HobbitMove, Authority.Everyone, SequencedType.None),
+            // Each player sends their own look (G-08); the host keeps it and passes it on
+            new (PacketCodes.PlayerLook, Authority.Everyone, SequencedType.Host),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -196,5 +198,6 @@ internal class Plugin : BaseUnityPlugin
         SaveGameManagerService saveGameManagerService = realtimeManager.AddComponent<SaveGameManagerService>();
         SyncPacketService syncPacketService = realtimeManager.AddComponent<SyncPacketService>();
         HobbitMovementService hobbitMovementService = realtimeManager.AddComponent<HobbitMovementService>();
+        PlayerLookService playerLookService = realtimeManager.AddComponent<PlayerLookService>();
     }
 }

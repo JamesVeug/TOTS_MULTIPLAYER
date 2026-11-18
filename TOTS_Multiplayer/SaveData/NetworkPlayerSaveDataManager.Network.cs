@@ -144,6 +144,69 @@ public partial class NetworkPlayerSaveDataManager
 
         data.PlayerName = data.PlayerData.PlayerName;
         data.Player = CreateRemotePlayer(networkPlayer.UserID, networkPlayer);
+        DressRemoteHobbit(data);
+    }
+
+    /// <summary>
+    /// Dresses a remote hobbit just made in its owner's look (G-08): the one the owner sent, which a joiner has from the
+    /// host's snapshot; else the one in their record in this world's save; else it keeps the prefab's default look until
+    /// the owner's arrives.
+    /// </summary>
+    private static void DressRemoteHobbit(NetworkPlayerData data)
+    {
+        RemotePlayer remote = data.Player != null ? data.Player.GetComponent<RemotePlayer>() : null;
+        if (remote == null)
+        {
+            return;
+        }
+
+        try
+        {
+            PlayerLook look = RealtimeService.PlayerLookService.Local?.GetLook(data.UserID) ??
+                              PlayerLook.FromPlayerData(data.PlayerData, "this world's save");
+            if (look == null)
+            {
+                remote.Log("no look known yet: the default look until its owner sends theirs");
+                return;
+            }
+
+            remote.Dress(look);
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+        }
+    }
+
+    /// <summary>
+    /// A player's look arrived (G-08): it goes into their record, which the host's save writes, and onto their hobbit.
+    /// The host keeps the record of every player in the room; a player not in the room has none here yet, and gets the look
+    /// when their hobbit is made (<see cref="DressRemoteHobbit"/>).
+    /// </summary>
+    public void OnPlayerLook(string userID, PlayerLook look)
+    {
+        if (IsLocalUser(userID))
+        {
+            return; // this game's own look is its hobbit's, applied when its world loaded
+        }
+
+        NetworkPlayerData data = GetPlayerData(userID);
+        if (data == null)
+        {
+            return;
+        }
+
+        data.PlayerData ??= new PlayerManager.PlayerData();
+        look.CopyTo(data.PlayerData);
+        if (data.PlayerData.PlayerName != null)
+        {
+            data.PlayerName = data.PlayerData.PlayerName;
+        }
+
+        if (data.Player != null && data.Player.TryGetComponent(out RemotePlayer remote))
+        {
+            remote.Dress(look);
+        }
     }
 
     /// <summary>

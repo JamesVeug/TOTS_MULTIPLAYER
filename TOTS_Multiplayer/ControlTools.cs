@@ -71,13 +71,16 @@ internal static class ControlTools
 
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
-            "the Multiplayer button use, this player's name (sent to the room at once when connected), the most players a new room takes, and " +
-            "(test aid) whether the host loads the world around remote hobbits.",
+            "the Multiplayer button use, this player's name (sent to the room at once when connected), the most players a new room takes, " +
+            "the save whose hobbit this player looks like in someone else's world, and (test aid) whether the host loads the world around remote hobbits.",
             (Func<string, string>)Configure,
             "{\"type\": \"object\", \"properties\": {" +
             "\"roomName\": {\"type\": \"string\", \"description\": \"Photon / Room Name. Does not rename a room already hosted.\"}, " +
             "\"playerName\": {\"type\": \"string\", \"description\": \"Photon / Player Name.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
+            "\"appearanceSave\": {\"type\": \"string\", \"description\": \"Multiplayer / Appearance Save (G-08): the save (its name in " +
+            "list_saves, without .tots) whose hobbit this player looks like when joining someone else's world; empty = the save Continue " +
+            "would load. Read at each join. Refused if no such save can be read (empty is always taken).\"}, " +
             "\"hostStreamsForRemoteHobbits\": {\"type\": \"boolean\", \"description\": \"TEST AID, Debug / Host Streams For Remote Hobbits (default true): " +
             "when hosting, load the world around other players' hobbits. false makes areas the host has not loaded, for testing their rules. " +
             "Applies to hobbits created from now on (a player joining, a bot spawned).\"}}}");
@@ -246,6 +249,7 @@ internal static class ControlTools
             }).ToList(),
             remoteHobbits = RemoteHobbits(),
             movement = MovementReport(),
+            look = Safe(LookReport),
             config = new
             {
                 roomName = Configs.Photon_RoomName,
@@ -253,6 +257,7 @@ internal static class ControlTools
                 // The user ID Photon connects with (Steam uses the Steam ID instead)
                 playerId = Configs.Multiplayer_PlayerId,
                 maxPlayers = Configs.Photon_MaxPlayers,
+                appearanceSave = Configs.Multiplayer_AppearanceSave,
                 hostStreamsForRemoteHobbits = Configs.Debug_HostStreamsForRemoteHobbits,
                 spawnTestBotOnLoad = Configs.Debug_SpawnTestBot,
             },
@@ -359,10 +364,128 @@ internal static class ControlTools
                 },
                 // Its owner's animation state as shown now, and what the hobbit's animator does with it (G-07)
                 animation = AnimationReport(data.Player),
+                // The look it was dressed in, and what its avatar wears now (G-08). The same hashes as the owner's
+                // look.localHobbit.wearing mean the same look.
+                look = Safe(() => RemoteLookReport(data.Player.GetComponent<RemotePlayer>())),
+                nameTag = Safe(() => NameTagReport(data.Player.GetComponent<RemotePlayer>()?.NameTag)),
             });
         }
 
         return hobbits;
+    }
+
+    // ---- look and name tags (G-08) ----
+
+    /// <summary>This game's look, where it came from, and the looks it has of the others.</summary>
+    private static object LookReport()
+    {
+        PlayerLookService service = PlayerLookService.Local;
+        TotS.Player local = TotS.PlayerManager.TryGetActivePlayer(out TotS.Player hobbit) ? hobbit : null;
+        return new
+        {
+            appearanceSave = Configs.Multiplayer_AppearanceSave,
+            // What this game's own hobbit wears now
+            localHobbit = local == null ? null : new
+            {
+                hobbitName = Safe(() => TotS.PlayerManager.Instance.PlayerName?.ToString()),
+                wearing = Safe(() => LookSummary(PlayerLook.FromHobbit(local, TotS.PlayerManager.Instance.PlayerName, "hobbit"))),
+            },
+            // The look taken from this player's own save when it last joined someone else's world (null: not since the game started)
+            joinerLook = LookSummary(PlayerManager_Patches.JoinerLook),
+            joinerLookError = PlayerManager_Patches.JoinerLookError,
+            sent = service?.Sent ?? 0,
+            lastSent = LookSummary(service?.LastSent),
+            lastSentAgoSeconds = service == null || service.LastSentAt < 0 ? (double?)null : Math.Round(Time.realtimeSinceStartup - service.LastSentAt, 1),
+            received = service?.Received ?? 0,
+            // Every other player's look as their owner sent it (a joiner has them from the host's snapshot first)
+            known = service == null ? null : service.Looks.Select(pair => (object)new { userId = pair.Key, look = LookSummary(pair.Value) }).ToList(),
+            // Where name tags are drawn: the screen, the main camera, and every screen-space canvas by draw order
+            screen = new { width = Screen.width, height = Screen.height },
+            mainCamera = Camera.main == null ? null : new
+            {
+                name = Camera.main.name,
+                pixelRect = Camera.main.pixelRect.ToString(),
+                targetTexture = Camera.main.targetTexture != null ? Camera.main.targetTexture.name : null,
+                orthographic = Camera.main.orthographic,
+                fieldOfView = Math.Round(Camera.main.fieldOfView, 1),
+            },
+            canvases = Object.FindObjectsOfType<Canvas>().Where(c => c.isRootCanvas && c.renderMode != RenderMode.WorldSpace)
+                .OrderBy(c => c.sortingOrder)
+                .Select(c => $"{c.name} ({c.renderMode}, order {c.sortingOrder}, layer {c.sortingLayerName}, {(c.isActiveAndEnabled ? "on" : "off")})").ToList(),
+        };
+    }
+
+    private static object RemoteLookReport(RemotePlayer remote)
+    {
+        if (remote == null)
+        {
+            return null;
+        }
+
+        TotS.Player hobbit = remote.GetComponent<TotS.Player>();
+        return new
+        {
+            // null: never dressed, so it has the prefab's default look (red hair, brown dress)
+            dressedIn = LookSummary(remote.Look),
+            dressedAgoSeconds = remote.LookAppliedAt < 0 ? (double?)null : Math.Round(Time.realtimeSinceStartup - remote.LookAppliedAt, 1),
+            wearing = hobbit == null ? null : Safe(() => LookSummary(PlayerLook.FromHobbit(hobbit, null, "hobbit"))),
+        };
+    }
+
+    private static object NameTagReport(RemoteHobbitNameTag tag)
+    {
+        if (tag == null)
+        {
+            return null;
+        }
+
+        return new
+        {
+            text = tag.Text,
+            visible = tag.Visible,
+            hiddenBecause = tag.HiddenBecause,
+            // Pixels from the bottom left of the screen where the name sits, when visible
+            screen = tag.Visible ? new { x = Math.Round(tag.ScreenPosition.x), y = Math.Round(tag.ScreenPosition.y) } : null,
+            heightMetres = Math.Round(tag.Height, 2),
+            label = tag.Describe(),
+        };
+    }
+
+    /// <summary>A look without its recipes: where it came from, the hobbit's name, and a short hash of each recipe to compare.</summary>
+    private static object LookSummary(PlayerLook look)
+    {
+        if (look == null)
+        {
+            return null;
+        }
+
+        return new
+        {
+            source = look.Source,
+            hobbitName = look.HobbitNameText,
+            personality = look.Personality,
+            dna = RecipeHash(look.DNA),
+            wardrobe = RecipeHash(look.Wardrobe),
+            color = RecipeHash(look.Color),
+            chars = (look.DNA?.Length ?? 0) + (look.Wardrobe?.Length ?? 0) + (look.Color?.Length ?? 0),
+        };
+    }
+
+    /// <summary>FNV-1a of a recipe as 8 hex digits ("" for none).</summary>
+    private static string RecipeHash(string recipe)
+    {
+        if (string.IsNullOrEmpty(recipe))
+        {
+            return "";
+        }
+
+        uint hash = 2166136261;
+        foreach (char c in recipe)
+        {
+            hash = (hash ^ c) * 16777619;
+        }
+
+        return hash.ToString("x8");
     }
 
     private static object Vector(Vector3 v) => new { x = Math.Round(v.x, 3), y = Math.Round(v.y, 3), z = Math.Round(v.z, 3) };
@@ -763,9 +886,21 @@ internal static class ControlTools
         string playerName = Str(args, "playerName")?.Trim();
         int? maxPlayers = Int(args, "maxPlayers");
         bool? hostStreams = args.Value<bool?>("hostStreamsForRemoteHobbits");
-        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null)
+        string appearanceSave = args["appearanceSave"]?.Type == JTokenType.String ? ((string)args["appearanceSave"]).Trim() : null;
+        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null)
         {
-            throw new ArgumentException("give roomName, playerName, maxPlayers and/or hostStreamsForRemoteHobbits");
+            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave and/or hostStreamsForRemoteHobbits");
+        }
+
+        PlayerLook appearanceLook = null;
+        if (!string.IsNullOrEmpty(appearanceSave))
+        {
+            // Read now, so that a wrong name is refused here instead of found at the next join
+            appearanceLook = PlayerLook.ReadFromSave(appearanceSave, out string lookError);
+            if (appearanceLook == null)
+            {
+                throw new ArgumentException("appearanceSave: " + lookError);
+            }
         }
 
         if (roomName != null && roomName.Length == 0 || playerName != null && playerName.Length == 0)
@@ -779,6 +914,18 @@ internal static class ControlTools
         }
 
         List<string> notes = new List<string>();
+        if (appearanceSave != null)
+        {
+            Configs.Multiplayer_AppearanceSave = appearanceSave;
+            notes.Add(appearanceLook != null
+                ? $"in someone else's world this player looks like the hobbit of save '{appearanceSave}': {appearanceLook}"
+                : "in someone else's world this player looks like the hobbit of the save Continue would load");
+            if (RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom)
+            {
+                notes.Add("the look is taken at the next join");
+            }
+        }
+
         if (roomName != null)
         {
             Configs.Photon_RoomName = roomName;

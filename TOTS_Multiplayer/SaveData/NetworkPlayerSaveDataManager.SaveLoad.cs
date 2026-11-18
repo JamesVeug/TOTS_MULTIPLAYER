@@ -80,6 +80,9 @@ public partial class NetworkPlayerSaveDataManager
             CreateLocalPlayer(playerManager.m_PlayerData);
         }
 
+        // Joined someone else's world: this player's hobbit wears its own look, not the host's (BUG-44, G-08)
+        PlayerManager_Patches.WearJoinerLook(playerManager, "this mod made the hobbit", dressNow: true);
+
         string localUserID = LocalUserID;
         if (localUserID == null)
         {
@@ -301,6 +304,7 @@ public partial class NetworkPlayerSaveDataManager
             else if (IsInRoom(data.UserID))
             {
                 data.Player = CreateRemotePlayer(data.UserID);
+                DressRemoteHobbit(data);
             }
             // Otherwise the player is not here: no hobbit, and SyncRemotePlayersWithRoom drops the record.
         }

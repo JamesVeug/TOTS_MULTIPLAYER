@@ -2,7 +2,8 @@
 Unreleased prototype.
 
 - New setting `Multiplayer / Transport`: play over Photon (default) or over Steam. The Steam option is untested.
-- You now see the other players walk around: each player's hobbit goes where they go, about a third of a second behind, and appears at once where they teleport to. They all have the same default look. Everyone in a room needs this version.
+- You now see the other players walk around: each player's hobbit goes where they go, about a third of a second behind, and appears at once where they teleport to. Everyone in a room needs this version.
+- The other players' hobbits now look like their own hobbits, and show the player's name above them. When you join someone else's game you look like the hobbit of one of your own saves (new setting `Multiplayer / Appearance Save`; empty means the save Continue would load), instead of like the host's hobbit. Everyone in a room needs this version.
 - The other players' hobbits now animate: they walk, skip, hold their tools (the watering can shows in their hands, and pours), and bend to pick things. Everyone in a room needs this version.
 - Another player's hobbit no longer affects your game as if it were you: walking into a place no longer shows you the place's name or unlocks it on your map, and no longer changes your camera, music, sound or the grass around you.
 - Fixed: a joined player's game could log an error as it quit.
