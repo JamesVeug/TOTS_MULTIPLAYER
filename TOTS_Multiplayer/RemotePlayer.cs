@@ -1,8 +1,10 @@
 ﻿using System;
+using System.Linq;
 using System.Text;
 using TOTS_ModdingTools.Helpers;
 using TotS;
 using UnityEngine;
+using UnityEngine.AI;
 
 public class RemotePlayer : MonoBehaviour
 {
@@ -43,15 +45,38 @@ public class RemotePlayer : MonoBehaviour
             camera.enabled = false;
         }
 
-        // The inventory of what a hobbit is made of, for deciding what a remote one should have switched off
+        // The owner moves this hobbit (RemoteHobbitMotion sets its transform). The game's movement would pull it
+        // back every frame: PlayerMovement puts the transform where its NavMeshAgent is, and an enabled agent keeps
+        // the transform on its own position. Switched off here, before the hobbit wakes up, so neither ever starts:
+        // PlayerMovement never registers for updates and the agent is never placed on the NavMesh.
+        if (totsPlayer.TryGetComponent(out PlayerMovement movement))
+        {
+            movement.enabled = false;
+        }
+
+        if (totsPlayer.TryGetComponent(out NavMeshAgent agent))
+        {
+            agent.enabled = false;
+        }
+
+        Motion = gameObject.AddComponent<Multiplayer.RemoteHobbitMotion>();
+
+        // What a hobbit is made of, for deciding what else a remote one should have switched off (G-07)
+        Log("Components: " + string.Join(", ", totsPlayer.GetComponents<Component>().Select(c => c.GetType().Name)));
         if (Multiplayer.Configs.Debug_TraceLogging)
         {
-            foreach (MonoBehaviour component in totsPlayer.GetComponents<MonoBehaviour>())
+            foreach (Behaviour component in totsPlayer.GetComponentsInChildren<Behaviour>(true))
             {
-                Log($"Found component: {component.GetType().Name}");
+                if (component.transform != totsPlayer.transform)
+                {
+                    Log($"Found component on child {component.name}: {component.GetType().Name} (enabled: {component.enabled})");
+                }
             }
         }
     }
+
+    /// <summary>Moves this hobbit from its owner's movement packets.</summary>
+    public Multiplayer.RemoteHobbitMotion Motion { get; private set; }
 
     public void Log(string message, bool includeStacktrace = false)
     {

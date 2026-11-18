@@ -376,7 +376,10 @@ namespace RealtimeService.Scripts.PhotonService {
                         }
                     }
 
-                    Log($"Received custom event with code: {packetCode} from player {sender.Name} (Actor ID: {eventData.Sender})");
+                    if (FrequentPackets.ShouldLog(packetCode))
+                    {
+                        Log($"Received custom event with code: {packetCode} from player {sender.Name} (Actor ID: {eventData.Sender})");
+                    }
 
                     Packet packet = new Packet(GetLocalPlayer(), sender, sequenceID, originalSender);
                     foreach (IRealtimePacketListener listener in m_ReceivePacketListeners) {
@@ -538,6 +541,40 @@ namespace RealtimeService.Scripts.PhotonService {
             byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
 
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
+        }
+
+        // Unreliable packets travel on their own channel, so they never wait behind a reliable packet that is being
+        // resent (a snapshot piece, say). Photon peers have two channels by default; reliable packets use 0.
+        private const byte UnreliableChannel = 1;
+
+        private static readonly SendOptions s_SendUnreliable = new SendOptions
+        {
+            DeliveryMode = DeliveryMode.Unreliable,
+            Channel = UnreliableChannel,
+        };
+
+        public void SendUnreliablePacket(PacketCodes code, byte[] data, int[] actorIDs, int originallyFromActorID = 0)
+        {
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady || !m_LoadBalancingClient.InRoom)
+            {
+                return; // nobody to send it to; the next one will do
+            }
+
+            if (actorIDs != null && actorIDs.Length == 0)
+            {
+                return;
+            }
+
+            RaiseEventOptions options = actorIDs == null
+                ? new RaiseEventOptions { Receivers = ReceiverGroup.Others }
+                : new RaiseEventOptions { TargetActors = actorIDs };
+
+            byte[] packed = Pack(code, 0, originallyFromActorID, data);
+            if (!m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, s_SendUnreliable) &&
+                FrequentPackets.ShouldLog(code))
+            {
+                LogWarning($"Could not send unreliable packet with code: {code}");
+            }
         }
 
         // 1 byte packet code + 4 byte sequence ID + 4 byte original sender actor ID

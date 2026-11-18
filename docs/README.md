@@ -7,19 +7,19 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | # | System | State |
 |---|---|---|
 | 01 | [Build and deploy](systems/01-build-and-deploy.md) | Working; deploy seen working |
-| 02 | [Transport layer](systems/02-transport-layer.md) | Photon seen working for host and bot; Steam written, never run |
+| 02 | [Transport layer](systems/02-transport-layer.md) | Photon seen working for host and bot, unreliable packets included (G-05); Steam written, never run |
 | 03 | [Connection and rooms](systems/03-connection-and-rooms.md) | Wired; reconnect policy undecided |
 | 04 | [Network players](systems/04-players.md) | Wired; user IDs stable across connections and sessions (seen 2026-11-19) |
-| 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; sync packets and chat seen going both ways |
-| 06 | [Network services](systems/06-network-services.md) | Chat and the join handshake seen working (nothing lost across a join); kick wired; no missing-packet recovery |
+| 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; sync packets, chat and hobbit movement (10 a second, unreliable) seen going both ways |
+| 06 | [Network services](systems/06-network-services.md) | Chat, the join handshake (nothing lost across a join) and hobbit movement seen working; kick wired; no missing-packet recovery |
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |
 | 08 | [Session flow and game hooks](systems/08-session-flow.md) | Hosting on load, leaving on quit, and a client joining (second game instance) seen working; the Multiplayer button itself untested; errors go to the log only, no UI |
-| 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Seen working both ways: the host sends one 485 KB packet, a client loads it; nothing is replicated after the join |
-| 10 | [Remote players](systems/10-remote-players.md) | Static, default-look hobbit per player in the room; spawn (for bots and a real client, on both sides), and removal when a bot leaves or we leave, seen working |
+| 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Seen working both ways: the host sends one 485 KB packet, a client loads it; no world state is replicated after the join yet (hobbit movement is, see 10) |
+| 10 | [Remote players](systems/10-remote-players.md) | A default-look hobbit per player in the room, moving with its owner (0.375 s behind over Photon, warps at once; G-05); spawn (for bots and a real client, on both sides), movement, and removal when a bot leaves or we leave, seen working; no animation yet |
 | 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid (config, or the control tools); spawn and removal seen working; Photon only |
 | 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Settings (with the transport dropdown) and overlay seen in game |
-| 13 | [Control tools (for AI agents)](systems/13-control-tools.md) | Seven tools registered with TOTS_Control when it is installed; all seen working, a successful join included |
-| 14 | [Authority and areas](systems/14-authority-and-areas.md) | Decision only: the host decides, areas (streamed scenes) the host has not loaded are decided by the first player there; nothing implemented |
+| 13 | [Control tools (for AI agents)](systems/13-control-tools.md) | Nine tools registered with TOTS_Control when it is installed; all seen working, a successful join included |
+| 14 | [Authority and areas](systems/14-authority-and-areas.md) | The host decides, areas (streamed scenes) the host has not loaded are decided by the first player there; implemented: the join rule (G-02) and players owning their hobbit (G-05); a remote hobbit seen streaming scenes on the host (for G-06) |
 
 ## Reference
 

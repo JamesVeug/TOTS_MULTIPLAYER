@@ -1,6 +1,6 @@
 # Packet and event pipeline
 
-**Status:** routing and app-level event fan-out are wired. Seen in game (`TEST-RUNS.md`): `RequestSyncServices` and `ServiceSync` routed to the right service on host, bot and a second game instance; `ChatMessage` sent both ways, through the host (2026-11-19, G-02); `SnapshotChunk` pieces carrying a 583 KB snapshot (G-03). The app-level fan-out (`NetworkEvents<T>` for a packet) has not been seen working.
+**Status:** routing and app-level event fan-out are wired. Seen in game (`TEST-RUNS.md`): `RequestSyncServices` and `ServiceSync` routed to the right service on host, bot and a second game instance; `ChatMessage` sent both ways, through the host (2026-11-19, G-02); `SnapshotChunk` pieces carrying a 583 KB snapshot (G-03); `HobbitMove` unreliable, 10 a second each way and relayed by the host to a third player (G-05). The app-level fan-out (`NetworkEvents<T>` for a packet) has not been seen working.
 
 ## Key files
 
@@ -28,6 +28,7 @@ Currently registered in `Plugin.cs`:
 | `SnapshotChunk` | OnlyHost | None |
 | `ServiceSync` | OnlyHost | None (only from a host before G-03; refused by name) |
 | `KickPlayer` | OnlyHost | None |
+| `HobbitMove` | Everyone | None (sent unreliably by `HobbitMovementService` itself) |
 
 ## Send path
 
@@ -56,6 +57,12 @@ PhotonService.OnEventReceived
      (no listener → silent drop; pre-send callbacks are sender-only and never run here)
 ```
 
+## Packets sent many times a second
+
+`HobbitMove` goes 10 times a second per player, so it does not use the send path above: `HobbitMovementService` serializes it and calls `IRealtimeLayer.SendUnreliablePacket` itself (`02-transport-layer.md`), and the host relays a client's packet the same way. Its pre-send callback exists only because the dispatcher drops a packet nobody pre-sends; a `HobbitMove` broadcast through the dispatcher is sent the same way and not processed locally. It arrives through the normal receive path.
+
+`FrequentPackets` (`RealtimeService/.../Service/FrequentPackets.cs`) lists such codes (`Plugin.Awake` adds `HobbitMove`). The transports, the dispatcher and `ANetworkService` leave out their per-packet log lines for them ("Received custom event …", "Received packet … for service", "Processing packet …") unless `FrequentPackets.Verbose` says so, which the plugin ties to `Debug` / `Trace Logging`. Warnings and errors are always logged.
+
 ## Fan-out to app code
 
 After a service processes an event it calls `NetworkEventDispatcher.ProcessNetworkEvent`, which looks up the code in `m_ReceivePacketListeners` and invokes `NetworkEvents<T>.Raise` by reflection. That table is built in `Awake` from the static list `NetworkEventDispatcher.AllNetworkEvents`.
@@ -75,4 +82,4 @@ Some events never travel as packets and are raised directly on the bus by manage
 ## Known issues
 
 - Trust model: the Photon-stamped sender is trusted, and the host is trusted completely. A packet's `originalSender` header is honoured only on packets from the host (the only relay); from anyone else the packet is attributed to its real sender. Senders check authority before sending and receivers check it again. A modified *host* can still do anything; there is no validation of what a packet asks for (F-44).
-- Dispatch uses `Activator.CreateInstance` and `MethodInfo.Invoke` per packet; acceptable for chat, expensive for movement.
+- Dispatch uses `Activator.CreateInstance` and `MethodInfo.Invoke` per packet. Movement goes through it about 10 times a second per other player; with two players on 2026-11-19 both games held 59 fps. Worth revisiting with many players.

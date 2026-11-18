@@ -38,6 +38,7 @@ namespace Multiplayer
             SimulatedMessagingPacketService messagingPacketService = go.AddComponent<SimulatedMessagingPacketService>();
             SyncPacketService syncPacketService = go.AddComponent<SyncPacketService>();
             SimulatedSaveGameManagerService simulatedSaveGameManagerService = go.AddComponent<SimulatedSaveGameManagerService>();
+            SimulatedHobbitMovementService hobbitMovementService = go.AddComponent<SimulatedHobbitMovementService>();
 
 
             GameObject service = new GameObject("PhotonService");

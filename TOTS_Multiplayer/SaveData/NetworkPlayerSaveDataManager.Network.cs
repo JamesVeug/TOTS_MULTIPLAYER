@@ -96,6 +96,25 @@ public partial class NetworkPlayerSaveDataManager
         }
     }
 
+    /// <summary>The hobbit this mod created for another player, if they have one here now.</summary>
+    public bool TryGetRemoteHobbit(string userID, out Player hobbit)
+    {
+        hobbit = null;
+        if (string.IsNullOrEmpty(userID) || IsLocalUser(userID))
+        {
+            return false;
+        }
+
+        NetworkPlayerData data = GetPlayerData(userID);
+        if (data?.Player == null || data.Player.GetComponent<RemotePlayer>() == null)
+        {
+            return false;
+        }
+
+        hobbit = data.Player;
+        return true;
+    }
+
     /// <summary>Makes sure a player who is in the room has a record and a hobbit.</summary>
     private void EnsureRemotePlayer(RealtimeService.Player networkPlayer)
     {

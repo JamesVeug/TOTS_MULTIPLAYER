@@ -60,7 +60,10 @@ namespace RealtimeService.Scripts.SteamLayer
             }
 
             byte[] packet = Pack(code, sequenceID, originallyFromActorID, data);
-            Log("Sending packet with code: " + code + " to actor ID(s): " + string.Join(", ", actorIDs));
+            if (FrequentPackets.ShouldLog(code))
+            {
+                Log("Sending packet with code: " + code + " to actor ID(s): " + string.Join(", ", actorIDs));
+            }
 
             if (m_Role != Role.Host)
             {
@@ -129,6 +132,104 @@ namespace RealtimeService.Scripts.SteamLayer
             if (includeLocalPlayer)
             {
                 m_LocalInbox.Enqueue(packet);
+            }
+        }
+
+        public void SendUnreliablePacket(PacketCodes code, byte[] data, int[] actorIDs, int originallyFromActorID = 0)
+        {
+            if (m_CurrentRoom == null || m_LocalPlayer == null)
+            {
+                return; // nobody to send it to; the next one will do
+            }
+
+            if (actorIDs != null && (actorIDs.Length == 0 || actorIDs.Length > byte.MaxValue))
+            {
+                return;
+            }
+
+            byte[] packet = Pack(code, 0, originallyFromActorID, data);
+
+            if (m_Role != Role.Host)
+            {
+                // Through the host, like every packet from a client. The host passes it on reliably if it is not
+                // the only target; a client sends movement to the host alone, which relays it itself.
+                byte[] frame = BuildFrame(SteamMessageType.Route, writer =>
+                {
+                    if (actorIDs == null)
+                    {
+                        writer.Write((byte)SteamRouteMode.Others);
+                    }
+                    else
+                    {
+                        writer.Write((byte)SteamRouteMode.Targets);
+                        writer.Write((byte)actorIDs.Length);
+                        for (int i = 0; i < actorIDs.Length; i++)
+                        {
+                            writer.Write(actorIDs[i]);
+                        }
+                    }
+
+                    writer.Write(packet);
+                });
+                SendUnreliableFrame(m_HostPeer, frame, code);
+                return;
+            }
+
+            byte[] deliver = BuildDeliver(m_LocalPlayer.ActorID, packet);
+            foreach (Peer peer in m_Peers.Values)
+            {
+                if (peer.Player == null)
+                {
+                    continue;
+                }
+
+                if (actorIDs != null && Array.IndexOf(actorIDs, peer.Player.ActorID) < 0)
+                {
+                    continue;
+                }
+
+                SendUnreliableFrame(peer, deliver, code);
+            }
+        }
+
+        /// <summary>
+        /// Hands one small frame to Steam unreliably, past the reliable outbox: if Steam does not take it now it is
+        /// dropped. A frame too large for one message goes reliably instead, since only whole messages may be lost.
+        /// </summary>
+        private void SendUnreliableFrame(Peer peer, byte[] frame, PacketCodes code)
+        {
+            if (peer == null || peer.Connection.Id == 0)
+            {
+                return;
+            }
+
+            if (frame.Length > SteamWire.MaxChunkSize)
+            {
+                SendFrame(peer, frame);
+                return;
+            }
+
+            byte[] whole = new byte[frame.Length + 1];
+            whole[0] = SteamWire.Whole;
+            Buffer.BlockCopy(frame, 0, whole, 1, frame.Length);
+
+            SteamResult result;
+            try
+            {
+                result = peer.Connection.SendMessage(whole, SendType.Unreliable | SendType.NoNagle);
+            }
+            catch (Exception e)
+            {
+                result = SteamResult.Fail;
+                if (FrequentPackets.ShouldLog(code))
+                {
+                    LogWarning("Could not hand an unreliable message to Steam: " + e.Message);
+                }
+            }
+
+            if (result != SteamResult.OK && FrequentPackets.ShouldLog(code))
+            {
+                LogWarning("Steam did not take an unreliable " + code + " packet (" + result + ").");
             }
         }
 
@@ -221,7 +322,10 @@ namespace RealtimeService.Scripts.SteamLayer
                 }
             }
 
-            Log("Received packet with code: " + packetCode + " from player " + sender.Name + " (Actor ID: " + senderActorID + ")");
+            if (FrequentPackets.ShouldLog(packetCode))
+            {
+                Log("Received packet with code: " + packetCode + " from player " + sender.Name + " (Actor ID: " + senderActorID + ")");
+            }
 
             Packet packet = new Packet(GetLocalPlayer(), sender, sequenceID, originalSender);
             for (int i = 0; i < m_ReceivePacketListeners.Count; i++)

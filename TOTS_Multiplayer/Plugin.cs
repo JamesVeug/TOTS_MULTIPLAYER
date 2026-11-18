@@ -56,6 +56,10 @@ internal class Plugin : BaseUnityPlugin
         // Must happen before the NetworkEventDispatcher is added: its Awake builds the NetworkEvents<T> fan-out from this list
         NetworkEventDispatcher.RegisterNetworkEvents(typeof(NetworkEventDispatcher).Assembly);
 
+        // Movement goes 10 times a second per player: its per-packet log lines only with trace logging
+        FrequentPackets.Add(PacketCodes.HobbitMove);
+        FrequentPackets.Verbose = () => Configs.Debug_TraceLogging;
+
         CreateRealtimeManager();
         
         gameObject.AddComponent<NetworkManager>();
@@ -182,6 +186,8 @@ internal class Plugin : BaseUnityPlugin
             // Only sent by versions before G-03; a joiner refuses it by name
             new (PacketCodes.ServiceSync, Authority.OnlyHost, SequencedType.None),
             new (PacketCodes.KickPlayer, Authority.OnlyHost, SequencedType.None),
+            // Each player sends their own hobbit; unreliable, and a newer one replaces a lost one
+            new (PacketCodes.HobbitMove, Authority.Everyone, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -189,5 +195,6 @@ internal class Plugin : BaseUnityPlugin
         MessagingPacketService messagingPacketService = realtimeManager.AddComponent<MessagingPacketService>();
         SaveGameManagerService saveGameManagerService = realtimeManager.AddComponent<SaveGameManagerService>();
         SyncPacketService syncPacketService = realtimeManager.AddComponent<SyncPacketService>();
+        HobbitMovementService hobbitMovementService = realtimeManager.AddComponent<HobbitMovementService>();
     }
 }

@@ -20,7 +20,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 3 | ~~G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43)~~ (done 2026-11-19) | |
 | 4 | ~~G-03 Chunked, compressed world transfer~~ (done 2026-11-19) | |
 | 5 | ~~G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53)~~ (done 2026-11-19) | |
-| 6 | G-05 Remote hobbit movement | Seeing each other |
+| 6 | ~~G-05 Remote hobbit movement~~ (done 2026-11-19) | Seeing each other |
 | 7 | H-02 Moving test bot | |
 | 8 | G-06 Remote hobbits and streaming on the host | |
 | 9 | G-07 Remote hobbit animation and component audit | |
@@ -97,7 +97,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ## Phase 2 — Seeing each other
 
-### G-05 — Remote hobbit movement
+### G-05 — Remote hobbit movement — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), on the build that was committed, over Photon (region USA, East; ping about 210 ms). B walked 42.6 m: on A its hobbit trailed B by 0.375 s (median of 711 samples; max 0.40 s) and ended 0.0 m from B. A walked 39.8 m: on B, 0.375 s (max 0.395 s), ended 0.0 m off. A `player_warp` on B showed on A 0.26 s later, with no position in between. 9.9 packets a second while walking, 1 a second standing still; the host relayed a client's packets to a third player (a test bot). Screenshots on A show B's hobbit on the route. The trail is the network's one-way delay (about 0.22 s through Photon US East) plus the 0.15 s playback delay. How it works: `systems/10-remote-players.md` (movement), `05-packet-pipeline.md` (`HobbitMove`, unreliable sends), `06-network-services.md` (`HobbitMovementService`). Seen on the way, for G-06: B warping 165 m away made A load six more world tiles around B's hobbit. Not seen: the Steam layer's unreliable send, two real clients relayed to each other.
 - **Needs:** G-02. **Was:** 2.4, F-20.
 - **Game:** the hobbit's transform; `PlayerMovement` (the local player's movement, pathfinding and warps); the remote hobbit is the player prefab with `RemotePlayer` and must be moved without fighting its own movement components.
 - **Authority:** each player owns their hobbit: position and facing sent unreliably and unsequenced (`SequencedType.None`), about 10 a second, relayed by the host, interpolated on arrival.
@@ -106,12 +107,14 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 ### H-02 — Moving test bot
 - **Needs:** G-05 (its packet). **Repo:** this mod (`Bot/SimulatedPlayer`, `ControlTools`).
 - **What:** `multiplayer_bot_move {name, points | circle}` makes a bot send G-05's movement packets along a path, so movement and streaming on the host can be checked with one instance (and cheaply, in every later session).
+- **Where to start:** a bot already has a movement service, `Bot/SimulatedHobbitMovementService` (it receives, sends nothing and moves no hobbit). Give it a path and have it send `HobbitMoveNetworkEvent`s the way `HobbitMovementService.LateUpdate` does (its own clock, a warp count, 10 a second), to the host through its own `PhotonService`.
 - **Done means:** with one instance, a bot walking a 10 m circle around A's hobbit is seen moving on A (`remoteHobbits` positions change; screenshot).
 
 ### G-06 — Remote hobbits and streaming on the host
 - **Needs:** G-05; H-02 helps. 
 - **Game:** `PlayerCollider.m_StreamingAgent` (on the player prefab, so on every remote hobbit), `StreamingTrigger`, `StreamingZone`, `StreamingManager`; `CameraCollider` (the other agent).
 - **Authority:** decides how often the owner rules of `14-authority-and-areas.md` apply.
+- **Seen in G-05 (2026-11-19):** yes, it does. A stood near the Ivy Bush with `World_2_2` to `World_4_3` loaded; B warped to Day Dreamer's Orchard (165 m); within 8 s A's `/state` `scenes` also had `World_0_2`, `World_0_3`, `World_0_4`, `World_1_2`, `World_1_3`, `World_1_4`, still loaded 10 s later. Memory and frame rate were not measured.
 - **Do:** find out whether a moving remote hobbit makes the host load scenes, and at what cost. Then either switch the agent off on remote hobbits (the default: the host streams only for its own player, and the owner rules apply) or keep it (the host streams for everyone; revise `14-authority-and-areas.md` and shrink G-11 and G-12). Record the decision there.
 - **Done means:** B warps far from A (`player_warp {place: "Day Dreamer's Orchard"}`, 165 m). A's `/state` `scenes` (or H-03's route) show whether B's tiles loaded on A, with A's memory and frame rate before and after. After the change, A's scene list follows the decision as B moves.
 

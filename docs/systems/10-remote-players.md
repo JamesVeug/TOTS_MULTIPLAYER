@@ -1,10 +1,14 @@
 # Remote players (in-world hobbits)
 
-**Status:** a remote hobbit is created for each other player in the room and removed when they leave, when we leave the room, or when the world unloads; it does not move or animate. Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined (2026-11-15), and removed when the bot left and when we left the room (2026-11-19); on a real client, a hobbit for the host, and on the host one for the client (2026-11-19, two instances). Removal on world unload is untested.
+**Status:** a remote hobbit is created for each other player in the room and removed when they leave, when we leave the room, or when the world unloads. It follows its owner's position and facing (G-05); it does not animate (G-07) and has the prefab's default look (G-08). Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined (2026-11-15), and removed when the bot left and when we left the room (2026-11-19); on a real client, a hobbit for the host, and on the host one for the client (2026-11-19, two instances); each hobbit following its owner's walks 0.375 s behind and ending where its owner stopped, and a warp shown at once (2026-11-19, G-05). Removal on world unload is untested.
 
 ## Key files
 
 - `TOTS_Multiplayer/RemotePlayer.cs`
+- `TOTS_Multiplayer/RemoteHobbitMotion.cs` — plays the owner's movement packets back.
+- `TOTS_Multiplayer/Example/Services/HobbitMovementService.cs` — sends the local hobbit, relays (host), hands packets to remote hobbits.
+- `TOTS_Multiplayer/Example/NetworkEvents/HobbitMoveNetworkEvent.cs` — the packet.
+- `TOTS_Multiplayer/Patches/PlayerMovement_Patches.cs` — tells the service when the local hobbit warps.
 - `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` — `CreateLocalPlayer`, `CreateRemotePlayer`.
 - `TOTS_Multiplayer/Patches/Player_Patches.cs`
 - `TOTS_Multiplayer/Patches/UniStormSystem_Patches.cs` — keeps the game's weather on the local hobbit.
@@ -15,7 +19,7 @@
 
 1. Gets the spawn location from the game's `PlayerManager`.
 2. Creates an **inactive** temporary parent and instantiates `PlayerManager.m_PlayerPrefab` under it, so `Awake` is deferred.
-3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object after the network player (looked up by user ID when not passed in; the user ID itself if they are unknown) and disables `PlayerCamera`.
+3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object after the network player (looked up by user ID when not passed in; the user ID itself if they are unknown), disables `PlayerCamera`, `PlayerMovement` and the `NavMeshAgent` (see Movement), adds `RemoteHobbitMotion`, and logs the hobbit's components in one line (`RemotePlayer <name>: Components: …`; with trace logging, every behaviour on its children too).
 4. Reparents the hobbit under `RealtimeManager`, which wakes it up (`Awake`, then `OnEnable`, where `CharacterBase` finds its art and sets its state to `Awake`), then calls `player.Activate(false)` and destroys the temporary parent. The order matters: activated while still inactive, the hobbit finds no art and its `Activated` state is wiped by `OnEnable`.
 
 `RemotePlayer` is a marker component. Patches test for it:
@@ -24,6 +28,31 @@
 - `NPCPerformanceManager.OnCharacterActivationEvent` prefix — ignores remote hobbits.
 
 `CreateLocalPlayer(playerData)` simply calls the game's `InitializePlayer` and `SetPlayerName`.
+
+### Movement (G-05)
+
+Each player owns their hobbit and is the only one who says where it is.
+
+**Sending** (`HobbitMovementService.LateUpdate`, the game's own service only, not a test bot's): every frame it reads the local hobbit's root transform (`PlayerManager.TryGetActivePlayer`; position, and yaw from `eulerAngles.y`) and its speed this frame (the step since last frame over `Time.deltaTime`). A step over max(3 m, 15 m/s × the frame) is a warp, and so is a call to `PlayerMovement.MoveAgent` (every `WarpToDestination`: the game's teleports, quests, cooking, the bed, the harness's `player_warp`) or `PlayerMovement.WarpImmediately` (character customisation), reported by `PlayerMovement_Patches`: each adds one to a warp count. It sends a `HobbitMoveNetworkEvent` (layout version, warp count, its own clock `Time.realtimeSinceStartupAsDouble`, position, yaw, velocity, and an animation block, empty until G-07: 39 bytes, 48 with the packet header) 10 times a second while anything changed in the last 0.5 s (so a stop gets through several times), once a second while the hobbit stands still, and at once after a warp. It keeps the beat (the next one is due 0.1 s after the last was due), so a 60 fps game sends 10, not 8 or 9. Only once synced and with someone else in the room: a client sends to the host, the host to everyone else. The packet is unreliable and unsequenced (`IRealtimeLayer.SendUnreliablePacket`, `SequencedType.None`): a lost one is replaced by the next.
+
+**Relaying:** the host hands a client's packet to every other player except its owner, with the owner as the original sender. The transports honour the original sender only on packets from the host, so nobody but a hobbit's owner (or the trusted host) can move it.
+
+**Receiving:** a joiner drops movement packets until its world has loaded instead of parking them (`ANetworkService.KeepUntilSynced`); the first packet after the load places each hobbit, at most a second later. A packet is handed to its owner's hobbit (looked up by user ID through `NetworkPlayerSaveDataManager.TryGetRemoteHobbit`), and `RemoteHobbitMotion` plays the packets back:
+
+- It keeps the packets in order of the owner's clock (one older than the newest is dropped as `late`).
+- It turns the owner's clock into its own with the smallest (arrival − owner's clock) of the last 2 s, the quickest packet's delay, and follows changes in it by at most a tenth of a second per second (a jump of over 0.5 s is taken at once). The two clocks never need to agree.
+- It shows the moment 0.15 s (`InterpolationDelay`) behind the newest it could show, between the two packets around it (position lerped, yaw by `LerpAngle`). Past the newest it carries the hobbit on at that packet's velocity for at most 0.2 s, then waits.
+- A new warp count empties the buffer and puts the hobbit at the new place at once.
+
+What a viewer sees is the owner one network delay plus 0.15 s ago: 0.375 s on Photon US East with a 210 ms ping (2026-11-19).
+
+**Not fighting the game's movement:** the hobbit's root carries `PlayerMovement` and a `NavMeshAgent`. `PlayerMovement.ScriptUpdate` puts the root where the agent is every frame (`DirectMove`: `transform.position = m_NavAgent.nextPosition`), and an enabled agent keeps the transform on its own position. `RemotePlayer.SetPlayer` switches both off while the hobbit is still inactive, so neither ever starts: `PlayerMovement.OnEnable` never registers it with the `ScriptsUpdater`, its `Start` never runs, and the agent is never placed on the NavMesh. `RemoteHobbitMotion` then sets the root transform (`SetPositionAndRotation`, yaw only) in `LateUpdate`; the art (`ArtRoot`, a child at local zero) follows. Consequences, for G-07's audit: NPCs do not avoid a remote hobbit (no agent), `CharacterAnimator` reads a velocity of zero from the idle `PlayerMovement` (no walk animation; the hobbit stands in a tilted pose), and the root's kinematic `Rigidbody` and its colliders still exist (whether the local hobbit bumps into a remote one has not been tried).
+
+**For G-07:** the packet's animation block (`HobbitMoveNetworkEvent.Animation`, up to 255 bytes, length-prefixed so a newer sender does not break an older receiver) reaches `RemoteHobbitMotion.LatestAnimation`. The velocity is in the packet too (`LatestVelocity`); the move mode (normal, strafe, skip) is not.
+
+**Remote hobbits stream areas on the host:** the hobbit's `PlayerCollider` keeps its `StreamingAgent`, so a moving remote hobbit makes the host load scenes around it (seen 2026-11-19: B's warp 165 m away loaded six tiles on A). G-06 decides what to do about it (`14-authority-and-areas.md`).
+
+**Finding a remote hobbit on screen:** `multiplayer_test_remote_hobbit` (`13-control-tools.md`) gives `mainCamera.viewport` for each remote hobbit. With the default look (red hair, a brown dress) a remote hobbit is easy to take for a villager; that cost most of an hour in G-05.
 
 ### The weather follows the local hobbit
 
@@ -56,8 +85,8 @@ Other single-player assumptions to keep in mind:
 
 ## What is missing
 
-- **Movement and animation.** No packet carries position, rotation or animation state.
-- **Appearance.** The remote hobbit uses the prefab default; character customisation is not transferred.
+- **Animation.** The movement packet has room for it (above), but nothing fills it (G-07).
+- **Appearance.** The remote hobbit uses the prefab default (red hair, a brown dress); character customisation is not transferred (BUG-44, G-08).
 - **Interaction.** The prefab still carries input, camera, movement and hand components built for the local player. `SetPlayer` disables `PlayerCamera` and logs every component on the prefab to help find what else needs disabling.
 
 ## Known issues

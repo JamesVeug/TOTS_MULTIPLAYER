@@ -107,6 +107,17 @@ internal static class ControlTools
             "\"delaySeconds\": {\"type\": \"number\", \"description\": \"For delay: how long to hold the piece back (0-300, default 30).\"}, " +
             "\"count\": {\"type\": \"integer\", \"description\": \"How many snapshots to spoil (default 1; 0 = every one until mode off).\"}}}");
 
+        Add(addTool, "test_remote_hobbit",
+            "TEST AID: look inside the remote hobbits (every other player's hobbit in this game), and switch their components on or off " +
+            "to find what a remote hobbit should run (G-05, G-07). Lists each hobbit's components (on the hobbit and its children) with " +
+            "whether they are on, its art (where the character model is) and its renderers, and the same for the local hobbit to compare. " +
+            "With component and enabled: sets every component of that type name on every remote hobbit first. In memory only.",
+            (Func<string, string>)TestRemoteHobbit,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"component\": {\"type\": \"string\", \"description\": \"A component type name, e.g. PlayerMovement, NavMeshAgent, Animator.\"}, " +
+            "\"enabled\": {\"type\": \"boolean\", \"description\": \"Switch it on (true) or off (false).\"}, " +
+            "\"components\": {\"type\": \"boolean\", \"description\": \"List the components (default true).\"}}}");
+
         Add(addTool, "bot_remove",
             "TEST AID: take test bots out: each leaves the room, disconnects and is deleted. Its hobbit goes with it.",
             (Func<string, Task<string>>)BotRemove,
@@ -193,8 +204,11 @@ internal static class ControlTools
                 state = b.Connection.CurrentState.ToString(),
                 connected = b.RealtimeLayer.IsConnected,
                 room = b.RealtimeLayer.HasJoinedRoom ? b.RealtimeLayer.CurrentRoom?.Name : null,
+                // Movement packets the bot received, by whose hobbit they move (it moves no hobbits itself)
+                hobbitMovesReceived = Safe(() => b.GetComponent<HobbitMovementService>()?.ReceivedByOwner),
             }).ToList(),
             remoteHobbits = RemoteHobbits(),
+            movement = MovementReport(),
             config = new
             {
                 roomName = Configs.Photon_RoomName,
@@ -268,17 +282,66 @@ internal static class ControlTools
                 continue;
             }
 
-            Vector3 position = data.Player.transform.position;
+            Transform hobbit = data.Player.transform;
+            RemoteHobbitMotion motion = data.Player.GetComponent<RemoteHobbitMotion>();
+            double now = Time.realtimeSinceStartupAsDouble;
             hobbits.Add(new
             {
                 name = data.Player.gameObject.name,
                 userId = data.UserID,
                 active = data.Player.gameObject.activeInHierarchy,
-                position = new { x = Math.Round(position.x, 2), y = Math.Round(position.y, 2), z = Math.Round(position.z, 2) },
+                // Where the hobbit is shown now (its root transform, as player_info reports a local hobbit)
+                position = Vector(hobbit.position),
+                rotationY = Math.Round(hobbit.eulerAngles.y, 1),
+                // Its owner's movement packets (G-05)
+                motion = motion == null ? null : new
+                {
+                    packets = motion.Packets,
+                    // Seconds since the last packet arrived (null: none yet). Over 1 s: the owner stopped sending.
+                    lastPacketAgeSeconds = motion.LastPacketAt > 0 ? Math.Round(now - motion.LastPacketAt, 3) : (double?)null,
+                    // What the owner sent last
+                    latestPosition = Vector(motion.LatestPosition),
+                    latestRotationY = Math.Round(motion.LatestYaw, 1),
+                    latestSpeed = Math.Round(motion.LatestVelocity.magnitude, 2),
+                    // Owner's seconds buffered beyond the moment shown; negative while carried on past the newest packet
+                    bufferedSeconds = Math.Round(motion.Buffered, 3),
+                    extrapolating = motion.Extrapolating,
+                    interpolationDelaySeconds = RemoteHobbitMotion.InterpolationDelay,
+                    warps = motion.Warps,
+                    lastWarpAgeSeconds = motion.LastWarpAt > 0 ? Math.Round(now - motion.LastWarpAt, 3) : (double?)null,
+                    late = motion.Late,
+                },
             });
         }
 
         return hobbits;
+    }
+
+    private static object Vector(Vector3 v) => new { x = Math.Round(v.x, 3), y = Math.Round(v.y, 3), z = Math.Round(v.z, 3) };
+
+    /// <summary>The local hobbit's movement packets (HobbitMovementService, G-05).</summary>
+    private static object MovementReport()
+    {
+        HobbitMovementService service = HobbitMovementService.Local;
+        if (service == null)
+        {
+            return null;
+        }
+
+        double now = Time.realtimeSinceStartupAsDouble;
+        return new
+        {
+            sent = service.Sent,
+            lastSentAgeSeconds = service.LastSentAt > 0 ? Math.Round(now - service.LastSentAt, 3) : (double?)null,
+            received = service.Received,
+            receivedByOwner = service.ReceivedByOwner,
+            relayed = service.Relayed,
+            withoutHobbit = service.WithoutHobbit,
+            droppedWhileJoining = service.DroppedUntilSynced,
+            warps = service.Warps,
+            // This game's clock, the one its packets carry (seconds since it started)
+            clockSeconds = Math.Round(now, 3),
+        };
     }
 
     // ---- room ----
@@ -541,6 +604,209 @@ internal static class ControlTools
     }
 
     // ---- test aids ----
+
+    private static string TestRemoteHobbit(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string component = Str(args, "component");
+        bool? enabled = args["enabled"]?.Type == JTokenType.Boolean ? (bool)args["enabled"] : null;
+        bool list = args["components"]?.Type != JTokenType.Boolean || (bool)args["components"];
+        if ((component == null) != (enabled == null))
+        {
+            throw new ArgumentException("give both 'component' and 'enabled', or neither");
+        }
+
+        List<TotS.Player> remotes = Object.FindObjectsOfType<RemotePlayer>(true).Select(r => r.GetComponent<TotS.Player>()).Where(p => p != null).ToList();
+        int changed = 0;
+        if (component != null)
+        {
+            foreach (TotS.Player hobbit in remotes)
+            {
+                foreach (Component c in hobbit.GetComponentsInChildren<Component>(true))
+                {
+                    if (!string.Equals(c.GetType().Name, component, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (c is Behaviour behaviour) { behaviour.enabled = enabled.Value; changed++; }
+                    else if (c is Renderer renderer) { renderer.enabled = enabled.Value; changed++; }
+                    else if (c is Collider collider) { collider.enabled = enabled.Value; changed++; }
+                }
+            }
+
+            Debug.Log($"Control tool: set {changed} {component} component(s) on remote hobbits to enabled = {enabled}");
+        }
+
+        TotS.PlayerManager.TryGetActivePlayer(out TotS.Player local);
+        return Json(new
+        {
+            changed = component == null ? (int?)null : changed,
+            remote = remotes.Select(h => HobbitInside(h, list)).ToList(),
+            local = local == null ? null : HobbitInside(local, list),
+        });
+    }
+
+    /// <summary>A hobbit's art, renderers and (optionally) components, for comparing a remote hobbit with the local one.</summary>
+    private static object HobbitInside(TotS.Player hobbit, bool components)
+    {
+        CharacterArt art = hobbit.GetComponentInChildren<CharacterArt>(true);
+        Renderer[] renderers = hobbit.GetComponentsInChildren<Renderer>(true);
+        Transform root = hobbit.transform;
+        return new
+        {
+            name = hobbit.name,
+            position = Vector(root.position),
+            active = hobbit.gameObject.activeInHierarchy,
+            layer = LayerMask.LayerToName(hobbit.gameObject.layer),
+            parent = root.parent != null ? root.parent.name : null,
+            art = art == null ? null : new
+            {
+                path = PathFrom(root, art.transform),
+                position = Vector(art.transform.position),
+                localPosition = Vector(art.transform.localPosition),
+                active = art.gameObject.activeInHierarchy,
+                layer = LayerMask.LayerToName(art.gameObject.layer),
+            },
+            renderers = new
+            {
+                total = renderers.Length,
+                enabled = renderers.Count(r => r.enabled && r.gameObject.activeInHierarchy),
+                visible = renderers.Count(r => r.isVisible),
+                forcedOff = renderers.Count(r => r.forceRenderingOff),
+                skinned = renderers.OfType<SkinnedMeshRenderer>().Select(r => new
+                {
+                    path = PathFrom(root, r.transform),
+                    enabled = r.enabled && r.gameObject.activeInHierarchy,
+                    visible = r.isVisible,
+                    mesh = r.sharedMesh != null ? r.sharedMesh.name : null,
+                    vertices = r.sharedMesh != null ? r.sharedMesh.vertexCount : 0,
+                    boundsCenter = Vector(r.bounds.center),
+                    boundsSize = Vector(r.bounds.size),
+                    rootBone = r.rootBone != null ? PathFrom(root, r.rootBone) : null,
+                    updateWhenOffscreen = r.updateWhenOffscreen,
+                    shadows = r.shadowCastingMode.ToString(),
+                    renderingLayerMask = r.renderingLayerMask,
+                    bones = BonesReport(root, r.bones),
+                    materials = r.sharedMaterials.Select(m => m == null ? null : new
+                    {
+                        name = m.name,
+                        shader = m.shader != null ? m.shader.name : null,
+                        renderQueue = m.renderQueue,
+                        keywords = m.shaderKeywords,
+                        floats = m.shader == null ? null : Enumerable.Range(0, m.shader.GetPropertyCount())
+                            .Where(i => m.shader.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Float || m.shader.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Range)
+                            .Select(i => m.shader.GetPropertyName(i))
+                            .ToDictionary(n => n, n => Math.Round(m.GetFloat(n), 3)),
+                    }).ToList(),
+                    blockFloats = BlockFloats(r),
+                }).ToList(),
+            },
+            animators = hobbit.GetComponentsInChildren<Animator>(true).Select(a => new
+            {
+                path = PathFrom(root, a.transform),
+                enabled = a.enabled,
+                initialized = a.isInitialized,
+                controller = a.runtimeAnimatorController != null ? a.runtimeAnimatorController.name : null,
+                avatar = a.avatar != null ? a.avatar.name : null,
+                culling = a.cullingMode.ToString(),
+                rootMotion = a.applyRootMotion,
+                speed = a.speed,
+                updateMode = a.updateMode.ToString(),
+            }).ToList(),
+            bodies = hobbit.GetComponentsInChildren<Rigidbody>(true).Select(b => new
+            {
+                path = PathFrom(root, b.transform),
+                kinematic = b.isKinematic,
+                gravity = b.useGravity,
+                interpolation = b.interpolation.ToString(),
+                position = Vector(b.position),
+            }).ToList(),
+            mainCamera = Camera.main == null ? null : new
+            {
+                name = Camera.main.name,
+                seesLayer = (Camera.main.cullingMask & (1 << hobbit.gameObject.layer)) != 0,
+                position = Vector(Camera.main.transform.position),
+                viewport = Vector(Camera.main.WorldToViewportPoint(root.position + Vector3.up * 0.5f)),
+            },
+            components = !components ? null : hobbit.GetComponentsInChildren<Component>(true)
+                .Where(c => c is Behaviour || c is Renderer || c is Collider || c is Rigidbody)
+                .Select(c => new
+                {
+                    path = PathFrom(root, c.transform),
+                    type = c.GetType().Name,
+                    enabled = c is Behaviour b ? b.enabled : c is Renderer r ? r.enabled : c is Collider col ? col.enabled : (bool?)null,
+                    kinematic = c is Rigidbody body ? body.isKinematic : (bool?)null,
+                }).ToList(),
+        };
+    }
+
+    private static object BonesReport(Transform root, Transform[] bones)
+    {
+        if (bones == null || bones.Length == 0)
+        {
+            return new { count = 0 };
+        }
+
+        List<Transform> present = bones.Where(b => b != null).ToList();
+        if (present.Count == 0)
+        {
+            return new { count = bones.Length, missing = bones.Length };
+        }
+
+        Vector3 mean = present.Aggregate(Vector3.zero, (sum, b) => sum + b.position) / present.Count;
+        return new
+        {
+            count = bones.Length,
+            missing = bones.Length - present.Count,
+            first = present[0].name,
+            firstPath = PathFrom(root, present[0]),
+            firstPosition = Vector(present[0].position),
+            firstScale = Vector(present[0].lossyScale),
+            mean = Vector(mean),
+            meanFromRoot = Math.Round(Vector3.Distance(mean, root.position), 3),
+            farthestFromRoot = Math.Round(present.Max(b => Vector3.Distance(b.position, root.position)), 3),
+            smallestScale = Math.Round(present.Min(b => b.lossyScale.magnitude), 4),
+        };
+    }
+
+    private static object BlockFloats(Renderer r)
+    {
+        if (!r.HasPropertyBlock())
+        {
+            return null;
+        }
+
+        MaterialPropertyBlock block = new MaterialPropertyBlock();
+        r.GetPropertyBlock(block);
+        Material m = r.sharedMaterial;
+        if (m == null || m.shader == null)
+        {
+            return "has a property block";
+        }
+
+        return Enumerable.Range(0, m.shader.GetPropertyCount())
+            .Where(i => m.shader.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Float || m.shader.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Range)
+            .Select(i => m.shader.GetPropertyName(i))
+            .ToDictionary(n => n, n => Math.Round(block.GetFloat(n), 3));
+    }
+
+    private static string PathFrom(Transform root, Transform t)
+    {
+        List<string> names = new List<string>();
+        for (Transform x = t; x != null && x != root; x = x.parent)
+        {
+            names.Add(x.name);
+        }
+
+        if (t != root && (t == null || !t.IsChildOf(root)))
+        {
+            return "(not under the hobbit) " + string.Join("/", Enumerable.Reverse(names));
+        }
+
+        names.Reverse();
+        return names.Count == 0 ? "." : string.Join("/", names);
+    }
 
     private static string TestSnapshotFault(string argsJson)
     {

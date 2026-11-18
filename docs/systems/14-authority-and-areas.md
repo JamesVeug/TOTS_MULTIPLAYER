@@ -1,6 +1,6 @@
 # Authority and areas
 
-**Status:** decided 2026-11-19. Implemented: the join rule (G-02, in the handoff table below). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
+**Status:** decided 2026-11-19. Implemented: the join rule (G-02, in the handoff table below) and each player owning their hobbit's position (G-05). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
 
 ## The decision
 
@@ -59,7 +59,7 @@ Per-player state (each player's backpack, wardrobe, seed bag, currency, hobbit) 
 ### Two things that matter for the design
 
 - **Item IDs collide.** `ItemManager.NextItemId` is a counter. After a join both games continue from the same number, so the first item each creates (a forage refresh, a caught fish, a cooked meal, a scene's initial items) gets the same ID. Every game must allocate from its own range before any item-creating action is synced (backlog G-09).
-- **A remote hobbit may stream areas on the host.** It is a copy of the player prefab, whose `PlayerCollider` has a `StreamingAgent`. Once remote hobbits move, the host may start loading scenes around them. Not observed yet: remote hobbits do not move. Backlog G-06 measures it and decides (see "Option not taken" below).
+- **A remote hobbit may stream areas on the host.** It is a copy of the player prefab, whose `PlayerCollider` has a `StreamingAgent`. Once remote hobbits move, the host may start loading scenes around them. Seen on 2026-11-19 (G-05): B warped to Day Dreamer's Orchard, 165 m from A, and within 8 s A had loaded six more grid tiles around B's hobbit (`World_0_2` to `World_1_4`), still loaded 10 s later. Backlog G-06 measures the cost and decides (see "Option not taken" below); until then the host streams for every remote hobbit.
 
 ## Rules
 

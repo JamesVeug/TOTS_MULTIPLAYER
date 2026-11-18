@@ -2,6 +2,43 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — remote hobbit movement (G-05), Photon, one machine
+
+Backlog G-05: each player's hobbit moved on the other's screen. Two instances through the harness (`TESTING.md`). Timings come from a sampling script (in the session's scratchpad, not in the repo) that read B's `GET /player` and A's `POST /mods/multiplayer/status` (`remoteHobbits`) as fast as both answered (about 19 ms a call) on one clock while one game walked, and then found, for each sample of the watcher, how long ago the mover had been at the spot shown (the trail).
+
+**Setup:** Multiplayer 0.1.0 (this task's build), TOTS_Control and ModdingTools as installed. Photon region USA, East: `ping` about 210 ms for both players. Both games at 59 fps. Saves backed up first (`20261119-041116-before-g05`). Both games were started four times: on the first build, on two builds with more diagnostics (below), and on the build that was committed. The movement code was the same on all four; the numbers here are from the last start and match the first within 0.01 s.
+
+**What was done:** `game_transport {transport: Photon, bot: false}`, `game_quickstart` on A (hosts), `game_launch {instance: 2}`, `game_quickstart {join_multiplayer: true}` on B. Then: a `player_warp` of B from the pond to the Ivy Bush square; B walking 42.6 m (`POST /player/walk` to (31, 5.5, 3)) with A watching; A walking 39.8 m to (34, 4.4, 13) with B watching; a test bot on A as a third player while B walked; B placed beside A and walked across A's view for screenshots; B warped to Day Dreamer's Orchard while A's scene list was read. Then `bot_remove`, `save_discard_new`, `game_quit` B and A, `save_restore`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| **B walking, its hobbit on A trailing by under 0.5 s and ending on B** | 711 samples while B moved (3.0 m/s over 42.6 m): trail median 0.375 s, 90th percentile 0.38 s, max 0.40 s; distance between B and its hobbit on A while walking median 1.13 m (0.375 s at 3 m/s). After the walk both at (30.575, 5.51, 2.741): 0.0 m apart. The shown spot always lay on B's own track (worst 0.11 m off it) |
+| **A walking, its hobbit on B the same** | 661 samples (3.0 m/s over 39.8 m): trail median 0.375 s, max 0.395 s; ended 0.0 m apart at (33.91, 4.656, 12.55) |
+| **A warp moving the hobbit at once** | B jumped 56 m; A showed it at the new spot 0.26 s later (0.30 and 0.24 s on earlier starts), and none of A's samples in between was anywhere but the old or new spot. A's `motion.warps` went up by one |
+| Playback | while either walked, the watcher's `extrapolating` was false in every sample (it carried the hobbit past the newest packet in none); median 0.09 s of packets buffered beyond the moment shown |
+| Send rate | 9.9 packets a second while walking (136 in 13.7 s), 1.0 a second standing still, then 10 a second again within a frame of starting |
+| **The host relaying** | with `Bot_1` (a test bot in A's process) as a third player and B walking: A `movement.relayed` 62, the bot's `hobbitMovesReceived` `{Player2: 58, Player: 8}`, so the relayed packets arrived attributed to B (the transports honour the original sender only on packets from the host). The bot joined with its own `SimulatedHobbitMovementService` part of the snapshot: `Synced with the host, 0.986 s after joining` |
+| A joiner dropping movement while it loads | B `movement.droppedWhileJoining` 16 (not parked); A's hobbit on B placed by the first packet after B's world loaded |
+| **Screenshots on A with B's hobbit** | `C:\Users\james\AppData\Local\Temp\tots-screenshots\tots-20261119-043626-313.jpg` (B beside A before walking), `tots-20261119-043633-462.jpg` (B on the route, passing below A), `tots-20261119-042716-361.jpg` (B 2 m to A's right, facing left as warped with `rotationY: 270`). B's hobbit has the player prefab's default look: red hair, brown dress (BUG-44, G-08) |
+| Logs | movement adds no per-packet lines: 2 to 5 lines in each log mention it, all at joins. No exception from the mod in either log on the last start |
+| Saves untouched | nothing written; `save_restore`: 17 files identical; the transport config restored byte-identical |
+
+### Problems seen
+
+- **B's hobbit looked invisible for most of an hour.** It was there all along: with the prefab's default look (red hair, a dress) it was taken for a villager. Found with the new `multiplayer_test_remote_hobbit`, whose `mainCamera.viewport` put B's hobbit exactly on that "villager". The tool stays as a test aid (G-07's component audit).
+- **The remote hobbit stands in a tilted pose** (screenshot `043626`): no animation is sent yet (G-07).
+- **A moving remote hobbit streams scenes on the host** (G-06): B's warp 165 m away made A load `World_0_2` to `World_1_4` (six tiles) within 8 s; they were still loaded 10 s later.
+- B's log, on an earlier start, after several warps: a `NullReferenceException` in the game's `NavigationBird` (`NodeNavigationStatus.get_TurnDirection`), from the game's guidance bird on B's own hobbit. Not from remote hobbits; the warps are the harness's test aid.
+
+### Not exercised
+
+- The Steam layer's unreliable send (compiled only).
+- Two real clients seeing each other through the host's relay (seen with a bot as the third player, which only counts what it receives).
+- A lost packet: none was lost on one machine. The hobbit carries on at the last velocity for at most 0.2 s, and a stop is repeated for 0.5 s.
+- Collisions between a local hobbit and a remote one, and NPCs walking into a remote hobbit (its `NavMeshAgent` is off).
+
 ## 2026-11-19 — room bookkeeping (G-04), Photon, one machine
 
 Backlog G-04 (BUG-46, 51, 52, 53, and BUG-56): the room's player count, how a join fails, the connection state after a failed request, overlapping connects, and the weather system after a remote hobbit goes. Two instances through the harness (`TESTING.md`), driven with the agent's `tots` tools and, for timings, straight HTTP calls to B's `POST /mods/multiplayer/join` (the time is the whole HTTP round trip).
