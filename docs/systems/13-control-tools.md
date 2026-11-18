@@ -45,6 +45,8 @@ Every answer that changes something includes the status after the change.
 
 TOTS_Control's own `/state` (and the bridge's `game_status`) uses `multiplayer_status` for its multiplayer section when the mod registers it, so both report the same thing. For builds of this mod from before the tools, TOTS_Control falls back to reading `RealtimeManager` by reflection.
 
+Two tools of the harness itself (TOTS_MCP, H-03) read areas: TOTS_Control's `GET /world/streaming` (bridge `world_streaming {name, loaded, world, hash, limit, instance}`) lists every streaming scene of one copy with its loader state, `LoadCount`, grid tile, live item counts and buffer (bytes, items, item ID slots, optional hash); the bridge's `areas_compare {instances, settle, full}` reads `multiplayer_status` `areas` and `/world/streaming` from every running copy at once and says whether their area tables agree, whether each client's loaded areas are its holdings in the host's table, and which world scenes a client has that the host has not. A buffer version per area is not reported yet: G-12 makes one.
+
 ## Changes made for the tools
 
 - `RealtimeManager.Layer` exposes the local player's `IRealtimeLayer` (the bots have their own, under their own objects, so `GetComponentInChildren` from outside could find the wrong one).

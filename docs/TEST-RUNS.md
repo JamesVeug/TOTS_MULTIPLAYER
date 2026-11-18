@@ -2,6 +2,26 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — area inspection in the harness (H-03), Photon, one machine
+
+Backlog H-03: TOTS_Control's new `GET /world/streaming` (bridge tool `world_streaming`) and the bridge's new `areas_compare`, which reads every running copy's area table (`multiplayer_status` `areas`, G-11) and streaming list in one call. Driven by an agent; this mod unchanged (the build of G-11, cfcc4e2). `areas_compare` was run through a fresh build of the bridge fed JSON-RPC on stdin, since the session's own bridge predated it.
+
+**Setup:** Multiplayer 0.1.0, Photon region USA, East (ping about 215 ms). Saves backed up first (`20261119-124710-before-h03`). A hosted from Continue (at the Ivy Bush); B joined with the Multiplayer button. Three game starts of A (the first showed the route working and that it counted the streaming manager's own `DontDestroyOnLoad` scene as a disagreement with Unity; fixed and redeployed), two of B (the second to join after A's `hostStreamsForRemoteHobbits` was switched off).
+
+| Check | Seen |
+|---|---|
+| `/world/streaming` on A | 48 streaming scenes, 45 with a `LoadCount`, 36 of them the `World_x_y` tiles (`World_0_0` to `World_5_5`), 32 with a buffer. Loaded: 13, the same as `/state` `scenes` apart from `DontDestroyOnLoad` (the manager's own scene, state `Always`; Unity's scene list leaves it out) and `EmptyPlaceHolder` / `GameManager` (Unity scenes the manager does not stream, now listed as `unityOnly`). `notAsUnitySays` empty on both copies all run |
+| Buffers | every buffer read to its end sentinel (no `problem`); the loaded tiles' buffer item counts equal their live counts (`World_2_2`: 176 dynamic items, all with an item ID in slot 0, 121 static; `Tales`: 120 static items). Unused capacity after the data: e.g. 31560 of 32768 bytes |
+| **One call, both copies: B joined** | `areas_compare`: **agree**, both at table version 13, 14 areas, all A's (`LoadCount` 1), B a replica of each; B's 14 loaded areas exactly its holdings in A's table |
+| B warps to Day Dreamer's Orchard (streaming on) | **agree**, v22, 17 areas: the six orchard tiles A's and B a replica; A's four home tiles A's with no holder; nothing loaded on B that A lacked |
+| Streaming off on A, B rejoins and warps to the orchard | **agree**, v37: **B owner** of `World_0_2` to `World_1_4` (A's `LoadCount` 0), listed as loaded on B and not on A (`loadedHereNotOnHost`) |
+| A warps there, compares with `settle: 0` | the first read: A at v38 (it had taken the six tiles over: `host; Player2 replica`), B still at v37 (`owner Player2`), reported as 7 differences; every read from 0.5 s later agreed at v38 |
+| Buffer hashes, A and B (`world_streaming {hash: true}`) | 41 of 45 world scenes the same bytes on both (B's world came from A's save); the 4 differing are A's home tiles, written again by each game when it unloaded them: the same item counts, different bytes |
+
+No exception in either log. Saves 17/17 unchanged (nothing was written), A's config byte-identical after `game_transport {restore: true}`, `hostStreamsForRemoteHobbits` back on.
+
+Not seen: three or more copies; a copy with no world loaded (the route answers 409, the compare reports it).
+
 ## 2026-11-19 — area claims for areas the host has not loaded (G-11), Photon, one machine
 
 Backlog G-11: a client claims every area (streamed scene) it loads; the host refuses the claim while its own `LoadCount` for the scene is above zero, otherwise grants the first claim to arrive and records the owner; it takes an area over when it loads it, and hands it on when the owner or the host lets go (`systems/14-authority-and-areas.md`, Area claims). No area state moves (G-12). Driven by an agent through TOTS_Control on both copies; this mod's `multiplayer_status` gained an `areas` section (the area table and the host's decision log) and the test aid `multiplayer_test_area_race`. A scratch script (not in the repo) printed both tables.
