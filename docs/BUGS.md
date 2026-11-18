@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06). The next new bug is BUG-58.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07). The next new bug is BUG-58.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -17,7 +17,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-48 | Low | Players | An inactive player is reported as `Joined` |
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
-| BUG-54 | Low | Remote hobbits | A client throws in `CharacterAnimator.RunUpdate` as it quits |
 | BUG-55 | High | Save data | A player who is not in the room when the host saves loses their record |
 
 ---
@@ -56,9 +55,6 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 
 ### BUG-49 — A bot acting as host would send a save with its file header
 `Bot/SimulatedSaveGameManagerService.cs` (`SnapshotWorld`) · Confirmed, latent. It sends the newest save file from disk as is, including the header that `SyncFile` neither writes nor skips, so a client could not read it. Bots only join rooms today.
-
-### BUG-54 — A client throws in `CharacterAnimator.RunUpdate` as it quits
-The remote hobbit's teardown (`RemotePlayer`) or the game's · Seen in game 2026-11-19 (`TEST-RUNS.md`, H-01 run), once, on instance B quitting from the world. Right after `RemotePlayer Player: OnDisable` / `OnDestroy` the log has `NullReferenceException` at `TotS.CharacterAnimator.get_RunUpdate ()` (`CharacterAnimator.cs:224`), called from `TotS.ScriptsUpdater.ProcessScriptUpdates`. `RunUpdate` reads `enabled` and `gameObject.activeInHierarchy`, which throw on a destroyed component; `CharacterAnimator` unregisters from `ScriptsUpdater` in its `OnDestroy`, so some animator was destroyed without that running, or was updated in the same frame. Which animator (the remote hobbit's, built under an inactive parent, or the local one) is not established. Only at quit so far; A, which removed B's hobbit when B left, logged nothing. **Look at:** whether a remote hobbit's `CharacterAnimator` registers with `ScriptsUpdater` while its `OnDestroy` never runs (an object that was never active), as part of G-07's component audit.
 
 ---
 

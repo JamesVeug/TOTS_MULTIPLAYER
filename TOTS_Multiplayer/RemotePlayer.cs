@@ -57,9 +57,41 @@ public class RemotePlayer : MonoBehaviour
         if (totsPlayer.TryGetComponent(out NavMeshAgent agent))
         {
             agent.enabled = false;
+
+            // Without its agent the hobbit is invisible to the NPCs' local avoidance, and they walk into it. A
+            // moving (non-carving) obstacle of the agent's size takes its place there; it follows the root by itself.
+            // On a child: Unity complains about an agent and an obstacle on one object.
+            GameObject avoidance = new GameObject("RemoteHobbitAvoidance");
+            avoidance.transform.SetParent(totsPlayer.transform, false);
+            NavMeshObstacle obstacle = avoidance.AddComponent<NavMeshObstacle>();
+            obstacle.shape = NavMeshObstacleShape.Capsule;
+            obstacle.radius = agent.radius;
+            obstacle.height = agent.height;
+            obstacle.center = new Vector3(0f, agent.height / 2f, 0f);
+            obstacle.carving = false;
+        }
+
+        // Parts of the player prefab that act on this game as a whole, not on the hobbit (G-07 audit). Switched off
+        // before the hobbit wakes up, so they never register:
+        // - GrassShaderGlobalPostion sets the one global grass-bending position every frame: two hobbits fight over it.
+        // - PlayerAudioListener adds its AudioListener to the AudioManager, which keeps one of equal priority and
+        //   turns the others off: it could hear the world from the remote hobbit.
+        // - WeatherAmbianceController starts a rain loop on every weather change, at the hobbit.
+        // Its AreaVisitors are kept out of this game's areas by AreaVisitor_Patches.
+        foreach (Behaviour global in totsPlayer.GetComponentsInChildren<Behaviour>(true))
+        {
+            // (the AudioListener itself too: the AudioManager, which would have switched it off, never hears of it)
+            if (global is GrassShaderGlobalPostion || global is PlayerAudioListener || global is AudioListener || global is WeatherAmbianceController)
+            {
+                global.enabled = false;
+            }
         }
 
         Motion = gameObject.AddComponent<Multiplayer.RemoteHobbitMotion>();
+
+        // Animates it from its owner's animation state, through the game's own animator (G-07)
+        Animation = gameObject.AddComponent<Multiplayer.RemoteHobbitAnimation>();
+        Animation.Setup(totsPlayer);
 
         // Whether this hobbit loads the areas around it: on the host yes, on a client no (G-06). Decided before the
         // hobbit wakes up, so no streaming trigger has counted it yet.
@@ -88,6 +120,9 @@ public class RemotePlayer : MonoBehaviour
     /// <summary>Moves this hobbit from its owner's movement packets.</summary>
     public Multiplayer.RemoteHobbitMotion Motion { get; private set; }
 
+    /// <summary>Animates this hobbit from its owner's animation state, and shows the tool in its hand.</summary>
+    public Multiplayer.RemoteHobbitAnimation Animation { get; private set; }
+
     /// <summary>Whether this hobbit loads areas around it, and the streaming zones it is in (null: no PlayerCollider).</summary>
     public Multiplayer.RemoteHobbitStreaming Streaming { get; private set; }
 
@@ -96,6 +131,15 @@ public class RemotePlayer : MonoBehaviour
     {
         Player player = collider != null ? GameCollider.GetPlayer(collider) : null;
         return player != null && player.GetComponent<RemotePlayer>() != null;
+    }
+
+    /// <summary>
+    /// The collider is any part of a remote hobbit, also one without a <c>GameCollider</c> (its decoration trigger,
+    /// for one). For trigger handlers: it looks up the parents.
+    /// </summary>
+    public static bool IsPartOfRemoteHobbit(Collider collider)
+    {
+        return collider != null && collider.GetComponentInParent<RemotePlayer>() != null;
     }
 
     public void Log(string message, bool includeStacktrace = false)

@@ -56,6 +56,10 @@ namespace RealtimeService
         private byte m_WarpCount;
         private bool m_WarpPending;
 
+        // The local hobbit's animation state (G-07): read every frame, and as last sent
+        private readonly HobbitAnimationRecorder m_AnimationRecorder = new HobbitAnimationRecorder();
+        private HobbitAnimationState m_SentAnimation;
+
         // Remote hobbits by user ID; looked up again when the hobbit is gone
         private readonly Dictionary<string, RemoteHobbitMotion> m_Motions = new Dictionary<string, RemoteHobbitMotion>();
 
@@ -87,6 +91,9 @@ namespace RealtimeService
 
         /// <summary>The local clock when the last packet was sent, or 0.</summary>
         public double LastSentAt => m_HasSent ? m_LastSentAt : 0;
+
+        /// <summary>The animation state sent last (G-07).</summary>
+        public HobbitAnimationState SentAnimation => m_SentAnimation;
 
         /// <summary>Whether this service sends the local game's hobbit. A test bot's does not: the hobbit is not its own.</summary>
         protected virtual bool SendsLocalHobbit => true;
@@ -187,16 +194,16 @@ namespace RealtimeService
             m_HasSample = true;
             m_LastPosition = position;
             m_WarpPending = false;
-            SendIfDue(position, yaw, velocity, warped);
+            SendIfDue(position, yaw, velocity, warped, m_AnimationRecorder.Capture(hobbit));
         }
 
         /// <summary>
         /// Where the hobbit this service sends is this frame. Counts a warp, then sends a packet if one is due: at
         /// once after a warp or for the first packet, every <see cref="SendInterval"/> while anything changed in the
         /// last <see cref="SettleSeconds"/>, every <see cref="IdleSendInterval"/> otherwise. Sends nothing while
-        /// alone in the room or still joining.
+        /// alone in the room or still joining. A change of the animation state counts as a change (G-07).
         /// </summary>
-        protected void SendIfDue(Vector3 position, float yaw, Vector3 velocity, bool warped)
+        protected void SendIfDue(Vector3 position, float yaw, Vector3 velocity, bool warped, HobbitAnimationState animation = default)
         {
             double now = Time.realtimeSinceStartupAsDouble;
             if (warped)
@@ -214,7 +221,8 @@ namespace RealtimeService
             bool changed = !m_HasSent || warped ||
                            (position - m_SentPosition).sqrMagnitude > MinMove * MinMove ||
                            Mathf.Abs(Mathf.DeltaAngle(yaw, m_SentYaw)) > MinTurnDegrees ||
-                           (velocity - m_SentVelocity).sqrMagnitude > MinVelocityChange * MinVelocityChange;
+                           (velocity - m_SentVelocity).sqrMagnitude > MinVelocityChange * MinVelocityChange ||
+                           !animation.Equals(m_SentAnimation);
             if (changed)
             {
                 m_LastChangeAt = now;
@@ -227,7 +235,7 @@ namespace RealtimeService
                 return;
             }
 
-            var hobbitMove = new HobbitMoveNetworkEvent(null, m_WarpCount, now, position, yaw, velocity, null);
+            var hobbitMove = new HobbitMoveNetworkEvent(null, m_WarpCount, now, position, yaw, velocity, animation.Serialize());
             m_RealtimeLayer.SendUnreliablePacket(PacketCodes.HobbitMove, hobbitMove.Serialize(), targets);
 
             // Keep the beat when on time, so a 60 fps game still sends 10 a second, not 8 or 9
@@ -236,6 +244,7 @@ namespace RealtimeService
             m_SentPosition = position;
             m_SentYaw = yaw;
             m_SentVelocity = velocity;
+            m_SentAnimation = animation;
             Sent++;
         }
 

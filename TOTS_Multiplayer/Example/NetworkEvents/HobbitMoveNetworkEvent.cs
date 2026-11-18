@@ -18,9 +18,10 @@ namespace RealtimeService.Events
     /// [animation length: byte][animation: bytes]
     /// </code>
     /// The warp count goes up by one every time the hobbit jumps instead of walking (a warp, a teleport): a receiver
-    /// that sees it change puts the hobbit there at once instead of sliding it over. The animation block is empty for
-    /// now; it is the place for the hobbit's animation state (backlog G-07). A receiver reads its length, so a newer
-    /// sender can fill it without breaking an older receiver.
+    /// that sees it change puts the hobbit there at once instead of sliding it over. The animation block is the
+    /// hobbit's animation state (backlog G-07, <c>Multiplayer.HobbitAnimationState</c>, about 24 bytes; 36 while a
+    /// generic animation plays), with a version of its own. A receiver reads its length, so a block it cannot read is
+    /// skipped without breaking the rest.
     /// </summary>
     public readonly struct HobbitMoveNetworkEvent : INetworkEvent
     {
@@ -47,7 +48,7 @@ namespace RealtimeService.Events
 
         public readonly Vector3 Velocity;
 
-        /// <summary>Reserved for the animation state (G-07). Empty, never null.</summary>
+        /// <summary>The animation state (<c>Multiplayer.HobbitAnimationState</c>, G-07). Never null; empty from an older sender.</summary>
         public readonly byte[] Animation;
 
         [Preserve]

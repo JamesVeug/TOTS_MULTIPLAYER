@@ -37,6 +37,7 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
         public Vector3 Position;
         public float Yaw;
         public Vector3 Velocity;
+        public HobbitAnimationState Animation;
     }
 
     private readonly List<Snapshot> m_Snapshots = new List<Snapshot>();
@@ -46,6 +47,7 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
     private bool m_HasOffset;
     private double m_Offset;
     private double m_LastRenderAt;
+    private RemoteHobbitAnimation m_Animation;
 
     /// <summary>Movement packets applied.</summary>
     public int Packets { get; private set; }
@@ -78,7 +80,7 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
 
     public Vector3 LatestVelocity { get; private set; }
 
-    /// <summary>The newest packet's animation block (G-07 fills it). Empty, never null.</summary>
+    /// <summary>The newest packet's animation block (<see cref="HobbitAnimationState"/>, G-07). Empty, never null.</summary>
     public byte[] LatestAnimation { get; private set; } = Array.Empty<byte>();
 
     /// <summary>Takes one movement packet from the hobbit's owner.</summary>
@@ -86,7 +88,8 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
     public void Receive(double time, Vector3 position, float yaw, Vector3 velocity, byte warpCount, byte[] animation)
     {
         double now = Time.realtimeSinceStartupAsDouble;
-        Snapshot snapshot = new Snapshot { Time = time, Position = position, Yaw = yaw, Velocity = velocity };
+        HobbitAnimationState.TryParse(animation, out HobbitAnimationState animationState);
+        Snapshot snapshot = new Snapshot { Time = time, Position = position, Yaw = yaw, Velocity = velocity, Animation = animationState };
 
         if (warpCount != m_WarpCount)
         {
@@ -105,6 +108,7 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
             AddOffsetSample(now, now - time);
             Accept(now, snapshot, animation);
             Place(position, yaw);
+            Animate(snapshot.Animation, Vector3.zero);
             return;
         }
 
@@ -195,6 +199,7 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
         {
             Extrapolating = false;
             Place(first.Position, first.Yaw);
+            Animate(first.Animation, first.Velocity);
         }
         else if (m_Snapshots.Count >= 2)
         {
@@ -202,17 +207,35 @@ public sealed class RemoteHobbitMotion : MonoBehaviour
             Snapshot next = m_Snapshots[1];
             float t = (float)((shown - first.Time) / (next.Time - first.Time));
             Place(Vector3.Lerp(first.Position, next.Position, t), Mathf.LerpAngle(first.Yaw, next.Yaw, t));
+            Animate(first.Animation, Vector3.Lerp(first.Velocity, next.Velocity, t));
         }
         else
         {
-            double ahead = Math.Min(shown - newest.Time, MaxExtrapolation);
-            Extrapolating = ahead > 0 && newest.Velocity.sqrMagnitude > 0.0001f;
-            Place(newest.Position + newest.Velocity * (float)ahead, newest.Yaw);
+            double ahead = shown - newest.Time;
+            Extrapolating = ahead > 0 && ahead < MaxExtrapolation && newest.Velocity.sqrMagnitude > 0.0001f;
+            Place(newest.Position + newest.Velocity * (float)Math.Min(ahead, MaxExtrapolation), newest.Yaw);
+            // Past the carry-on the hobbit waits where it is: standing, as far as the animator is concerned
+            Animate(newest.Animation, ahead < MaxExtrapolation ? newest.Velocity : Vector3.zero);
         }
     }
 
     private void Place(Vector3 position, float yaw)
     {
         transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+    }
+
+    // The owner's animation state at the moment shown, and the speed the hobbit goes there (G-07)
+    private void Animate(HobbitAnimationState state, Vector3 velocity)
+    {
+        if (m_Animation == null)
+        {
+            m_Animation = GetComponent<RemoteHobbitAnimation>();
+            if (m_Animation == null)
+            {
+                return;
+            }
+        }
+
+        m_Animation.Show(state, velocity);
     }
 }

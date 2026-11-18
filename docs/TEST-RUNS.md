@@ -2,6 +2,42 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — remote hobbit animation and component audit (G-07), Photon, one machine
+
+Backlog G-07: each player's hobbit animation and held tool shown on the other's game, and what else the player prefab does on a remote hobbit. Driven by an agent through TOTS_Control on both copies and two scratch scripts (not in the repo): one polled `multiplayer_status` (`remoteHobbits[].animation`) and `multiplayer_test_remote_hobbit` (`animation`, `mainCamera.viewport`) on A, the other took `GET /screenshot` on A whenever B's hobbit was on A's screen. The screenshots named below are in the session notes folder (`g07_*.jpg`).
+
+**Setup:** Multiplayer 0.1.0, three builds of this task (run 1: animation; run 2: plus the audit fixes; run 3: plus the audio listener fix and the BUG-54 diagnostics, the build committed). TOTS_Control and ModdingTools as installed. Photon region USA, East. Saves backed up first (`20261119-092855-before-g07`); both clocks paused (`debug_time {pause: true}`). A hosted from Continue, B joined with the Multiplayer button. The watering can was unlocked on each game for the run (`debug_unlock`, not saved).
+
+**What was done:**
+
+| What | Evidence |
+|---|---|
+| B's hobbit idle on A | `animator`: `activated: true`, `locomotion: Idle`, `Root Locomotion=GenHobbit_Locomotion_Idle01a_FN`, an idle fidget (`Rig_Fidget_HandInspect`) on `OVR Action`; art at local zero with no rotation (the G-05 "tilted pose" is gone) |
+| **B walks** (`player_walk_to`, 17 m and 7 m) | on A: speed 3.0, `locomotion: Locomotion`, `GroundVelocity 2.0`, the game's `Locomotion_Run01a_FN` / `Walk01a_FN` blend, `Start01a_Walk` and `Stop01a_March` additive layers at start and stop, lean layers in turns. Screenshots: B mid-stride with arms swinging (`g07_walk_1.jpg`, `g07_walk_2.jpg`) |
+| **B skips** (`run: true`) | `moveMode: Skip`, `locomotion: Skip`, `LocomotionState 3`, `Locomotion_Skip_02a/03a_FN` clips; screenshot `g07_skip_3.jpg` (can in hand) |
+| **B holds the can** (`tool_equip`) | state `hold: Hold_WateringCan`, `tool: WateringCanStarterItemType`; animator `OVR UpperBody=GenHobbit_Rig_Hold_WaterCan_01a`; log `Remote hobbit Player2: shows the WateringCanStarterItemType in its Both hand (4 renderers)`. Walking: `Hold_WaterCan_Walk_01a`, skipping: `Hold_WaterCan_Run_01a` (`g07_holdwalk_2.jpg`) |
+| **B waters** (`garden_water {bed: 4, all: true}`: watered 1 of 1) | while B pours: `moveMode: Strafe`, `pouring: true`, `toolActive` 0 → 1.0, `OVR UpperBody=Hold_WaterCan_01b`; screenshot: B tipping the can over the bed with water coming out (`g07_water_3.jpg`, run 1; `g07_water_run2.jpg`, run 2). After: `toolActive 0`, `Hold_WaterCan_01a` |
+| **A pressing Use does not animate B's hobbit** | A with its own can held Use 3.5 s (`gamepad/hold Interaction/Use`): A's own animator `Hold_WaterCan_01b`, `toolActive 1.0`, A sending `pouring: true`; B's hobbit on A throughout `Hold_WaterCan_01a`, `toolActive 0.0`, `use: null`. The other way: B's copy of A's hobbit showed A pouring (`Hold_WaterCan_01b`, `toolActive 1.0`) |
+| A generic animation: B gathers a Sperage (`gather`) | on A: the can put away (`tool: null`), `generic: 1`, `OVR Action=GenHobbit_Gardening_HarvestHand_LN_01a`, then the can back; screenshot B bending to the ground (`g07_gather_4.jpg`) |
+| Audit, run 2: A in its home area, B's hobbit walks into Ivy Bush on A | A's `player_info` location stays `Player's Home`; A's toasts empty (before the fix a remote hobbit entering a map location's area showed this game's player the location toast and could unlock it: game code, `MapLocation.EnterMapLocation`) |
+| Audit, runs 2 and 3: components on B's hobbit on A | `GrassShaderGlobalPostion`, `PlayerAudioListener`, `WeatherAmbianceController` off; in run 2 the hobbit's own `AudioListener` was **on** (nothing switched it off once the AudioManager no longer heard of it): fixed for run 3, where it is off; `NavMeshObstacle` on `RemoteHobbitAvoidance`; the tool copy has only `MeshRenderer`s and `ParticleSystemRenderer`s (the can's canvas taken out in run 2) |
+| **No exceptions from remote hobbits** | run 1: 12 minutes from B's join; A's log has no error after the remote hobbit was created, B's has one game `NullReferenceException` in `NavigationBird` (BUG-50's guide bird, after harness warps) and `BoxCollider does not support negative scale` warnings from streamed scenes. Run 2: 5 minutes, none on either game. Run 3: none until the quits |
+| **BUG-54 reproduced and caught** | at every quit of B (3 of 3): `RemotePlayer Player: OnDestroy`, then `A remote hobbit's CharacterAnimator (instance -136236) is destroyed and takes itself out of the ScriptsUpdater (updater -26848)`, then `BUG-54: a destroyed CharacterAnimator (instance -136236, a remote hobbit's) was still in the game's ScriptsUpdater (updater -26848); taken out`, and no exception. The animator's own unregister ran, on the same updater, yet the updater reached it in the same loop: the hobbit is destroyed (`DestroyImmediate`) from inside a script update during the quit (inferred from the log order) |
+| A dropping B's hobbit when B left | `Player Player2 left the room.`, `left 10 streaming zone(s) as it went`, `OnDestroy`, nothing after |
+| Saves and config untouched | `save_discard_new`: nothing written; `save_restore`: already matches, 17 identical. Transport config restored byte-identical |
+
+### Problems seen
+
+- **The hobbit's `AudioListener` left on** once `PlayerAudioListener` was switched off (run 2); fixed in run 3.
+- B logged the game's `NavigationBird` `NullReferenceException` (`NodeNavigationStatus.get_TurnDirection`) once after harness warps, as in G-05 (BUG-50's area).
+- A camera-volume check was inconclusive: A walking into a `SeparatedTransitionVolume` changed its camera distance (1.4 → 2.0 m), but standing outside twice gave 1.4 and 1.1 m, so the volume's effect could not be told from noise; B walking through it was not tried.
+
+### Not exercised
+
+- NPCs avoiding a remote hobbit (the obstacle is there; the villagers on the Ivy Bush square barely moved in 40 s).
+- Emotes, the tool's hand rig (`DynamicRig`), carried things that are not tools, other tools (only the watering can).
+- The Steam transport; a third player.
+
 ## 2026-11-19 — remote hobbits and streaming on the host (G-06), Photon, one machine
 
 Backlog G-06: what a far-away remote hobbit makes the host load, what it costs, and the decision that followed: the host keeps streaming for remote hobbits, clients stop (`systems/14-authority-and-areas.md`, Streaming). A sampling script (in the session's scratchpad, not in the repo) read an instance's `GET /state` four times a second (frame count, `realtimeSinceStartup`, loaded scenes) together with the process's working set, private bytes and CPU time, and fired the moves at set times through the mod's and TOTS_Control's routes.

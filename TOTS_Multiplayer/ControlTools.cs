@@ -357,6 +357,8 @@ internal static class ControlTools
                     lastWarpAgeSeconds = motion.LastWarpAt > 0 ? Math.Round(now - motion.LastWarpAt, 3) : (double?)null,
                     late = motion.Late,
                 },
+                // Its owner's animation state as shown now, and what the hobbit's animator does with it (G-07)
+                animation = AnimationReport(data.Player),
             });
         }
 
@@ -364,6 +366,165 @@ internal static class ControlTools
     }
 
     private static object Vector(Vector3 v) => new { x = Math.Round(v.x, 3), y = Math.Round(v.y, 3), z = Math.Round(v.z, 3) };
+
+    // ---- animation (G-07) ----
+
+    /// <summary>A remote hobbit's animation: the owner's state shown now, and what its animator plays.</summary>
+    private static object AnimationReport(TotS.Player hobbit)
+    {
+        RemoteHobbitAnimation animation = hobbit.GetComponent<RemoteHobbitAnimation>();
+        if (animation == null)
+        {
+            return null;
+        }
+
+        return new
+        {
+            state = StateReport(animation.State),
+            // The speed given to the animator (the owner's, at the moment shown)
+            speed = Math.Round(animation.Speed, 2),
+            toolShown = animation.ToolShown,
+            genericsStarted = animation.GenericsStarted,
+            animator = AnimatorReport(hobbit, false),
+        };
+    }
+
+    private static object StateReport(HobbitAnimationState state)
+    {
+        return new
+        {
+            moveMode = state.MoveMode.ToString(),
+            desiredSpeed = Math.Round(state.DesiredVelocity.magnitude, 2),
+            hold = AnimationName(state.HoldAnim),
+            use = AnimationName(state.UseAnim),
+            tool = state.Tool == 0 ? null : (HobbitAnimationState.FindToolType(state.Tool)?.name ?? state.Tool.ToString("x8")),
+            toolBlend = state.ToolBlendParameter == 0 ? (double?)null : Math.Round(state.ToolBlend, 2),
+            pouring = state.Pouring,
+            generic = !state.HasGeneric ? null : new
+            {
+                number = state.GenericNumber,
+                start = AnimationName(state.GenericStartState),
+                layer = state.GenericLayer,
+                canMove = state.GenericCanMove,
+            },
+        };
+    }
+
+    /// <summary>
+    /// What a hobbit's animator plays: the CharacterAnimator's inputs, the Animator's parameters and, per layer with
+    /// any weight, the clips playing. With <paramref name="allLayers"/>, every layer.
+    /// </summary>
+    private static object AnimatorReport(TotS.Player hobbit, bool allLayers)
+    {
+        CharacterAnimator characterAnimator = hobbit.PlayerHub != null ? hobbit.PlayerHub.Animator : null;
+        Animator animator = characterAnimator != null ? characterAnimator.Animator : null;
+        if (animator == null || !animator.isInitialized)
+        {
+            return null;
+        }
+
+        return new
+        {
+            activated = characterAnimator.m_activated,
+            locomotion = characterAnimator.m_LocomotionState.ToString(),
+            hold = AnimationName(characterAnimator.m_HoldAnim),
+            use = AnimationName(characterAnimator.m_UseAnim),
+            generic = characterAnimator.m_GenericAnimations.Count,
+            canMove = characterAnimator.CanMove,
+            parameters = new
+            {
+                groundVelocity = Math.Round(animator.GetFloat("GroundVelocity"), 2),
+                desiredVelocity = Math.Round(animator.GetFloat("DesiredVelocity"), 2),
+                velocityDirection = Math.Round(animator.GetFloat("VelocityDirection"), 1),
+                slopeX = Math.Round(animator.GetFloat("SlopeX"), 1),
+                slopeZ = Math.Round(animator.GetFloat("SlopeZ"), 1),
+                locomotionState = animator.GetInteger("LocomotionState"),
+                use = animator.GetBool("Use"),
+                toolActive = Math.Round(animator.GetFloat("ToolActive"), 2),
+            },
+            layers = Enumerable.Range(0, animator.layerCount)
+                .Where(i => allLayers || i == 0 || animator.GetLayerWeight(i) > 0.01f)
+                .Select(i =>
+                {
+                    AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(i);
+                    return new
+                    {
+                        index = i,
+                        name = animator.GetLayerName(i),
+                        weight = Math.Round(animator.GetLayerWeight(i), 2),
+                        state = AnimationName(info.shortNameHash),
+                        time = Math.Round(info.normalizedTime, 2),
+                        inTransition = animator.IsInTransition(i),
+                        clips = animator.GetCurrentAnimatorClipInfo(i).Where(c => c.clip != null && c.weight > 0.01f)
+                            .Select(c => c.clip.name + (c.weight < 0.99f ? " (" + c.weight.ToString("0.##") + ")" : "")).ToList(),
+                    };
+                }).ToList(),
+        };
+    }
+
+    private static Dictionary<int, string> s_AnimationNames;
+
+    /// <summary>The name of an animator state or animation hash, where the game's configs name it; else the number. Null for 0.</summary>
+    private static string AnimationName(int hash)
+    {
+        if (hash == 0)
+        {
+            return null;
+        }
+
+        if (s_AnimationNames == null)
+        {
+            s_AnimationNames = new Dictionary<int, string>();
+            void Add(string name)
+            {
+                if (!string.IsNullOrEmpty(name))
+                {
+                    s_AnimationNames[Animator.StringToHash(name)] = name;
+                }
+            }
+
+            foreach (string name in new[] { "Idle", "Locomotion", "Skip", "Strafe", "HoldUnequip" })
+            {
+                Add(name);
+            }
+
+            if (TotS.PlayerManager.TryGetActivePlayer(out TotS.Player local) && local.PlayerHub != null && local.PlayerHub.Animator != null &&
+                local.PlayerHub.Animator.m_Config != null)
+            {
+                CharacterAnimatorConfig config = local.PlayerHub.Animator.m_Config;
+                foreach (CharacterAnimatorConfig.HoldAnimConfig hold in config.HoldAnims ?? Enumerable.Empty<CharacterAnimatorConfig.HoldAnimConfig>())
+                {
+                    Add(hold.Name);
+                    Add(hold.EquipStateName);
+                    Add(hold.UnequipStateName);
+                }
+
+                foreach (CharacterAnimatorConfig.AnimOverrideConfig over in config.AnimOverrides ?? Enumerable.Empty<CharacterAnimatorConfig.AnimOverrideConfig>())
+                {
+                    Add(over.Name);
+                    Add(over.StartStateName);
+                }
+            }
+
+            if (Singleton<TotS.Items.ItemManager>.Exists)
+            {
+                foreach (TotS.Items.ItemType toolType in Singleton<TotS.Items.ItemManager>.Instance.FindItemsWithAspect<ToolAspect>())
+                {
+                    ToolAspect aspect = toolType.GetAspect<ToolAspect>();
+                    Tool tool = aspect != null && aspect.m_ToolPrefab != null ? aspect.m_ToolPrefab.GetComponentInChildren<Tool>(true) : null;
+                    if (tool != null)
+                    {
+                        Add(tool.m_HoldAnimationName);
+                        Add(tool.m_UseAnimationName);
+                        Add(tool.m_FailedUseAnimationName);
+                        Add(tool.m_AnimationActionsStateName);
+                    }
+                }
+            }
+        }
+
+        return s_AnimationNames.TryGetValue(hash, out string found) ? found : hash.ToString();
+    }
 
     /// <summary>The local hobbit's movement packets (HobbitMovementService, G-05).</summary>
     private static object MovementReport()
@@ -385,6 +546,8 @@ internal static class ControlTools
             withoutHobbit = service.WithoutHobbit,
             droppedWhileJoining = service.DroppedUntilSynced,
             warps = service.Warps,
+            // The local hobbit's animation state as sent last (G-07)
+            animation = StateReport(service.SentAnimation),
             // This game's clock, the one its packets carry (seconds since it started)
             clockSeconds = Math.Round(now, 3),
         };
@@ -718,6 +881,7 @@ internal static class ControlTools
                 path = PathFrom(root, art.transform),
                 position = Vector(art.transform.position),
                 localPosition = Vector(art.transform.localPosition),
+                localRotation = Vector(art.transform.localEulerAngles),
                 active = art.gameObject.activeInHierarchy,
                 layer = LayerMask.LayerToName(art.gameObject.layer),
             },
@@ -767,6 +931,9 @@ internal static class ControlTools
                 speed = a.speed,
                 updateMode = a.updateMode.ToString(),
             }).ToList(),
+            // The CharacterAnimator's inputs, the animator's parameters and every layer's clips (G-07)
+            animation = AnimatorReport(hobbit, true),
+            heldTool = hobbit.GetComponent<RemoteHobbitAnimation>()?.ToolShown,
             bodies = hobbit.GetComponentsInChildren<Rigidbody>(true).Select(b => new
             {
                 path = PathFrom(root, b.transform),
