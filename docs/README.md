@@ -11,15 +11,15 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | 03 | [Connection and rooms](systems/03-connection-and-rooms.md) | Wired; reconnect policy undecided |
 | 04 | [Network players](systems/04-players.md) | Wired; user IDs stable across connections and sessions (seen 2026-11-19) |
 | 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; sync packets, chat and hobbit movement (10 a second, unreliable) seen going both ways |
-| 06 | [Network services](systems/06-network-services.md) | Chat, the join handshake (nothing lost across a join) and hobbit movement seen working; kick wired; no missing-packet recovery |
+| 06 | [Network services](systems/06-network-services.md) | Chat, the join handshake (nothing lost across a join), hobbit movement, looks and item ID slots seen working; kick wired; no missing-packet recovery |
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |
 | 08 | [Session flow and game hooks](systems/08-session-flow.md) | Hosting on load, leaving on quit, and a client joining (second game instance) seen working; the Multiplayer button itself untested; errors go to the log only, no UI |
-| 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Seen working both ways: the host sends one 485 KB packet, a client loads it; no world state is replicated after the join yet (hobbit movement is, see 10) |
+| 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Seen working both ways: the host sends its world compressed and in pieces, a client loads it; each player makes item IDs in a range of their own (G-09); no world state is replicated after the join yet (hobbit movement is, see 10) |
 | 10 | [Remote players](systems/10-remote-players.md) | A hobbit per player in the room, in its owner's look with their name over it (G-08), moving with its owner (0.375 s behind over Photon, warps at once; G-05); spawn (for bots and a real client, on both sides), movement, and removal when a bot leaves or we leave, seen working; animation and the tool in hand (G-07), and what the prefab must not do on a remote hobbit (the audit) |
 | 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid (config, or the control tools); spawn, removal and walking a path (seen moving on the host, H-02) seen working; Photon only |
 | 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Settings (with the transport dropdown) and overlay seen in game |
-| 13 | [Control tools (for AI agents)](systems/13-control-tools.md) | Nine tools registered with TOTS_Control when it is installed; all seen working, a successful join included |
-| 14 | [Authority and areas](systems/14-authority-and-areas.md) | The host decides, areas (streamed scenes) the host has not loaded are decided by the first player there; implemented: the join rule (G-02), players owning their hobbit (G-05), and the host loading the areas around every player's hobbit, decided and measured in G-06 |
+| 13 | [Control tools (for AI agents)](systems/13-control-tools.md) | Fourteen tools registered with TOTS_Control when it is installed; all seen working, a successful join included |
+| 14 | [Authority and areas](systems/14-authority-and-areas.md) | The host decides, areas (streamed scenes) the host has not loaded are decided by the first player there; implemented: the join rule (G-02), players owning their hobbit (G-05), the host loading the areas around every player's hobbit, decided and measured in G-06, and item IDs per player (G-09) |
 
 ## Reference
 

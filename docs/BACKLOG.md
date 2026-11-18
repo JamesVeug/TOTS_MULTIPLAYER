@@ -25,7 +25,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 8 | ~~G-06 Remote hobbits and streaming on the host~~ (done 2026-11-19) | |
 | 9 | ~~G-07 Remote hobbit animation and component audit~~ (done 2026-11-19) | |
 | 10 | ~~G-08 Appearance and name tags (BUG-44)~~ (done 2026-11-19) | |
-| 11 | G-09 Item ID ranges per player | One clock, areas with owners |
+| 11 | ~~G-09 Item ID ranges per player~~ (done 2026-11-19) | One clock, areas with owners |
 | 12 | G-10 Shared clock, calendar and weather | |
 | 13 | G-11 Area claims for areas the host has not loaded | |
 | 14 | H-03 Area inspection in the harness | |
@@ -137,7 +137,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ## Phase 3 — One clock, areas with owners
 
-### G-09 — Item ID ranges per player
+### G-09 — Item ID ranges per player — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), two instances over Photon, on the build that was committed. Every game makes item IDs in a range of its own: `ID = slot × 2^32 + number`; the host and an offline game use slot 0 (where every ID of an unmodded game lies), and the host gives each joiner the next free slot when it takes their join snapshot (`ItemIdService`, the slot table is its snapshot part; by user ID, kept while it hosts the room). After the game reads a world's items, a postfix moves its counter (`ItemManager.m_NextItemId`, which a save does not store) one past the highest ID of the game's own range. Every way of making an item uses that counter, so a scene's initial items land in the range of the game that loads the scene first (`systems/09-world-sync-and-save-data.md`, section 3). Seen: B joined and got slot 1; `debug_give {item: Carrot}` made 1973 on A and 4294967296 (slot 1 #0) on B, as `/inventory {ids: true}` showed; A's save afterwards held 1969 items under 1969 distinct IDs, and after both reloaded (A from that save, B joining again) neither game had an ID in two places (`multiplayer_item_ids`, the new check tool). B kept slot 1 across a rejoin; a test bot got slot 2 and left A's counter alone. Harness (TOTS_MCP): `/inventory {ids: true}` and `debug_give`'s `ids`. Not seen: a scene's initial items made on a client (every tile reached already had a buffer in A's save; they use the same counter), more than one real joiner. Until G-14 and G-12 send items, a client's items never reach the host, so after a rejoin it can make the same numbers again; no save holds both.
 - **Needs:** G-01. 
 - **Game:** `ItemManager.m_NextItemId`, `NextItemId`, `CreateItem`, `CreateItemAndAttach` (a scene's initial items on first load); how the counter is saved (`ItemManager` save block).
 - **Authority:** host assigns each player a range at join (for example a player slot in the top bits); an ID is never reused in a save.
@@ -163,6 +164,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ### G-12 — Area state transfer: host to loading player, owner snapshots in the fallback
 - **Needs:** G-09, G-11; H-03 helps.
+- **Seen in G-09 (2026-11-19):** B's first visit to Day Dreamer's Orchard after joining refreshed its forage spawners on both games, with different results: two Wild Beef on A (which loaded the orchard for B's hobbit) and one on B, each in its own ID range. A client loading an area from its own copy makes its own random draws; it has to load the host's state.
 - **Shrunk by G-06:** the common path is one direction: a client about to load an area gets the host's latest state of it (the host writes it from its live scene when loaded, else sends its buffer) and holds `LoadEnd` until it has it. Owner snapshots to the host, the freeze when the host arrives, and periodic snapshots are needed only for the fallback areas of G-11.
 - **Game:** `StreamingScene.Write` / `Read` / `m_Buffer` (a buffer stores items by `ItemID`, so the `ItemManager` records of those items travel with it), `StreamingScene.LoadEnd` (a load must wait for the latest buffer), `StreamingManager` load queue.
 - **Authority:** the host's copy is canonical and goes to every player loading the area; owners (fallback only) snapshot to the host; the host stores, versions and relays; handoffs as in `14-authority-and-areas.md`.
@@ -177,7 +179,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Done means:** A and B stand by the same forageables. B `gather {item: "Hedge Mustard", count: 1}`: A's `world_forageables` loses it within 1 s, B's backpack gains it, A's does not. Both pick the same plant at once: one gets it, the other is refused in the game's own words. B picks in an area A is not in (A has it loaded through B's hobbit, G-06): A, arriving later, sees B's picks. In a B-owned area (fallback, A's streaming switched off) the same.
 
 ### G-14 — Personal inventories and currency
-- **Needs:** G-09, G-02. **Was:** 2.2, 3.3 (part), F-31 (part), F-13.
+- **Needs:** G-09 (done), G-02. **Was:** 2.2, 3.3 (part), F-31 (part), F-13.
+- **Seen in G-09 (2026-11-19):** a joiner's backpack is read from the host's save, so B's held A's items under A's IDs (A's Carrot 1973 among them), each game with its own copy. Items B makes are in its own range (slot 1), so mirroring them on the host cannot clash with the host's.
 - **Game:** `InventoryManager` (`Backpack`, `Wardrobe`, `Gardening`, `SeedBag`; `AddCurrency` / `SubtractCurrency`), `ItemManager` records; this mod's `NetworkPlayerData`.
 - **Authority:** each player acts on their own; the host mirrors them (with the item records) as the copy it saves.
 - **Done means:** B `debug_give` 3 Carrots and `debug_money {add: 100}`: A's `multiplayer_status` (new per-player summary) shows B's backpack and money; A's own backpack and money are unchanged. B picks and sells (G-13, `shop_sell`): the mirror follows.

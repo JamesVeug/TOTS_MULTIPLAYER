@@ -163,6 +163,7 @@ internal static partial class ControlTools
             "\"name\": {\"type\": \"string\", \"description\": \"The bot's name, e.g. Bot_1 (default: every bot).\"}}}");
 
         RegisterInspection(addTool);
+        RegisterItems(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)
@@ -252,6 +253,8 @@ internal static partial class ControlTools
             remoteHobbits = RemoteHobbits(),
             movement = MovementReport(),
             look = Safe(LookReport),
+            // Item IDs per player (G-09): the slot this game makes new item IDs in, and the slot table
+            itemIds = Safe(ItemIdReport),
             config = new
             {
                 roomName = Configs.Photon_RoomName,

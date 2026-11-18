@@ -199,5 +199,6 @@ internal class Plugin : BaseUnityPlugin
         SyncPacketService syncPacketService = realtimeManager.AddComponent<SyncPacketService>();
         HobbitMovementService hobbitMovementService = realtimeManager.AddComponent<HobbitMovementService>();
         PlayerLookService playerLookService = realtimeManager.AddComponent<PlayerLookService>();
+        ItemIdService itemIdService = realtimeManager.AddComponent<ItemIdService>();
     }
 }

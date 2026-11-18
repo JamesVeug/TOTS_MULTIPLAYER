@@ -237,48 +237,13 @@ public sealed class PlayerLook
         error = null;
         try
         {
-            SaveGameManager saves = SaveGameManager.Instance;
-            if (saves == null || saves.FileSystem == null)
+            SaveGameManager.SaveFileSystemWin32.SaveFileWin32 file = SaveFileReader.Find(saveName, out error);
+            if (file == null)
             {
-                error = "the game's save manager is not there";
                 return null;
             }
 
-            SaveGameManager.ISaveFile file;
-            if (string.IsNullOrWhiteSpace(saveName))
-            {
-                file = saves.FileSystem.GetMostRecentSaveFile();
-                if (file == null)
-                {
-                    error = "there is no save Continue would load";
-                    return null;
-                }
-            }
-            else
-            {
-                saveName = saveName.Trim();
-                if (saveName.EndsWith(".tots", StringComparison.OrdinalIgnoreCase))
-                {
-                    saveName = saveName.Substring(0, saveName.Length - ".tots".Length);
-                }
-
-                file = saves.FileSystem.GetFiles().FirstOrDefault(f => string.Equals(f.DisplayName, saveName, StringComparison.OrdinalIgnoreCase));
-                if (file == null)
-                {
-                    error = $"no save named '{saveName}' (names are the save files' names without .tots)";
-                    return null;
-                }
-            }
-
-            // Only the PC's file system keeps saves as files. The game's own reader (ISaveFile.AsyncRead) is not used:
-            // it would make this save the one Continue loads.
-            if (!(file is SaveGameManager.SaveFileSystemWin32.SaveFileWin32 win32))
-            {
-                error = $"saves on this platform ({file.GetType().Name}) are not files this mod can read";
-                return null;
-            }
-
-            byte[] block = ReadSystemBlock(file, win32.m_FilePath, "Player");
+            byte[] block = SaveFileReader.ReadSystemBlock(file, "Player");
             if (block == null)
             {
                 error = $"save '{file.DisplayName}' has no Player block";
@@ -301,32 +266,6 @@ public sealed class PlayerLook
             error = $"reading save '{saveName}' failed: {e.GetType().Name}: {e.Message}";
             return null;
         }
-    }
-
-    /// <summary>One save system's block, in the layout the game's save writer uses after the file's metadata.</summary>
-    private static byte[] ReadSystemBlock(SaveGameManager.ISaveFile file, string path, string key)
-    {
-        using (FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-        {
-            file.SkipMetaData(stream);
-            using (BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, true))
-            {
-                int count = reader.ReadInt32();
-                for (int i = 0; i < count; i++)
-                {
-                    string blockKey = reader.ReadString();
-                    int length = reader.ReadInt32();
-                    if (blockKey == key)
-                    {
-                        return reader.ReadBytes(length);
-                    }
-
-                    stream.Seek(length, SeekOrigin.Current);
-                }
-            }
-        }
-
-        return null;
     }
 
     /// <summary>The game's "Player" block: [system version: int32][the game's own record, length-prefixed].</summary>

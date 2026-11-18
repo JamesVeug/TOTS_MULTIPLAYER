@@ -44,6 +44,7 @@ $G = "C:\Program Files (x86)\Steam\steamapps\common\TOTS"; $env:SteamAppId = '20
 - **Same Steam user.** Fine on Photon. The Steam transport needs a second Steam account on a second machine.
 - **Which process is which.** The bridge reads each `TotS.exe`'s command line: `BepInEx_Pn` in it is instance n, none is instance 1. So it finds copies another session started too.
 - **Launching A while B runs.** Steam would refuse it, so the bridge then starts A with Steam's launch environment as well (also when `game_launch` gets `arguments`, which a launch through Steam drops). Not yet seen in a run.
+- **A tool without `instance` acts on the selected copy.** In G-09's run `save_checkpoint` meant for A wrote a save of B's copy of the world, because B was selected. Select A first, or use a tool that takes `instance`.
 - **Sessions see new tools only when they start.** A session opened before the bridge was rebuilt keeps its old tool list; reach a missing tool's route with `game_api`.
 
 ## Other options

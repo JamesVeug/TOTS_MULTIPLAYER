@@ -102,6 +102,7 @@ All 33 keys below were checked against the source. The "Persists" summaries come
 - **No save system stores a player identity.** Every system assumes one player. Per-player state for a second hobbit has to be stored somewhere new; that is what `NetworkPlayerSaveDataManager` is for.
 - **`InventoryManager` is the hard one.** Currency plus personal and household inventories share one block and one manager. The vanilla manager reads and writes all of them, so the plugin leaves the household inventories entirely to it; only additional players' personal inventories are stored by the plugin.
 - **Items are global.** Inventories hold `ItemID`s that point into `ItemManager`. Moving an item between players means agreeing on the item table, not just the inventory list.
+- **Item IDs come from one counter that is not saved.** `ItemManager.m_NextItemId` (a `ulong`, through the private `NextItemId()`) numbers every item `CreateItem` and `CreateItemAndAttach` make; `ReadSaveGame` rebuilds it as the highest ID in the save plus one, `ReadEmptySaveGame` leaves it. This mod gives each player a range of it (G-09, `systems/09-world-sync-and-save-data.md` section 3).
 - **Story state is Articy globals.** `QuestManager` saves every Articy variable; quests cannot be made per-player without splitting that.
 - **The world's objects are in `StreamingManager`**, as opaque per-scene buffers. Live replication of placing, planting or harvesting needs hooks at the gameplay level, not at the save level.
 

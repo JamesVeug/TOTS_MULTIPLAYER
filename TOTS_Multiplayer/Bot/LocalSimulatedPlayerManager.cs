@@ -40,6 +40,7 @@ namespace Multiplayer
             SimulatedSaveGameManagerService simulatedSaveGameManagerService = go.AddComponent<SimulatedSaveGameManagerService>();
             SimulatedHobbitMovementService hobbitMovementService = go.AddComponent<SimulatedHobbitMovementService>();
             SimulatedPlayerLookService playerLookService = go.AddComponent<SimulatedPlayerLookService>();
+            SimulatedItemIdService itemIdService = go.AddComponent<SimulatedItemIdService>();
 
 
             GameObject service = new GameObject("PhotonService");

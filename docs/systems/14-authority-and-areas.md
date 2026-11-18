@@ -1,6 +1,6 @@
 # Authority and areas
 
-**Status:** decided 2026-11-19; streaming decided and measured in G-06 the same day. Implemented: the join rule (G-02, in the handoff table below), each player owning their hobbit's position (G-05), and the host loading the areas around every player's hobbit (G-06, seen in game). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
+**Status:** decided 2026-11-19; streaming decided and measured in G-06 the same day. Implemented: the join rule (G-02, in the handoff table below), each player owning their hobbit's position (G-05), the host loading the areas around every player's hobbit (G-06, seen in game), and item IDs per player (G-09, seen in game). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
 
 ## The decision
 
@@ -59,7 +59,7 @@ Per-player state (each player's backpack, wardrobe, seed bag, currency, hobbit) 
 
 ### Two things that matter for the design
 
-- **Item IDs collide.** `ItemManager.NextItemId` is a counter. After a join both games continue from the same number, so the first item each creates (a forage refresh, a caught fish, a cooked meal, a scene's initial items) gets the same ID. Every game must allocate from its own range before any item-creating action is synced (backlog G-09).
+- **Item IDs collided; each game now has its own range (G-09).** `ItemManager.NextItemId` is a counter, rebuilt at load from the highest ID in the save. After a join both games went on from the same number, so the first item each made (a forage refresh, a caught fish, a cooked meal, a scene's initial items) got the same ID. Now the host gives each joiner a slot at its join, and every game makes its IDs in its own range, `slot × 2^32 + number` (host and offline: slot 0), the items of a scene's first load included (`09-world-sync-and-save-data.md`, section 3). Seen in G-09: forage spawners in Day Dreamer's Orchard refreshed on both games when B first went there, two Wild Beef on A (slot 0) and one on B (slot 1): different IDs, and different outcomes of the same refresh, which is why an area needs one authority (G-12).
 - **A remote hobbit streams areas on the host.** It is a copy of the player prefab, whose `PlayerCollider` has a `StreamingAgent`. Seen on 2026-11-19 (G-05): B warped to Day Dreamer's Orchard, 165 m from A, and A loaded six more grid tiles around B's hobbit (`World_0_2` to `World_1_4`). G-06 kept this on the host and took it away on clients (next section).
 
 ## Streaming: the host loads every player's surroundings (G-06, decided 2026-11-19)
@@ -97,7 +97,7 @@ Unloading follows too: the bot warped back beside A and its six tiles unloaded w
 
 | State | Authority |
 |---|---|
-| Global systems (list above), item IDs, the save | Host |
+| Global systems (list above), item IDs (which range each player makes them in, G-09), the save | Host |
 | An area the host has loaded | Host |
 | An area the host has not loaded | Its owner: the first player who loaded it, as recorded by the host. Since G-06 only in the cases listed under "Streaming" |
 | A player's hobbit (position, animation, held tool) | That player (owner-authoritative, unreliable packets) |

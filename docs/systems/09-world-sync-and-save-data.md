@@ -1,8 +1,8 @@
 # World sync and save data
 
-**Status:** the world transfer works end to end, compressed and in pieces (G-03). Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. The same day (G-02) the snapshot moved into the save's write step and the client's replay waits for the load to finish; seen working with chat sent across the join. Then (G-03) the snapshot travelled deflated and in 16 KB pieces: the largest save on the machine (583,764 bytes of snapshot, 83,111 sent) reached the client 1.2 s after it asked, and a lost or late piece failed the join without loading anything. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet.
+**Status:** the world transfer works end to end, compressed and in pieces (G-03). Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. The same day (G-02) the snapshot moved into the save's write step and the client's replay waits for the load to finish; seen working with chat sent across the join. Then (G-03) the snapshot travelled deflated and in 16 KB pieces: the largest save on the machine (583,764 bytes of snapshot, 83,111 sent) reached the client 1.2 s after it asked, and a lost or late piece failed the join without loading anything. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet. Item IDs per player (G-09, section 3) were seen working on 2026-11-19: each game makes new item IDs in a range of its own, and a save and its reload on both games held no ID twice.
 
-Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
+Three related pieces: sending the host's world to a joiner, storing more than one player in a save, and keeping item IDs apart.
 
 ## Key files
 
@@ -11,6 +11,8 @@ Two related pieces: sending the host's world to a joiner, and storing more than 
 - `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` (+ `.SaveLoad.cs`, `.Network.cs`)
 - `TOTS_Multiplayer/SaveData/NetworkPlayerData.cs`
 - `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs`, `InventoryManager_Patches.cs`, `SaveGameManager_Patches.cs`
+- `TOTS_Multiplayer/ItemIdRanges.cs`, `Patches/ItemManager_Patches.cs`, `Example/Services/ItemIdService.cs` — item IDs per player (section 3)
+- `TOTS_Multiplayer/SaveData/SaveFileReader.cs` — reads one save system's block from a save file on disk (a joiner's look, the item ID check)
 
 ## The game's save pipeline (from `Decompiled/Assembly-CSharp/TotS/SaveGame/SaveGameManager.cs`)
 
@@ -82,6 +84,19 @@ Because the game swallows every exception a save system throws:
 - `NetworkPlayerSaveDataManager.WriteSaveGame`, `ReadSaveGame` and `ReadEmptySaveGame` log whatever they throw and then rethrow it, so the game's own clean-up still happens. This is always on.
 - `SaveExceptionLogging_Patches` covers the game's systems. It transpiles `SystemInfo.PreWrite`, `Write`, `PostWrite`, `PreRead`, `MigrateData`, `InternalRead` and `InternalReadEmpty`: the `pop` that begins each empty `catch` becomes a call that logs the exception. It rewrites the game's save code, so it is applied only when `Debug` / `Trace Logging` is on.
 
+## 3. Item IDs per player (G-09)
+
+**The game's counter** (`Decompiled/.../TotS/Items/ItemManager.cs`): every item instance has an `ItemID`, a `ulong` from one counter, `ItemManager.m_NextItemId`, through the private `NextItemId()`. Every way an item is made goes through it: `CreateItem` (a pick, a catch, a purchase, a meal, a reward, `debug_give`, the game's debug panel) and `CreateItemAndAttach` (a scene's initial items, made by `StreamingScene.ProcessInitialItem` when a scene loads with no buffer, and `CreateItemInstance.Awake`). A save does not store the counter: `ReadSaveGame` sets it to the highest ID in the save's `ItemManager` block plus one (`ReadEmptySaveGame`, a new game, leaves it where it is). So after a join both games would go on from the same number, and the first item each made would get the same ID.
+
+**The ranges:** `ID = slot × 2^32 + number` (`ItemIdRanges`). Slot 0 is the host's, and the range every game without this mod uses (the save used in G-09's run holds IDs 0 to 1972); a game playing offline uses it too. The highest slot is 2^21 − 1, so every ID stays below 2^53 and reads exactly in JSON.
+
+- **The host gives each joiner a slot** (`ItemIdService`, no packets): when it takes the snapshot for a join it gives every player in the room who has none the next free slot (1, 2, …), keyed by user ID for as long as it hosts that room. A player who leaves and comes back gets the same slot; a slot is never given to two players in one room. The slot table is the service's part of the join snapshot, applied before the world. A joiner whose table gives it no slot fails the join: its items would get the host's IDs. A test bot takes a slot like anyone (`SimulatedItemIdService`) and leaves the game's counter alone.
+- **Each game moves the counter into its own range** (`ItemManager_Patches`, a postfix on `ItemManager`'s `ReadSaveGame` and `ReadEmptySaveGame`): after the read the counter is one past the highest ID of this game's range among the world's items, and never back within the range from where it already was. A client in a room uses the slot the host gave it; anyone else slot 0. Hosting from inside a world moves the counter to slot 0 at once. A player who leaves the room goes on in their slot until the next world is read. `NextItemId` itself is not patched: it is small enough for the runtime to inline, which a Harmony patch would not survive.
+- **Which range an item lands in:** that of the game that makes it, whatever made it. The initial items of a scene a client loads for the first time (no buffer in the host's world) are made in the client's range, as the host's own first load of the same scene makes its own copies in slot 0. Until G-12 a client loads areas from its own copy of the world, so each game keeps its own; from G-12 a client loads the host's copy of an area (slot 0 items, or any slot the host already has), and only an owner in G-11's fallback makes a scene's first items, in its own range, which reach the host with the area's snapshot without clashing.
+- **Why a counter from the world is enough:** a joiner's world is the host's, so its counter starts above every ID of its range that the host has, whoever had that slot before. IDs a client made that never reached the host (until G-14 and G-12 send items, none do) exist only in that client's game, which is replaced at the next join; such a number can be made again, like the game itself makes the number of a destroyed item again after a reload. No save holds both.
+
+Seen on 2026-11-19 (`TEST-RUNS.md`): A's Carrot 1973, B's 4294967296 (slot 1 #0); the saves after it held each ID once; B kept slot 1 across a rejoin; a test bot got slot 2. The check: `multiplayer_item_ids` (`13-control-tools.md`).
+
 ## Known issues
 
 Most of these were checked against the decompiled game source. None of the save-data code has run in the game since these fixes: **back up saves before testing with the mod.**
@@ -93,3 +108,4 @@ Most of these were checked against the decompiled game source. None of the save-
 
 - A save snapshot only gets a joiner to the host's state at one moment. The join handshake makes sure the packets after that moment are applied in order once the world has loaded, but no world change is sent as a packet yet.
 - Who saves? Today every client would write its own copy of everything.
+- A joiner's personal inventories are the host's: its backpack is read from the host's save, so it holds the host's items under the same IDs (seen in G-09: B's backpack had A's Carrot, 1973). Each game has its own copy of those items, and nothing goes between them yet. Personal inventories are G-14.

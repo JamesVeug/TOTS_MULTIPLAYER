@@ -2,6 +2,30 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — item ID ranges per player (G-09), Photon, one machine
+
+Backlog G-09: every game makes item IDs in a range of its own, `slot × 2^32 + number`, the host's slot 0 and each joiner's given by the host at the join (`systems/09-world-sync-and-save-data.md`, section 3). Driven by an agent through TOTS_Control on both copies, with this mod's new `multiplayer_item_ids` (the check: items by slot, every place holding an item, a save file's `ItemManager` block) and two TOTS_Control additions (TOTS_MCP): `/inventory {ids: true}` gives each entry's item IDs, and `debug_give` answers with the new items' IDs.
+
+**Setup:** Multiplayer 0.1.0, the build committed except two later changes to the check tool (`newest`, added between the two halves of the run, and names for untranslated item types, after it). Photon region USA, East. Saves backed up first (`20261119-112753-before-g09`). A hosted from Continue (`MrPlayer Tunnelly 04th Summer 1390, 09_30 AM`: 1966 items, IDs 0 to 1972); B joined with the Multiplayer button.
+
+| Check | Seen |
+|---|---|
+| A before the join | slot 0, counter 1973: the game's own value (highest ID plus one), unchanged by this mod. A's save file: 1966 items, 1966 distinct IDs |
+| B's join | A's log: `Player2 (a500…) makes item IDs in slot 1: 4294967296 to 8589934591`. B's log: the host gave slot 1 (before any world was loaded), then after B's world read `the next is 4294967296 (slot 1 #0) (was 1973)` |
+| **A and B each `debug_give {item: Carrot}`** | A's new Carrot **1973**, B's **4294967296** (slot 1 #0); `/inventory {inventory: Backpack, ids: true}` on each shows it. `multiplayer_item_ids` on both: no ID in two places, none missing |
+| B warps to Day Dreamer's Orchard | B made 4294967297 (slot 1); A, loading the orchard for B's hobbit, made 1974 and 1975: forage spawner refreshes, `Forageable_WildBeef` (named after the reload). The same refresh came out differently on the two games: G-12's problem, not an ID clash |
+| **A saves** | B left the room first (it goes on in slot 1 in its copy). A's `MrPlayer Tunnelly 04th Summer 1390, 12_15 PM`: its `ItemManager` block holds 1969 items, 1969 distinct IDs, all slot 0 (B's items stay on B until G-14). By mistake `save_checkpoint` first ran on B (the selected copy) and wrote B's offline copy as `Balbo Smallburrow 04th Summer 1390, 11_45 AM`: 1968 items, 1968 distinct IDs (1966 in slot 0, 2 in slot 1). Both saves were discarded afterwards |
+| **Both reload** | Both games quit. A: Continue loaded the 12_15 save and hosted; counter 1976, its Carrot 1973 in the backpack, 1974 and 1975 the Wild Beef in `World_1_2` / `World_1_3`. B relaunched and joined: slot 1 again, counter 4294967296; its world 1969 items, all slot 0. **Neither game has an ID in two places** (`multiplayer_item_ids`: `sharedCount` 0, `missingCount` 0) |
+| The orchard again | B warped there: both games loaded A's buffers, made nothing new and show the same Wild Beef, 1974 and 1975 |
+| A test bot | `multiplayer_bot_spawn` on A: Bot_1 got slot 2 (8589934592 on); A's counter did not move |
+| B leaves and rejoins from inside the world | slot 1 again (A's table still lists Bot_1's slot 2: a slot is never given twice in a room). A Carrot on B: 4294967296 again, the number of B's first Carrot, which never reached A's world |
+
+Seen on the way, for G-14: B's backpack is A's, read from A's save, items and IDs included (A's Carrot 1973 was in it after the reload).
+
+Not seen: a scene's initial items made on a client (every tile reached had a buffer in A's save; they use the same counter), more than one real joiner, the Steam transport.
+
+**After the run:** while both games ran, `save_discard_new {backup: 20261119-112753-before-g09}` deleted the two new saves; both games quit cleanly; `save_restore` of that backup put back `UserPrefs.dat`; all 17 files match it. Transport config restored byte-identical.
+
 ## 2026-11-19 — the wardrobe keeps a joiner's hair (BUG-60, G-08), Photon, one machine
 
 BUG-60, found in the run below: after a wardrobe visit B's hobbit had no hair. Driven by an agent through TOTS_Control on both copies; `multiplayer_status` gained `look.wardrobeSlots` (the game's wardrobe slots against what the hobbit wears) for this.

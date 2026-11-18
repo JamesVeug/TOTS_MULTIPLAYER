@@ -10,6 +10,7 @@
 - `.../Services/SyncPacketService.cs` — the join handshake.
 - `.../Services/HobbitMovementService.cs` — each player's hobbit (G-05); a test bot has `Bot/SimulatedHobbitMovementService.cs` (walks a path, H-02).
 - `.../Services/PlayerLookService.cs` — every player's look (G-08); a test bot has `Bot/SimulatedPlayerLookService.cs`.
+- `.../Services/ItemIdService.cs` — each player's item ID slot (G-09); a test bot has `Bot/SimulatedItemIdService.cs`.
 - `.../Services/SnapshotTransfer.cs` — how the snapshot travels: packing, compression, pieces, the joiner's checks, the test fault.
 - `.../Services/SaveGameManagerService/` — world transfer (see `09-world-sync-and-save-data.md`).
 
@@ -64,6 +65,7 @@ Limits of the rule:
 - **SyncPacketService** — the handshake above. No state of its own; keeps the join's phase and timings for `multiplayer_status`.
 - **HobbitMovementService** — each player's hobbit: samples the local hobbit and sends `HobbitMove` unreliably (10 a second while it moves, once a second standing still, at once after a warp), relays clients' packets on the host, and hands each packet to the owner's remote hobbit. The packet also carries the hobbit's animation state (G-07). Nothing in the snapshot; movement packets are dropped until the joiner's world has loaded. See `10-remote-players.md`, Movement. A test bot's `SimulatedHobbitMovementService` has the part for the snapshot, receives, moves no hobbit here, and sends only when told to walk (`multiplayer_bot_move`, H-02): its own path, through the same `SendIfDue`. See `11-bots.md`, Walking.
 - **PlayerLookService** — every player's look (G-08): a joiner sends its own (`PlayerLook`, Host-sequenced) once its world has loaded, anyone again after closing a wardrobe; the host keeps each in that player's record and passes it on; every game dresses that player's remote hobbit. Its snapshot part is every look the host has, its own read off its hobbit at that moment, so a joiner makes each remote hobbit in its owner's look. A test bot's `SimulatedPlayerLookService` takes the snapshot and does nothing else. See `10-remote-players.md`, Appearance.
+- **ItemIdService** — each player's range of item IDs (G-09). No packets: on the host, taking a join snapshot gives every player in the room without one the next free slot (by user ID, for as long as it hosts the room), and the service's snapshot part is the slot table; a joiner takes its own slot from it before the world loads (no slot fails the join) and its world load moves the game's item counter into that range. A test bot's `SimulatedItemIdService` takes a slot and leaves the game's counter alone. See `09-world-sync-and-save-data.md`, section 3.
 - **SaveGameManagerService** — sync payload is the whole world save. It also sets the snapshot instant and tells the client when the world has loaded (`09-world-sync-and-save-data.md`).
 
 ## Adding a service
