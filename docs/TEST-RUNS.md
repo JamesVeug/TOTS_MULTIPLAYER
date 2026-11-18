@@ -2,6 +2,27 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — the wardrobe keeps a joiner's hair (BUG-60, G-08), Photon, one machine
+
+BUG-60, found in the run below: after a wardrobe visit B's hobbit had no hair. Driven by an agent through TOTS_Control on both copies; `multiplayer_status` gained `look.wardrobeSlots` (the game's wardrobe slots against what the hobbit wears) for this.
+
+**Setup:** Multiplayer 0.1.0, the build committed (only a log line's wording changed after the run). Photon region USA, East. Saves backed up first (`20261119-111122-before-bug60`); both clocks paused. A hosted from Continue; B joined with the Multiplayer button, its look from `[AutoSave]Balbo Smallburrow` (ginger hair, plain undergarments: that save has no shirt or breeches).
+
+**The cause, confirmed:**
+
+- B's log at the join: the game's `UpdatePlayerFromSave` ran with "hobbit not made yet", so it skipped its block, which ends with `CharacterCustomisationManager.InitialiseSavedRecipes`; this mod then made and dressed the hobbit.
+- `wardrobeSlots` on B after the join: `filled: false`, every slot empty while the hobbit wore `WdrHbt_Hair_MidLongLooseTie_Base_Mesh_Recipe`, eyebrows, foot hair, skin and face recipes. On A, the host with its own save: also `filled: false` (the mod makes the host's hobbit after that read too), its hair `WdrHbt_Hair_Short_Mesh_Recipe`, shirt and breeches unheld.
+- The game code: opening a wardrobe (`EnterCustomisation` → `GetCurrentOutfit` → `ClearPreviews`) marks every slot changed, and the rebuild half a second later takes every empty slot off the hobbit and puts the default underwear on for an empty shirt or breeches slot. That is what the first run's first wardrobe screenshot showed: default underwear, no hair.
+
+**The fix, seen:**
+
+- B used the home's wardrobe: the log said the slots were never filled and were filled before it opened; `wardrobeSlots` then `filled: true`, nothing differing. The wardrobe showed B with its hair. B chose a top and pressed Randomise Clothing (Fisher's Shirt, creased breeches, a cape, round spectacles), then Back and Save Changes & Exit.
+- After: B's hobbit still wears its hair (`Hair=WdrHbt_Hair_MidLongLooseTie_Base_Mesh_Recipe`; the look's recipes 7822 characters, against 5910 when it went bald); its look was sent again and A redressed B's hobbit (equal hashes, `c1c38f19`). Screenshots on both games show B's hobbit with its ginger hair and the grey cape beside A's white-haired one.
+- A (the host) used the wardrobe too: its slots were filled at the opening, A's hair and clothes stayed, and closing without a change left A's look unchanged on both games.
+- No exception in either log.
+
+**After the run:** while both games ran, `save_discard_new` deleted the two autosaves the wardrobes wrote (`[AutoSave]Balbo Smallburrow 04th Summer …` from B, `[AutoSave]MrPlayer Tunnelly …` from A); both games quit cleanly; `save_restore` put back the two old autosaves the writes had rotated out (one of them B's appearance save) and `UserPrefs.dat`; all 17 files match the backup. Transport config restored byte-identical. A client writing saves is G-20's.
+
 ## 2026-11-19 — G-06's open items: barks, memory, GPU, a paused host; G-07 and G-08 checks, Photon, one machine
 
 G-06 left four things unseen (barks and quest signs, memory with both games running, GPU time, a paused host), G-07 two (NPCs stepping round a remote hobbit, camera volumes), G-08 one (a wardrobe change sent again). Driven by an agent through TOTS_Control, with three new tools of this mod (`13-control-tools.md`): `multiplayer_test_triggers` (what the game's "is the player here" triggers counted, which barks started, camera view changes), `multiplayer_perf` (memory and frame timing read inside the game) and `multiplayer_test_npc_walk` (an NPC sent walking through a hobbit). Scratch scripts (not in the repo) sampled both games.
@@ -66,7 +87,7 @@ The bot walked through the Ivy Bush's four camera volumes (`Box Col 1` to `3`, `
 
 B walked into the home and used the wardrobe (`player_interact_with`), chose a top, pressed Randomise Clothing, then Back and Save Changes & Exit. B's `look.sent` went from 1 to 2 (`changed clothes` in its log) with the wardrobe hash `b28bb9c8` → `2cdf83e0`; A's `look.received` 1 → 2, and A redressed B's hobbit: its `wearing` hashes equal to B's own hobbit's. A screenshot on A shows B's hobbit in the new white shirt and grey breeches.
 
-- **Found: BUG-60** (open): after the wardrobe, B's hobbit has no hair, on B's own screen and so on A's (in G-08's screenshots it had). The wardrobe's preview was already bald before anything was changed.
+- **Found: BUG-60** (fixed the same day: the section above): after the wardrobe, B's hobbit has no hair, on B's own screen and so on A's (in G-08's screenshots it had). The wardrobe's preview was already bald before anything was changed.
 - **Seen, for G-20:** "Save Changes & Exit" made B write an autosave of the host's world into the shared save folder (`[AutoSave]Balbo Smallburrow 04th Summer 1390, 09_45 AM`), which rotated one of the folder's old autosaves out. Discarded and restored afterwards.
 
 ### After the run

@@ -395,6 +395,8 @@ internal static partial class ControlTools
             // The look taken from this player's own save when it last joined someone else's world (null: not since the game started)
             joinerLook = LookSummary(PlayerManager_Patches.JoinerLook),
             joinerLookError = PlayerManager_Patches.JoinerLookError,
+            // The wardrobe's slots against what this game's hobbit wears (BUG-60): opening the wardrobe puts the slots on the hobbit
+            wardrobeSlots = Safe(CharacterCustomisationManager_Patches.SlotsReport),
             sent = service?.Sent ?? 0,
             lastSent = LookSummary(service?.LastSent),
             lastSentAgoSeconds = service == null || service.LastSentAt < 0 ? (double?)null : Math.Round(Time.realtimeSinceStartup - service.LastSentAt, 1),

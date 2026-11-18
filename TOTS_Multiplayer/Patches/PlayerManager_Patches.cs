@@ -182,6 +182,9 @@ public static class PlayerManager_Patches
             {
                 JoinerLook.ApplyTo(hobbit);
 
+                // The wardrobe's slots, if the game filled them, hold the look the hobbit had before (BUG-60)
+                CharacterCustomisationManager_Patches.ForgetWardrobeSlots("this player's own look put on the hobbit");
+
                 // Making the hobbit named it from this player's record in the host's save (their name in the room)
                 if (JoinerLook.HobbitName != null)
                 {
