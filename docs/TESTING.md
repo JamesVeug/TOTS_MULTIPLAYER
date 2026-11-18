@@ -50,7 +50,7 @@ $G = "C:\Program Files (x86)\Steam\steamapps\common\TOTS"; $env:SteamAppId = '20
 
 | Option | Verdict |
 |---|---|
-| **The in-process bot** (`systems/11-bots.md`, `multiplayer_bot_spawn`) | Keep for network-only checks: joining, leaving, the roster, a remote hobbit on the host, and (with H-02) moving remote hobbits. It shares the host's process and game, so it has no world: it can never load a world, act in one, or show the client's side. |
+| **The in-process bot** (`systems/11-bots.md`, `multiplayer_bot_spawn`) | Keep for network-only checks: joining, leaving, the roster, a remote hobbit on the host, and a moving remote hobbit (`multiplayer_bot_move`, H-02: a circle, points, a far point, warps). It shares the host's process and game, so it has no world: it can never load a world, act in one, or show the client's side. |
 | **A copy of the game folder** | Not needed. It would be 2.9 GB (563 GB free); it does not get around the Steam stub on its own. |
 | **Windows Sandbox, a second Windows user** | Not tried. Sandbox is not part of Windows 11 Home; a second user would need Steam signed in there too. |
 | **Removing the DRM stub** (Steamless) | Not tried and not needed: third-party software that rewrites the exe. |

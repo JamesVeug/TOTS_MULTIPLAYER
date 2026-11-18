@@ -1,11 +1,12 @@
 # Simulated players (bots)
 
-**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19).
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_move` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. A bot can walk a hobbit of its own: it sends the movement packets a player's game sends, so the host shows it moving. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19); walking a circle, points, a far point, warps and stopping, seen moving on the host (2026-11-19, H-02).
 
 ## Key files
 
 - `TOTS_Multiplayer/Bot/LocalSimulatedPlayerManager.cs` — factory.
 - `TOTS_Multiplayer/Bot/SimulatedPlayer.cs` and the `Simulated*` subclasses (namespace `Multiplayer`).
+- `TOTS_Multiplayer/Bot/SimulatedHobbitMovementService.cs` — the bot's movement: receives, and walks its own hobbit along a path (namespace `RealtimeService`).
 - `TOTS_Multiplayer/Example/Bot/SimulatedNetworkEventDispatcher.cs` — the only class used from `Example/Bot/`.
 - `TOTS_Multiplayer/Example/Bot/*` — the original sample's versions (namespace `RealtimeService`); compiled but unused.
 
@@ -21,7 +22,8 @@ A bot is a second Photon client running inside the same game process, so two-pla
 SimulatedPlayer (inactive while being built)
  ├ SimulatedPlayer, SimulatedNetworkEventDispatcher
  ├ SimulatedRealtimeConnectionController, SimulatedRoomManager, SimulatedPlayerManager
- ├ HostPacketService, SimulatedMessagingPacketService, SyncPacketService, SimulatedSaveGameManagerService
+ ├ HostPacketService, SimulatedMessagingPacketService, SyncPacketService, SimulatedSaveGameManagerService,
+ │ SimulatedHobbitMovementService
  └ PhotonService child: ConnectionHandler, PhotonService, PhotonPingServer
 ```
 
@@ -41,7 +43,20 @@ A bot always uses its own `PhotonService`, so it can only join a Photon room. On
 
 With `Debug` / `Spawn Test Bot` on and the Photon transport active, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
 
-The control tools (`13-control-tools.md`) spawn a bot into the current room at any time (`SimulatedPlayer.JoinRoomAsync`, which returns whether it joined) and remove one or all: the bot is taken out of `SimulatedPlayers`, leaves its room, disconnects (a manual disconnect is not recovered from) and its object is destroyed. The host's remote hobbit for it goes when it leaves.
+## Walking (H-02)
+
+A bot has no hobbit in its game (it runs in the host's game, whose hobbit is the host's), but the other games make one for it like for any player. `SimulatedHobbitMovementService` walks that hobbit by sending what a player's game would: it keeps a position of its own, moves it along a path every frame by its speed (real time, so it walks on while the game is paused), and hands it to `HobbitMovementService.SendIfDue`, the same send logic a player's game runs (10 a second while anything changed in the last 0.5 s, once a second standing, at once after a warp, a warp count, its own clock), to the room's host through the bot's own `PhotonService`. The host applies it to the bot's hobbit and relays it to the other players. Nothing is moved directly: the hobbit on screen moves only through the packets, as a real player's would.
+
+- **Until it is first told to move** it sends nothing, and its hobbit stays where it was made. The first path starts where the bot's hobbit is shown in this game (else this game's hobbit).
+- **Paths:** points walked in order (`loop` goes round again), a circle walked from its nearest point (`laps`, or until stopped; the angle runs from +z towards +x, so `clockwise` is seen from above), a warp (the next packet carries a new warp count, so every game puts the hobbit there without sliding), and standing (`stop`; a path's end also stands). Facing follows the direction walked.
+- **Height:** the bot walks straight, through walls and over drops, and only its height follows the ground: a ray straight down from 1.5 m above its last height to 3 m below it, onto the highest collider that is not a hobbit (so it climbs onto what it crosses, and does not drop into a cellar under the square); without one, the navigation mesh beside the path, no steeper from the last ground than 1.5 m up per metre across; without either, it keeps its last height; where nothing is loaded at all, the path's own height. `ground: false` keeps the path's height.
+- A new room (joined or left) forgets the path and the position.
+
+`multiplayer_bot_move` (`13-control-tools.md`) drives it, and `multiplayer_status` shows each bot's `movement`. For G-06 and later checks with one instance: `multiplayer_bot_spawn`, then `multiplayer_bot_move {circle: {radius: 10}}` round this game's hobbit, or `{points: [{x: -141.75, y: 10.4, z: 35.6}], speed: 40}` to Day Dreamer's Orchard, `{warp: {...}}`, `{stop: true}`.
+
+## Control tools
+
+The control tools (`13-control-tools.md`) spawn a bot into the current room at any time (`SimulatedPlayer.JoinRoomAsync`, which returns whether it joined), walk it (above), and remove one or all: the bot is taken out of `SimulatedPlayers`, leaves its room, disconnects (a manual disconnect is not recovered from) and its object is destroyed. The host's remote hobbit for it goes when it leaves.
 
 ## Known issues
 
@@ -50,4 +65,4 @@ The control tools (`13-control-tools.md`) spawn a bot into the current room at a
 
 ## Suggested direction
 
-The control tools now spawn and remove bots at any time; a debug hotkey or menu would do the same for a human tester, and moving bots is still missing (F-94). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.
+The control tools now spawn, move and remove bots at any time; a debug hotkey or menu would do the same for a human tester (F-94). A bot's hobbit has no animation and the default look, like every remote hobbit (G-07, G-08). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.

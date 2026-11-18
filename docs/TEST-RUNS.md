@@ -2,6 +2,42 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — a moving test bot (H-02), Photon, one instance
+
+Backlog H-02: `multiplayer_bot_move` makes a test bot send G-05's movement packets along a path, so a moving remote hobbit can be checked with one game. Instance A only, through the harness (`mod_call` and straight HTTP calls to A's `/mods/multiplayer/*`). Positions were sampled by a script (in the session's scratchpad, not in the repo) that read A's `POST /mods/multiplayer/status` twice a second: the bot's own `bots[].movement.position` and its hobbit on A, `remoteHobbits[].position`. Screenshots were taken through `GET /screenshot` when `multiplayer_test_remote_hobbit` put the hobbit on A's screen.
+
+**Setup:** Multiplayer 0.1.0 (this task's build), TOTS_Control and ModdingTools as installed. Photon region USA, East (ping about 210 ms). Saves backed up first (`20261119-044836-before-h02`). A was started four times: the first build (whose heights came from the navigation mesh nearest the path), two builds that changed only how the bot finds the ground (below), and the build that was committed (a refusal message moved). Packets and paths were the same on all four.
+
+**What was done:** `game_transport {transport: Photon, bot: false}`, `game_quickstart` on A (Continue hosted `E9E4B322`), `multiplayer_bot_spawn`. Then `multiplayer_bot_move` with: `{circle: {radius: 10}}` (walked from the bot's spawn at the pond onto the circle round A), `{circle: {radius: 10}, warp: true}`, `{stop: true}`, `{warp: {x: 30, z: 13}}`, `{points: [Day Dreamer's Orchard], speed: 40}`, a looping relative square, `{circle: {radius: 10, laps: 0.25}}`, eight wrong calls, and `multiplayer_bot_remove` while it walked. For the screenshots A was warped to the Great East Road (`player_warp`), and the bot circled A there. Then `save_discard_new`, `game_quit`, `save_restore`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| **A bot walking a 10 m circle round A's hobbit, its hobbit on A moving** | 44 samples over 22 s: the hobbit on A 10.0 m from A in every sample on the circle (43; the first was before the first packet), going round once in 20.8 s (3 m/s); the shown spot 1.14 m behind the bot's own (median; 0.38 s at 3 m/s, G-05's trail), more only where it climbed (max 2.6 m, the height counted) |
+| Send rate | the bot sent 10.0 packets a second while walking (214 in 21.4 s), A applied 214; once a second standing (after `stop`, and after the quarter lap) |
+| **Screenshots on A with the bot's hobbit** | `h02_bot_circle_on_A.png` in the session notes folder, from `bot_circle_1.jpg` (t = 15.3 s, the hobbit on the grass right of the road, 11 m away) and `bot_circle_2.jpg` (3.6 s later, its red head behind a planter by the stone wall, where the first shot has no one). The hobbit has the prefab's default look: red hair, brown dress |
+| Walking onto the circle first | from the pond, 49 m away: straight to the nearest point of the circle (39 m in 13 s), then round |
+| **A far point, straight there** | `points: [(-141.75, 10.4, 35.6)], speed: 40`: 172 m from the road in about 4.3 s, the hobbit on A 15 m behind at 40 m/s and 0.0 m off once it stood. A then had `World_0_2` to `World_0_4` and `World_1_2` to `World_1_4` loaded, as with B in G-05 (G-06) |
+| **A warp** | `warp: {x: 30, z: 13}` from 19 m away: shown there within 0.5 s, `motion.warps` up by one, nothing in between |
+| `stop`, `laps` | standing where it stopped (0.0 m off on A a second later); the quarter lap ended standing 10.0 m from A |
+| A looping path, `relative` | a 8 m square round A, corners in order, facing each leg (`rotationY` 180, 270, 0, 90), round again |
+| Wrong calls refused | 400 for no movement, two at once, `warp: true` alone, speed 500, a point without z, radius 0.1, a loop of one point; 409 for an unknown bot name |
+| Removal while walking | `multiplayer_bot_remove`: the bot left, its hobbit went (`remoteHobbits` empty), A's `receivedByOwner` `{Bot_1: 4979}` |
+| Logs | no exception from the mod; one `Control tool: Bot_1 …` line per move |
+| Saves untouched | nothing written; `save_restore`: 17 files identical; the transport config restored byte-identical |
+
+### Problems seen
+
+- **Heights.** The bot walks straight, through walls and over drops. On the first build its height came from the navigation mesh nearest the path, which under the Ivy Bush's pergola bed is a level 3 m below the square (y 0.52): the hobbit went under the ground there and could not be seen. Taking the height from the colliders under the bot first (a short ray from 1.5 m above its last height) fixed that; it now climbs onto whatever it crosses (up to 8.2 m, on something by the inn).
+- **Framing a screenshot was most of the run.** A's camera is close; on the Ivy Bush square the circle runs through the inn, the pergola and a hill, so the hobbit was hidden in every shot there. On the road it was seen. `multiplayer_test_remote_hobbit` (`mainCamera.viewport`, `renderers.visible`) found the moments it was on screen.
+- The remote hobbit still stands in G-05's tilted pose while it moves (no animation, G-07).
+
+### Not exercised
+
+- A bot as the host (bots only join), or moving a bot on a client (the bot's packets would go to that room's host and be relayed; the bot runs where it was spawned).
+- Several bots moving at once.
+
 ## 2026-11-19 — remote hobbit movement (G-05), Photon, one machine
 
 Backlog G-05: each player's hobbit moved on the other's screen. Two instances through the harness (`TESTING.md`). Timings come from a sampling script (in the session's scratchpad, not in the repo) that read B's `GET /player` and A's `POST /mods/multiplayer/status` (`remoteHobbits`) as fast as both answered (about 19 ms a call) on one clock while one game walked, and then found, for each sample of the watcher, how long ago the mover had been at the spot shown (the trail).

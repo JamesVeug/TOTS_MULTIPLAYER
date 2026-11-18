@@ -31,6 +31,9 @@ internal static class ControlTools
     private const float DefaultWaitSeconds = 20f;
     private const float MaxWaitSeconds = 25f;
 
+    private const string PointSchema = "{\"type\": \"object\", \"properties\": {\"x\": {\"type\": \"number\"}, \"y\": {\"type\": \"number\", " +
+                                       "\"description\": \"Default: this game's hobbit's height (0 when relative).\"}, \"z\": {\"type\": \"number\"}}, \"required\": [\"x\", \"z\"]}";
+
     private const string TimeoutProperty = "\"timeout\": {\"type\": \"number\", \"description\": \"Seconds to wait for the network (default 20, max 25). On a timeout the attempt carries on; poll multiplayer_status.\"}";
 
     public static void Register(Action<IDictionary<string, object>> addTool)
@@ -94,6 +97,34 @@ internal static class ControlTools
             "{\"type\": \"object\", \"properties\": {" +
             "\"room\": {\"type\": \"string\", \"description\": \"Room to join (default: the room this player is in).\"}, " +
             TimeoutProperty + "}}");
+
+        Add(addTool, "bot_move",
+            "TEST AID: make test bots walk, so this game sees a moving remote hobbit without a second game (H-02). A bot sends the " +
+            "movement packets a player's game sends (G-05), from where its hobbit is. points = walk through them in order (one far " +
+            "point: straight there); circle = walk round a centre (default: this game's hobbit, radius 10 m); warp = a point to jump " +
+            "to at once (the others show the hobbit there without sliding); stop = stand still. A standing bot still sends its place " +
+            "once a second, as a player's game does. Heights follow the ground where its navigation mesh is loaded. Answers at once; " +
+            "multiplayer_status shows each bot's movement and this game's remoteHobbits.",
+            (Func<string, string>)BotMove,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"name\": {\"type\": \"string\", \"description\": \"The bot, e.g. Bot_1 (default: every bot).\"}, " +
+            "\"points\": {\"type\": \"array\", \"items\": " + PointSchema + ", \"description\": \"Walk through these points in order, " +
+            "from where the bot is, then stand (1-1000 points).\"}, " +
+            "\"circle\": {\"type\": \"object\", \"properties\": {" +
+            "\"center\": " + PointSchema + ", " +
+            "\"radius\": {\"type\": \"number\", \"description\": \"Metres (0.5-1000, default 10).\"}, " +
+            "\"laps\": {\"type\": \"number\", \"description\": \"Laps to walk, then stand (default 0: until stopped).\"}, " +
+            "\"clockwise\": {\"type\": \"boolean\", \"description\": \"Clockwise seen from above (default false).\"}}, " +
+            "\"description\": \"Walk to the nearest point of a circle, then round it. Centre default: this game's hobbit, where it is now.\"}, " +
+            "\"warp\": {\"description\": \"A point {x, y, z}: jump there at once and stand. Or true with points or circle: jump to the start " +
+            "instead of walking to it.\"}, " +
+            "\"stop\": {\"type\": \"boolean\", \"description\": \"Stand still where the bot is.\"}, " +
+            "\"speed\": {\"type\": \"number\", \"description\": \"Metres a second along the path (0.1-100, default 3: the game's walking speed).\"}, " +
+            "\"loop\": {\"type\": \"boolean\", \"description\": \"With points: after the last, walk back to the first and round again until stopped.\"}, " +
+            "\"relative\": {\"type\": \"boolean\", \"description\": \"The points, the circle's centre and the warp point are offsets from this " +
+            "game's hobbit (y default 0).\"}, " +
+            "\"ground\": {\"type\": \"boolean\", \"description\": \"Follow the ground's height where its navigation mesh is loaded (default true); " +
+            "elsewhere the path's own height.\"}}}");
 
         Add(addTool, "test_snapshot_fault",
             "TEST AID, on the host: spoil the join snapshots this game sends, to check that a joiner fails cleanly (leaves the room, loads " +
@@ -204,8 +235,10 @@ internal static class ControlTools
                 state = b.Connection.CurrentState.ToString(),
                 connected = b.RealtimeLayer.IsConnected,
                 room = b.RealtimeLayer.HasJoinedRoom ? b.RealtimeLayer.CurrentRoom?.Name : null,
-                // Movement packets the bot received, by whose hobbit they move (it moves no hobbits itself)
+                // Movement packets the bot received, by whose hobbit they move (it moves no hobbits here)
                 hobbitMovesReceived = Safe(() => b.GetComponent<HobbitMovementService>()?.ReceivedByOwner),
+                // Its own hobbit's path and the packets it sends for it (multiplayer_bot_move, H-02); null until told to move
+                movement = Safe(() => BotMovementReport(b.GetComponent<SimulatedHobbitMovementService>())),
             }).ToList(),
             remoteHobbits = RemoteHobbits(),
             movement = MovementReport(),
@@ -894,6 +927,213 @@ internal static class ControlTools
             note = !done ? "still joining; poll multiplayer_status" : joined ? null : "the bot could not join (read_log has why); multiplayer_bot_remove takes it out",
             status = Report(),
         });
+    }
+
+    private static string BotMove(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string name = Str(args, "name")?.Trim();
+        List<SimulatedPlayer> all = LocalSimulatedPlayerManager.Instance != null ? LocalSimulatedPlayerManager.Instance.SimulatedPlayers : new List<SimulatedPlayer>();
+        List<SimulatedPlayer> bots = all.Where(b => b != null && (string.IsNullOrEmpty(name) || string.Equals(b.PlayerName, name, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (bots.Count == 0)
+        {
+            throw new InvalidOperationException(all.Count == 0 ? "there are no bots (multiplayer_bot_spawn adds one)" : $"no bot named '{name}' (bots: {string.Join(", ", all.Select(b => b.PlayerName))})");
+        }
+
+        JToken points = args["points"];
+        JToken circle = args["circle"];
+        JToken warp = args["warp"];
+        bool stop = Bool(args, "stop");
+        bool hasPoints = points != null && points.Type != JTokenType.Null;
+        bool hasCircle = circle != null && circle.Type != JTokenType.Null;
+        bool warpToPoint = warp != null && (warp.Type == JTokenType.Object || warp.Type == JTokenType.Array);
+        bool warpToStart = !warpToPoint && Bool(args, "warp");
+        if (warpToStart && !hasPoints && !hasCircle)
+        {
+            throw new ArgumentException("warp: true needs points or circle (or give warp a point)");
+        }
+
+        int given = (hasPoints ? 1 : 0) + (hasCircle ? 1 : 0) + (warpToPoint ? 1 : 0) + (stop ? 1 : 0);
+        if (given != 1)
+        {
+            throw new ArgumentException("give exactly one of points, circle, warp (a point) or stop");
+        }
+
+        float speed = (float)(Number(args, "speed") ?? SimulatedHobbitMovementService.DefaultSpeed);
+        if (speed < 0.1f || speed > 100f)
+        {
+            throw new ArgumentException("speed must be 0.1-100 metres a second (warp for faster)");
+        }
+
+        bool relative = Bool(args, "relative");
+        bool ground = args["ground"] == null || args["ground"].Type == JTokenType.Null || Bool(args, "ground");
+
+        // Points are absolute, or offsets from this game's hobbit; a missing height is the hobbit's (or 0 as an offset)
+        bool hasHobbit = TotS.PlayerManager.TryGetActivePlayer(out TotS.Player hobbit) && hobbit != null;
+        Vector3 origin = hasHobbit ? hobbit.transform.position : Vector3.zero;
+        if (relative && !hasHobbit)
+        {
+            throw new InvalidOperationException("relative needs this game's hobbit, and no world is loaded");
+        }
+
+        Vector3 ToWorld(JToken token, string what)
+        {
+            Vector3 point = Point(token, what, relative ? 0f : origin.y);
+            return relative ? origin + point : point;
+        }
+
+        List<Vector3> path = null;
+        if (hasPoints)
+        {
+            if (points.Type != JTokenType.Array || !points.Any() || points.Count() > 1000)
+            {
+                throw new ArgumentException("points must be a list of 1-1000 points");
+            }
+
+            path = points.Select((p, i) => ToWorld(p, $"points[{i}]")).ToList();
+        }
+
+        Vector3 center = origin;
+        float radius = 10f, laps = 0f;
+        bool clockwise = false;
+        if (hasCircle)
+        {
+            if (circle.Type != JTokenType.Object)
+            {
+                throw new ArgumentException("circle must be an object {center?, radius?, laps?, clockwise?}");
+            }
+
+            var circleArgs = (JObject)circle;
+            JToken centerToken = circleArgs["center"];
+            if (centerToken != null && centerToken.Type != JTokenType.Null)
+            {
+                center = ToWorld(centerToken, "circle.center");
+            }
+            else if (!hasHobbit)
+            {
+                throw new InvalidOperationException("no world loaded: give the circle a center");
+            }
+
+            radius = (float)(Number(circleArgs, "radius") ?? 10.0);
+            laps = (float)(Number(circleArgs, "laps") ?? 0.0);
+            clockwise = Bool(circleArgs, "clockwise");
+            if (radius < 0.5f || radius > 1000f)
+            {
+                throw new ArgumentException("circle.radius must be 0.5-1000 metres");
+            }
+
+            if (laps < 0f)
+            {
+                throw new ArgumentException("circle.laps must be 0 (until stopped) or more");
+            }
+        }
+
+        bool loop = Bool(args, "loop");
+        Vector3 warpPoint = warpToPoint ? ToWorld(warp, "warp") : default;
+        foreach (SimulatedPlayer bot in bots)
+        {
+            if (bot.GetComponent<SimulatedHobbitMovementService>() == null || !bot.RealtimeLayer.HasJoinedRoom)
+            {
+                throw new InvalidOperationException($"{bot.PlayerName} is not in a room");
+            }
+        }
+
+        foreach (SimulatedPlayer bot in bots)
+        {
+            SimulatedHobbitMovementService movement = bot.GetComponent<SimulatedHobbitMovementService>();
+            if (stop)
+            {
+                movement.Stop();
+            }
+            else if (warpToPoint)
+            {
+                movement.WarpTo(warpPoint, ground);
+            }
+            else if (hasPoints)
+            {
+                movement.WalkThrough(path, speed, loop, warpToStart, ground);
+            }
+            else
+            {
+                movement.WalkCircle(center, radius, speed, laps, clockwise, warpToStart, ground);
+            }
+
+            Debug.Log($"Control tool: {bot.PlayerName} {movement.Mode} from {movement.Position}" +
+                      (hasPoints ? $" through {path.Count} point(s) at {speed} m/s" : hasCircle ? $" round {center} r {radius} m at {speed} m/s" : ""));
+        }
+
+        return Json(new { moved = bots.Select(b => b.PlayerName).ToList(), status = Report() });
+    }
+
+    /// <summary>A point as {x, y?, z}, [x, y, z] or [x, z]; a missing y is <paramref name="defaultY"/>.</summary>
+    private static Vector3 Point(JToken token, string what, float defaultY)
+    {
+        double? Coordinate(JToken value) =>
+            value == null || value.Type == JTokenType.Null ? null :
+            value.Type == JTokenType.Integer || value.Type == JTokenType.Float ? (double)value :
+            throw new ArgumentException($"{what}: coordinates must be numbers");
+
+        double? x, y, z;
+        if (token is JObject point)
+        {
+            (x, y, z) = (Coordinate(point["x"]), Coordinate(point["y"]), Coordinate(point["z"]));
+        }
+        else if (token is JArray array && (array.Count == 2 || array.Count == 3))
+        {
+            (x, y, z) = array.Count == 3 ? (Coordinate(array[0]), Coordinate(array[1]), Coordinate(array[2])) : (Coordinate(array[0]), null, Coordinate(array[1]));
+        }
+        else
+        {
+            throw new ArgumentException($"{what} must be a point {{x, y, z}} or [x, y, z]");
+        }
+
+        if (x == null || z == null)
+        {
+            throw new ArgumentException($"{what} needs x and z");
+        }
+
+        return new Vector3((float)x.Value, (float)(y ?? defaultY), (float)z.Value);
+    }
+
+    /// <summary>A bot's own hobbit: its path and the packets sent for it (null: it has never been told to move).</summary>
+    private static object BotMovementReport(SimulatedHobbitMovementService movement)
+    {
+        if (movement == null || !movement.HasPosition)
+        {
+            return null;
+        }
+
+        double now = Time.realtimeSinceStartupAsDouble;
+        bool points = movement.Mode == SimulatedHobbitMovementService.PathMode.Points;
+        bool circle = movement.Mode == SimulatedHobbitMovementService.PathMode.Circle;
+        return new
+        {
+            mode = movement.Mode.ToString().ToLowerInvariant(),
+            position = Vector(movement.Position),
+            rotationY = Math.Round(movement.Yaw, 1),
+            onGround = movement.OnGround,
+            speed = movement.Speed,
+            target = points ? new
+            {
+                point = movement.NextPoint + 1,
+                of = movement.Points.Count,
+                at = Vector(movement.Points[movement.NextPoint]),
+                loop = movement.Loop,
+            } : null,
+            circle = circle ? new
+            {
+                center = Vector(movement.Center),
+                radius = movement.Radius,
+                clockwise = movement.Clockwise,
+                onCircle = movement.OnCircle,
+                laps = movement.Laps > 0 ? movement.Laps : (float?)null,
+                lapsDone = Math.Round(movement.LapsDone, 2),
+            } : null,
+            travelledMetres = Math.Round(movement.Travelled, 1),
+            sent = movement.Sent,
+            lastSentAgeSeconds = movement.LastSentAt > 0 ? Math.Round(now - movement.LastSentAt, 3) : (double?)null,
+            warps = movement.Warps,
+        };
     }
 
     private static async Task<string> BotRemove(string argsJson)

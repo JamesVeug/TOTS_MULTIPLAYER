@@ -8,7 +8,7 @@
 - `.../Services/HostPacketService.cs` — kick.
 - `.../Services/MessagingPacketService.cs` — chat.
 - `.../Services/SyncPacketService.cs` — the join handshake.
-- `.../Services/HobbitMovementService.cs` — each player's hobbit (G-05); a test bot has `Bot/SimulatedHobbitMovementService.cs`.
+- `.../Services/HobbitMovementService.cs` — each player's hobbit (G-05); a test bot has `Bot/SimulatedHobbitMovementService.cs` (walks a path, H-02).
 - `.../Services/SnapshotTransfer.cs` — how the snapshot travels: packing, compression, pieces, the joiner's checks, the test fault.
 - `.../Services/SaveGameManagerService/` — world transfer (see `09-world-sync-and-save-data.md`).
 
@@ -61,7 +61,7 @@ Limits of the rule:
 - **HostPacketService** — kick. `KickPlayerNetworkEvent.Broadcast(actorID)` on the host passes the pre-send check (host only), and the host sends the packet to the target; the target leaves the room. Nothing calls `Broadcast` yet (no UI, and the `!kick` chat command is a stub).
 - **MessagingPacketService** — keeps the chat log. Pre-send hook parses `!` commands (`!name <newName>` changes the local player's name; host commands are a stub). Sync data is the full message list keyed by player `UniqueID`. Raises `MessagesSyncedNetworkEvent` after a sync.
 - **SyncPacketService** — the handshake above. No state of its own; keeps the join's phase and timings for `multiplayer_status`.
-- **HobbitMovementService** — each player's hobbit: samples the local hobbit and sends `HobbitMove` unreliably (10 a second while it moves, once a second standing still, at once after a warp), relays clients' packets on the host, and hands each packet to the owner's remote hobbit. Nothing in the snapshot; movement packets are dropped until the joiner's world has loaded. See `10-remote-players.md`, Movement. A test bot's `SimulatedHobbitMovementService` has the part for the snapshot, receives, and neither sends nor moves anything (H-02 makes it send).
+- **HobbitMovementService** — each player's hobbit: samples the local hobbit and sends `HobbitMove` unreliably (10 a second while it moves, once a second standing still, at once after a warp), relays clients' packets on the host, and hands each packet to the owner's remote hobbit. Nothing in the snapshot; movement packets are dropped until the joiner's world has loaded. See `10-remote-players.md`, Movement. A test bot's `SimulatedHobbitMovementService` has the part for the snapshot, receives, moves no hobbit here, and sends only when told to walk (`multiplayer_bot_move`, H-02): its own path, through the same `SendIfDue`. See `11-bots.md`, Walking.
 - **SaveGameManagerService** — sync payload is the whole world save. It also sets the snapshot instant and tells the client when the world has loaded (`09-world-sync-and-save-data.md`).
 
 ## Adding a service

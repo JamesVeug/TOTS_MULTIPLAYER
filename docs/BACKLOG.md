@@ -21,7 +21,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 4 | ~~G-03 Chunked, compressed world transfer~~ (done 2026-11-19) | |
 | 5 | ~~G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53)~~ (done 2026-11-19) | |
 | 6 | ~~G-05 Remote hobbit movement~~ (done 2026-11-19) | Seeing each other |
-| 7 | H-02 Moving test bot | |
+| 7 | ~~H-02 Moving test bot~~ (done 2026-11-19) | |
 | 8 | G-06 Remote hobbits and streaming on the host | |
 | 9 | G-07 Remote hobbit animation and component audit | |
 | 10 | G-08 Appearance and name tags (BUG-44) | |
@@ -104,14 +104,15 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** each player owns their hobbit: position and facing sent unreliably and unsequenced (`SequencedType.None`), about 10 a second, relayed by the host, interpolated on arrival.
 - **Done means:** B walks a 30 m route (`player_walk_to`). Sampled during the walk, B's hobbit on A (`multiplayer_status` `remoteHobbits`) trails B's own position (`player_info` on B) by under 0.5 s and ends within 0.5 m of it; a screenshot on A shows B's hobbit on the route. The same with A walking. A `player_warp` on B moves its hobbit on A at once.
 
-### H-02 — Moving test bot
+### H-02 — Moving test bot — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`) with one instance over Photon. `multiplayer_bot_move` walked `Bot_1` round a 10 m circle round A's hobbit: on A its hobbit stayed 10.0 m from A, went round in 20.8 s at 3 m/s and trailed the bot by 1.14 m (0.38 s); 10 packets a second; two screenshots on A show it at two places on the circle. Also seen: walking onto the circle from 49 m away, a far point straight there at 40 m/s (172 m), a warp, `stop`, `laps`, a looping relative path, eight wrong calls refused, removal while walking. The tool: `systems/13-control-tools.md`; how a bot walks: `systems/11-bots.md`. The bot walks straight through walls and climbs what it crosses (its height comes from the colliders under it). Seen on the way, for G-06: the bot at Day Dreamer's Orchard made A load the same six tiles as B did in G-05.
 - **Needs:** G-05 (its packet). **Repo:** this mod (`Bot/SimulatedPlayer`, `ControlTools`).
 - **What:** `multiplayer_bot_move {name, points | circle}` makes a bot send G-05's movement packets along a path, so movement and streaming on the host can be checked with one instance (and cheaply, in every later session).
 - **Where to start:** a bot already has a movement service, `Bot/SimulatedHobbitMovementService` (it receives, sends nothing and moves no hobbit). Give it a path and have it send `HobbitMoveNetworkEvent`s the way `HobbitMovementService.LateUpdate` does (its own clock, a warp count, 10 a second), to the host through its own `PhotonService`.
 - **Done means:** with one instance, a bot walking a 10 m circle around A's hobbit is seen moving on A (`remoteHobbits` positions change; screenshot).
 
 ### G-06 — Remote hobbits and streaming on the host
-- **Needs:** G-05; H-02 helps. 
+- **Needs:** G-05; H-02 (done) gives a far-away moving remote hobbit with one instance: `multiplayer_bot_spawn`, then `multiplayer_bot_move {points: [{x: -141.75, y: 10.4, z: 35.6}], speed: 40}` (Day Dreamer's Orchard), or `{warp: {...}}`, `{circle: {...}}`, `{stop: true}`.
 - **Game:** `PlayerCollider.m_StreamingAgent` (on the player prefab, so on every remote hobbit), `StreamingTrigger`, `StreamingZone`, `StreamingManager`; `CameraCollider` (the other agent).
 - **Authority:** decides how often the owner rules of `14-authority-and-areas.md` apply.
 - **Seen in G-05 (2026-11-19):** yes, it does. A stood near the Ivy Bush with `World_2_2` to `World_4_3` loaded; B warped to Day Dreamer's Orchard (165 m); within 8 s A's `/state` `scenes` also had `World_0_2`, `World_0_3`, `World_0_4`, `World_1_2`, `World_1_3`, `World_1_4`, still loaded 10 s later. Memory and frame rate were not measured.

@@ -67,7 +67,7 @@ namespace RealtimeService
         /// <summary>The game's own service (not a test bot's), which sends the local hobbit. Null until it exists.</summary>
         public static HobbitMovementService Local => s_Local;
 
-        /// <summary>Packets sent for the local hobbit since joining the room.</summary>
+        /// <summary>Packets sent for the local hobbit (a bot: its own) since joining the room.</summary>
         public int Sent { get; private set; }
 
         /// <summary>Movement packets received from other players since joining the room.</summary>
@@ -146,7 +146,8 @@ namespace RealtimeService
             return false; // sent; nothing to process locally
         }
 
-        private void LateUpdate()
+        /// <summary>Samples this game's hobbit every frame and sends it when due. A test bot overrides it to walk its path.</summary>
+        protected virtual void LateUpdate()
         {
             if (!SendsLocalHobbit)
             {
@@ -164,7 +165,6 @@ namespace RealtimeService
             Transform transform = hobbit.transform;
             Vector3 position = transform.position;
             float yaw = transform.eulerAngles.y;
-            double now = Time.realtimeSinceStartupAsDouble;
 
             // The hobbit's own speed this frame, and whether it jumped instead
             Vector3 velocity = Vector3.zero;
@@ -187,6 +187,18 @@ namespace RealtimeService
             m_HasSample = true;
             m_LastPosition = position;
             m_WarpPending = false;
+            SendIfDue(position, yaw, velocity, warped);
+        }
+
+        /// <summary>
+        /// Where the hobbit this service sends is this frame. Counts a warp, then sends a packet if one is due: at
+        /// once after a warp or for the first packet, every <see cref="SendInterval"/> while anything changed in the
+        /// last <see cref="SettleSeconds"/>, every <see cref="IdleSendInterval"/> otherwise. Sends nothing while
+        /// alone in the room or still joining.
+        /// </summary>
+        protected void SendIfDue(Vector3 position, float yaw, Vector3 velocity, bool warped)
+        {
+            double now = Time.realtimeSinceStartupAsDouble;
             if (warped)
             {
                 m_WarpCount++;
