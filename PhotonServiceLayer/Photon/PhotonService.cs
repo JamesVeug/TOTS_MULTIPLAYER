@@ -748,6 +748,23 @@ namespace RealtimeService.Scripts.PhotonService {
             return joinResult;
         }
 
+        // Which operation a JoinRoom step sends
+        private enum JoinStep
+        {
+            Join,
+            Create,
+            Rejoin,
+        }
+
+        // How many operations one JoinRoom may send: join, create, then join again if somebody else created it first
+        private const int MaxJoinSteps = 3;
+
+        /// <summary>
+        /// Joins the room. One request: this layer does not retry a failure, RealtimeConnectionController decides
+        /// whether to ask again (BUG-52). A few answers call for a different operation instead, sent at once:
+        /// the room does not exist and the caller asked for it to be created; somebody created it first (join it);
+        /// this user is still in it as an inactive player (rejoin as that actor).
+        /// </summary>
         public async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
         {
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
@@ -756,8 +773,6 @@ namespace RealtimeService.Scripts.PhotonService {
                 return Result.Failure(-1, "Not connected to server.");
             }
 
-            bool exists = true; // assume it exists since only want the first person to try and create it
-            bool userIDExists = false;
             bool waiting = true;
             Result joinResult = default;
             void OnJoinRoomEvent(Result result)
@@ -766,56 +781,46 @@ namespace RealtimeService.Scripts.PhotonService {
                 joinResult = result;
             }
 
-            int retries = 3;
-            while (retries > 0)
+            JoinStep step = JoinStep.Join;
+            for (int stepsLeft = MaxJoinSteps; stepsLeft > 0; stepsLeft--)
             {
-                retries--;
+                if (m_LoadBalancingClient == null)
+                {
+                    joinResult = Result.Failure(-1, $"Disconnected while joining room {roomName}.");
+                    break;
+                }
 
-                // Each attempt waits for its own answer
+                // Each step waits for its own answer
                 waiting = true;
                 joinResult = default;
 
-                if (!exists)
+                bool sent;
+                switch (step)
                 {
-                    // Create room since we expect it to not exist
-                    var newRoomArgs = CreateNewRoomParams(roomName);
-                    if (!m_LoadBalancingClient.OpCreateRoom(newRoomArgs))
-                    {
-                        LogError( $"Create room: {roomName}");
-                        return Result.Failure(-1, $"Create room: {roomName}");
-                    }
-
-                    Log( $"Creating room: {roomName}");
-                }
-                else if (userIDExists)
-                {
-                    if (!m_LoadBalancingClient.OpRejoinRoom(roomName))
-                    {
-                        LogError( $"Failed to rejoin room: {roomName}");
-                        return Result.Failure(-1, $"Failed to rejoin room: {roomName}");
-                    }
-                    
-                    Log( $"Joining room: {roomName}");
-                }
-                else
-                {
-                    EnterRoomParams enterRoomParams = new EnterRoomParams
-                    {
-                        RoomName = roomName
-                    };
-
-                    if (!m_LoadBalancingClient.OpJoinRoom(enterRoomParams))
-                    {
-                        if (m_LoadBalancingClient.State == ClientState.Joined)
+                    case JoinStep.Create:
+                        Log($"Room {roomName} does not exist. Creating it.");
+                        sent = m_LoadBalancingClient.OpCreateRoom(CreateNewRoomParams(roomName));
+                        break;
+                    case JoinStep.Rejoin:
+                        Log($"Rejoining room: {roomName}");
+                        sent = m_LoadBalancingClient.OpRejoinRoom(roomName);
+                        break;
+                    default:
+                        Log($"Joining room: {roomName}");
+                        sent = m_LoadBalancingClient.OpJoinRoom(new EnterRoomParams { RoomName = roomName });
+                        if (!sent && m_LoadBalancingClient.State == ClientState.Joined)
                         {
                             // This happens. NO idea why
                             return Result.Success;
                         }
-                        LogError( $"Failed to join room: {roomName}");
-                        return Result.Failure(-1, $"Failed to join room: {roomName}");
-                    }
+                        break;
+                }
 
-                    Log( $"Joining room: {roomName}");
+                if (!sent)
+                {
+                    string why = $"Could not send the {step} operation for room {roomName}: {m_LoadBalancingClient.DebugReturnString}";
+                    LogError(why);
+                    return Result.Failure(-1, why);
                 }
 
                 // Wait for response from Photon
@@ -834,19 +839,21 @@ namespace RealtimeService.Scripts.PhotonService {
                     break;
                 }
 
-                await UniTask.Delay(1000); // Wait 1 second before retrying
-                
-                if (joinResult.ErrorCode == ErrorCode.GameDoesNotExist && createIfNotExists)
+                if (step == JoinStep.Join && joinResult.ErrorCode == ErrorCode.GameDoesNotExist && createIfNotExists)
                 {
-                    exists = false;
+                    step = JoinStep.Create;
                 }
-                else if (joinResult.ErrorCode == ErrorCode.GameIdAlreadyExists)
+                else if (step == JoinStep.Create && joinResult.ErrorCode == ErrorCode.GameIdAlreadyExists)
                 {
-                    exists = true;
+                    step = JoinStep.Join;
                 }
-                else if (joinResult.ErrorCode == ErrorCode.JoinFailedFoundInactiveJoiner)
+                else if (step == JoinStep.Join && joinResult.ErrorCode == ErrorCode.JoinFailedFoundInactiveJoiner)
                 {
-                    userIDExists = true;
+                    step = JoinStep.Rejoin;
+                }
+                else
+                {
+                    break;
                 }
             }
 
@@ -854,8 +861,36 @@ namespace RealtimeService.Scripts.PhotonService {
             {
                 LogError( $"[{joinResult.ErrorCode}] {joinResult.Message}");
             }
-            
+
             return joinResult;
+        }
+
+        /// <summary>
+        /// Photon's answers to a join or create that the same request would get again a second later,
+        /// so RealtimeConnectionController is told not to retry them (BUG-52).
+        /// </summary>
+        private static bool IsPermanentRoomError(short returnCode)
+        {
+            switch (returnCode)
+            {
+                case ErrorCode.GameDoesNotExist:
+                case ErrorCode.GameFull:
+                case ErrorCode.GameClosed:
+                case ErrorCode.GameIdAlreadyExists:
+                case ErrorCode.JoinFailedPeerAlreadyJoined:
+                case ErrorCode.JoinFailedWithRejoinerNotFound:
+                case ErrorCode.JoinFailedFoundExcludedUserId:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private static Result RoomFailure(short returnCode, string message)
+        {
+            return IsPermanentRoomError(returnCode)
+                ? Result.PermanentFailure(returnCode, message)
+                : Result.Failure(returnCode, message);
         }
 
         /// <param name="roomName">Name for the new room; a random 5 character name when null or empty</param>
@@ -923,6 +958,12 @@ namespace RealtimeService.Scripts.PhotonService {
             if(onInternalDisconnectResult != null)
             {
                 onInternalDisconnectResult.Invoke(Result.Success);
+            }
+
+            // ...and a join or create that is still waiting, which would otherwise wait out its timeout
+            if (onInternalJoinRoomResult != null)
+            {
+                onInternalJoinRoomResult.Invoke(Result.Failure((int)cause, $"Disconnected while joining or creating a room. Cause: {cause}. {message}"));
             }
             
             foreach (var listener in m_ConnectionChangedListeners)
@@ -1036,7 +1077,7 @@ namespace RealtimeService.Scripts.PhotonService {
 
             if (onInternalJoinRoomResult != null)
             {
-                onInternalJoinRoomResult(Result.Failure(returnCode, $"Failed to create room with code {returnCode}: {message}"));
+                onInternalJoinRoomResult(RoomFailure(returnCode, $"Failed to create room ({returnCode}): {message}"));
             }
         }
         
@@ -1193,7 +1234,7 @@ namespace RealtimeService.Scripts.PhotonService {
 
             if (onInternalJoinRoomResult != null)
             {
-                onInternalJoinRoomResult.Invoke(Result.Failure(returnCode, $"Failed to join room with code {message}"));
+                onInternalJoinRoomResult.Invoke(RoomFailure(returnCode, $"Failed to join room ({returnCode}): {message}"));
             }
         }
 

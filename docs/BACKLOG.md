@@ -19,7 +19,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 2 | ~~G-01 Stable player identity (BUG-42)~~ (done 2026-11-19) | |
 | 3 | ~~G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43)~~ (done 2026-11-19) | |
 | 4 | ~~G-03 Chunked, compressed world transfer~~ (done 2026-11-19) | |
-| 5 | G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53) | |
+| 5 | ~~G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53)~~ (done 2026-11-19) | |
 | 6 | G-05 Remote hobbit movement | Seeing each other |
 | 7 | H-02 Moving test bot | |
 | 8 | G-06 Remote hobbits and streaming on the host | |
@@ -89,7 +89,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** host.
 - **Done means:** A loads the largest save on the machine ("Elgantine Greenhand 08th Summer", 570 KB on disk; the 2026-11-19 save went through as one 485 KB event) and hosts; B joins and loads it. B's log shows the chunks, a byte count equal to A's, and progress; a chunk lost or late does not load a broken world (the join fails cleanly instead).
 
-### G-04 — Room bookkeeping fixes
+### G-04 — Room bookkeeping fixes — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), on the build that was committed. With B joined, `room.playerCount` was 2 on both, and 1 on A after B left (`Room.PlayerCount` now counts the layer's live player list). A join of a room nobody hosts failed after one request in 0.31-0.35 s (was about 5 s), as permanent (`Result.IsPermanent`, not retried), and left the state `Connected`. With Auto Continue on, A's log has one Photon connect at boot; it had finished before Auto Continue fired. The overlap itself was forced on B by a join sent while B's boot connect was still running: B logged `A connect is already running. Waiting for it instead of starting another.`, one connect, then the join. BUG-56 fixed too: on B, UniStorm had picked the host's hobbit (its `Collider` child) and was moved to the local hobbit's; a leave from inside the world then threw nothing (about 300 errors in G-03's run). How it works: `systems/03-connection-and-rooms.md`, `02-transport-layer.md` (Photon `JoinRoom`), `10-remote-players.md` (UniStorm). Not seen: the Steam layer's permanent failures, a join refused as full or closed, a rejoin as an inactive player, and the overlap with Auto Continue (the connect was always faster than the menu).
 - **Needs:** nothing. **Was:** BUG-46, BUG-51, BUG-52, BUG-53.
 - **Code:** `RoomManager` / `Room` (player count), `PhotonService.JoinRoom` (its own three retries), `RealtimeConnectionController` (state after a failed request, overlapping connects at boot).
 - **Done means:** with B joined, `room.playerCount` is 2 on both (A said 1 on 2026-11-19). A join of a room nobody hosts fails in under 2 s and leaves the state `Connected`. With Auto Continue on, A's log shows one Photon connect at boot.

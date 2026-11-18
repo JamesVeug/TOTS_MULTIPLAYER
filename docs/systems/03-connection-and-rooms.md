@@ -1,6 +1,6 @@
 # Connection and rooms
 
-**Status:** state machine and room tracking are in place; what a reconnect should do when the room has gone is undecided. Untested in game since the fixes.
+**Status:** state machine and room tracking are in place; what a reconnect should do when the room has gone is undecided. Seen in game 2026-11-19 (G-04, `TEST-RUNS.md`): the player count with two players, a failed join leaving the state `Connected`, a request waiting for a running connect. Automatic recovery after a drop is untested.
 
 ## Key files
 
@@ -30,15 +30,20 @@ Wraps layer calls in `SendRequest`, which:
 
 1. Connects first if the request needs a connection and there isn't one.
 2. Joins the remembered room first if the request needs a room.
-3. Calls the request up to `TotalRetries` (3) times, 1 s apart.
+3. Sends the request; when it fails and the caller allowed retrying, sends it again, up to `TotalRetries` (3) times in all, 1 s apart. A failure the layer marks permanent (`Result.IsPermanent`: no such room, the name is taken, the room is full or closed) is not retried, and there is no pause after the last attempt.
+4. After a failure, sets the state from what the layer has now: `JoinedRoom` if in a room, else `Connected` or `Disconnected`. Before (BUG-53) a failed join or create left `JoiningRoom` / `CreatingRoom`, because no layer event follows a failed request.
 
-It tracks a `State` enum (`Disconnected` … `JoinedRoom`, `LeavingRoom`) for display, and remembers `m_RoomName` / `m_PreviousRoomName`.
+**One connect at a time.** `ConnectToServer` / `ReconnectToServer` succeed at once when already connected, and while a connect is running every further call (including the connect step of `SendRequest`) waits for that one and gets its result, through a `UniTaskCompletionSource`. Before (BUG-46) a second connect replaced the layer's client under the first; ModdingTools' Auto Continue could do that at boot by hosting before `NetworkManager`'s connect had finished.
+
+It tracks a `State` enum (`Disconnected` … `JoinedRoom`, `LeavingRoom`) for display, and remembers `m_RoomName` / `m_PreviousRoomName`. A request sets its own state (`CreatingRoom`, `JoiningRoom`, …) before each attempt; leaving a room sets `Connected` (Photon reads as not connected for a moment while it goes back to its master server; a real disconnect reports itself).
 
 On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or `ReconnectToServer()`. Manual disconnects and kicks do not reconnect. Only one such recovery runs at a time: a further drop while it is running is left to that recovery's own retries.
 
 ### RoomManager / Room
 
-`RoomManager` keeps a `Room` snapshot (`Name`, `PlayerCount`, `MaxPlayers`, `IsVisible`, `IsOpen`, `MasterClientId`, TTLs) and raises `RoomStatusChangedNetworkEvent` and `RoomPropertiesChangesNetworkEvent` on the `NetworkEvents<T>` bus.
+`RoomManager` keeps a `Room` snapshot (`Name`, `MaxPlayers`, `IsVisible`, `IsOpen`, `MasterClientId`, TTLs, updated from room-property events) and raises `RoomStatusChangedNetworkEvent` and `RoomPropertiesChangesNetworkEvent` on the `NetworkEvents<T>` bus.
+
+`Room.PlayerCount` is not part of the snapshot: it counts the layer's own player list (`IRoom.Players`, the same list as `ActivePlayers`), which both transports keep up to date on every join and leave. Photon raises no room-property change when a player joins, so the count kept from the join stayed at its first value (BUG-51). On Photon the list includes players who are inactive (dropped, within the player TTL). After the room is left the list is emptied, so `PreviousRoom.PlayerCount` reads 0.
 
 `RoomProperties` is a sparse property bag: each setter flips a `HasX` flag so only changed fields are sent.
 
@@ -49,5 +54,4 @@ On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or
 ## Known issues
 
 - `RejoinRoom` defaults to `createIfNotExists: true`. If the room has gone by the time a dropped client comes back, the client recreates it under the same name and becomes host of an empty room with whatever world it has loaded. Whether that is wanted is undecided (`BACKLOG.md` 4.4).
-- `Room.PlayerCount` is not updated when players join (BUG-51), and the state stays `JoiningRoom` / `CreatingRoom` after a failed request (BUG-53).
-- The `State` value is informational only. Automatic recovery is single-flight, but nothing guards against other overlapping requests (for example a menu action during a reconnect).
+- The `State` value is informational only. Connects and automatic recovery are single-flight, but nothing guards against other overlapping requests (for example a menu join while a recovery is rejoining).

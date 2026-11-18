@@ -10,7 +10,8 @@ namespace RealtimeService.Scripts.SteamLayer
 {
     public partial class SteamService
     {
-        // Result.ErrorCode values this layer reports
+        // Result.ErrorCode values this layer reports. A failure that a retry cannot cure (no such room, the name is taken,
+        // no Steam) is a Result.PermanentFailure, which RealtimeConnectionController does not retry.
         public const int ErrorRoomNotFound = 1;
         public const int ErrorRoomNameTaken = 2;
         public const int ErrorJoinRefused = 3;
@@ -84,7 +85,7 @@ namespace RealtimeService.Scripts.SteamLayer
             bool steamReady = await WaitWhile(() => !SteamClient.IsValid);
             if (!steamReady)
             {
-                Result failure = Result.Failure(-1, "Steam is not available. The Steam transport needs the game to be started through Steam.");
+                Result failure = Result.PermanentFailure(-1, "Steam is not available. The Steam transport needs the game to be started through Steam.");
                 LogError(failure.Message);
                 return failure;
             }
@@ -164,7 +165,7 @@ namespace RealtimeService.Scripts.SteamLayer
         public UniTask<Result> JoinRandomRoom()
         {
             LogWarning("Joining a random room is not supported on Steam: rooms are joined by name.");
-            return UniTask.FromResult(Result.Failure(ErrorRoomNotFound, "No room to join: Steam rooms are joined by name."));
+            return UniTask.FromResult(Result.PermanentFailure(ErrorRoomNotFound, "No room to join: Steam rooms are joined by name."));
         }
 
         public async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
@@ -218,7 +219,7 @@ namespace RealtimeService.Scripts.SteamLayer
                         reason = "No room named '" + roomName + "' was found.";
                     }
                     LogError(reason);
-                    return Result.Failure(ErrorRoomNotFound, reason);
+                    return Result.PermanentFailure(ErrorRoomNotFound, reason);
                 }
 
                 // Normally one. More than one means two hosts picked the same name at the same moment.
@@ -297,7 +298,7 @@ namespace RealtimeService.Scripts.SteamLayer
                 // A room of this player's own does not count: it is one they just left, still in Steam's list
                 if (existing.Lobbies.Count > 0 || existing.FoundOtherVersion)
                 {
-                    return Result.Failure(ErrorRoomNameTaken, "A room named '" + roomName + "' already exists.");
+                    return Result.PermanentFailure(ErrorRoomNameTaken, "A room named '" + roomName + "' already exists.");
                 }
             }
 
@@ -464,7 +465,7 @@ namespace RealtimeService.Scripts.SteamLayer
             if (hostId == SteamClient.SteamId.Value)
             {
                 lobby.Leave();
-                return Result.Failure(ErrorJoinRefused, "Room '" + roomName + "' is hosted by this Steam account. A second player needs their own Steam account.");
+                return Result.PermanentFailure(ErrorJoinRefused, "Room '" + roomName + "' is hosted by this Steam account. A second player needs their own Steam account.");
             }
 
             m_Lobby = lobby;

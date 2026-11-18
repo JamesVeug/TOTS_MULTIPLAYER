@@ -42,6 +42,7 @@
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Assembly-CSharp.dll" Publicize="true" private="false"/>
+        <Reference Include="$(TOTSPath)/TotS_Data/Managed/Assembly-CSharp-firstpass.dll" Publicize="false" private="false"/>
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Newtonsoft.Json.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Sirenix.Serialization.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Sirenix.Utilities.dll" Publicize="false" private="false" />

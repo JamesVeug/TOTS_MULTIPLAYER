@@ -43,7 +43,7 @@ Both ways of loading a save are intercepted with Harmony prefixes:
 
 Each prefix returns `false` the first time, tries `Connection.CreateRoom(Configs.Photon_RoomName)`, then re-runs the original load (a static `loading` flag lets the second call through). If the room is created the loader is its host.
 
-Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 seconds for the room: if creation fails, the save loads offline with a warning in the log; if it is merely slow, the save loads and the attempt continues in the background, so the player becomes host whenever it succeeds. With `Multiplayer` / `Active` set to `false` the prefixes pass straight through, no Multiplayer button is added and `NetworkManager` does not connect.
+Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 seconds for the room: if creation fails, the save loads offline with a warning in the log; if it is merely slow, the save loads and the attempt continues in the background, so the player becomes host whenever it succeeds. ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, so hosting can start before `NetworkManager`'s first connection has finished; the room creation then waits for that connect instead of starting a second one (`03-connection-and-rooms.md`; BUG-46, fixed 2026-11-19). With `Multiplayer` / `Active` set to `false` the prefixes pass straight through, no Multiplayer button is added and `NetworkManager` does not connect.
 
 ### Joining
 
@@ -70,5 +70,4 @@ The `multiplayer_host` and `multiplayer_leave` control tools host and leave a ro
 - The Multiplayer button gives no progress or error UI: a failed or timed-out join is only visible in the log.
 - The room name is the only invitation and the only protection: anyone who knows it (and uses the same region and Photon app) can join. It has to be typed into the config file or the ModdingTools Mods tab; there is no in-game code entry, password or friend invite. Two players hosting under the same name clash: the second one's room is refused and they play offline.
 - By default every install still shares one Photon app and its concurrent-user allowance (`Photon` / `App Id` lets a group use its own).
-- BUG-46 — ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, which runs the hosting prefix at boot, possibly before the first Photon connection completes (`docs/reference/MODDINGTOOLS.md`).
 - The client loads the received world the way the game's Load button does (`LoadGame(file, reloadWorld: true)` then `LoadWorld()`). That is right for a join from the main menu; a resync while already in a world has not been considered.

@@ -7,6 +7,7 @@
 - `TOTS_Multiplayer/RemotePlayer.cs`
 - `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` — `CreateLocalPlayer`, `CreateRemotePlayer`.
 - `TOTS_Multiplayer/Patches/Player_Patches.cs`
+- `TOTS_Multiplayer/Patches/UniStormSystem_Patches.cs` — keeps the game's weather on the local hobbit.
 
 ## How it works
 
@@ -23,6 +24,12 @@
 - `NPCPerformanceManager.OnCharacterActivationEvent` prefix — ignores remote hobbits.
 
 `CreateLocalPlayer(playerData)` simply calls the game's `InitializePlayer` and `SetPlayerName`.
+
+### The weather follows the local hobbit
+
+UniStorm (`Decompiled/Assembly-CSharp-firstpass/UniStorm/UniStormSystem.cs`), the game's sky and weather, is created when each world starts and follows one "player" transform, which it finds by tag (or name) and under which it parents its `UniStorm Sounds` and `UniStorm Effects` objects. A remote hobbit is the same prefab, so UniStorm can pick it: on a client loading the host's world it picked the host's hobbit's tagged child, `Collider` (seen 2026-11-19). The weather then centred on the other hobbit, and when that hobbit was destroyed UniStorm threw every frame (BUG-56). `UniStormSystem_Patches` moves UniStorm, and the two objects it parented, to the same child of the local hobbit (or the hobbit itself) at three points: a prefix on `UniStormSystem.InitializeUniStorm`, a postfix on `PlayerManager.RegisterPlayer` (the local hobbit arriving after UniStorm chose), and `DestroyRemoteHobbit` just before a remote hobbit is destroyed. Each logs `UniStorm followed '…' of remote hobbit '…'. Moving it to '…' of the local hobbit.` when it acts. The game's cutscene track `UnistormCameraPlayableBehaviour` also swaps `PlayerTransform` for a while and puts back what it found; that has not been looked at with remote hobbits.
+
+The remote hobbit keeps the player's tag, so any other game code that finds "the player" by tag could pick it too (G-07's component audit).
 
 ### Lifecycle
 

@@ -140,6 +140,9 @@ public partial class NetworkPlayerSaveDataManager
             return;
         }
 
+        // The game's weather may be following this hobbit (BUG-56)
+        UniStormSystem_Patches.BeforeRemoteHobbitDestroyed(hobbit.transform);
+
         if (immediate)
         {
             DestroyImmediate(hobbit.gameObject);

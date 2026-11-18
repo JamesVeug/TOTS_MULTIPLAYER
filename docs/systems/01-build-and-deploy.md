@@ -23,7 +23,7 @@ RealtimeService  ───────────────────┘
 
 `SteamServiceLayer` references the game's own `Facepunch.Steamworks.Win64.dll` from `$(TOTSPath)\TotS_Data\Managed\`. It is not copied anywhere: the game already has it loaded.
 
-Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `Assembly-CSharp.dll` and `ArticyRuntime.dll` are publicized by `BepInEx.AssemblyPublicizer.MSBuild`, so private game members compile as if public.
+Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `Assembly-CSharp.dll` and `ArticyRuntime.dll` are publicized by `BepInEx.AssemblyPublicizer.MSBuild`, so private game members compile as if public. `Assembly-CSharp-firstpass.dll` (UniStorm, the weather) is referenced unpublicized; its private methods are patched by name.
 
 `TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run; the plugin declares it with `[BepInDependency("TOTS.ModdingTools")]`.
 

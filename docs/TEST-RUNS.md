@@ -2,6 +2,40 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — room bookkeeping (G-04), Photon, one machine
+
+Backlog G-04 (BUG-46, 51, 52, 53, and BUG-56): the room's player count, how a join fails, the connection state after a failed request, overlapping connects, and the weather system after a remote hobbit goes. Two instances through the harness (`TESTING.md`), driven with the agent's `tots` tools and, for timings, straight HTTP calls to B's `POST /mods/multiplayer/join` (the time is the whole HTTP round trip).
+
+**Setup:** Multiplayer 0.1.0 (this task's build), TOTS_Control and ModdingTools as installed. Saves backed up first (`20261119-034825-before-g04`). A's config has ModdingTools' Auto Continue on; B's (`BepInEx_P2`) has it off.
+
+**What was done:** `game_transport {transport: Photon, bot: false}`. `game_launch {instance: 2}` and, as soon as B's mod tools answered, `multiplayer_join {room: "G04-nobody-1", force: true}` while B's boot connect was still running; then three timed joins of `G04-nobody-2`. `game_quickstart` on A (Auto Continue hosted the latest save), `game_quickstart {join_multiplayer: true}` on B, `multiplayer_status` on both, `multiplayer_leave` on B from inside the world. Then `save_discard_new`, `game_quit` B and A, `save_restore`, `game_transport {restore: true}`. The whole run was done twice: the first build's shared connect threw (below), so it was fixed, redeployed and everything above repeated on the build that was committed.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| **`room.playerCount` 2 on both with B joined** (BUG-51) | `multiplayer_status`: A `playerCount: 2`, players `Player`, `Player2`, `sync: Host`; B `playerCount: 2`, `sync: Synced`. After B left, A `playerCount: 1` |
+| **A join of a room nobody hosts failing fast, once** (BUG-52) | three joins of `G04-nobody-2` on a connected B: HTTP 409 in 0.326, 0.325 and 0.306 s (0.341, 0.329, 0.354 s on the first build). B's log, for each join: one `Joining room: …`, `Failed to join room. Return code: 32758, Message: Game does not exist`, `Request failed (permanent, not retried)` |
+| **The state back to `Connected` after the failed join** (BUG-53) | B: `State changed from JoiningRoom to Connected`; `multiplayer_status` `connection: {state: Connected, connected: true}`, `inRoom: false`, `joining: false` |
+| **One Photon connect at boot on A with Auto Continue** (BUG-46) | A's log: one `Connecting with user ID …` / `Connecting to server.` (line 47), `Connected to Photon Master server.` (line 49), then `[AutoContinueSave] Boot menu reached …` (line 696), `Creating room : E9E4B322`, `Created room: E9E4B322`. The connect had finished long before the menu, so this run could not overlap on A |
+| **A request during a running connect waiting for it** (BUG-46, forced on B) | B: `Connecting to server.`, `Multiplayer: joining room 'G04-nobody-1'`, `Not connected to server. Connecting first...`, `A connect is already running. Waiting for it instead of starting another.`, `Connected to Photon Master server.`, then `Joining room: G04-nobody-1` and the 32758 failure. One `Connecting to server.` in the log |
+| **UniStorm kept off the remote hobbit** (BUG-56) | B, while the host's world loaded: `UniStorm followed 'Collider' of remote hobbit 'Player'. Moving it to 'Collider' of the local hobbit.` (the first build said `… remote hobbit 'Collider'. Moving it to the local hobbit 'Player(Clone)'`, which proved the cause). Then `multiplayer_leave` from inside B's world: `RemotePlayer Player: OnDestroy` and no `NullReferenceException` in the next 8 s (G-03's run: about 300). A, which removed B's hobbit: none either |
+| The leave's states | B: `JoinedRoom` → `LeavingRoom` → `Connected` (the first build showed `Disconnected` for a moment while Photon went back to its master server; fixed) |
+| No exceptions | neither log has an exception line, apart from BepInEx's `DemystifyExceptions` patcher being loaded |
+| Saves untouched | `save_discard_new`: nothing written; `save_restore`: 17 files identical; the transport config restored byte-identical |
+
+### Problems seen
+
+- **The first build's shared connect threw:** `InvalidOperationException: Already continuation registered, can not await twice` when the join awaited the boot connect that `NetworkManager` was also awaiting. A preserved `UniTask` takes only one awaiter until it completes; the connect is now shared through a `UniTaskCompletionSource`, which takes several. Seen fixed on the second run (above).
+- The first join on B, sent during its boot connect, took 5.78 s in all: the time is B's connect to Photon, which the join waited for.
+
+### Not exercised
+
+- The Steam layer's changes (failures marked permanent): compiled only.
+- A join refused as full or closed, a rejoin as an inactive player, a create that loses a race for its name: each is one more step in `PhotonService.JoinRoom`, never sent here.
+- The overlap at boot with Auto Continue on A: Photon was always connected before the main menu.
+- Automatic recovery after a dropped connection with the new shared connect.
+
 ## 2026-11-19 — chunked, compressed world transfer (G-03), Photon, one machine
 
 Backlog G-03: the host packs every service's part of the join snapshot into one block, deflates it and sends it in pieces of up to 16 KB; the joiner applies nothing until every piece is in and the whole matches the announced length and SHA-256. Two instances through the harness (`TESTING.md`), driven with the agent's `tots` tools; the new `multiplayer_test_snapshot_fault` tool was reached with `mod_call`.
