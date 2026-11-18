@@ -71,12 +71,16 @@ internal static class ControlTools
 
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
-            "the Multiplayer button use, this player's name (sent to the room at once when connected), and the most players a new room takes.",
+            "the Multiplayer button use, this player's name (sent to the room at once when connected), the most players a new room takes, and " +
+            "(test aid) whether the host loads the world around remote hobbits.",
             (Func<string, string>)Configure,
             "{\"type\": \"object\", \"properties\": {" +
             "\"roomName\": {\"type\": \"string\", \"description\": \"Photon / Room Name. Does not rename a room already hosted.\"}, " +
             "\"playerName\": {\"type\": \"string\", \"description\": \"Photon / Player Name.\"}, " +
-            "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}}}");
+            "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
+            "\"hostStreamsForRemoteHobbits\": {\"type\": \"boolean\", \"description\": \"TEST AID, Debug / Host Streams For Remote Hobbits (default true): " +
+            "when hosting, load the world around other players' hobbits. false makes areas the host has not loaded, for testing their rules. " +
+            "Applies to hobbits created from now on (a player joining, a bot spawned).\"}}}");
 
         Add(addTool, "chat",
             "Read or send chat in the room (the mod's chat service; the game has no chat window yet). Without send: this player's chat " +
@@ -249,6 +253,7 @@ internal static class ControlTools
                 // The user ID Photon connects with (Steam uses the Steam ID instead)
                 playerId = Configs.Multiplayer_PlayerId,
                 maxPlayers = Configs.Photon_MaxPlayers,
+                hostStreamsForRemoteHobbits = Configs.Debug_HostStreamsForRemoteHobbits,
                 spawnTestBotOnLoad = Configs.Debug_SpawnTestBot,
             },
         };
@@ -317,6 +322,7 @@ internal static class ControlTools
 
             Transform hobbit = data.Player.transform;
             RemoteHobbitMotion motion = data.Player.GetComponent<RemoteHobbitMotion>();
+            RemoteHobbitStreaming streaming = data.Player.GetComponent<RemotePlayer>().Streaming;
             double now = Time.realtimeSinceStartupAsDouble;
             hobbits.Add(new
             {
@@ -326,6 +332,13 @@ internal static class ControlTools
                 // Where the hobbit is shown now (its root transform, as player_info reports a local hobbit)
                 position = Vector(hobbit.position),
                 rotationY = Math.Round(hobbit.eulerAngles.y, 1),
+                // Whether this game loads the areas around the hobbit (G-06: on the host yes, on a client no), and how
+                // many of the game's streaming zones count it now
+                streaming = streaming == null ? null : new
+                {
+                    streams = streaming.Streams,
+                    zonesInside = streaming.ZonesInside,
+                },
                 // Its owner's movement packets (G-05)
                 motion = motion == null ? null : new
                 {
@@ -586,9 +599,10 @@ internal static class ControlTools
         string roomName = Str(args, "roomName")?.Trim();
         string playerName = Str(args, "playerName")?.Trim();
         int? maxPlayers = Int(args, "maxPlayers");
-        if (roomName == null && playerName == null && maxPlayers == null)
+        bool? hostStreams = args.Value<bool?>("hostStreamsForRemoteHobbits");
+        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null)
         {
-            throw new ArgumentException("give roomName, playerName and/or maxPlayers");
+            throw new ArgumentException("give roomName, playerName, maxPlayers and/or hostStreamsForRemoteHobbits");
         }
 
         if (roomName != null && roomName.Length == 0 || playerName != null && playerName.Length == 0)
@@ -621,6 +635,12 @@ internal static class ControlTools
             }
         }
 
+        if (hostStreams != null)
+        {
+            Configs.Debug_HostStreamsForRemoteHobbits = hostStreams.Value;
+            notes.Add("remote hobbits already in the world keep how they stream; the setting applies to those created from now on");
+        }
+
         if (playerName != null)
         {
             Configs.Photon_PlayerName = playerName;
@@ -632,7 +652,7 @@ internal static class ControlTools
             }
         }
 
-        Debug.Log($"Control tool: config changed: room name '{Configs.Photon_RoomName}', player name '{Configs.Photon_PlayerName}', max players {Configs.Photon_MaxPlayers}");
+        Debug.Log($"Control tool: config changed: room name '{Configs.Photon_RoomName}', player name '{Configs.Photon_PlayerName}', max players {Configs.Photon_MaxPlayers}, host streams for remote hobbits {Configs.Debug_HostStreamsForRemoteHobbits}");
         return Json(new { notes, status = Report() });
     }
 

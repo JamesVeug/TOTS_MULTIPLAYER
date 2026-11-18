@@ -2,6 +2,48 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — remote hobbits and streaming on the host (G-06), Photon, one machine
+
+Backlog G-06: what a far-away remote hobbit makes the host load, what it costs, and the decision that followed: the host keeps streaming for remote hobbits, clients stop (`systems/14-authority-and-areas.md`, Streaming). A sampling script (in the session's scratchpad, not in the repo) read an instance's `GET /state` four times a second (frame count, `realtimeSinceStartup`, loaded scenes) together with the process's working set, private bytes and CPU time, and fired the moves at set times through the mod's and TOTS_Control's routes.
+
+**Setup:** Multiplayer 0.1.0: the build of 855a226 for the "before" runs, this task's build for the rest (deployed twice; the second deploy only added `hostStreamsForRemoteHobbits` to `multiplayer_configure`). TOTS_Control and ModdingTools as installed. Photon region USA, East. Saves backed up first (`20261119-052001-before-g06`). The machine has 32 GB: 8.8 GB free with no game running, 2.3-4.5 GB with A alone, 0.1-0.6 GB with A and B. On the later starts both clocks were paused (`debug_time {pause: true}`); on the first, both games reached midnight during a run.
+
+**What was done:**
+
+- Before (855a226), A alone at the Ivy Bush: 30 s idle; `multiplayer_bot_spawn`; the bot to Day Dreamer's Orchard at 40 m/s, standing there, warped back beside A; the bot warped to eight far points (corners and edges, 150-250 m out); two more bots, all three beside A, then warped to three corners; all three removed. Then B joined (`game_launch {instance: 2}`, `game_quickstart {join_multiplayer: true}`) and was warped to the orchard (`POST /player/warp`) while both games were sampled.
+- After (this task's build), A alone again: 20 s idle; a bot spawned (it stands at the pond), walked to the orchard at 40 m/s and was removed there. Then B joined: B warped to the orchard, A warped to Old Noakes' Smial, B left the room (`multiplayer_leave`) at the orchard, both games sampled. Last, on the final build, A alone: `multiplayer_configure {hostStreamsForRemoteHobbits: false}`, a bot spawned and walked to the orchard; switched back on, a second bot did the same; both removed.
+- Then `save_discard_new` (nothing to delete), `game_quit`, `save_restore`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| **A far remote hobbit loading tiles on the host** (before) | A alone: `World_2_2`, `World_2_3`, `World_3_2`, `World_3_3`. The bot passing to the orchard: `World_1_2` 1.3 s after the move to `World_0_4` and `World_1_4` at 4.3 s, 10 tiles. Warped back beside A: those six unloaded within 0.75 s. B's warp to the orchard loaded the four orchard tiles A did not already have within 1.1 s |
+| Cost of one far hobbit (before) | 52 fps before and after (51.6 / 52.1, 52.2 / 51.9); worst 0.25 s interval 47.8 fps; CPU 3.7-4.1 cores either way; working set 5.93 GB with the bot at the orchard, 5.92 GB with it beside A |
+| **Cost of three far hobbits** (before) | from beside A to three corners: 4 → 16 tiles in 1.85 s (0.15-0.25 s a tile); fps 52.1 → 51.4 (2 s windows 50-52), worst 0.25 s interval 45.1 fps, during the loads; CPU 4.41 → 4.31 cores; working set 6057 → 6135 MB, private 11425 → 11613 MB |
+| The grid | the bot at eight far points: tiles `World_0_0` to `World_5_5` (6 × 6); a hobbit holds 2 × 2 of them at a corner, 2 × 3 elsewhere |
+| **BUG-57 found** (before) | after the three bots were removed in the corners, A still had `World_0_0`, `0_1`, `0_4`, `0_5`, `1_0`, `1_1`, `1_4`, `1_5`, `4_0`, `4_1`, `5_0`, `5_1` loaded minutes later (read when B joined) |
+| **BUG-57 fixed** (after) | the bot removed at the orchard: A unloaded its six tiles within 0.64 s; log `Remote hobbit Bot_1: left 12 streaming zone(s) as it went, so their scenes can unload`. B leaving the room at the orchard: the six unloaded on A within 0.7 s (`Remote hobbit Player2: left 12 streaming zone(s) …`) |
+| **The host streaming for a real B** (after) | `multiplayer_status` on A: B's hobbit `streaming: {streams: true, zonesInside: 14}` at the pond, log `RemotePlayer Player2: streams areas (this game hosts)`. B's warp to the orchard: A loaded `World_0_4` 0.5 s later and the last of the six (`World_0_2`, `World_1_4`) 1.84 s later, and dropped the pond's `World_2_1`, `World_3_1` and `HouseInterior` |
+| **A client streaming for no one** (after) | on B, A's hobbit `streaming: {streams: false, zonesInside: 0}`, log `RemotePlayer Player: streams no areas`. B at the orchard held only the six orchard tiles while A's hobbit stood at the Ivy Bush, and nothing changed on B when A warped to Old Noakes' Smial (where A loaded `World_4_2`, `World_4_3`) |
+| Frame rate and CPU with both games (after) | A 49 fps (46-48 in the 2 s windows with loads), B 52 fps (47 in the window of its own warp); A 2.8-4.6 cores, B 2.4-3.3 |
+| The test aid (final build) | `hostStreamsForRemoteHobbits: false`: Bot_1 at the pond and then at the orchard loaded nothing on A (38 s); `true`: Bot_2 loaded the pond's three scenes and then the six orchard tiles; both removed: unloaded within 0.63 s. The config read `true` again afterwards |
+| Logs | no exception in either log on the after runs |
+| Saves untouched | nothing written; `save_restore`: 17 files identical; `game_transport {restore: true}` put back `Transport = Steam` and `Spawn Test Bot = true`; the file differs from before only by the new `Host Streams For Remote Hobbits = true` entry |
+
+### Problems seen
+
+- **Memory with two games:** 0.1-0.6 GB free (6 MB at one moment in the before run). Windows trimmed A's working set from 5.9 to 3.7-4.2 GB, so memory per tile could only be read with A alone. The frame rate held (49 fps on A).
+- **Both games passed out at midnight during the first real-B run** (the clocks run separately until G-10, about a minute a game hour): both hobbits were put to bed at home seconds after B's warp, which made that run's scene lists hard to read. Only its first second (four tiles loaded on A) is used above. The later starts paused both clocks.
+
+### Not exercised
+
+- The bark and quest-sign patches: compiled; nothing in the harness shows which barks are registered.
+- The fallback cases of `14-authority-and-areas.md`: a paused host, a scene loaded by a client's camera or for a cutscene.
+- GPU time; whether 52 fps is a frame cap.
+- A remote hobbit switched off and on again (`RemoteHobbitStreaming.OnDisable` without destruction).
+- The Steam transport.
+
 ## 2026-11-19 — a moving test bot (H-02), Photon, one instance
 
 Backlog H-02: `multiplayer_bot_move` makes a test bot send G-05's movement packets along a path, so a moving remote hobbit can be checked with one game. Instance A only, through the harness (`mod_call` and straight HTTP calls to A's `/mods/multiplayer/*`). Positions were sampled by a script (in the session's scratchpad, not in the repo) that read A's `POST /mods/multiplayer/status` twice a second: the bot's own `bots[].movement.position` and its hobbit on A, `remoteHobbits[].position`. Screenshots were taken through `GET /screenshot` when `multiplayer_test_remote_hobbit` put the hobbit on A's screen.

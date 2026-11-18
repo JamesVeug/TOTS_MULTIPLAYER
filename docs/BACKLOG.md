@@ -22,14 +22,14 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 5 | ~~G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53)~~ (done 2026-11-19) | |
 | 6 | ~~G-05 Remote hobbit movement~~ (done 2026-11-19) | Seeing each other |
 | 7 | ~~H-02 Moving test bot~~ (done 2026-11-19) | |
-| 8 | G-06 Remote hobbits and streaming on the host | |
+| 8 | ~~G-06 Remote hobbits and streaming on the host~~ (done 2026-11-19) | |
 | 9 | G-07 Remote hobbit animation and component audit | |
 | 10 | G-08 Appearance and name tags (BUG-44) | |
 | 11 | G-09 Item ID ranges per player | One clock, areas with owners |
 | 12 | G-10 Shared clock, calendar and weather | |
-| 13 | G-11 Area registry: who has which area, who owns it | |
+| 13 | G-11 Area claims for areas the host has not loaded | |
 | 14 | H-03 Area inspection in the harness | |
-| 15 | G-12 Area state transfer and handoffs | |
+| 15 | G-12 Area state transfer (host to loading player; owner snapshots in the fallback) | |
 | 16 | G-13 Foraging | Doing things together |
 | 17 | G-14 Personal inventories and currency | |
 | 18 | G-15 Shared storage | |
@@ -111,7 +111,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Where to start:** a bot already has a movement service, `Bot/SimulatedHobbitMovementService` (it receives, sends nothing and moves no hobbit). Give it a path and have it send `HobbitMoveNetworkEvent`s the way `HobbitMovementService.LateUpdate` does (its own clock, a warp count, 10 a second), to the host through its own `PhotonService`.
 - **Done means:** with one instance, a bot walking a 10 m circle around A's hobbit is seen moving on A (`remoteHobbits` positions change; screenshot).
 
-### G-06 — Remote hobbits and streaming on the host
+### G-06 — Remote hobbits and streaming on the host — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), on the build that was committed. **Decision: the host keeps streaming for every remote hobbit; clients stream for none.** Measured with test bots on A alone: one bot at the orchard took A from 4 to 10 tiles, three bots in far corners from 4 to 16 (in 1.85 s), for +78 MB working set (+188 MB private), 52 → 51.4 fps and no CPU change. With a real B: B's warp to the orchard loaded its six tiles on A within 1.8 s, B's scenes no longer followed A's hobbit (A warped to Old Noakes' Smial: no change on B), and B leaving from the orchard unloaded them on A within 0.7 s. Found and fixed on the way: **BUG-57**, a remote hobbit removed inside streaming zones kept their scenes loaded for good (12 tiles after three bots left); it now leaves its zones as it goes. Also: remote hobbits are left out of the game's "real player" test for barks and quest signs (compiled, not seen), `multiplayer_status` `remoteHobbits[].streaming`, and the test aid `Debug` / `Host Streams For Remote Hobbits` (`multiplayer_configure {hostStreamsForRemoteHobbits: false}`: seen, a bot then loaded nothing on A). The decision, the numbers and the cases where the owner rule still applies are in `systems/14-authority-and-areas.md` (Streaming); G-11 and G-12 below are shrunk to match. Not seen: memory with both games running (Windows trimmed the working sets; 0.1-0.6 GB free), GPU time, a paused host.
 - **Needs:** G-05; H-02 (done) gives a far-away moving remote hobbit with one instance: `multiplayer_bot_spawn`, then `multiplayer_bot_move {points: [{x: -141.75, y: 10.4, z: 35.6}], speed: 40}` (Day Dreamer's Orchard), or `{warp: {...}}`, `{circle: {...}}`, `{stop: true}`.
 - **Game:** `PlayerCollider.m_StreamingAgent` (on the player prefab, so on every remote hobbit), `StreamingTrigger`, `StreamingZone`, `StreamingManager`; `CameraCollider` (the other agent).
 - **Authority:** decides how often the owner rules of `14-authority-and-areas.md` apply.
@@ -146,22 +147,24 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** host. Clients follow and never change the date themselves (G-19 does that). Decide which clock stops count (the host's game states, story-wide stops such as `QuestStopGameTimeWhileQuestPlaying`; a client's menus and dialogue do not).
 - **Done means:** after B joins, `/time` on A and B agree within one game minute (21 minutes apart on 2026-11-19) and stay so for 5 minutes. `debug_time {hour: 20}` on A: B shows 8 PM within 2 s. B in a dialogue does not stop A's clock. `debug_time {weather: Rainy}` on A: rain on B (screenshot). `debug_time` on B is refused or overridden.
 
-### G-11 — Area registry: who has which area loaded, who owns it
-- **Needs:** G-06 (decision), G-02.
+### G-11 — Area claims for areas the host has not loaded
+- **Needs:** G-06 (decided: the host streams for every remote hobbit, so this is the fallback), G-02.
+- **Shrunk by G-06:** the host already has every area around a player's hobbit loaded. A claim is needed only in the cases listed in `14-authority-and-areas.md` (Streaming): a paused host, scenes a client loads with its camera or for a cutscene, and the test aid. So no full registry of who has what: the host's own `LoadCount`s say what it has, and it records owners only for the areas it grants.
 - **Game:** `StreamingScene` (`LoadEnd`, `UnloadStart`, `UnloadEnd`; path as key), `StreamingWorldScene.LoadCount`, `StreamingManager.m_Scenes`.
-- **Authority:** the host keeps the registry and grants claims in the order it receives them (`14-authority-and-areas.md`, Handoffs). No state moves yet.
-- **Done means:** B warps to the orchard: A's `multiplayer_status` lists B as owner of the orchard tiles A has not loaded. A warps there: the owner becomes A, B is listed as a replica. B warps home: B is no longer listed there. Two claims of one scene arriving together are granted to the first (an automated test or a log of the order).
+- **Authority:** a client sends `ClaimArea` when it loads a scene. The host refuses it when its own `LoadCount` for that scene is above zero (loaded or queued), after giving its own load a short time to start (the client's claim can arrive before the host's copy of the hobbit has entered the zone: one network delay plus 0.15 s playback); otherwise it grants the first claim it receives and records the owner (`14-authority-and-areas.md`, Handoffs). No state moves yet.
+- **Done means:** with streaming on, B walks and warps to the orchard: no claim is granted (A loaded the tiles) and `multiplayer_status` shows A as authority. With `multiplayer_configure {hostStreamsForRemoteHobbits: false}` on A before B joins (or A in its pause menu): B warps to the orchard and A lists B as owner of the orchard tiles A has not loaded. A warps there: the owner becomes A, B is listed as a replica. B warps home: B is no longer listed there. Two claims of one scene arriving together are granted to the first (an automated test or a log of the order).
 
 ### H-03 — Area inspection in the harness
 - **Needs:** G-11 for the owner part. **Repo:** TOTS_MCP (TOTS_Control, bridge), and this mod's `multiplayer_status`.
 - **What:** `GET /world/streaming` in TOTS_Control: every `StreamingScene` with its path, loaded or not, `LoadCount`, buffer size and item count. `multiplayer_status` adds the area table (owner, replicas, buffer version). The bridge gets an `instance` argument on `game_api` (or a compare tool) so one call can read A and B.
 - **Done means:** on A, `/world/streaming` lists the `World_x_y` tiles with load states matching `/state` `scenes`; one call returns the area tables of both instances, and they agree.
 
-### G-12 — Area state transfer and handoffs
+### G-12 — Area state transfer: host to loading player, owner snapshots in the fallback
 - **Needs:** G-09, G-11; H-03 helps.
+- **Shrunk by G-06:** the common path is one direction: a client about to load an area gets the host's latest state of it (the host writes it from its live scene when loaded, else sends its buffer) and holds `LoadEnd` until it has it. Owner snapshots to the host, the freeze when the host arrives, and periodic snapshots are needed only for the fallback areas of G-11.
 - **Game:** `StreamingScene.Write` / `Read` / `m_Buffer` (a buffer stores items by `ItemID`, so the `ItemManager` records of those items travel with it), `StreamingScene.LoadEnd` (a load must wait for the latest buffer), `StreamingManager` load queue.
-- **Authority:** owners snapshot to the host; the host stores, versions and relays; handoffs as in `14-authority-and-areas.md`.
-- **Done means:** B owns the orchard and picks forageables there with the game's own interaction (`gather`), then warps home: A's copy of the orchard (H-03) has a new version, and when A warps there the picked plants are gone on A too. The reverse with A changing an area B then loads. B killed mid-change (process killed): A keeps the last periodic snapshot and the area becomes unowned. A join while B owns an area: the joiner's world has B's latest changes.
+- **Authority:** the host's copy is canonical and goes to every player loading the area; owners (fallback only) snapshot to the host; the host stores, versions and relays; handoffs as in `14-authority-and-areas.md`.
+- **Done means:** A picks forageables in the orchard with the game's own interaction (`gather`) while B is elsewhere; B then warps there: the picked plants are gone on B too (B loaded A's state, not its own buffer). The same for an area A has loaded and B has not visited since the join. Fallback, with A's streaming switched off (G-11): B owns the orchard, picks there and warps home: A's copy of the orchard (H-03) has a new version, and when A warps there the plants are gone on A too. B killed mid-change while owning (process killed): A keeps the last periodic snapshot and the area becomes unowned. A join while B owns an area: the joiner's world has B's latest changes.
 
 ## Phase 4 — Doing things together
 
@@ -169,7 +172,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Needs:** G-12. **Was:** 3.4 (part), F-32.
 - **Game:** `ForageableItem.Interact`, `InteractableItem`, `ItemSpawner` / `ItemSpawnerLocation` (refresh), `ForagingManager.NewForageablePickedEvent`, `QuestBehaviourPickSpecificForageable`, `BackpackCapacityPrompt.BackpackFull`.
 - **Authority:** the area's authority decides each pick (first request wins); the picked item goes to the picker's backpack; the plant goes for everyone with the area loaded. This task builds the shared request, apply and broadcast helper the next tasks reuse.
-- **Done means:** A and B stand by the same forageables. B `gather {item: "Hedge Mustard", count: 1}`: A's `world_forageables` loses it within 1 s, B's backpack gains it, A's does not. Both pick the same plant at once: one gets it, the other is refused in the game's own words. In a B-owned area A, arriving later, sees B's picks.
+- **Done means:** A and B stand by the same forageables. B `gather {item: "Hedge Mustard", count: 1}`: A's `world_forageables` loses it within 1 s, B's backpack gains it, A's does not. Both pick the same plant at once: one gets it, the other is refused in the game's own words. B picks in an area A is not in (A has it loaded through B's hobbit, G-06): A, arriving later, sees B's picks. In a B-owned area (fallback, A's streaming switched off) the same.
 
 ### G-14 — Personal inventories and currency
 - **Needs:** G-09, G-02. **Was:** 2.2, 3.3 (part), F-31 (part), F-13.

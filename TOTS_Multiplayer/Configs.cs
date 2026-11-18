@@ -117,11 +117,23 @@ internal static class Configs
     /// <summary>Detailed traces for mod development: save loading step by step, patched IL, remote hobbit components, stack traces.</summary>
     public static bool Debug_TraceLogging => m_Debug_TraceLogging != null && m_Debug_TraceLogging.Value;
 
+    /// <summary>
+    /// The host loads the world's areas around each remote hobbit, as around its own, so every area a player stands in
+    /// is one the host has loaded and decides for (G-06). Off is a test aid for the rules of areas the host has not
+    /// loaded. Read when a remote hobbit is created; clients never stream for remote hobbits.
+    /// </summary>
+    public static bool Debug_HostStreamsForRemoteHobbits
+    {
+        get => m_Debug_HostStreamsForRemoteHobbits == null || m_Debug_HostStreamsForRemoteHobbits.Value;
+        set => m_Debug_HostStreamsForRemoteHobbits.Value = value;
+    }
+
     private static ConfigEntry<bool> m_Multiplayer_Active;
     private static ConfigEntry<TransportType> m_Multiplayer_Transport;
     private static ConfigEntry<string> m_Multiplayer_PlayerId;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
+    private static ConfigEntry<bool> m_Debug_HostStreamsForRemoteHobbits;
     private static ConfigEntry<string> m_Photon_FixedRegion;
     private static ConfigEntry<string> m_Photon_PlayerName;
     private static ConfigEntry<string> m_Photon_RoomName;
@@ -172,6 +184,9 @@ internal static class Configs
 
         m_Debug_SpawnTestBot = Bind("Debug", "Spawn Test Bot", false,
             "For mod development. When turned on, a simulated second player joins your room the first time a world finishes loading. It uses a second connection to the Photon server, so it only works with Multiplayer / Transport set to Photon.");
+
+        m_Debug_HostStreamsForRemoteHobbits = Bind("Debug", "Host Streams For Remote Hobbits", true,
+            "For mod development; leave it on. On: when you host, your game loads the world around every other player's hobbit, as it does around yours, so it has every place a player is in and decides what happens there. Off: your game loads only the world around your own hobbit (a test of the rules for places the host has not loaded). Applies to hobbits created after the change.");
     }
 
     // The default this entry had while it was unused. Every install had it, so it must not be used as a room name.

@@ -4,6 +4,7 @@ Unreleased prototype.
 - New setting `Multiplayer / Transport`: play over Photon (default) or over Steam. The Steam option is untested.
 - You now see the other players walk around: each player's hobbit goes where they go, about a third of a second behind, and appears at once where they teleport to. They do not animate yet and all have the same default look. Everyone in a room needs this version.
 - Leaving a room while in the world now removes the other players' hobbits.
+- The host's game now loads the world around every player, so it has every place a player is in; a joined player's game no longer loads the world around the others. Fixed: when a player left far from the host, the world around the place they left stayed loaded on the host until the next load.
 - You are now the same player every time you join (Photon): a `Multiplayer / Player Id` is made for your install the first time you start the game. Don't copy it to another install. A player who leaves and joins the same room again is no longer ignored by the host.
 - The host's world now travels compressed and in small pieces: a large save arrives in about a second instead of several, and if part of the world goes missing on the way the join stops (you stay at the main menu and can try again) instead of loading a damaged world. Everyone in a room needs this version.
 - Joining is faster and loses nothing: a joining player asks for the host's world at once (it used to wait 5 seconds), and chat sent while they load arrives, in order, once their world is up.

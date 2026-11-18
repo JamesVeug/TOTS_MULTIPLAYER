@@ -61,6 +61,16 @@ public class RemotePlayer : MonoBehaviour
 
         Motion = gameObject.AddComponent<Multiplayer.RemoteHobbitMotion>();
 
+        // Whether this hobbit loads the areas around it: on the host yes, on a client no (G-06). Decided before the
+        // hobbit wakes up, so no streaming trigger has counted it yet.
+        RealtimeService.Scripts.IRealtimeLayer layer = RealtimeService.Scripts.RealtimeManager.Instance != null ? RealtimeService.Scripts.RealtimeManager.Instance.Layer : null;
+        Streaming = Multiplayer.RemoteHobbitStreaming.Setup(totsPlayer, layer != null && layer.LocalPlayerIsHost);
+        if (Streaming != null)
+        {
+            Streaming.SetName(gameObject.name);
+            Log(Streaming.Streams ? "streams areas (this game hosts)" : "streams no areas");
+        }
+
         // What a hobbit is made of, for deciding what else a remote one should have switched off (G-07)
         Log("Components: " + string.Join(", ", totsPlayer.GetComponents<Component>().Select(c => c.GetType().Name)));
         if (Multiplayer.Configs.Debug_TraceLogging)
@@ -77,6 +87,16 @@ public class RemotePlayer : MonoBehaviour
 
     /// <summary>Moves this hobbit from its owner's movement packets.</summary>
     public Multiplayer.RemoteHobbitMotion Motion { get; private set; }
+
+    /// <summary>Whether this hobbit loads areas around it, and the streaming zones it is in (null: no PlayerCollider).</summary>
+    public Multiplayer.RemoteHobbitStreaming Streaming { get; private set; }
+
+    /// <summary>The collider belongs to a remote hobbit (one this mod created), not to the local player.</summary>
+    public static bool IsRemoteHobbit(Collider collider)
+    {
+        Player player = collider != null ? GameCollider.GetPlayer(collider) : null;
+        return player != null && player.GetComponent<RemotePlayer>() != null;
+    }
 
     public void Log(string message, bool includeStacktrace = false)
     {

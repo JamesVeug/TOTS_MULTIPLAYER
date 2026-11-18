@@ -19,7 +19,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid (config, or the control tools); spawn, removal and walking a path (seen moving on the host, H-02) seen working; Photon only |
 | 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Settings (with the transport dropdown) and overlay seen in game |
 | 13 | [Control tools (for AI agents)](systems/13-control-tools.md) | Nine tools registered with TOTS_Control when it is installed; all seen working, a successful join included |
-| 14 | [Authority and areas](systems/14-authority-and-areas.md) | The host decides, areas (streamed scenes) the host has not loaded are decided by the first player there; implemented: the join rule (G-02) and players owning their hobbit (G-05); a remote hobbit seen streaming scenes on the host (for G-06) |
+| 14 | [Authority and areas](systems/14-authority-and-areas.md) | The host decides, areas (streamed scenes) the host has not loaded are decided by the first player there; implemented: the join rule (G-02), players owning their hobbit (G-05), and the host loading the areas around every player's hobbit, decided and measured in G-06 |
 
 ## Reference
 

@@ -1,12 +1,13 @@
 # Authority and areas
 
-**Status:** decided 2026-11-19. Implemented: the join rule (G-02, in the handoff table below) and each player owning their hobbit's position (G-05). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
+**Status:** decided 2026-11-19; streaming decided and measured in G-06 the same day. Implemented: the join rule (G-02, in the handoff table below), each player owning their hobbit's position (G-05), and the host loading the areas around every player's hobbit (G-06, seen in game). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
 
 ## The decision
 
 1. **The host is the authority.** It holds the canonical world and is the only one that writes the save.
 2. **When the host does not have an area loaded, the first player who loaded it is that area's authority** ("owner"). The owner runs the area with its own game and sends the area's state to the host, which keeps it and relays it.
 3. **An "area" is one streamed scene** (a `StreamingScene`, named by its scene path). Global systems are never owned by anyone but the host.
+4. **The host loads the areas around every player's hobbit** (G-06): a remote hobbit keeps its streaming agent on the host. So the host has nearly every area a player stands in loaded, and rule 2 applies only in the few cases listed under "Streaming" below. Clients load only their own surroundings.
 
 ## What an area is in this game (verified against game code)
 
@@ -20,7 +21,7 @@ Loading is done by `TotS.Streaming`:
 |---|---|
 | `StreamingWorld` (scene `StreamingWorld`) | Holds every `StreamingWorldScene`: `Grid` scenes on a tile grid (`World_<x>_<y>`) and `Overlay` scenes (for example `HouseInterior`). |
 | `StreamingZone` + `StreamingTrigger` | Trigger colliders, `Entry` or `Exit`. A trigger counts colliders whose `GameCollider.StreamingAgent` is set; a zone with an entry count raises the `LoadCount` of its scenes (and of `StreamingWorldSceneLoadIfUnlocked` scenes whose unlock key is set). |
-| Streaming agents | The player's `PlayerCollider` and the camera's `CameraCollider`. Nothing else. |
+| Streaming agents | The player's `PlayerCollider` and the camera's `CameraCollider`; with this mod, on the host, every remote hobbit's `PlayerCollider` too (G-06). Zones are also held by `StreamingTriggerAlways` (while enabled) and by `StreamingTriggerCutscene`, which the `CutsceneManager` switches on for a cutscene's location. |
 | `StreamingManager` | Loads and unloads one scene at a time, by priority, from the `LoadCount`s (`ScriptUpdate`, `UpdateLoadQueues`). Rebuilds the NavMesh for scenes marked `BakeToNavMesh`. |
 
 Scenes loaded on both instances in the 2026-11-19 run, with the two hobbits about 50 m apart near the pond and the Ivy Bush: `StreamingWorld`, `GameManager`, `World_HighDetail`, `Clouds`, `Background`, `Audio`, `World_Additive_Foraging`, `Tales`, `World_Additive_MapLocations`, the grid tiles `World_2_1` to `World_3_3`, and `HouseInterior`. The grid tiles and `HouseInterior` are what streams; whether the additive scenes ever unload has not been checked.
@@ -59,7 +60,35 @@ Per-player state (each player's backpack, wardrobe, seed bag, currency, hobbit) 
 ### Two things that matter for the design
 
 - **Item IDs collide.** `ItemManager.NextItemId` is a counter. After a join both games continue from the same number, so the first item each creates (a forage refresh, a caught fish, a cooked meal, a scene's initial items) gets the same ID. Every game must allocate from its own range before any item-creating action is synced (backlog G-09).
-- **A remote hobbit may stream areas on the host.** It is a copy of the player prefab, whose `PlayerCollider` has a `StreamingAgent`. Once remote hobbits move, the host may start loading scenes around them. Seen on 2026-11-19 (G-05): B warped to Day Dreamer's Orchard, 165 m from A, and within 8 s A had loaded six more grid tiles around B's hobbit (`World_0_2` to `World_1_4`), still loaded 10 s later. Backlog G-06 measures the cost and decides (see "Option not taken" below); until then the host streams for every remote hobbit.
+- **A remote hobbit streams areas on the host.** It is a copy of the player prefab, whose `PlayerCollider` has a `StreamingAgent`. Seen on 2026-11-19 (G-05): B warped to Day Dreamer's Orchard, 165 m from A, and A loaded six more grid tiles around B's hobbit (`World_0_2` to `World_1_4`). G-06 kept this on the host and took it away on clients (next section).
+
+## Streaming: the host loads every player's surroundings (G-06, decided 2026-11-19)
+
+**Decision:** on the host a remote hobbit keeps its streaming agent, so the host loads the areas around every player as around its own and is the authority for all of them. On a client a remote hobbit has no agent: other players' surroundings would only cost the client memory and updates. Code: `RemoteHobbitStreaming` (`10-remote-players.md`). The user's rule holds unchanged: the host decides, and an area the host has not loaded is decided by the first player who loaded it; G-06 only makes that second case rare.
+
+**Why:** it costs the host little, and it turns the owner rules from the common case (every time a client walks out of the host's range, with a handoff each time the host follows) into a fallback.
+
+**Measured on 2026-11-19** (one machine, 32 GB; Photon US East; the runs are in `TEST-RUNS.md`). The world is a 6 × 6 grid of tiles, `World_0_0` to `World_5_5`; a hobbit keeps 4 to 6 of them loaded (2 × 2 or 2 × 3 around it), plus `HouseInterior` near home.
+
+| Case (A hosts at the Ivy Bush) | A's tiles | A's frame rate | A's memory | A's CPU (process) |
+|---|---|---|---|---|
+| A alone | 4 (`World_2_2` to `World_3_3`) | 52 fps | working set 5.81 GB, private 10.6 GB | 3.5-3.9 cores |
+| A test bot (H-02) taken to Day Dreamer's Orchard (172 m) | 10: six more, loaded within 4.3 s as it passed at 40 m/s | 52 fps before and after; lowest 0.25 s interval 47.8 fps | working set +10 to +20 MB | unchanged, 3.8-4.0 cores |
+| Three bots warped from beside A to three far corners | 16: twelve more, all loaded within 1.85 s | 52.1 → 51.4 fps; lowest 2 s window 50, lowest 0.25 s interval 45 fps (during the loads) | working set +78 MB, private +188 MB | 4.4 → 4.3 cores (noise) |
+| A real B warped to the orchard (both games running) | the six orchard tiles, within 1.8 s; unloaded within 0.7 s when B left the room there | 49 fps throughout (both games running), 46-48 during the loads | not readable: with both games the machine had 0.1-0.6 GB free and Windows trimmed A's working set | — |
+
+Unloading follows too: the bot warped back beside A and its six tiles unloaded within 0.75 s. Whether 52 fps is a frame cap was not checked; CPU time was read for that reason. GPU time was not measured. On a weaker host, or with more players spread out, the cost grows with the tiles: at most 36, the whole grid. `Debug` / `Host Streams For Remote Hobbits` switches it off for the host (a test aid, below).
+
+**Found on the way, fixed (BUG-57):** Unity sends no `OnTriggerExit` for a destroyed collider, so a remote hobbit removed inside streaming zones (its player left, a bot was removed) kept those zones' scenes loaded for good: three bots removed in far corners left A with 12 extra tiles minutes later. A remote hobbit now leaves its zones as it goes (`10-remote-players.md`). Seen: a bot and a real B removed at the orchard, and the orchard tiles unloaded within 0.7 s.
+
+**Where the owner rule still applies:** an area a client has loaded and the host has not. With G-06 that happens only in these cases:
+
+1. **The host's game is paused.** The game sets `Time.timeScale` to 0 in its pause menu, modal screens, the save screen, quitting and the debug state (`GameStateManager`: `PauseGameState`, `ModalUIGameState`, `SaveGameState`, `QuittingGameState`, `DebugGameState`); physics stops and `StreamingTrigger.FixedUpdate` does nothing, so the host's scenes stop following remote hobbits until it resumes. Also, `StreamingManager` starts no load or unload while the host writes or reads a save (a join snapshot, an autosave), which is brief. Whether a host's menus should pause anything in a session is G-10's question; if they stop pausing, this case mostly goes.
+2. **Scenes a client loads without its hobbit:** its camera (`CameraCollider` is an agent, and the host has no copy of a client's camera; it usually sits in the zones the hobbit is in), and cutscene locations its own `CutsceneManager` switches on (`StreamingTriggerCutscene`; A-09).
+3. **The moment after a client enters an area:** the host loads it one network delay plus the 0.15 s playback delay plus its load queue later (`StreamingManager` loads one scene at a time; 0.5 to 1.8 s seen after a warp). This must not make the client owner for a second: the host counts an area as loaded once its `StreamingWorldScene.LoadCount` is above zero (loaded or queued), and answers a claim only after giving its own load a short time to start (G-11).
+4. **The test aid:** `Debug` / `Host Streams For Remote Hobbits` off (`multiplayer_configure {hostStreamsForRemoteHobbits: false}`), the reliable way to make the fallback happen in a test.
+
+**What still always applies:** the host's copy of an area is the canonical one, and a client that loads an area needs the host's latest state of it first: changes made while the client did not have it (by the host or another player) are not in the client's own buffer. That is the replica half of G-12, needed whatever streams.
 
 ## Rules
 
@@ -69,7 +98,7 @@ Per-player state (each player's backpack, wardrobe, seed bag, currency, hobbit) 
 |---|---|
 | Global systems (list above), item IDs, the save | Host |
 | An area the host has loaded | Host |
-| An area the host has not loaded | Its owner: the first player who loaded it, as recorded by the host |
+| An area the host has not loaded | Its owner: the first player who loaded it, as recorded by the host. Since G-06 only in the cases listed under "Streaming" |
 | A player's hobbit (position, animation, held tool) | That player (owner-authoritative, unreliable packets) |
 | A player's personal inventories and currency | That player acts on them; the host keeps the canonical copy for saving and checks transfers between players |
 
@@ -81,6 +110,8 @@ Request, apply, broadcast: the acting player sends a request; the authority chec
 
 ### Keeping the host's copy current
 
+Since G-06 there is an owner only in the fallback cases under "Streaming"; the last paragraph here (a player loads an area only from the host's latest copy) applies to every load.
+
 The host keeps a buffer (plus referenced item records) for every area it does not have loaded. An owner sends a fresh snapshot of its area (`StreamingScene.Write` and the `ItemManager` entries):
 
 - when it stops owning it (unload or handoff);
@@ -90,6 +121,8 @@ The host keeps a buffer (plus referenced item records) for every area it does no
 The host stores it as that scene's `m_Buffer` (and merges the item records) and versions it. A player about to load an area (its `LoadCount` goes above zero) must have the latest version before `LoadEnd` reads the buffer; it asks the host and holds the load until the answer arrives.
 
 ### Handoffs
+
+These apply to the fallback cases under "Streaming" (an owner exists only there) and to the join, which applies always.
 
 | Situation | What happens |
 |---|---|
@@ -106,6 +139,6 @@ The host stores it as that scene's `m_Buffer` (and merges the item records) and 
 
 The host's `DateTimeManager` is the clock. Clients follow it and never advance the date themselves; the day changes only through the night the host runs (backlog G-19). Each game stops its own clock in some states (`OnTimeStateChanged` from the game-state machine, and quest overrides through `OverrideEnableTiming`); in a session only the host's states and story-wide stops (`QuestStopGameTimeWhileQuestPlaying`) count. Seen in the 2026-11-19 run: the client's clock started 21 game minutes behind the host's (the save's time plus the transfer and load) and both then ran on their own.
 
-## Option not taken: the host streams for everyone
+## Option not taken: the host streams only for its own player
 
-If remote hobbits keep their `StreamingAgent`, the host loads the scenes around every player, so the host would have every occupied area loaded and the owner rules above would almost never apply. That removes claims, snapshots and handoffs, at the cost of the host loading and running several players' surroundings (memory, NPCs, NavMesh rebuilds) on a game built for one. In the 2026-11-19 run the two instances used 5.1 GB and 4.3 GB; the machine had 1.3 GB free. The decision above follows what was asked; G-06 measures what a moving remote hobbit does to the host, and if the cost turns out small this option is worth revisiting before G-11 and G-12 are built.
+Taking the streaming agent off remote hobbits on the host too (the backlog's default before G-06) would keep the host's memory at one player's surroundings. Every client walking out of the host's range would then claim the tiles it loads, snapshot them to the host, and hand them over each time the host followed: the owner rules would run all the time, at area borders that players cross often. G-06 measured the saving as about 0.1-0.2 GB and no frame rate for three players in far corners, so the host streams for everyone instead (above). `Debug` / `Host Streams For Remote Hobbits` keeps this option switchable, for tests and in case a host machine proves too small. NPCs are not part of the cost either way: `NPCManager` spawns and schedules every villager itself, not per scene.

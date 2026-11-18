@@ -41,7 +41,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 | **Host-authoritative requests** (client asks, host applies and broadcasts the result) | Clear ownership; natural place for validation; fits a host-owned save | Every action needs a request and a result message; input feels delayed without prediction |
 | **Owner-authoritative objects** (each object has an owner who broadcasts its state) | Good for hobbits and carried items | Conflicts on shared objects need rules |
 | **Lock-step / deterministic simulation** | Tiny bandwidth | The game was not built deterministic; impractical from a plugin |
-| **Host streams for everyone** (remote hobbits keep their streaming agent, so the host loads every player's surroundings) | One authority for everything; no ownership handoffs | The host loads and runs several players' surroundings in a game built for one; not measured |
+| **Host streams for everyone** (remote hobbits keep their streaming agent, so the host loads every player's surroundings) | One authority for nearly everything; ownership handoffs become rare | The host loads and runs several players' surroundings in a game built for one: measured in G-06 at about 0.1-0.2 GB and no frame rate for three players in far corners |
 
 **Decision (2026-11-19):** host-authoritative, with area owners as the fallback. Full rules in `systems/14-authority-and-areas.md`:
 
@@ -51,7 +51,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 - world changes are requests the authority applies and broadcasts;
 - drop `Sender`/`Owned` sequencing unless a concrete need appears.
 
-Backlog G-06 measures the "host streams for everyone" row before the area code is written.
+G-06 (2026-11-19) measured the "host streams for everyone" row and took it on top of the decision: the host loads every player's surroundings, so area owners are needed only where the host has not loaded an area (a paused host, a client's camera or cutscene). See `systems/14-authority-and-areas.md`, Streaming.
 
 ## 4. Representing other players in the world
 
