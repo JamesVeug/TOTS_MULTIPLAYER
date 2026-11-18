@@ -1,6 +1,6 @@
 # Network services
 
-**Status:** chat and the join handshake work: seen in game with two instances on 2026-11-19 (`TEST-RUNS.md`, G-02), including chat sent across a join. `Host` sequencing is the only kind in use; `Sender` and `None` packets have not been through a join yet, and nothing recovers a packet that never arrived.
+**Status:** chat and the join handshake work: seen in game with two instances on 2026-11-19 (`TEST-RUNS.md`, G-02), including chat sent across a join; since G-03 the snapshot travels compressed and in pieces, and a lost or late piece was seen failing the join cleanly. `Host` sequencing is the only kind in use; `Sender` and `None` packets have not been through a join yet, and nothing recovers a packet that never arrived.
 
 ## Key files
 
@@ -8,6 +8,7 @@
 - `.../Services/HostPacketService.cs` — kick.
 - `.../Services/MessagingPacketService.cs` — chat.
 - `.../Services/SyncPacketService.cs` — the join handshake.
+- `.../Services/SnapshotTransfer.cs` — how the snapshot travels: packing, compression, pieces, the joiner's checks, the test fault.
 - `.../Services/SaveGameManagerService/` — world transfer (see `09-world-sync-and-save-data.md`).
 
 ## What a service is
@@ -37,15 +38,17 @@ Sequence IDs are 32-bit, one counter per actor per service, kept in each service
 
 The rule every world-sync service relies on: **from the moment a client joins a room it parks every incoming packet; it asks the host for the snapshot at once; once its world has loaded it replays the parked packets in arrival order, skipping those the snapshot already contains.** A service gets this by using sequenced packets (`Host` or `Sender`) and writing its state in `GetSyncPacketData`; nothing else is needed.
 
-1. **Joining.** A service is synced at once if the local player is host when the room is joined (`SyncPacketService.Phase` `Host`). On a client every service starts un-synced: `HandlePacket` parks every incoming packet except the handshake's own (`RequestSyncServices`, `ServiceSync`) in `m_ParkedUntilSynced`, stamped with a process-wide arrival number, and refuses local sends. Leaving a room clears the flag, the snapshot flag, the queues, the parked packets and the sequence table.
+1. **Joining.** A service is synced at once if the local player is host when the room is joined (`SyncPacketService.Phase` `Host`). On a client every service starts un-synced: `HandlePacket` parks every incoming packet except the handshake's own (`RequestSyncServices`, `SnapshotChunk`, and `ServiceSync` from an older host) in `m_ParkedUntilSynced`, stamped with a process-wide arrival number, and refuses local sends. Leaving a room clears the flag, the snapshot flag, the queues, the parked packets and the sequence table.
 2. **Asking.** `SyncPacketService` on the client sends `RequestSyncServices` to the host as soon as the room names a host and the game can take a world (`SaveGameManagerService.IsReadyToLoadWorld`: the save manager is free); both normally hold on the frame of the join (0.001 s in the 2026-11-19 run). It gives up after 30 s.
 3. **The snapshot.** The host (`SendSnapshotTo`) calls `SaveGameManagerService.SnapshotWorld`, which waits until the host has a world loaded and its save manager is free (up to 120 s: a host can be in its room while its own save still loads), then runs a save into memory. In the save's write step, in the same call in which the game writes every system, it captures every service: `ANetworkService.CreateSyncPacket` writes `[ServiceType: byte][count: int32][(actorID: int32, nextSeq: int32)…][service data]`. The table is that service's own and says, per sender, the first sequence ID the snapshot does not contain. Because every service is captured in one call, no packet can be handled between two of them or between the world save and the tables. It is all or nothing: a capture that throws sends nothing. A save that cannot be made sends an empty world, which the client refuses.
-4. **Sending.** One `ServiceSync` packet per service, straight to the joiner, after the save has finished. Packets queued before the snapshot may reach the joiner after it; their IDs are below the table's, so they are skipped.
-5. **Applying.** The client's `SyncPacketService` hands each packet to its service: `SyncUsingPacket` restores the sequence table and calls `SyncUsingPacketDataFromHost` (the world service starts loading the world here), and marks the service as having its snapshot. Nothing parked is dropped yet, and the service keeps parking.
+4. **Sending.** After the save has finished, every service's packet goes into one block, which is deflated and cut into pieces of at most 16 KB (`SnapshotTransfer`). Each piece is a `SnapshotChunk` packet sent straight to the joiner, one a frame, carrying the transfer's description (ID, piece count, packed and raw length, SHA-256 of the block). The host stops if it stops hosting or the joiner leaves. Packets queued before the snapshot may reach the joiner after it; their IDs are below the table's, so they are skipped.
+5. **Applying.** The client's `SyncPacketService` collects the pieces, logging each with its progress. Nothing is applied until the last piece is in and the block inflates to the announced length with the announced hash. Then every part must belong to a service and every service must have a part, or nothing is applied. It hands each part to its service, the world last: `SyncUsingPacket` restores the sequence table and calls `SyncUsingPacketDataFromHost` (the world service starts loading the world here), and marks the service as having its snapshot. Nothing parked is dropped yet, and the service keeps parking.
 6. **Finishing.** When every service has its snapshot (`Phase` `LoadingWorld`), `SyncPacketService` waits for the world to load (`SaveGameManagerService.WaitForWorldLoaded`: the game's `LoadingWorldCompletedEvent`, up to 300 s), then calls `ANetworkService.FinishSync`: every service is marked synced, and every parked packet of every service is replayed in arrival order through the normal path, which skips those below the snapshot's next ID for their sender (`alreadyApplied`) and applies the rest (`Phase` `Synced`).
-7. **Failing.** A snapshot that cannot be applied, no host named within 30 s, or a world that does not load within 300 s: the client logs why and leaves the room (`Phase` `Failed`).
+7. **Failing.** A piece missing (one arrives after a gap: both transports keep a peer's packets in order, so a gap is a loss), a piece that does not come within 15 s of the one before, a piece from another transfer, a block that fails its checks, a part that cannot be applied, no host named within 30 s, or a world that does not load within 300 s: the client logs why and leaves the room (`Phase` `Failed`, with `FailReason`, both kept until the next join). Failures in the transfer happen before any part is applied, so no world starts loading. A host on a version before G-03 sends `ServiceSync` packets, which fail the join by name.
 
-`multiplayer_status` shows the handshake under `sync`: the phase, the seconds from joining to asking, from asking to the whole snapshot and from joining to synced, the packets parked now, and how many were replayed and skipped at the end of the last join.
+`multiplayer_status` shows the handshake under `sync`: the phase and why it failed, the transfer (pieces and bytes so far, packed and raw size, percent), the seconds from joining to asking, from asking to the whole snapshot and from joining to synced, the packets parked now, and how many were replayed and skipped at the end of the last join.
+
+**Test aid:** `multiplayer_test_snapshot_fault {mode: drop | delay, piece?, delaySeconds?, count?}` on the host makes its next snapshot (or several) leave out one piece, or hold it and the rest back, to check that a joiner fails cleanly (`SnapshotTransfer.Fault`, in memory only).
 
 Limits of the rule:
 
@@ -67,6 +70,6 @@ Limits of the rule:
 ## Known issues
 
 - Nothing recovers a packet that never arrived (`BACKLOG.md` 4.2). With reliable, ordered transports that should only happen when the host leaves, which ends the room anyway (host migration is 4.3).
-- A snapshot that never comes (the host left, or never answered) has no time limit of its own: the join's wait for the host's world (`FrontEndMainMenuPagePatches.WaitForHostWorld`) leaves the room after 120 s if no world load has started.
+- A snapshot whose first piece never comes (the host left, or never answered) has no time limit of its own: the join's wait for the host's world (`FrontEndMainMenuPagePatches.WaitForHostWorld`) leaves the room after 120 s if no world load has started. Once a piece has come, the next must come within 15 s. `WaitForHostWorld` stops waiting as soon as the room is left, so a failed join can be retried at once.
 
 Open TODOs at the top of `ANetworkService` (above `m_NextSequenceID`): per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

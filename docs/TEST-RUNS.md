@@ -2,6 +2,42 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — chunked, compressed world transfer (G-03), Photon, one machine
+
+Backlog G-03: the host packs every service's part of the join snapshot into one block, deflates it and sends it in pieces of up to 16 KB; the joiner applies nothing until every piece is in and the whole matches the announced length and SHA-256. Two instances through the harness (`TESTING.md`), driven with the agent's `tots` tools; the new `multiplayer_test_snapshot_fault` tool was reached with `mod_call`.
+
+**Setup:** Multiplayer 0.1.0 (this task's build), TOTS_Control and ModdingTools as installed. Saves backed up first (`20261119-032947-before-g03`). A hosted the largest save on the machine, "Elgantine Greenhand 08th Summer 1390, 09_30 AM" (569,749 bytes on disk).
+
+**What was done:** `game_transport {transport: Photon, bot: false}`; `game_launch {instance: 1}` (Auto Continue loaded and hosted the latest save), then `save_load {name: "Elgantine Greenhand…", host: true}`; `game_launch {instance: 2}` and `game_quickstart {join_multiplayer: true}` on B. Then B quit and restarted to its main menu; A `multiplayer_test_snapshot_fault {mode: "drop"}`, B `multiplayer_join`; A `{mode: "delay", delaySeconds: 30}`, B `multiplayer_join`; then B `game_quickstart {join_multiplayer: true}` with no fault. Last, B `multiplayer_leave`, A `multiplayer_chat {send: "g03", count: 40, interval: 0.25}` and B `multiplayer_join {force: true}` from inside its world. Then `save_discard_new`, `game_quit` B and A, `save_restore`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| **The host compressing the whole snapshot and sending it in pieces** | A: `Saved the world into 583716 bytes for the snapshot`; `Sending the snapshot to Player2 as transfer 1: 4 services, 583,764 bytes, deflated to 83,111 bytes (14%) in 18 ms; 6 piece(s) of up to 16 KB, one a frame; SHA-256 f19279bc1497b12f…`; six `Sending custom packet with code: SnapshotChunk to actor ID: 2`; `Sent the snapshot … 0.512 s after the request` |
+| **B logging each piece with its progress** | `The host's snapshot is coming as transfer 1: 6 piece(s), 83,111 bytes deflated from 583,764, SHA-256 f19279bc1497b12f…; first piece 0.902 s after asking`, then `Snapshot piece 1/6: 16,384 of 83,111 bytes (19%)` … `Snapshot piece 6/6: 83,111 of 83,111 bytes (100%)` |
+| **The same byte counts and hash on B as on A** | `Received the whole snapshot in 0.244 s: 6 piece(s), 83,111 bytes, 583,764 bytes unpacked, SHA-256 f19279bc1497b12f… matches; 4 service(s)`; `[SaveGameManagerService] Received a world of 583716 bytes (save version 5) from the host` (A: `583716`) |
+| **B loading the world** | `Every service has the host's snapshot, 1.172 s after asking` (the uncompressed 485 KB snapshot took 4.3-4.6 s in G-02's run); `The world sent by the host has finished loading`; `Synced with the host, 18.471 s after joining`; B in the world on A's day (`08th Summer 1390`), able to move. `multiplayer_status` `sync.transfer`: 6/6 pieces, 83,111 of 83,111 bytes, 583,764 raw, 100 % |
+| The world applied last | B: `HostPacketService`, `MessagingPacketService`, `SyncPacketService` each `Applied the host's snapshot`, then `SaveGameManagerService` |
+| **A lost piece failing the join cleanly** | A: `TEST: not sending piece 4 of 6 of transfer 2`. B: piece 3/6 at 59 %, then `The join failed: the host's snapshot did not arrive whole: piece 4 of 6 never arrived (piece 5 came after piece 3). Leaving the room.`; `Ignoring piece 6 of 6 of snapshot transfer 2: not waiting for a snapshot (Failed)`; `Multiplayer: left the room before the host's world arrived. No world is loading.` No `SaveGameManagerService` line on B: nothing was loaded. Status: `phase: Failed` with the reason, `world: FrontEnd`, `joining: false`, `inRoom: false` |
+| **A late piece failing the join cleanly** | A held piece 4 of 6 for 30 s. B: `The join failed: piece 4 of 6 of the host's snapshot did not come within 15 s (49,152 of 83,122 bytes in). Leaving the room.`; B stayed at the main menu (`game_wait {until: loading}` timed out after 40 s). A after its 30 s: `Not sending (the rest of) the snapshot to Player2: they have left.` |
+| The fault switch clearing itself after one snapshot | the join after the delayed one, with no new switch, got every piece |
+| **Joining again after a failed join** | B pressed Multiplayer at the main menu: transfer 4, 6 pieces, `Every service has the host's snapshot, 0.828 s after asking`, `Synced with the host, 15.882 s after joining` |
+| The join handshake's replay still right | rejoin from inside B's world with A sending 40 messages across it: transfer 5 complete in 0.249 s; `Synced … 17.157 s after joining. Replayed 22 parked packet(s) …; skipped 2 the snapshot already had`; B's history `g03 1` … `g03 40`, all 40 in order |
+| Saves untouched | `save_discard_new`: nothing written; `save_restore`: 17 files verified (`UserPrefs.dat` put back); the transport config restored byte-identical |
+
+### Problems seen
+
+- **BUG-56 (new):** on B, after `multiplayer_leave` from inside the world, the game's weather system (`UniStorm.UniStormSystem.UpdateColors`) threw a `NullReferenceException` every frame (about 300) until the rejoin reloaded the world, starting right after the host's hobbit was destroyed. Not from this task's code.
+- A's log: `NavigationBird.Initialise` threw after the second save load of the session (BUG-50).
+- `save_load {host: true}` sent before A's main menu was up answered 500 (`NullReferenceException` in TOTS_Control's `Saves.Load`); it worked once the menu was up. Harness only.
+
+### Not exercised
+
+- The Steam transport (its frames carry the pieces like any other packet; pieces are never split by its 256 KB rule).
+- A snapshot that does not deflate (sent uncompressed), and a host running an older version (refused by name: `ServiceSync`).
+- Two joiners at once, and a bot joining with this build.
+
 ## 2026-11-19 — join handshake: park, snapshot, replay (G-02), Photon, one machine
 
 Backlog G-02 (BUG-43): a joiner asks for the snapshot as soon as it is in the room, parks every incoming packet, and after its world has loaded replays in arrival order those the snapshot does not contain. Two instances through the harness (`TESTING.md`), driven with the agent's `tots` tools; the new `multiplayer_chat` tool was reached with `mod_call`.

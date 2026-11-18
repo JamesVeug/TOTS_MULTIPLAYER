@@ -178,6 +178,8 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.ChatMessage, Authority.Everyone, SequencedType.Host),
             new (PacketCodes.ChatMessagesSynced, Authority.OnlyHost, SequencedType.Host),
             new (PacketCodes.RequestSyncServices, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.SnapshotChunk, Authority.OnlyHost, SequencedType.None),
+            // Only sent by versions before G-03; a joiner refuses it by name
             new (PacketCodes.ServiceSync, Authority.OnlyHost, SequencedType.None),
             new (PacketCodes.KickPlayer, Authority.OnlyHost, SequencedType.None),
         };

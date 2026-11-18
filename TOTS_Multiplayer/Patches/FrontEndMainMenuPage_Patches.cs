@@ -118,7 +118,8 @@ public static class FrontEndMainMenuPagePatches
         try
         {
             float deadline = Time.realtimeSinceStartup + WorldSyncWaitSeconds;
-            while (SaveGameManager.Instance.m_CurrentOperation == null && Time.realtimeSinceStartup < deadline)
+            while (SaveGameManager.Instance.m_CurrentOperation == null && Time.realtimeSinceStartup < deadline &&
+                   RealtimeManager.Instance.HasJoinedRoom)
             {
                 await UniTask.Delay(100);
             }
@@ -126,6 +127,13 @@ public static class FrontEndMainMenuPagePatches
             if (SaveGameManager.Instance.m_CurrentOperation != null)
             {
                 Debug.Log("Multiplayer loading world");
+                return;
+            }
+
+            if (!RealtimeManager.Instance.HasJoinedRoom)
+            {
+                // The join handshake failed (it logs why and leaves the room), or the room went away
+                Debug.LogWarning("Multiplayer: left the room before the host's world arrived. No world is loading.");
                 return;
             }
 

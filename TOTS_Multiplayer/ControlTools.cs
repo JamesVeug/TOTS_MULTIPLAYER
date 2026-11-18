@@ -95,6 +95,18 @@ internal static class ControlTools
             "\"room\": {\"type\": \"string\", \"description\": \"Room to join (default: the room this player is in).\"}, " +
             TimeoutProperty + "}}");
 
+        Add(addTool, "test_snapshot_fault",
+            "TEST AID, on the host: spoil the join snapshots this game sends, to check that a joiner fails cleanly (leaves the room, loads " +
+            "no world). drop = one piece is never sent (the joiner sees the gap at the next piece); delay = the host waits before sending " +
+            "one piece and the rest (the joiner gives up after 15 s without a piece). Applies to the next snapshot only unless count says " +
+            "otherwise; kept in memory, never in the config. Without mode: shows the current setting.",
+            (Func<string, string>)TestSnapshotFault,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"mode\": {\"type\": \"string\", \"enum\": [\"off\", \"drop\", \"delay\"], \"description\": \"What to do to one piece (off: nothing).\"}, " +
+            "\"piece\": {\"type\": \"integer\", \"description\": \"The piece, from 1 (default: the middle one; past the last = the last).\"}, " +
+            "\"delaySeconds\": {\"type\": \"number\", \"description\": \"For delay: how long to hold the piece back (0-300, default 30).\"}, " +
+            "\"count\": {\"type\": \"integer\", \"description\": \"How many snapshots to spoil (default 1; 0 = every one until mode off).\"}}}");
+
         Add(addTool, "bot_remove",
             "TEST AID: take test bots out: each leaves the room, disconnects and is deleted. Its hobbit goes with it.",
             (Func<string, Task<string>>)BotRemove,
@@ -206,9 +218,27 @@ internal static class ControlTools
         }
 
         ANetworkService[] services = manager.GetComponents<ANetworkService>();
+        SnapshotTransfer.Receiver transfer = sync.Transfer;
         return new
         {
             phase = sync.Phase.ToString(),
+            failReason = sync.FailReason,
+            // The snapshot's pieces as they arrive (a joiner; null before the first piece)
+            transfer = transfer == null || !transfer.Started ? null : new
+            {
+                id = transfer.TransferID,
+                pieces = transfer.Received,
+                pieceCount = transfer.Count,
+                bytes = transfer.ReceivedBytes,
+                packedBytes = transfer.PackedLength,
+                rawBytes = transfer.RawLength,
+                compressed = transfer.Compressed,
+                percent = transfer.PackedLength <= 0 ? 100 : (int)((long)transfer.ReceivedBytes * 100 / transfer.PackedLength),
+                complete = transfer.Complete,
+                seconds = Seconds(sync.FirstChunkAt, sync.LastChunkAt),
+            },
+            // On the host: a test fault waiting for the next snapshot (multiplayer_test_snapshot_fault)
+            testFault = SnapshotTransfer.Fault.Mode == SnapshotTransfer.FaultMode.None ? null : FaultReport(),
             // Seconds from joining the room to asking the host for the snapshot, and so on
             requestAfterJoinSeconds = Seconds(sync.JoinedAt, sync.RequestedAt),
             snapshotAfterRequestSeconds = Seconds(sync.RequestedAt, sync.SnapshotAt),
@@ -509,6 +539,60 @@ internal static class ControlTools
         Debug.Log($"Control tool: config changed: room name '{Configs.Photon_RoomName}', player name '{Configs.Photon_PlayerName}', max players {Configs.Photon_MaxPlayers}");
         return Json(new { notes, status = Report() });
     }
+
+    // ---- test aids ----
+
+    private static string TestSnapshotFault(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string mode = Str(args, "mode")?.Trim().ToLowerInvariant();
+        if (mode != null)
+        {
+            SnapshotTransfer.FaultMode parsed = mode switch
+            {
+                "off" or "none" => SnapshotTransfer.FaultMode.None,
+                "drop" => SnapshotTransfer.FaultMode.Drop,
+                "delay" => SnapshotTransfer.FaultMode.Delay,
+                _ => throw new ArgumentException("'mode' must be off, drop or delay"),
+            };
+
+            int? piece = Int(args, "piece");
+            if (piece != null && piece < 1)
+            {
+                throw new ArgumentException("'piece' counts from 1");
+            }
+
+            double? delay = Number(args, "delaySeconds");
+            if (delay != null && (delay < 0 || delay > 300))
+            {
+                throw new ArgumentException("'delaySeconds' must be 0-300");
+            }
+
+            int? count = Int(args, "count");
+            if (count != null && count < 0)
+            {
+                throw new ArgumentException("'count' cannot be negative");
+            }
+
+            SnapshotTransfer.Fault.Mode = parsed;
+            SnapshotTransfer.Fault.Piece = piece != null ? piece.Value - 1 : -1;
+            SnapshotTransfer.Fault.DelaySeconds = (float)(delay ?? 30);
+            SnapshotTransfer.Fault.Remaining = count ?? 1;
+            Debug.Log($"Control tool: snapshot fault set to {parsed}" + (parsed == SnapshotTransfer.FaultMode.None ? "" :
+                $", piece {(piece?.ToString() ?? "middle")}, {SnapshotTransfer.Fault.DelaySeconds} s, for {(SnapshotTransfer.Fault.Remaining == 0 ? "every" : SnapshotTransfer.Fault.Remaining.ToString())} snapshot(s)"));
+        }
+
+        return Json(FaultReport());
+    }
+
+    private static object FaultReport() => new
+    {
+        mode = SnapshotTransfer.Fault.Mode.ToString(),
+        piece = SnapshotTransfer.Fault.Piece < 0 ? "middle" : (SnapshotTransfer.Fault.Piece + 1).ToString(),
+        delaySeconds = SnapshotTransfer.Fault.DelaySeconds,
+        snapshots = SnapshotTransfer.Fault.Mode == SnapshotTransfer.FaultMode.None ? null
+            : SnapshotTransfer.Fault.Remaining == 0 ? "every" : SnapshotTransfer.Fault.Remaining.ToString(),
+    };
 
     // ---- bots ----
 

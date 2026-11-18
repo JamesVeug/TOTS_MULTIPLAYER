@@ -28,6 +28,7 @@
 | Test bot | yes | no (one Steam identity per process) |
 | Host leaves | Photon picks a new master client | the room ends for everyone |
 | Limits | shared app: user cap, message size and rate | 512 KB per Steam message, handled by splitting |
+| Join snapshot | deflated and sent in 16 KB pieces above the transport (`SnapshotTransfer`); seen 2026-11-19 | the same pieces, untested |
 
 ## Photon
 
@@ -101,7 +102,7 @@ Deliver         host -> client   [sender actor ID: int32][game packet]
 - A client sends every game packet to the host as `Route`. The host forwards it as `Deliver`, stamped with the actor ID of the connection it arrived on, and processes it itself when it is among the recipients. So `Packet.Sender` is as trustworthy as on Photon, with the host in the role of Photon's server; the original-sender header is still honoured only on packets the host sent.
 - A packet the local player sends to themselves is queued and handed over on the next `Update`.
 - Frames over 256 KB are split into pieces and reassembled, because Steam refuses messages over 512 KB. Messages on a connection are reliable and ordered, so the pieces need no numbering. A frame over 64 MB gets its sender dropped.
-- Each connection has an outbox. When Steam's send buffer is full (`LimitExceeded`) the rest waits for the next `Update`, so a transfer of any size goes through in order. A whole-save `ServiceSync` is therefore not limited by message size on Steam (untested), without the chunking that `ALTERNATIVES.md` §2 calls for; on Photon it still is.
+- Each connection has an outbox. When Steam's send buffer is full (`LimitExceeded`) the rest waits for the next `Update`, so a transfer of any size goes through in order. The join snapshot no longer needs this: since G-03 it is deflated and sent in pieces of at most 16 KB above the transport, on both layers (`06-network-services.md`, Join handshake), so its pieces are never split here.
 
 ### Threading
 

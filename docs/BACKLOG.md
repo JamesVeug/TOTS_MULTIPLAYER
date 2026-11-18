@@ -18,7 +18,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 1 | ~~H-01 Two-instance launch in the harness~~ (done 2026-11-19) | Test rig and blocking bugs |
 | 2 | ~~G-01 Stable player identity (BUG-42)~~ (done 2026-11-19) | |
 | 3 | ~~G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43)~~ (done 2026-11-19) | |
-| 4 | G-03 Chunked, compressed world transfer | |
+| 4 | ~~G-03 Chunked, compressed world transfer~~ (done 2026-11-19) | |
 | 5 | G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53) | |
 | 6 | G-05 Remote hobbit movement | Seeing each other |
 | 7 | H-02 Moving test bot | |
@@ -82,7 +82,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** host. Every later world-sync task relies on this rule: from the moment the joiner asks for the snapshot it parks every incoming world event, and once its world has loaded it replays, in order, those the snapshot does not contain.
 - **Done means:** add a `multiplayer_chat` control tool. A sends 20 numbered chat messages, one a second, starting just before B joins; B's message history ends up with all 20 in order. Chat works both ways afterwards (the old M1 exit test). B asks for the sync as soon as it is in the room, not after 5 s (log timestamps).
 
-### G-03 — Chunked, compressed world transfer
+### G-03 — Chunked, compressed world transfer — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`). A hosted "Elgantine Greenhand 08th Summer"; its snapshot (583,764 bytes, every service's part in one block) was deflated to 83,111 bytes (14 %) and sent as 6 pieces of up to 16 KB; B logged each piece with its progress, the same byte counts and SHA-256 as A, had the whole snapshot 1.17 s after asking (4.3-4.6 s for the uncompressed 485 KB one before) and loaded the world. With the new test aid `multiplayer_test_snapshot_fault` on A, a dropped piece failed B's join at the next piece and a held-back piece after 15 s; each time B left the room, loaded nothing and could join again. A rejoin with 40 chat messages sent across it kept all 40 in order. How it works: `systems/06-network-services.md` (Join handshake) and `systems/09-world-sync-and-save-data.md`. Not seen: the Steam transport, a save large enough to need many pieces, two joiners at once.
 - **Needs:** G-02. **Was:** 1.7, F-12, `ALTERNATIVES.md` §2.
 - **Game / code:** `SaveGameManagerService.GetSyncPacketData` / `SyncUsingPacketDataFromHost`; the transports' send paths (the Steam layer already splits frames over 256 KB).
 - **Authority:** host.

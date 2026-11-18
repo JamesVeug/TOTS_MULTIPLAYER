@@ -13,7 +13,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-44 | Medium | World sync | A joiner's hobbit is a copy of the host's |
 | BUG-45 | Low | Config | `Multiplayer / Active = false` leaves the save patches on |
 | BUG-46 | Low | Session | Hosting at boot can start a second, overlapping connection |
-| BUG-47 | Low (latent) | Events | `ServiceSyncNetworkEvent.Serialize` does not match its reader |
 | BUG-48 | Low | Players | An inactive player is reported as `Joined` |
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
@@ -22,6 +21,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-53 | Low | Connection | The connection state stays `JoiningRoom` / `CreatingRoom` after a failed join or create |
 | BUG-54 | Low | Remote hobbits | A client throws in `CharacterAnimator.RunUpdate` as it quits |
 | BUG-55 | High | Save data | A player who is not in the room when the host saves loses their record |
+| BUG-56 | Low | Remote hobbits | The game's weather system throws every frame after a remote hobbit is removed in the world |
 
 ---
 
@@ -57,9 +57,6 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 ### BUG-46 — Hosting at boot can start a second, overlapping connection
 `Patches/FrontEndMainMenuPage_Patches.cs`, `Example/RealtimeConnectionController.cs` (`SendRequest`) · Confirmed. ModdingTools' `AutoContinueSave` option calls `OnContinue` as soon as the main menu starts. If `NetworkManager`'s initial connect has not finished, `CreateRoom` finds no connection and `SendRequest` calls `ConnectToServer` itself; each call replaces `PhotonService`'s client, so two connects overlap. **Fix:** make `SendRequest` wait for a connect that is already in flight.
 
-### BUG-47 — `ServiceSyncNetworkEvent.Serialize` does not match its reader
-`Example/NetworkEvents/ServiceSyncNetworkEvent.cs` · Confirmed, latent. `Serialize` writes a length before the data; the `(Packet, BinaryReader)` constructor reads the data without one. Nothing calls `Serialize` today (`SyncPacketService` builds the bytes itself).
-
 ### BUG-48 — An inactive player is reported as `Joined`
 `Example/NetworkEvents/PlayerStatusNetworkEvent.cs` · Confirmed. The event has only `Joined` and `Left`, and its constructor maps every other `PlayerChangeType` (`Inactive`) to `Joined`. Listeners cannot tell a disconnecting player from a new one; remote-hobbit handling copes only because it is idempotent.
 
@@ -77,6 +74,9 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 
 ### BUG-54 — A client throws in `CharacterAnimator.RunUpdate` as it quits
 The remote hobbit's teardown (`RemotePlayer`) or the game's · Seen in game 2026-11-19 (`TEST-RUNS.md`, H-01 run), once, on instance B quitting from the world. Right after `RemotePlayer Player: OnDisable` / `OnDestroy` the log has `NullReferenceException` at `TotS.CharacterAnimator.get_RunUpdate ()` (`CharacterAnimator.cs:224`), called from `TotS.ScriptsUpdater.ProcessScriptUpdates`. `RunUpdate` reads `enabled` and `gameObject.activeInHierarchy`, which throw on a destroyed component; `CharacterAnimator` unregisters from `ScriptsUpdater` in its `OnDestroy`, so some animator was destroyed without that running, or was updated in the same frame. Which animator (the remote hobbit's, built under an inactive parent, or the local one) is not established. Only at quit so far; A, which removed B's hobbit when B left, logged nothing. **Look at:** whether a remote hobbit's `CharacterAnimator` registers with `ScriptsUpdater` while its `OnDestroy` never runs (an object that was never active), as part of G-07's component audit.
+
+### BUG-56 — The game's weather system throws every frame after a remote hobbit is removed in the world
+`RemotePlayer` / `NetworkPlayerSaveDataManager.SyncRemotePlayersWithRoom` (removing a hobbit), game code `UniStorm.UniStormSystem` · Seen in game 2026-11-19 (`TEST-RUNS.md`, G-03 run), once, on instance B: after `multiplayer_leave` from inside the world, right after `RemotePlayer Player: OnDestroy`, `UniStormSystem.UpdateColors` threw `NullReferenceException` at `Transform.get_position` every frame (about 300 times) until the next join reloaded the world. `UniStormSystem` keeps a `PlayerTransform`, found at runtime with `GameObject.FindWithTag(PlayerTag)` or by name (`Decompiled/Assembly-CSharp-firstpass/UniStorm/UniStormSystem.cs`), and `UpdateColors` reads `PlayerTransform.position`. A remote hobbit is the player prefab, so it carries the same tag and name and can be the object UniStorm found; destroying it leaves UniStorm with a dead transform. Not established which hobbit UniStorm picked, or whether every in-world leave does this (G-02's run left from inside the world too and recorded no error, but may not have looked for game exceptions). **Look at:** with G-07's component audit, change the remote hobbit's tag (and name), or point `UniStormSystem.Instance.PlayerTransform` back at the local player when a remote hobbit goes.
 
 ---
 

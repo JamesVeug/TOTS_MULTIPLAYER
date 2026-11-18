@@ -1,6 +1,6 @@
 # Packet and event pipeline
 
-**Status:** routing and app-level event fan-out are wired. Seen in game (`TEST-RUNS.md`): `RequestSyncServices` and `ServiceSync` routed to the right service on host, bot and a second game instance; `ChatMessage` sent both ways, through the host (2026-11-19, G-02). The app-level fan-out (`NetworkEvents<T>` for a packet) has not been seen working.
+**Status:** routing and app-level event fan-out are wired. Seen in game (`TEST-RUNS.md`): `RequestSyncServices` and `ServiceSync` routed to the right service on host, bot and a second game instance; `ChatMessage` sent both ways, through the host (2026-11-19, G-02); `SnapshotChunk` pieces carrying a 583 KB snapshot (G-03). The app-level fan-out (`NetworkEvents<T>` for a packet) has not been seen working.
 
 ## Key files
 
@@ -25,7 +25,8 @@ Currently registered in `Plugin.cs`:
 | `ChatMessage` | Everyone | Host |
 | `ChatMessagesSynced` | OnlyHost | Host |
 | `RequestSyncServices` | Everyone | None |
-| `ServiceSync` | OnlyHost | None |
+| `SnapshotChunk` | OnlyHost | None |
+| `ServiceSync` | OnlyHost | None (only from a host before G-03; refused by name) |
 | `KickPlayer` | OnlyHost | None |
 
 ## Send path

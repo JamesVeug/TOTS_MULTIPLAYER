@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using RealtimeService.Scenes;
@@ -17,8 +18,11 @@ namespace RealtimeService
     /// <item>It asks the host for the snapshot as soon as it is in the room and can take a world.</item>
     /// <item>The host takes the snapshot of every service in one instant: the moment the game writes the world save
     /// (<see cref="SaveGameManagerService.SnapshotWorld"/>). Each service's packet carries its data and its sequence
-    /// table, which says per sender the first sequence ID the snapshot does not contain.</item>
-    /// <item>The client applies each service's snapshot (the world one starts loading the world) and keeps parking.</item>
+    /// table, which says per sender the first sequence ID the snapshot does not contain. Every service's part goes
+    /// into one block, compressed and sent in pieces (<see cref="SnapshotTransfer"/>).</item>
+    /// <item>Once every piece has arrived and checks out, the client applies each service's part (the world one last:
+    /// it starts loading the world) and keeps parking. A piece that is lost or late fails the join before anything
+    /// is applied.</item>
     /// <item>Once every service has its snapshot and the world has loaded, it replays every parked packet in arrival
     /// order; those the snapshot already contains are skipped by sequence ID (<see cref="ANetworkService.FinishSync"/>).</item>
     /// </list>
@@ -51,7 +55,23 @@ namespace RealtimeService
         // How long a joiner waits for the host's world to load once the snapshot is in
         private const float WorldLoadWaitSeconds = 300f;
 
+        // How long a joiner waits for the next piece of the snapshot once the first has come
+        private const float LateChunkSeconds = 15f;
+
         public JoinPhase Phase { get; private set; } = JoinPhase.None;
+
+        /// <summary>Why the last join failed, until the next join.</summary>
+        public string FailReason { get; private set; }
+
+        /// <summary>The snapshot being received in the current join, or the last one; null before its first piece.</summary>
+        public SnapshotTransfer.Receiver Transfer { get; private set; }
+
+        /// <summary>Time.realtimeSinceStartup of the first and of the latest piece of the snapshot, or -1.</summary>
+        public float FirstChunkAt { get; private set; } = -1f;
+        public float LastChunkAt { get; private set; } = -1f;
+
+        // The host's number for the next snapshot it sends
+        private int m_NextTransferID;
 
         // Time.realtimeSinceStartup of each step of the current join, or -1
         public float JoinedAt { get; private set; } = -1f;
@@ -72,11 +92,20 @@ namespace RealtimeService
         {
             OnPreSendPacket<RequestSyncNetworkEvent>(OnPreSendRequestSyncPacket);
             OnReceivedPacket<RequestSyncNetworkEvent>(OnRequestSyncPacket);
+            OnPreSendPacket<SnapshotChunkNetworkEvent>(OnPreSendSnapshotChunk);
+            OnReceivedPacket<SnapshotChunkNetworkEvent>(OnSnapshotChunk);
+
+            // Only a host running a version before G-03 sends these
             OnPreSendPacket<ServiceSyncNetworkEvent>(OnPreSendSyncNetworkEvent);
             OnReceivedPacket<ServiceSyncNetworkEvent>(OnServiceSyncPacket);
         }
 
         private bool OnPreSendSyncNetworkEvent(ServiceSyncNetworkEvent arg)
+        {
+            return true;
+        }
+
+        private bool OnPreSendSnapshotChunk(SnapshotChunkNetworkEvent arg)
         {
             return true;
         }
@@ -102,14 +131,21 @@ namespace RealtimeService
             if (roomChangeType == RoomChangeType.Left)
             {
                 m_RoomGeneration++;
-                Phase = JoinPhase.None;
+
+                // A failed join leaves the room: Failed (and why) stays readable until the next join
+                if (Phase != JoinPhase.Failed)
+                {
+                    Phase = JoinPhase.None;
+                }
             }
             else if (roomChangeType == RoomChangeType.Joined)
             {
                 m_RoomGeneration++;
                 JoinedAt = Time.realtimeSinceStartup;
-                RequestedAt = SnapshotAt = SyncedAt = -1f;
+                RequestedAt = SnapshotAt = SyncedAt = FirstChunkAt = LastChunkAt = -1f;
                 Replayed = AlreadyApplied = 0;
+                FailReason = null;
+                Transfer = null;
                 if (m_RealtimeLayer.LocalPlayerIsHost)
                 {
                     Phase = JoinPhase.Host;
@@ -162,25 +198,136 @@ namespace RealtimeService
         {
             if (Phase != JoinPhase.WaitingForSnapshot)
             {
-                LogWarning($"Ignoring a snapshot for {obj.ServiceType}: not waiting for one ({Phase}).");
+                LogWarning($"Ignoring a single-packet snapshot for {obj.ServiceType}: not waiting for one ({Phase}).");
                 return;
             }
 
-            ANetworkService service = m_NetworkDispatcher.Services.FirstOrDefault(s => s.ServiceType == obj.ServiceType);
-            if (service == null)
+            Fail("the host sent its snapshot as single ServiceSync packets, as versions of the Multiplayer mod before G-03 did. " +
+                 "Everyone in a room needs the same version");
+        }
+
+        /// <summary>A piece of the host's snapshot. Nothing is applied until the last piece is in and the whole checks out.</summary>
+        private void OnSnapshotChunk(SnapshotChunkNetworkEvent chunk)
+        {
+            if (Phase != JoinPhase.WaitingForSnapshot)
             {
-                LogError($"No service found for sync packet of type: {obj.ServiceType}");
+                LogWarning($"Ignoring piece {chunk.Index + 1} of {chunk.Count} of snapshot transfer {chunk.TransferID}: not waiting for a snapshot ({Phase}).");
                 return;
             }
 
-            if (!service.SyncUsingPacket(obj))
+            float now = Time.realtimeSinceStartup;
+            Transfer ??= new SnapshotTransfer.Receiver();
+            bool first = !Transfer.Started;
+            string problem = Transfer.Accept(chunk);
+            if (problem != null)
             {
-                Fail($"the host's snapshot for {obj.ServiceType} could not be applied");
+                Fail($"the host's snapshot did not arrive whole: {problem}");
                 return;
+            }
+
+            LastChunkAt = now;
+            if (first)
+            {
+                FirstChunkAt = now;
+                Log($"The host's snapshot is coming as transfer {Transfer.TransferID}: {Transfer.Count} piece(s), {Transfer.PackedLength:N0} bytes" +
+                    (Transfer.Compressed ? $" deflated from {Transfer.RawLength:N0}" : " (not compressed)") +
+                    $", SHA-256 {SnapshotTransfer.ShortHash(Transfer.Hash)}…; first piece {now - RequestedAt:0.000} s after asking.");
+                WatchForLateChunks(m_RoomGeneration).Forget();
+            }
+
+            Log($"Snapshot piece {chunk.Index + 1}/{Transfer.Count}: {Transfer.ReceivedBytes:N0} of {Transfer.PackedLength:N0} bytes " +
+                $"({Percent(Transfer.ReceivedBytes, Transfer.PackedLength)}%).");
+            if (!Transfer.Complete)
+            {
+                return;
+            }
+
+            List<byte[]> parts;
+            try
+            {
+                byte[] raw = Transfer.Assemble();
+                parts = SnapshotTransfer.Unpack(raw);
+            }
+            catch (Exception e)
+            {
+                Fail($"the host's snapshot is damaged: {e.Message}");
+                return;
+            }
+
+            Log($"Received the whole snapshot in {now - FirstChunkAt:0.000} s: {Transfer.Count} piece(s), {Transfer.PackedLength:N0} bytes, " +
+                $"{Transfer.RawLength:N0} bytes unpacked, SHA-256 {SnapshotTransfer.ShortHash(Transfer.Hash)}… matches; {parts.Count} service(s).");
+            ApplySnapshot(chunk.Packet, parts);
+        }
+
+        /// <summary>Fails the join if the next piece of the snapshot takes longer than <see cref="LateChunkSeconds"/>.</summary>
+        private async UniTaskVoid WatchForLateChunks(int generation)
+        {
+            while (generation == m_RoomGeneration && Phase == JoinPhase.WaitingForSnapshot && Transfer != null && !Transfer.Complete)
+            {
+                if (Time.realtimeSinceStartup - LastChunkAt > LateChunkSeconds)
+                {
+                    Fail($"piece {Transfer.Received + 1} of {Transfer.Count} of the host's snapshot did not come within {LateChunkSeconds} s " +
+                         $"({Transfer.ReceivedBytes:N0} of {Transfer.PackedLength:N0} bytes in)");
+                    return;
+                }
+
+                await UniTask.Yield();
+            }
+        }
+
+        /// <summary>
+        /// Applies every service's part of a whole, checked snapshot. A part without a service, or a service without a
+        /// part, fails the join before anything is applied. The world goes last, so that nothing has started loading
+        /// if another part cannot be applied.
+        /// </summary>
+        private void ApplySnapshot(Packet packet, List<byte[]> parts)
+        {
+            List<(ANetworkService service, ServiceSyncNetworkEvent part)> applies = new List<(ANetworkService, ServiceSyncNetworkEvent)>();
+            foreach (byte[] bytes in parts)
+            {
+                ServiceSyncNetworkEvent part;
+                using (BinaryReader reader = new BinaryReader(new MemoryStream(bytes)))
+                {
+                    part = new ServiceSyncNetworkEvent(packet, reader);
+                }
+
+                ANetworkService service = m_NetworkDispatcher.Services.FirstOrDefault(s => s.ServiceType == part.ServiceType);
+                if (service == null)
+                {
+                    Fail($"the host's snapshot has a part for {part.ServiceType}, which this game does not have");
+                    return;
+                }
+
+                if (applies.Any(a => a.service == service))
+                {
+                    Fail($"the host's snapshot has two parts for {part.ServiceType}");
+                    return;
+                }
+
+                applies.Add((service, part));
+            }
+
+            ANetworkService missing = m_NetworkDispatcher.Services.FirstOrDefault(s => applies.All(a => a.service != s));
+            if (missing != null)
+            {
+                Fail($"the host's snapshot has no part for {missing.ServiceType}");
+                return;
+            }
+
+            // Stable: the others keep the host's order
+            applies = applies.OrderBy(a => a.service is SaveGameManagerService ? 1 : 0).ToList();
+            foreach ((ANetworkService service, ServiceSyncNetworkEvent part) in applies)
+            {
+                if (!service.SyncUsingPacket(part))
+                {
+                    Fail($"the host's snapshot for {part.ServiceType} could not be applied");
+                    return;
+                }
             }
 
             if (m_NetworkDispatcher.Services.Any(s => !s.HasSnapshot))
             {
+                Fail("a service still has no snapshot after applying the host's");
                 return;
             }
 
@@ -215,9 +362,12 @@ namespace RealtimeService
                 $"skipped {alreadyApplied} the snapshot already had.");
         }
 
+        private static int Percent(long part, long whole) => whole <= 0 ? 100 : (int)(part * 100 / whole);
+
         private void Fail(string why)
         {
             Phase = JoinPhase.Failed;
+            FailReason = why;
             LogError($"The join failed: {why}. Leaving the room.");
             if (m_RealtimeLayer.HasJoinedRoom)
             {
@@ -269,15 +419,8 @@ namespace RealtimeService
                 Capture();
             }
 
-            if (generation != m_RoomGeneration || !m_RealtimeLayer.LocalPlayerIsHost)
+            if (!StillSendingTo(player, generation))
             {
-                Log($"Not sending the snapshot to {player.Name}: this game is no longer hosting that room.");
-                return;
-            }
-
-            if (m_RealtimeLayer.GetPlayerByActorID(player.ActorID) == null)
-            {
-                Log($"Not sending the snapshot to {player.Name}: they have left.");
                 return;
             }
 
@@ -287,13 +430,88 @@ namespace RealtimeService
                 return;
             }
 
-            foreach (byte[] packet in packets)
+            SnapshotTransfer.Outgoing outgoing;
+            try
             {
-                m_RealtimeLayer.SendCustomPacket(PacketCodes.ServiceSync, packet, player.ActorID);
+                outgoing = new SnapshotTransfer.Outgoing(SnapshotTransfer.Pack(packets));
+            }
+            catch (Exception e)
+            {
+                LogError($"The snapshot for {player.Name} could not be compressed; nothing sent. {e}");
+                return;
             }
 
-            Log($"Sent the snapshot ({packets.Count} services, {packets.Sum(p => p.Length)} bytes) to {player.Name}, " +
-                $"{Time.realtimeSinceStartup - requestedAt:0.000} s after the request.");
+            int transferID = ++m_NextTransferID;
+            int count = outgoing.Pieces.Count;
+            SnapshotTransfer.FaultMode fault = SnapshotTransfer.Fault.TakeFor(count, out int faultPiece, out float faultDelay);
+            Log($"Sending the snapshot to {player.Name} as transfer {transferID}: {packets.Count} services, {outgoing.RawLength:N0} bytes" +
+                (outgoing.Compressed
+                    ? $", deflated to {outgoing.PackedLength:N0} bytes ({Percent(outgoing.PackedLength, outgoing.RawLength)}%)"
+                    : " (not compressed: deflating did not make it smaller)") +
+                $" in {outgoing.PrepareMilliseconds} ms; {count} piece(s) of up to {SnapshotTransfer.ChunkSize / 1024} KB, one a frame; " +
+                $"SHA-256 {SnapshotTransfer.ShortHash(outgoing.Hash)}….");
+            if (fault != SnapshotTransfer.FaultMode.None)
+            {
+                LogWarning($"TEST: {(fault == SnapshotTransfer.FaultMode.Drop ? "dropping" : $"holding back for {faultDelay} s")} piece {faultPiece + 1} of {count} of this snapshot (multiplayer_test_snapshot_fault).");
+            }
+
+            Packet header = m_NetworkDispatcher.CreatePacket();
+            for (int i = 0; i < count; i++)
+            {
+                if (i > 0)
+                {
+                    await UniTask.Yield();
+                    if (!StillSendingTo(player, generation))
+                    {
+                        return;
+                    }
+                }
+
+                if (fault == SnapshotTransfer.FaultMode.Drop && i == faultPiece)
+                {
+                    LogWarning($"TEST: not sending piece {i + 1} of {count} of transfer {transferID}.");
+                    continue;
+                }
+
+                if (fault == SnapshotTransfer.FaultMode.Delay && i == faultPiece)
+                {
+                    LogWarning($"TEST: holding piece {i + 1} of {count} of transfer {transferID} back for {faultDelay} s.");
+                    float until = Time.realtimeSinceStartup + faultDelay;
+                    while (Time.realtimeSinceStartup < until)
+                    {
+                        await UniTask.Yield();
+                    }
+
+                    if (!StillSendingTo(player, generation))
+                    {
+                        return;
+                    }
+                }
+
+                m_RealtimeLayer.SendCustomPacket(PacketCodes.SnapshotChunk, outgoing.Chunk(header, transferID, i).Serialize(), player.ActorID);
+            }
+
+            Log($"Sent the snapshot to {player.Name} (transfer {transferID}, {count} piece(s), {outgoing.PackedLength:N0} bytes" +
+                (fault == SnapshotTransfer.FaultMode.Drop ? $"; TEST: piece {faultPiece + 1} left out" : "") +
+                $"), {Time.realtimeSinceStartup - requestedAt:0.000} s after the request.");
+        }
+
+        /// <summary>This game still hosts the room the request came in, and the player who asked is still in it.</summary>
+        private bool StillSendingTo(IPlayer player, int generation)
+        {
+            if (generation != m_RoomGeneration || !m_RealtimeLayer.LocalPlayerIsHost)
+            {
+                Log($"Not sending (the rest of) the snapshot to {player.Name}: this game is no longer hosting that room.");
+                return false;
+            }
+
+            if (m_RealtimeLayer.GetPlayerByActorID(player.ActorID) == null)
+            {
+                Log($"Not sending (the rest of) the snapshot to {player.Name}: they have left.");
+                return false;
+            }
+
+            return true;
         }
     }
 }

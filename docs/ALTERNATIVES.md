@@ -18,12 +18,12 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 ## 2. Getting a joiner into the host's world
 
-**Current:** serialize the whole save and send it in one packet at join; nothing afterwards.
+**Current (G-03, 2026-11-19):** serialize the whole save, pack it with the other services' join data, deflate it (about 7:1 on a real save) and send it in 16 KB pieces, checked by length and SHA-256 before anything is applied; nothing afterwards.
 
 | Option | For | Against |
 |---|---|---|
-| **Whole save, single packet (current)** | Reuses the game's save code; very little to write | Will exceed message-size limits on real saves; no progress; snapshot only |
-| **Whole save, chunked and compressed** | Same simplicity; works at any size; progress bar | Still a snapshot; join time grows with save size |
+| **Whole save, single packet (before G-03)** | Reuses the game's save code; very little to write | Will exceed message-size limits on real saves; no progress; snapshot only |
+| **Whole save, chunked and compressed (current)** | Same simplicity; works at any size; progress bar | Still a snapshot; join time grows with save size |
 | **Per-system snapshots** (each `ISaveGameSystem` blob as its own service payload) | Smaller pieces; systems can resync independently later | Need to enumerate and order systems; more plumbing |
 | **Snapshot at join + live replication afterwards** | The only option that gives a shared world | Requires choosing a replication model (§3) and touching each game system |
 | **Out-of-band save sharing** (players copy the file) | Zero code | Not multiplayer; drifts immediately |
@@ -140,7 +140,7 @@ Backlog G-06 measures the "host streams for everyone" row before the area code i
 
 | Option | For | Against |
 |---|---|---|
-| **Hand-written binary (current)** | Compact; no dependencies | Easy to mismatch (see `ServiceSyncNetworkEvent` read vs write); no versioning |
+| **Hand-written binary (current)** | Compact; no dependencies | Easy to mismatch (`ServiceSyncNetworkEvent`'s writer and reader disagreed until G-03, BUG-47); no versioning |
 | **protobuf-net** | Already shipped with the game and referenced by the plugin; schema evolution; compact | Attribute or runtime model setup; reflection warm-up |
 | **JSON (Newtonsoft, also shipped)** | Trivial to debug | Large and slow; fine for rare messages only |
 | **Shared helper layer over `BinaryWriter`** | Keeps the format; removes repetition | Still unversioned |

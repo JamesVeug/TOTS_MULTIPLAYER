@@ -1,12 +1,13 @@
 # World sync and save data
 
-**Status:** the world transfer is written end to end and still travels as one packet. Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. The same day (G-02) the snapshot moved into the save's write step and the client's replay waits for the load to finish; seen working with chat sent across the join. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet.
+**Status:** the world transfer works end to end, compressed and in pieces (G-03). Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. The same day (G-02) the snapshot moved into the save's write step and the client's replay waits for the load to finish; seen working with chat sent across the join. Then (G-03) the snapshot travelled deflated and in 16 KB pieces: the largest save on the machine (583,764 bytes of snapshot, 83,111 sent) reached the client 1.2 s after it asked, and a lost or late piece failed the join without loading anything. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet.
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
 ## Key files
 
 - `TOTS_Multiplayer/Example/Services/SaveGameManagerService/SaveGameManagerService.cs`, `SyncFile.cs`
+- `TOTS_Multiplayer/Example/Services/SnapshotTransfer.cs`, `Example/NetworkEvents/SnapshotChunkNetworkEvent.cs` — how the snapshot travels
 - `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` (+ `.SaveLoad.cs`, `.Network.cs`)
 - `TOTS_Multiplayer/SaveData/NetworkPlayerData.cs`
 - `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs`, `InventoryManager_Patches.cs`, `SaveGameManager_Patches.cs`
@@ -37,7 +38,12 @@ The payload is `[uint save format version][save bytes]`.
 
 **Client, after the load (`WaitForWorldLoaded`)** — the join handshake replays the packets it parked only once the world has loaded: when the game raises `LoadingWorldCompletedEvent` (`LoadingWorldGameState.LoadComplete`, after `IsEverythingLoaded`: streaming and the save manager idle, nothing holding the loading screen). As a fallback for a reload without the loading screen, the load also counts as done once the save manager is free and the game is `InWorld`; from the main menu that cannot hold early, because the game is in its `Loading` state until the event. A join from inside a world (`multiplayer_join {force}`) raised the event too on 2026-11-19.
 
-The payload travels as a single `ServiceSync` Photon event.
+**Travelling.** The world is one part of the join snapshot, which travels as a whole (`06-network-services.md`, Join handshake, and `SnapshotTransfer`):
+
+- The host packs every service's sync packet into one block (`[count][(length, packet)…]`), deflates it (`DeflateStream`, optimal; the game's Mono has the native zlib in `MonoPosixHelper.dll`), and cuts it into pieces of at most 16 KB. A save compresses to about a seventh: 583,764 bytes to 83,111 (6 pieces) on 2026-11-19, in 9-18 ms. If deflating does not make it smaller it is sent as it is.
+- Each piece is a `SnapshotChunk` packet (`OnlyHost`, not sequenced) sent straight to the joiner, one a frame. Every piece repeats the transfer's description: transfer ID, index, count, packed and raw length, whether it is compressed, the raw block's SHA-256.
+- The joiner (`SyncPacketService`) collects them in order (`SnapshotTransfer.Receiver`) and logs each with its progress (`Snapshot piece 3/6: 49,152 of 83,111 bytes (59%)`; `multiplayer_status` `sync.transfer`). Only when the last piece is in does it inflate the block, check its length and hash, and hand each service its part, the world last. A piece from another transfer, a gap (both transports deliver a peer's packets reliably and in order, so a gap is a loss), a piece that does not come within 15 s of the one before, or a block that fails a check fails the join before any part is applied: the client leaves the room and loads nothing.
+- On Steam the pieces are ordinary game packets; the layer's own splitting of frames over 256 KB never touches them.
 
 ## 2. Multi-player save data
 
@@ -85,6 +91,5 @@ Most of these were checked against the decompiled game source. None of the save-
 
 ## Open design questions
 
-- A whole save in one Photon event will hit message-size limits; chunking or compression is needed. See `ALTERNATIVES.md` §2.
 - A save snapshot only gets a joiner to the host's state at one moment. The join handshake makes sure the packets after that moment are applied in order once the world has loaded, but no world change is sent as a packet yet.
 - Who saves? Today every client would write its own copy of everything.
