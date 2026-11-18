@@ -33,7 +33,7 @@ public static class FrontEndMainMenuPagePatches
         button.transform.SetSiblingIndex(template.transform.GetSiblingIndex() + 1);
         // button.interactable = Configs.Multiplayer_Active; The tween overrides this and don't need it atm
         button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(()=>OnMultiplayerButtonPressed());
+        button.onClick.AddListener(OnMultiplayerButtonPressed);
         
         LocalizedText localizedText = button.GetComponentInChildren<LocalizedText>();
         localizedText.enabled = false;
@@ -52,20 +52,34 @@ public static class FrontEndMainMenuPagePatches
 
     private static bool joining = false;
 
-    private static async UniTask OnMultiplayerButtonPressed()
+    /// <summary>A join, or the wait for the host's world after it, is running.</summary>
+    internal static bool IsJoining => joining;
+
+    private static void OnMultiplayerButtonPressed()
+    {
+        // Rooms are joined by name, never at random: the name is what players share to find each other
+        Debug.Log("Multiplayer Button Pressed");
+        JoinRoom(Configs.Photon_RoomName).Forget();
+    }
+
+    /// <summary>
+    /// Joins a room by name and, when that works, waits in the background for the host's world to start
+    /// loading, leaving the room if it does not come. Returns the join's result (failures are logged too).
+    /// The Multiplayer button and the multiplayer_join control tool both come here.
+    /// </summary>
+    internal static async UniTask<Result> JoinRoom(string roomName)
     {
         if (joining)
         {
-            Debug.Log("Multiplayer Button Pressed, but a join is already in progress");
-            return;
+            Debug.Log("Multiplayer: a join is already in progress");
+            return Result.Failure(-1, "a join is already in progress");
         }
 
         joining = true;
+        bool waitingForWorld = false;
         try
         {
-            // Rooms are joined by name, never at random: the name is what players share to find each other
-            string roomName = Configs.Photon_RoomName;
-            Debug.Log($"Multiplayer Button Pressed. Joining room '{roomName}'");
+            Debug.Log($"Multiplayer: joining room '{roomName}'");
             RealtimeManager.Instance.Connection.SetRoomToAutoJoin(roomName);
             Result result = await RealtimeManager.Instance.Connection.JoinRoom(allowRetrying: false, createIfNotExists: false);
             if (!result.Successful)
@@ -75,12 +89,34 @@ public static class FrontEndMainMenuPagePatches
                 Debug.LogError($"Multiplayer: couldn't join room '{roomName}': {result.ErrorCode}: {result.Message}. " +
                                "The host must have a save loaded, and use the same Multiplayer / Transport and Photon / Room Name as you" +
                                (Plugin.ActiveTransport == Configs.TransportType.Photon ? ", and the same region." : "."));
-                return;
+                return result;
             }
 
             // The world sync (SaveGameManagerService) starts a load when the host's world arrives.
             // Wait for that, but not forever: the sync can fail or be refused.
             Debug.Log("Multiplayer joined room. Waiting for the host's world");
+            waitingForWorld = true;
+            WaitForHostWorld().Forget();
+            return result;
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            return Result.Failure(-1, e.Message);
+        }
+        finally
+        {
+            if (!waitingForWorld)
+            {
+                joining = false;
+            }
+        }
+    }
+
+    private static async UniTaskVoid WaitForHostWorld()
+    {
+        try
+        {
             float deadline = Time.realtimeSinceStartup + WorldSyncWaitSeconds;
             while (SaveGameManager.Instance.m_CurrentOperation == null && Time.realtimeSinceStartup < deadline)
             {

@@ -36,12 +36,14 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
         Instance = this;
         NetworkEvents<PlayerStatusNetworkEvent>.Listen(OnNetworkPlayerEvent);
         NetworkEvents<PlayerListChangedNetworkEvent>.Listen(OnNetworkPlayerListEvent);
+        NetworkEvents<RoomStatusChangedNetworkEvent>.Listen(OnRoomStatusEvent);
     }
 
     private void OnDestroy()
     {
         NetworkEvents<PlayerStatusNetworkEvent>.Ignore(OnNetworkPlayerEvent);
         NetworkEvents<PlayerListChangedNetworkEvent>.Ignore(OnNetworkPlayerListEvent);
+        NetworkEvents<RoomStatusChangedNetworkEvent>.Ignore(OnRoomStatusEvent);
         if (Instance == this)
         {
             Instance = null;

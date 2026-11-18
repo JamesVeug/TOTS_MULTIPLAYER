@@ -1,0 +1,50 @@
+# Control tools (for AI agents)
+
+**Status:** seven tools, registered with TOTS_Control when it is installed. Seen working in game on Photon (`TEST-RUNS.md`, 2026-11-19): status, host, leave, configure, bot spawn and removal, and a join refused or failing as it should. A join that succeeds has not run (it needs a second machine or game instance hosting).
+
+## Key files
+
+- `TOTS_Multiplayer/ControlTools.cs` — the tools
+- `TOTS_Multiplayer/Plugin.cs` — `RegisterControlTools`, the method TOTS_Control looks for
+- `TOTS_Multiplayer/Patches/FrontEndMainMenuPage_Patches.cs` — `JoinRoom`, shared by the Multiplayer button and the join tool
+
+## What TOTS_Control is
+
+TOTS_Control is a development tool in the separate TOTS_MCP repository: a BepInEx plugin that serves a JSON HTTP API on `127.0.0.1:8765` so an AI agent (through an MCP bridge) can drive the game. It is not part of this mod and players do not have it.
+
+Other plugins can add tools to it. TOTS_Control looks through the BepInEx chainloader for a plugin class with a method named `RegisterControlTools(Action<IDictionary<string, object>> addTool)` and calls it once on the main thread. Each `addTool` call passes a dictionary: `name`, `description`, `handler` (a `Func<string, string>` or `Func<string, Task<string>>` taking the arguments as JSON and returning JSON), `inputSchema` (a JSON Schema string) and `readOnly`. The convention uses BCL types only:
+
+- this mod has no reference to TOTS_Control (`Multiplayer.dll` references neither it nor any contract assembly), so it builds without it;
+- without TOTS_Control nothing calls `RegisterControlTools`, so `ControlTools` is never touched.
+
+TOTS_Control serves each tool at `/mods/multiplayer/<name>` and the agent sees it as `multiplayer_<name>`. Handlers run on Unity's main thread. An `ArgumentException` reaches the agent as a 400, an `InvalidOperationException` as a 409, anything else as a 500 with the exception in TOTS_Control's log. TOTS_Control waits 30 s for an answer, so every network call here waits at most 25 s (`timeout`, default 20) and then answers `pending: true` while the attempt carries on.
+
+## The tools
+
+| Tool | What it does | Refused when |
+|---|---|---|
+| `multiplayer_status` (read-only) | Transport (and the one after a restart, if the config differs), region, connection state, world state, the room (name, player count, max, open, visible, whether this player hosts), the local player, every player in the room (name, user id, actor id, host, local, active, ping, bot), the bots, the remote hobbits (user id, position), the config | never |
+| `multiplayer_host {room?, force?, timeout?}` | `Connection.CreateRoom` now, under the given name or the config's | in a room; a join running; no world loaded unless `force` |
+| `multiplayer_join {room?, force?, timeout?}` | `FrontEndMainMenuPagePatches.JoinRoom`, as the Multiplayer button: join, then wait in the background (120 s) for the host's world to load | in a room; a join running; not at the main menu unless `force` |
+| `multiplayer_leave {timeout?}` | `Connection.LeaveRoom`. The world stays loaded | not in a room |
+| `multiplayer_configure {roomName?, playerName?, maxPlayers?}` | Sets the config entries (saved to the file). The player name is sent to the server at once when connected. Max players is also written into the live `RealtimeConfig`, which the transport reads when it creates a room | nothing given; an empty name; max players outside 1-250 |
+| `multiplayer_bot_spawn {room?, timeout?}` | `LocalSimulatedPlayerManager.Create`, then `SimulatedPlayer.JoinRoomAsync` into the current room (or the one named) | not on Photon; not in a room and no room named |
+| `multiplayer_bot_remove {name?}` | Takes the bot (or every bot) out of the list, leaves its room, disconnects (a manual disconnect is not recovered from), destroys its object | no such bot |
+
+Every answer that changes something includes the status after the change.
+
+TOTS_Control's own `/state` (and the bridge's `game_status`) uses `multiplayer_status` for its multiplayer section when the mod registers it, so both report the same thing. For builds of this mod from before the tools, TOTS_Control falls back to reading `RealtimeManager` by reflection.
+
+## Changes made for the tools
+
+- `RealtimeManager.Layer` exposes the local player's `IRealtimeLayer` (the bots have their own, under their own objects, so `GetComponentInChildren` from outside could find the wrong one).
+- `SimulatedPlayer.JoinRoomAsync` returns the join's result; `JoinRoom` still fires and forgets.
+- `NetworkManager.GetLocalPlayerProperties` is `internal static`, so the configure tool can send a new name.
+- The Multiplayer button's join became `FrontEndMainMenuPagePatches.JoinRoom(roomName)`, which returns the join result and runs the wait for the host's world in the background; `IsJoining` covers both.
+- `NetworkPlayerSaveDataManager` listens to `RoomStatusChangedNetworkEvent`: leaving a room with the world loaded raised no player events, so the other players' hobbits stayed (seen 2026-11-19, fixed the same day).
+
+## Known issues
+
+- `room.playerCount` in the status is the `Room` snapshot's, which is not updated when players join (BUG-51). The `players` list is right.
+- After a failed join or create the connection state stays `JoiningRoom` / `CreatingRoom` (BUG-53).
+- A join of a room that does not exist takes about 5 s: `PhotonService.JoinRoom` tries three times whatever `allowRetrying` says (BUG-52).

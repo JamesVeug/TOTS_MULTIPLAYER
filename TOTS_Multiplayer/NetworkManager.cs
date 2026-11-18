@@ -67,7 +67,8 @@ public class NetworkManager : MonoBehaviour
         }
     }
     
-    private IRealtimePlayerProperties GetLocalPlayerProperties()
+    /// <summary>What other players see of this one, from the config. Also sent again when the name changes (ControlTools).</summary>
+    internal static IRealtimePlayerProperties GetLocalPlayerProperties()
     {
         PlayerProperties properties = new PlayerProperties();
         properties.Name = Configs.Photon_PlayerName;

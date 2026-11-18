@@ -1,6 +1,6 @@
 # Remote players (in-world hobbits)
 
-**Status:** a remote hobbit is created for each other player in the room and removed when they leave or the world unloads; it does not move or animate. Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined. Removal on leave and on world unload is untested.
+**Status:** a remote hobbit is created for each other player in the room and removed when they leave, when we leave the room, or when the world unloads; it does not move or animate. Seen in game (`TEST-RUNS.md`): a hobbit with the default look appearing for a bot that joined (2026-11-15), and removed when the bot left and when we left the room (2026-11-19). Removal on world unload is untested.
 
 ## Key files
 
@@ -30,7 +30,8 @@ The rule (`NetworkPlayerSaveDataManager.Network.cs`): while a world is loaded, e
 
 - at the end of every read of the save system (world load), which covers players who were already in the room;
 - on every `PlayerStatusNetworkEvent` (someone joined or left);
-- on every `PlayerListChangedNetworkEvent` (we joined a room, or disconnected).
+- on every `PlayerListChangedNetworkEvent` (we joined a room, or disconnected);
+- on `RoomStatusChangedNetworkEvent` `Left` (we left the room with the world still loaded, as `multiplayer_leave` does). Both transports forget the room before raising it, so nobody counts as in the room and every remote hobbit goes. Before 2026-11-19 nothing ran here and the hobbits stayed.
 
 It does nothing until the save system has been read for the loaded world, so joins that happen in the main menu or during loading are picked up by that read. A hobbit is destroyed only if it carries the `RemotePlayer` component, so the game's own hobbit can never be removed this way. When the world unloads (`InventoryManager.OnDisable`), all remote hobbits are destroyed immediately, while the game's `PlayerManager` still exists for `Player.OnDestroy` to call.
 

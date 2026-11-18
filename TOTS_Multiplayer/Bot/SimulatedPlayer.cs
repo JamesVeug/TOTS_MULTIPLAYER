@@ -52,6 +52,11 @@ namespace Multiplayer {
             JoinAsync(roomName).Forget();
         }
 
+        /// <summary>Connects if needed and joins the room; true when the bot is in it.</summary>
+        public UniTask<bool> JoinRoomAsync(string roomName) {
+            return JoinAsync(roomName);
+        }
+
         private void OnDisable()
         {
             Log("SimulatedPlayer disabled, stopping join process.");

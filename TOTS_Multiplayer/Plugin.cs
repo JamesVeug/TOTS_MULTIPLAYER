@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using BepInEx;
 using HarmonyLib;
 using Photon.Realtime;
@@ -106,6 +107,13 @@ internal class Plugin : BaseUnityPlugin
         SimulatedPlayer simulatedPlayer = LocalSimulatedPlayerManager.Instance.Create();
         simulatedPlayer.JoinRoom(RealtimeManager.Instance.CurrentRoom.Name);
     }
+
+    /// <summary>
+    /// Called by TOTS_Control, the localhost control server an AI agent drives the game through (a development tool, not part
+    /// of this mod), when it is installed. It finds this method by name; the signature uses BCL types only, so this mod
+    /// needs no reference to it and nothing calls this without it. The tools are in <see cref="ControlTools"/>.
+    /// </summary>
+    private void RegisterControlTools(Action<IDictionary<string, object>> addTool) => ControlTools.Register(addTool);
 
     private void PlayerManagerOnPlayerChanged(Player oldPlayer, Player newPlayer)
     {

@@ -1,6 +1,6 @@
 # Simulated players (bots)
 
-**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync.
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19).
 
 ## Key files
 
@@ -39,7 +39,9 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 
 A bot always uses its own `PhotonService`, so it can only join a Photon room. On the Steam transport `Plugin.OnWorldLoaded` logs a warning and spawns nothing: a process has one Steam identity, and a Steam room needs one per player. To test with a bot, set `Multiplayer` / `Transport` to `Photon` and restart the game.
 
-With `Debug` / `Spawn Test Bot` on and the Photon transport active, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is never destroyed and is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
+With `Debug` / `Spawn Test Bot` on and the Photon transport active, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
+
+The control tools (`13-control-tools.md`) spawn a bot into the current room at any time (`SimulatedPlayer.JoinRoomAsync`, which returns whether it joined) and remove one or all: the bot is taken out of `SimulatedPlayers`, leaves its room, disconnects (a manual disconnect is not recovered from) and its object is destroyed. The host's remote hobbit for it goes when it leaves.
 
 ## Known issues
 
@@ -48,4 +50,4 @@ With `Debug` / `Spawn Test Bot` on and the Photon transport active, `Plugin.OnWo
 
 ## Suggested direction
 
-A debug hotkey to spawn, move and remove bots would be more useful than the one-shot config flag (F-94). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.
+The control tools now spawn and remove bots at any time; a debug hotkey or menu would do the same for a human tester, and moving bots is still missing (F-94). For logic tests that do not need Photon, `MockRealtimeService` + `MockRelayServer` already exist. See `ALTERNATIVES.md` §9.

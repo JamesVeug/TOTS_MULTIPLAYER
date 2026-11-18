@@ -49,4 +49,5 @@ On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or
 ## Known issues
 
 - `RejoinRoom` defaults to `createIfNotExists: true`. If the room has gone by the time a dropped client comes back, the client recreates it under the same name and becomes host of an empty room with whatever world it has loaded. Whether that is wanted is undecided (`BACKLOG.md` 4.4).
+- `Room.PlayerCount` is not updated when players join (BUG-51), and the state stays `JoiningRoom` / `CreatingRoom` after a failed request (BUG-53).
 - The `State` value is informational only. Automatic recovery is single-flight, but nothing guards against other overlapping requests (for example a menu action during a reconnect).

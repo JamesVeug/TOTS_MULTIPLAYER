@@ -19,6 +19,9 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-48 | Low | Players | An inactive player is reported as `Joined` |
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
+| BUG-51 | Low | Rooms | `Room.PlayerCount` stays at its value from the join |
+| BUG-52 | Low | Photon | `PhotonService.JoinRoom` tries three times whatever the caller asked, and retries a room that does not exist |
+| BUG-53 | Low | Connection | The connection state stays `JoiningRoom` / `CreatingRoom` after a failed join or create |
 
 ---
 
@@ -30,6 +33,8 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 The plugin never sets `AuthValues.UserId`, so Photon's server issues a new `UserID` each time a client connects (`LoadBalancingClient` logs "Received your UserID from server"). Per-player save data is keyed on that ID, so a returning player never matches their record and is treated as new. Because such records can never be matched, `WriteSaveGame` drops the records of players who are not present instead of letting one orphan per session pile up in the save.
 
 **Fix:** generate an ID once per install, keep it in the config, and set `AuthValues.UserId` before `ConnectUsingSettings`. Then stop dropping the records of absent players.
+
+Seen in game on 2026-11-19 (`TEST-RUNS.md`): it also changes within a session, when the player leaves a room and hosts another (leaving reconnects to Photon's master server).
 
 Photon transport only. On the Steam transport the `UserID` is the player's Steam ID, which is stable; `WriteSaveGame` still drops the records of absent players on both, so nothing is remembered between sessions there either until that is changed.
 
@@ -71,6 +76,15 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 
 ### BUG-49 — A bot acting as host would send a save with its file header
 `Bot/SimulatedSaveGameManagerService.cs` (`GetBytes`) · Confirmed, latent. It sends the newest save file from disk as is, including the header that `SyncFile` neither writes nor skips, so a client could not read it. Bots only join rooms today.
+
+### BUG-51 — `Room.PlayerCount` stays at its value from the join
+`Example/RoomManager/RoomManager.cs`, `Example/RoomManager/Room.cs` · Seen in game 2026-11-19. `RoomManager` builds its `Room` snapshot when the room is joined and only updates it from room-property events, which Photon does not raise when a player joins. With a bot in the room `multiplayer_status` showed `playerCount: 1` next to two players; the `NetworkMetre` overlay prints the same number. **Fix:** count `PlayerManager.Players` (or the layer's `ActivePlayers`) instead, or update the snapshot on player events.
+
+### BUG-52 — `PhotonService.JoinRoom` tries three times whatever the caller asked
+`PhotonServiceLayer/Photon/PhotonService.cs` (`JoinRoom`) · Seen in game 2026-11-19. The layer has its own loop of three attempts a second apart, so `RealtimeConnectionController.JoinRoom(allowRetrying: false)` still joins three times, and it retries "Game does not exist" too unless `createIfNotExists`. A join of a room nobody hosts takes about 5 s to fail. **Fix:** retry only the errors a retry can cure, and leave the count to the controller.
+
+### BUG-53 — The connection state stays `JoiningRoom` / `CreatingRoom` after a failed request
+`Example/RealtimeConnectionController.cs` · Seen in game 2026-11-19 (after a failed join), confirmed in the code. `SetState` moves to `CreatingRoom` / `JoiningRoom` before the request and back only on a connection change or a room event, which a failed request does not produce. The state is informational (the overlay and `multiplayer_status` show it), so nothing acts on the wrong value yet. **Fix:** set `Connected` (or `Disconnected`) again when a request fails.
 
 ---
 

@@ -28,6 +28,16 @@ public partial class NetworkPlayerSaveDataManager
         SyncRemotePlayersWithRoom();
     }
 
+    private void OnRoomStatusEvent(RoomStatusChangedNetworkEvent obj)
+    {
+        // Leaving a room with the world still loaded (multiplayer_leave) raises no player events.
+        // Both transports have forgotten the room by now, so nobody counts as in it: every remote hobbit goes.
+        if (obj.StatusEventType == RoomStatusChangedNetworkEvent.EventType.Left)
+        {
+            SyncRemotePlayersWithRoom();
+        }
+    }
+
     /// <summary>
     /// Removes the hobbit and record of every stored player who is not in the room,
     /// and creates a record and hobbit for every other player who is.

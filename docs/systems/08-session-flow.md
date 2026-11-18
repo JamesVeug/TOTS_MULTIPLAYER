@@ -1,6 +1,6 @@
 # Session flow and game hooks
 
-**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Seen in game (`TEST-RUNS.md`): hosting on load, twice in one session, and leaving the room on quit to the main menu. The Multiplayer button, and loading when no room can be made, are untested.
+**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Seen in game (`TEST-RUNS.md`): hosting on load, twice in one session, and leaving the room on quit to the main menu. A join that fails (no such room) was seen through the `multiplayer_join` control tool on 2026-11-19; a join that succeeds, and loading when no room can be made, are untested.
 
 ## Key files
 
@@ -47,10 +47,10 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 
 ### Joining
 
-`FrontEndMainMenuPage.Awake` is prefixed to clone the Load button into a **Multiplayer** button. Clicking it:
+`FrontEndMainMenuPage.Awake` is prefixed to clone the Load button into a **Multiplayer** button. Clicking it calls `FrontEndMainMenuPagePatches.JoinRoom(Configs.Photon_RoomName)`, which the `multiplayer_join` control tool also calls with any room name (`13-control-tools.md`). It:
 
 1. Joins the room named by the `Photon` / `Room Name` config entry (`Connection.JoinRoom`, never creating it). If nobody is hosting under that name the join fails and an error is logged.
-2. Waits until `SaveGameManager.Instance.m_CurrentOperation` is non-null, i.e. until the world sync kicks off a load (see `09-world-sync-and-save-data.md`). If no world has arrived after 120 seconds it logs an error and leaves the room. Presses while a join is in progress are ignored.
+2. Waits until `SaveGameManager.Instance.m_CurrentOperation` is non-null, i.e. until the world sync kicks off a load (see `09-world-sync-and-save-data.md`). If no world has arrived after 120 seconds it logs an error and leaves the room. This wait runs in the background: `JoinRoom` returns the join's result as soon as the room is joined. Presses while a join or the wait is in progress are ignored (`IsJoining`).
 
 ### World loaded
 
@@ -59,6 +59,8 @@ Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 se
 ### Quitting
 
 `TotsGameStates.ExitGame` and `RestartGame` are prefixed to call `Connection.LeaveRoom()` if in a room.
+
+The `multiplayer_host` and `multiplayer_leave` control tools host and leave a room with the world loaded (`13-control-tools.md`). Leaving takes the other players' hobbits down (`10-remote-players.md`).
 
 ## Known issues
 

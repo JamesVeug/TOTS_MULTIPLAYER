@@ -13,11 +13,12 @@ Written from a read-through of the source. Nothing here was verified in the runn
 | 05 | [Packet and event pipeline](systems/05-packet-pipeline.md) | Wired; sync packets seen going both ways between host and bot |
 | 06 | [Network services](systems/06-network-services.md) | Chat, kick and sync wired; sequencing half-built |
 | 07 | [Network objects](systems/07-network-objects.md) | Dormant |
-| 08 | [Session flow and game hooks](systems/08-session-flow.md) | Hosting on load and leaving on quit seen working; joining untested; errors go to the log only, no UI |
+| 08 | [Session flow and game hooks](systems/08-session-flow.md) | Hosting on load and leaving on quit seen working; a successful join untested (a failing one seen); errors go to the log only, no UI |
 | 09 | [World sync and save data](systems/09-world-sync-and-save-data.md) | Host side seen working (one 485 KB packet); a client loading the world is untested |
-| 10 | [Remote players](systems/10-remote-players.md) | Static, default-look hobbit per player in the room; spawn seen working, removal untested |
-| 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid; seen working; Photon only |
+| 10 | [Remote players](systems/10-remote-players.md) | Static, default-look hobbit per player in the room; spawn, and removal when a bot leaves or we leave, seen working |
+| 11 | [Simulated players (bots)](systems/11-bots.md) | Opt-in debugging aid (config, or the control tools); spawn and removal seen working; Photon only |
 | 12 | [Configuration and diagnostics](systems/12-config-and-diagnostics.md) | Settings (with the transport dropdown) and overlay seen in game |
+| 13 | [Control tools (for AI agents)](systems/13-control-tools.md) | Seven tools registered with TOTS_Control when it is installed; all but a successful join seen working |
 
 ## Reference
 
@@ -28,7 +29,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 ## Planning
 
 - [TEST-RUNS.md](TEST-RUNS.md) — what has been seen working in the running game, and what each run did not cover.
-- [BUGS.md](BUGS.md) — 8 open defects, with locations and suggested fixes, and one unexplained error seen in game (BUG-50). The 41 from the first review are fixed (mostly unverified in game).
+- [BUGS.md](BUGS.md) — 11 open defects, with locations and suggested fixes, and one unexplained error seen in game (BUG-50). The 41 from the first review are fixed (mostly unverified in game).
 - [BACKLOG.md](BACKLOG.md) — work ordered into milestones M0–M6, each with an exit test.
 - [FEATURES.md](FEATURES.md) — what exists and how complete it is; proposed features.
 - [ALTERNATIVES.md](ALTERNATIVES.md) — ten design decisions with options and a recommendation each.

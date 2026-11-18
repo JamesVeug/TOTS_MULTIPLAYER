@@ -1,0 +1,572 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Cysharp.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using RealtimeService;
+using RealtimeService.Scripts;
+using TotS;
+using UnityEngine;
+using Object = UnityEngine.Object;
+using Room = RealtimeService.Room;
+
+namespace Multiplayer;
+
+/// <summary>
+/// Tools for TOTS_Control, the localhost control server through which an AI agent drives the game (a development tool
+/// in the TOTS_MCP repository, not part of this mod). TOTS_Control finds <c>Plugin.RegisterControlTools</c> by name and
+/// calls it once at startup; it serves each tool at <c>/mods/multiplayer/{name}</c> and the agent sees it as
+/// <c>multiplayer_{name}</c>. Nothing here references TOTS_Control: without it this class is never used.
+/// <para>
+/// Handlers run on Unity's main thread. They take the arguments as a JSON object and return JSON. An
+/// <see cref="ArgumentException"/> becomes a 400 for the agent, an <see cref="InvalidOperationException"/> a 409.
+/// Every handler answers within <see cref="MaxWaitSeconds"/>: TOTS_Control gives a request 30 seconds.
+/// </para>
+/// </summary>
+internal static class ControlTools
+{
+    private const float DefaultWaitSeconds = 20f;
+    private const float MaxWaitSeconds = 25f;
+
+    private const string TimeoutProperty = "\"timeout\": {\"type\": \"number\", \"description\": \"Seconds to wait for the network (default 20, max 25). On a timeout the attempt carries on; poll multiplayer_status.\"}";
+
+    public static void Register(Action<IDictionary<string, object>> addTool)
+    {
+        Add(addTool, "status",
+            "The Multiplayer mod's state: transport (Photon or Steam), connection, the room (name, players, whether this player hosts), " +
+            "every player in it with their user and actor ids, the test bots, the remote hobbits in the world, and the config " +
+            "(room name, player name, max players).",
+            (Func<string, string>)Status, null, readOnly: true);
+
+        Add(addTool, "host",
+            "Host a room now, from inside a world loaded without one (menu_load_save loads without hosting). Other players join it by its name. " +
+            "Loading a save with menu_continue or save_load {host: true} hosts a room by itself, so this is for the other cases. Refused in the main menu " +
+            "unless force: there is no world to share yet.",
+            (Func<string, Task<string>>)Host,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"room\": {\"type\": \"string\", \"description\": \"Room name (default: the config's room name, see multiplayer_status). Rooms are unlisted: the name is how others find it.\"}, " +
+            "\"force\": {\"type\": \"boolean\", \"description\": \"Host even when no world is loaded.\"}, " +
+            TimeoutProperty + "}}");
+
+        Add(addTool, "join",
+            "Join another player's room by name, as the main menu's Multiplayer button does: from the main menu, then the host's world is sent " +
+            "over and loads in place of any save (the mod waits up to 120 s for it, then leaves the room). Answers once the room is joined; " +
+            "poll game_status for the load. Refused inside a world unless force.",
+            (Func<string, Task<string>>)Join,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"room\": {\"type\": \"string\", \"description\": \"Room name (default: the config's room name).\"}, " +
+            "\"force\": {\"type\": \"boolean\", \"description\": \"Join even though a world is loaded (the host's world replaces it).\"}, " +
+            TimeoutProperty + "}}");
+
+        Add(addTool, "leave",
+            "Leave the room. The world stays loaded; the other players' hobbits go. Hosting again: multiplayer_host.",
+            (Func<string, Task<string>>)Leave,
+            "{\"type\": \"object\", \"properties\": {" + TimeoutProperty + "}}");
+
+        Add(addTool, "configure",
+            "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
+            "the Multiplayer button use, this player's name (sent to the room at once when connected), and the most players a new room takes.",
+            (Func<string, string>)Configure,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"roomName\": {\"type\": \"string\", \"description\": \"Photon / Room Name. Does not rename a room already hosted.\"}, " +
+            "\"playerName\": {\"type\": \"string\", \"description\": \"Photon / Player Name.\"}, " +
+            "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}}}");
+
+        Add(addTool, "bot_spawn",
+            "TEST AID: add a simulated second player (a bot with its own Photon connection, in this game process) and have it join the room. " +
+            "The host then makes a hobbit for it. Photon transport only. Answers once the bot has joined.",
+            (Func<string, Task<string>>)BotSpawn,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"room\": {\"type\": \"string\", \"description\": \"Room to join (default: the room this player is in).\"}, " +
+            TimeoutProperty + "}}");
+
+        Add(addTool, "bot_remove",
+            "TEST AID: take test bots out: each leaves the room, disconnects and is deleted. Its hobbit goes with it.",
+            (Func<string, Task<string>>)BotRemove,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"name\": {\"type\": \"string\", \"description\": \"The bot's name, e.g. Bot_1 (default: every bot).\"}}}");
+    }
+
+    private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)
+    {
+        addTool(new Dictionary<string, object>
+        {
+            ["name"] = name,
+            ["description"] = description,
+            ["handler"] = handler,
+            ["inputSchema"] = inputSchema,
+            ["readOnly"] = readOnly,
+        });
+    }
+
+    // ---- status ----
+
+    private static string Status(string _) => Json(Report());
+
+    private static object Report()
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        IRealtimeLayer layer = manager != null ? manager.Layer : null;
+        bool inRoom = manager != null && manager.HasJoinedRoom;
+        Room room = inRoom ? manager.CurrentRoom : null;
+        List<SimulatedPlayer> bots = LocalSimulatedPlayerManager.Instance != null ? LocalSimulatedPlayerManager.Instance.SimulatedPlayers : new List<SimulatedPlayer>();
+        HashSet<string> botUserIds = new HashSet<string>(bots.Select(b => Safe(() => b.RealtimeLayer.GetLocalPlayer()?.UserID)).Where(id => id != null));
+        IPlayer local = Safe(() => layer?.GetLocalPlayer());
+
+        return new
+        {
+            version = Plugin.PLUGIN_VERSION,
+            active = Configs.Multiplayer_Active,
+            transport = Plugin.ActiveTransport.ToString(),
+            // The config names another transport: it takes over at the next game start
+            transportAfterRestart = Configs.Multiplayer_Transport != Plugin.ActiveTransport ? Configs.Multiplayer_Transport.ToString() : null,
+            region = Plugin.ActiveTransport == Configs.TransportType.Photon ? Configs.Photon_FixedRegion.DisplayName : null,
+            connection = manager == null ? null : new
+            {
+                state = manager.Connection.CurrentState.ToString(),
+                connected = manager.Connection.IsConnected,
+            },
+            world = WorldState(),
+            joining = FrontEndMainMenuPagePatches.IsJoining,
+            inRoom,
+            room = room == null ? null : new
+            {
+                name = room.Name,
+                playerCount = room.PlayerCount,
+                maxPlayers = room.MaxPlayers,
+                isOpen = room.IsOpen,
+                isVisible = room.IsVisible,
+                localIsHost = layer != null && layer.LocalPlayerIsHost,
+            },
+            localPlayer = local == null ? null : new
+            {
+                name = local.Name,
+                userId = local.UserID,
+                actorId = local.ActorID,
+                isHost = local.IsHost,
+            },
+            players = !inRoom || RealtimeService.PlayerManager.Instance == null
+                ? new List<object>()
+                : RealtimeService.PlayerManager.Instance.Players.Select(p => (object)new
+                {
+                    name = p.Name,
+                    userId = p.UserID,
+                    actorId = p.ActorID,
+                    isHost = p.IsHost,
+                    isLocal = p.IsLocal,
+                    isActive = p.IsActive,
+                    ping = p.Ping,
+                    bot = p.UserID != null && botUserIds.Contains(p.UserID),
+                }).ToList(),
+            bots = bots.Where(b => b != null).Select(b => new
+            {
+                name = b.PlayerName,
+                userId = Safe(() => b.RealtimeLayer.GetLocalPlayer()?.UserID),
+                state = b.Connection.CurrentState.ToString(),
+                connected = b.RealtimeLayer.IsConnected,
+                room = b.RealtimeLayer.HasJoinedRoom ? b.RealtimeLayer.CurrentRoom?.Name : null,
+            }).ToList(),
+            remoteHobbits = RemoteHobbits(),
+            config = new
+            {
+                roomName = Configs.Photon_RoomName,
+                playerName = Configs.Photon_PlayerName,
+                maxPlayers = Configs.Photon_MaxPlayers,
+                spawnTestBotOnLoad = Configs.Debug_SpawnTestBot,
+            },
+        };
+    }
+
+    private static List<object> RemoteHobbits()
+    {
+        List<object> hobbits = new List<object>();
+        NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
+        if (players == null)
+        {
+            return hobbits;
+        }
+
+        foreach (NetworkPlayerData data in players.AllPlayerData)
+        {
+            if (data?.Player == null || data.Player.GetComponent<RemotePlayer>() == null)
+            {
+                continue;
+            }
+
+            Vector3 position = data.Player.transform.position;
+            hobbits.Add(new
+            {
+                name = data.Player.gameObject.name,
+                userId = data.UserID,
+                active = data.Player.gameObject.activeInHierarchy,
+                position = new { x = Math.Round(position.x, 2), y = Math.Round(position.y, 2), z = Math.Round(position.z, 2) },
+            });
+        }
+
+        return hobbits;
+    }
+
+    // ---- room ----
+
+    private static async Task<string> Host(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        RealtimeManager manager = Network();
+        if (manager.HasJoinedRoom)
+        {
+            throw new InvalidOperationException($"already in room '{manager.CurrentRoom?.Name}': multiplayer_leave first");
+        }
+
+        if (FrontEndMainMenuPagePatches.IsJoining)
+        {
+            throw new InvalidOperationException("a join is in progress");
+        }
+
+        if (WorldState() != nameof(TotsSystemGameStates.RunningState.InWorld) && !Bool(args, "force"))
+        {
+            throw new InvalidOperationException($"no world is loaded ({WorldState()}). Load a save first: menu_continue or save_load {{host: true}} host a room " +
+                                                "as the save loads; this tool is for a world loaded without one (menu_load_save). {force: true} hosts anyway");
+        }
+
+        string roomName = RoomName(args);
+        (bool done, Result result) = await WithTimeout(manager.Connection.CreateRoom(roomName, allowRetrying: false), Wait(args));
+        if (!done)
+        {
+            return Pending($"still creating room '{roomName}'");
+        }
+
+        if (!result.Successful)
+        {
+            throw new InvalidOperationException($"couldn't create room '{roomName}': {result.ErrorCode}: {result.Message}");
+        }
+
+        Debug.Log($"Control tool: hosting room '{manager.CurrentRoom?.Name}'");
+        return Json(new { hosted = manager.CurrentRoom?.Name, status = Report() });
+    }
+
+    private static async Task<string> Join(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        RealtimeManager manager = Network();
+        if (manager.HasJoinedRoom)
+        {
+            throw new InvalidOperationException($"already in room '{manager.CurrentRoom?.Name}': multiplayer_leave first");
+        }
+
+        if (FrontEndMainMenuPagePatches.IsJoining)
+        {
+            throw new InvalidOperationException("a join is already in progress");
+        }
+
+        if (WorldState() != nameof(TotsSystemGameStates.RunningState.FrontEnd) && !Bool(args, "force"))
+        {
+            throw new InvalidOperationException($"joining loads the host's world in place of this one ({WorldState()}): go to the main menu first, or {{force: true}}");
+        }
+
+        string roomName = RoomName(args);
+        (bool done, Result result) = await WithTimeout(FrontEndMainMenuPagePatches.JoinRoom(roomName), Wait(args));
+        if (!done)
+        {
+            return Pending($"still joining room '{roomName}'");
+        }
+
+        if (!result.Successful)
+        {
+            throw new InvalidOperationException($"couldn't join room '{roomName}': {result.ErrorCode}: {result.Message}. The host must have a save loaded and use the same " +
+                                                "transport and room name" + (Plugin.ActiveTransport == Configs.TransportType.Photon ? ", and the same region" : ""));
+        }
+
+        return Json(new
+        {
+            joined = manager.CurrentRoom?.Name,
+            note = "waiting for the host's world, which loads when it arrives (the mod gives up and leaves after 120 s); poll game_status",
+            status = Report(),
+        });
+    }
+
+    private static async Task<string> Leave(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        RealtimeManager manager = Network();
+        if (!manager.HasJoinedRoom)
+        {
+            throw new InvalidOperationException("not in a room");
+        }
+
+        string roomName = manager.CurrentRoom?.Name;
+        (bool done, Result result) = await WithTimeout(manager.Connection.LeaveRoom(), Wait(args));
+        if (!done)
+        {
+            return Pending($"still leaving room '{roomName}'");
+        }
+
+        if (!result.Successful)
+        {
+            throw new InvalidOperationException($"couldn't leave room '{roomName}': {result.ErrorCode}: {result.Message}");
+        }
+
+        Debug.Log($"Control tool: left room '{roomName}'");
+        return Json(new { left = roomName, status = Report() });
+    }
+
+    private static string Configure(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string roomName = Str(args, "roomName")?.Trim();
+        string playerName = Str(args, "playerName")?.Trim();
+        int? maxPlayers = Int(args, "maxPlayers");
+        if (roomName == null && playerName == null && maxPlayers == null)
+        {
+            throw new ArgumentException("give roomName, playerName and/or maxPlayers");
+        }
+
+        if (roomName != null && roomName.Length == 0 || playerName != null && playerName.Length == 0)
+        {
+            throw new ArgumentException("names cannot be empty");
+        }
+
+        if (maxPlayers != null && (maxPlayers < 1 || maxPlayers > 250))
+        {
+            throw new ArgumentException("maxPlayers must be 1-250");
+        }
+
+        List<string> notes = new List<string>();
+        if (roomName != null)
+        {
+            Configs.Photon_RoomName = roomName;
+            if (RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom)
+            {
+                notes.Add($"the room already hosted keeps its name ({RealtimeManager.Instance.CurrentRoom?.Name})");
+            }
+        }
+
+        if (maxPlayers != null)
+        {
+            Configs.Photon_MaxPlayers = maxPlayers.Value;
+            if (RealtimeManager.Instance != null && RealtimeManager.Instance.RealtimeConfig != null)
+            {
+                // The transport reads this object when it creates a room; it was copied from the config at startup
+                RealtimeManager.Instance.RealtimeConfig.MaxPlayers = maxPlayers.Value;
+            }
+        }
+
+        if (playerName != null)
+        {
+            Configs.Photon_PlayerName = playerName;
+            if (RealtimeManager.Instance != null && Configs.Multiplayer_Active)
+            {
+                // Connected: the transport sends it to the room now. Not connected: it is used at the next connect.
+                RealtimeManager.Instance.Connection.SetPlayerDetails(NetworkManager.GetLocalPlayerProperties());
+                notes.Add(RealtimeManager.Instance.Connection.IsConnected ? "player name sent to the server" : "player name used at the next connect");
+            }
+        }
+
+        Debug.Log($"Control tool: config changed: room name '{Configs.Photon_RoomName}', player name '{Configs.Photon_PlayerName}', max players {Configs.Photon_MaxPlayers}");
+        return Json(new { notes, status = Report() });
+    }
+
+    // ---- bots ----
+
+    private static async Task<string> BotSpawn(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        RealtimeManager manager = Network();
+        if (Plugin.ActiveTransport != Configs.TransportType.Photon)
+        {
+            throw new InvalidOperationException($"the test bot needs the Photon transport (this session runs on {Plugin.ActiveTransport}): " +
+                                                "a process has one Steam identity. Set Multiplayer / Transport to Photon and restart the game");
+        }
+
+        string roomName = Str(args, "room")?.Trim();
+        if (string.IsNullOrEmpty(roomName))
+        {
+            roomName = manager.HasJoinedRoom ? manager.CurrentRoom?.Name : null;
+        }
+
+        if (string.IsNullOrEmpty(roomName))
+        {
+            throw new InvalidOperationException("not in a room: host one first (multiplayer_host), or name the room");
+        }
+
+        SimulatedPlayer bot = LocalSimulatedPlayerManager.Instance.Create();
+        Debug.Log($"Control tool: spawned {bot.PlayerName} to join room '{roomName}'");
+        (bool done, bool joined) = await WithTimeout(bot.JoinRoomAsync(roomName), Wait(args));
+        return Json(new
+        {
+            bot = bot.PlayerName,
+            room = roomName,
+            joined = done ? joined : (bool?)null,
+            note = !done ? "still joining; poll multiplayer_status" : joined ? null : "the bot could not join (read_log has why); multiplayer_bot_remove takes it out",
+            status = Report(),
+        });
+    }
+
+    private static async Task<string> BotRemove(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string name = Str(args, "name")?.Trim();
+        List<SimulatedPlayer> all = LocalSimulatedPlayerManager.Instance.SimulatedPlayers;
+        List<SimulatedPlayer> bots = all.Where(b => b != null && (string.IsNullOrEmpty(name) || string.Equals(b.PlayerName, name, StringComparison.OrdinalIgnoreCase))).ToList();
+        if (bots.Count == 0)
+        {
+            throw new InvalidOperationException(all.Count == 0 ? "there are no bots" : $"no bot named '{name}' (bots: {string.Join(", ", all.Select(b => b.PlayerName))})");
+        }
+
+        foreach (SimulatedPlayer bot in bots)
+        {
+            all.Remove(bot);
+        }
+
+        // In parallel, each with its own time limit, so several bots still answer in time
+        await UniTask.WhenAll(bots.Select(TakeDown));
+        return Json(new { removed = bots.Select(b => b.PlayerName).ToList(), status = Report() });
+    }
+
+    private static async UniTask TakeDown(SimulatedPlayer bot)
+    {
+        try
+        {
+            if (bot.RealtimeLayer.HasJoinedRoom)
+            {
+                await WithTimeout(bot.Connection.LeaveRoom(), 8f);
+            }
+
+            if (bot.RealtimeLayer.IsConnected)
+            {
+                // A disconnect the client asks for is not recovered from (RealtimeConnectionController.OnConnectionChanged)
+                await WithTimeout(bot.Connection.DisconnectFromServer(), 8f);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+        }
+        finally
+        {
+            Debug.Log($"Control tool: removed {bot.PlayerName}");
+            Object.Destroy(bot.gameObject);
+        }
+    }
+
+    // ---- helpers ----
+
+    private static RealtimeManager Network()
+    {
+        if (!Configs.Multiplayer_Active)
+        {
+            throw new InvalidOperationException("Multiplayer / Active is off in the config (it takes a game restart to turn on)");
+        }
+
+        return RealtimeManager.Instance != null ? RealtimeManager.Instance : throw new InvalidOperationException("the network layer is not up");
+    }
+
+    /// <summary>FrontEnd, Loading, InWorld, or Undefined while booting.</summary>
+    private static string WorldState() =>
+        Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates states) ? states.Current.ToString() : "Booting";
+
+    private static string RoomName(JObject args)
+    {
+        string roomName = Str(args, "room")?.Trim();
+        roomName = string.IsNullOrEmpty(roomName) ? Configs.Photon_RoomName : roomName;
+        return string.IsNullOrEmpty(roomName) ? throw new ArgumentException("no room name given and none in the config") : roomName;
+    }
+
+    private static float Wait(JObject args)
+    {
+        float seconds = (float)(Number(args, "timeout") ?? DefaultWaitSeconds);
+        return Mathf.Clamp(seconds, 1f, MaxWaitSeconds);
+    }
+
+    /// <summary>The task's result, or done = false after <paramref name="seconds"/> of real time (the task carries on).</summary>
+    private static async UniTask<(bool done, T result)> WithTimeout<T>(UniTask<T> task, float seconds)
+    {
+        (bool hasResultLeft, T result) = await UniTask.WhenAny(task, UniTask.Delay(TimeSpan.FromSeconds(seconds), ignoreTimeScale: true));
+        return (hasResultLeft, result);
+    }
+
+    private static string Pending(string what) => Json(new { pending = true, note = what + "; it carries on. Poll multiplayer_status", status = Report() });
+
+    private static JObject Args(string json)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(json) ? new JObject() : JObject.Parse(json);
+        }
+        catch (JsonException e)
+        {
+            throw new ArgumentException("arguments are not a JSON object: " + e.Message);
+        }
+    }
+
+    private static string Str(JObject args, string key)
+    {
+        JToken token = args[key];
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return null;
+        }
+
+        return token.Type == JTokenType.String ? (string)token : throw new ArgumentException($"'{key}' must be a string");
+    }
+
+    private static bool Bool(JObject args, string key)
+    {
+        JToken token = args[key];
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return false;
+        }
+
+        if (token.Type == JTokenType.Boolean)
+        {
+            return (bool)token;
+        }
+
+        return token.Type == JTokenType.String && bool.TryParse((string)token, out bool value) ? value : throw new ArgumentException($"'{key}' must be true or false");
+    }
+
+    private static double? Number(JObject args, string key)
+    {
+        JToken token = args[key];
+        if (token == null || token.Type == JTokenType.Null)
+        {
+            return null;
+        }
+
+        if (token.Type == JTokenType.Integer || token.Type == JTokenType.Float)
+        {
+            return (double)token;
+        }
+
+        return token.Type == JTokenType.String && double.TryParse((string)token, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double value)
+            ? value
+            : throw new ArgumentException($"'{key}' must be a number");
+    }
+
+    private static int? Int(JObject args, string key)
+    {
+        double? number = Number(args, key);
+        if (number == null)
+        {
+            return null;
+        }
+
+        return Math.Abs(number.Value - Math.Round(number.Value)) < 1e-9 ? (int)Math.Round(number.Value) : throw new ArgumentException($"'{key}' must be a whole number");
+    }
+
+    private static string Json(object value) => JsonConvert.SerializeObject(value, new JsonSerializerSettings { ReferenceLoopHandling = ReferenceLoopHandling.Ignore });
+
+    private static T Safe<T>(Func<T> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (Exception)
+        {
+            return default;
+        }
+    }
+}

@@ -42,10 +42,11 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| F-90 | In-process simulated players | Built | opt-in via config; Photon only; seen in game |
+| F-90 | In-process simulated players | Built | opt-in via config or the control tools (`multiplayer_bot_spawn` / `_remove`); Photon only; seen in game |
 | F-91 | On-screen network overlay | Built | always on; seen in game, where it covers the quest tracker |
 | F-92 | Save/load tracing patches | Built | off unless `Debug` / `Trace Logging` is on |
 | F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | deploys on every full build; seen working |
+| F-98 | Control tools for AI agents (status, host, join, leave, configure, bots) | Built | registered with TOTS_Control (TOTS_MCP repo) when it is installed, unused without it; all but a successful join seen in game (`systems/13-control-tools.md`) |
 
 ## Proposed
 
