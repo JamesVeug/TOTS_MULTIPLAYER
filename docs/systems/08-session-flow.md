@@ -1,6 +1,6 @@
 # Session flow and game hooks
 
-**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Seen in game (`TEST-RUNS.md`): hosting on load, twice in one session, and leaving the room on quit to the main menu. A join that fails (no such room) was seen through the `multiplayer_join` control tool on 2026-11-19; a join that succeeds, and loading when no room can be made, are untested.
+**Status:** hosting on load and joining a named room from the main menu are wired, with failures and timeouts reported in the log; there is no in-game feedback. Seen in game (`TEST-RUNS.md`): hosting on load, twice in one session, and leaving the room on quit to the main menu. A join that fails (no such room), and a join that succeeds with the client then loading the host's world (a second game instance, `TESTING.md`), were seen through the `multiplayer_join` control tool on 2026-11-19; the Multiplayer button itself, and loading when no room can be made, are untested.
 
 ## Key files
 
@@ -66,7 +66,7 @@ The `multiplayer_host` and `multiplayer_leave` control tools host and leave a ro
 
 - Going offline is only reported in the log; there is no in-game message (F-55). When Photon is unreachable, Continue and Load appear to do nothing for up to 10 seconds before the save loads.
 - BUG-45 — `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
-- **New Game** is not patched, so a new game always starts offline (`BACKLOG.md` 1.12).
+- **New Game** is not patched, so a new game always starts offline (`BACKLOG.md` 1.12, under M5).
 - The Multiplayer button gives no progress or error UI: a failed or timed-out join is only visible in the log.
 - The room name is the only invitation and the only protection: anyone who knows it (and uses the same region and Photon app) can join. It has to be typed into the config file or the ModdingTools Mods tab; there is no in-game code entry, password or friend invite. Two players hosting under the same name clash: the second one's room is refused and they play offline.
 - By default every install still shares one Photon app and its concurrent-user allowance (`Photon` / `App Id` lets a group use its own).

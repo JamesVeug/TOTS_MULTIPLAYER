@@ -2,6 +2,45 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — two game instances, a real client joins, Photon, one machine
+
+The first time a second copy of the game ran beside the first, and the first real client join. Driven by an agent through TOTS_Control on both copies (ports 8765 and 8766) and the installed TOTS_MCP bridge (`game_api`, `game_select_instance`). How it is done is in `TESTING.md`.
+
+**Setup:** Multiplayer 0.1.0 (the build of commit 869926b), TOTS_Control and ModdingTools 0.4.0 as installed. Instance A: the normal `BepInEx` folder, its `Transport` switched from `Steam` to `Photon` and `Spawn Test Bot` from `true` to `false` for the run (both put back afterwards, the config files byte-identical to before). Instance B: `BepInEx_P2` (junctions to `core`, `plugins`, `patchers`; its own `config`: port 8766, Auto Continue off, `Player Name = Player2`, Photon, no bot), started with Steam's launch environment and `--doorstop-target-assembly`. Save "MrPlayer Tunnelly 04th Summer 1390, 09_30 AM"; saves backed up first (`20261119-020609-before-two-instances`), nothing was written during the run, 17/17 identical afterwards.
+
+**What was done:** A: `game_quickstart` (Continue hosted `E9E4B322`). B: three launch attempts (below), then main menu, `POST /mods/multiplayer/join {room: E9E4B322}`, wait until the player can move. B walked 9 m. Both quit.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| A second copy of the game on one machine, with its own BepInEx folder, log and control server | B's `BepInEx_P2\LogOutput.log`; `Control server listening on http://127.0.0.1:8766/`; both copies' `/state` answered |
+| Both copies on Photon at once, each with its own connection | `Connected to Photon Master server.` in both logs |
+| **A real client joining a hosted room** (F-03's code path, through `multiplayer_join`) | `joined: E9E4B322`, `localIsHost: false`, actor 2, both players listed on both copies |
+| The late-join sync with a real client, all four services | `Service is now synced with the host.` four times on B |
+| **A client receiving and loading the host's world** (F-12) | A: `SaveGameManagerService saved the world into 484854 bytes`; B: `received a world of 484854 bytes (save version 5) from the host`, `Multiplayer loading world`, then in the world with the player able to move, about 30 s after the join |
+| The save system on the client: the host's player data read, a hobbit for the host | B: `[NetworkPlayerSaveDataManagerDone] ReadSaveGame`, `Remote Hobbit created`; B's `remoteHobbits` lists `Player` |
+| A hobbit for the client on the host | A: `Player Player2 doesn't have data yet. So creating it.`, `Hobbit initialized: Player2` |
+| The same quest, HUD and world on the client as on the host | B's screenshot: "Finding Your Feet", the same scenes loaded on both (`World_2_1` to `World_3_3`, `HouseInterior`, the additive scenes) |
+| No exceptions on the client from the join and load | B's log: warnings only (the game's own collider and node-group warnings) |
+
+### Problems seen
+
+- **The game's Steam DRM stub stops a plain second launch.** `TotS.exe` started directly (as the bridge does) hands the launch to Steam, which starts the game without its command line (A's parent was `steam.exe`, its command line just the exe) and refuses a second copy while one runs: the second attempt exited with code 53 after 0.3 s, before Unity wrote a log; the first had gone the same way. Starting it with Steam's launch environment variables works (`TESTING.md`). The bridge's `game_launch {arguments}` therefore never reaches the game.
+- **The clocks are not shared.** Read within a second of each other after the join, A showed 12:54 PM and B 12:33 PM: B started from the time in the snapshot and both then ran on their own, 21 game minutes apart (backlog G-10).
+- **Remote hobbits stand where they appeared.** B walked 9 m; A still had B's hobbit at the spawn point (-1.49, 4.49, -30.62). Expected: there is no movement sync (G-05).
+- **Both local hobbits started at the same spot.** B's own hobbit and its copy of A's hobbit both appeared at the spawn point by the pond, while A's real hobbit stood at the Ivy Bush. Where a joiner's and the remote hobbits' first positions come from is part of G-05 and G-21.
+- **`room.playerCount` was 1 on A** with two players (BUG-51); 2 on B, which joined after both were there.
+- **Harness:** `game_quit` on B said the game was still running after 20 s although B had quit (it counts every `TotS.exe`; A was still up). `read_log` only reads A's log.
+- **Memory:** A used 5.1 GB, B 4.3 GB; 1.3 GB of 32 GB was left free with the user's other programs open.
+
+### Not exercised
+
+- The Multiplayer button itself (the join tool calls the same `JoinRoom`).
+- Chat, a second join, leaving with the world loaded on the client, the client quitting to the main menu.
+- Anything done by one player reaching the other: no world events are synced yet.
+- The Steam transport (both copies are the same Steam user).
+
 ## 2026-11-19 — control tools, host and bots, Photon, one machine
 
 The first run of the control tools (`systems/13-control-tools.md`), driven by an agent through TOTS_Control and a scratch build of the TOTS_MCP bridge over stdio.

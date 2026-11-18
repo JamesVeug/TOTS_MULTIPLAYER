@@ -15,7 +15,7 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 |---|---|---|---|
 | F-01 | Connect to Photon in a configurable region | Built | seen in game |
 | F-02 | Create a room when a save is loaded | Built | seen in game; loads offline if no room within 10 s (that part untested) |
-| F-03 | Join a named room from the main menu | Built | name comes from the config (`Room Name`); untested in game (the bot joins by name, the button has not been pressed) |
+| F-03 | Join a named room from the main menu | Built | name comes from the config (`Room Name`); the join itself seen in game from a second instance through `multiplayer_join`, which calls the same code (2026-11-19); the button has not been pressed |
 | F-04 | Leave room on quit | Built | fire-and-forget; seen in game |
 | F-05 | Auto reconnect / rejoin | Partial | no resync; recreates the room if it has gone |
 | F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only; a joiner appearing in the host's list seen in game |
@@ -29,9 +29,9 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
-| F-12 | Transfer the host's world to a joining client | Partial | single packet; host side seen in game (485 KB save sent and received); a client loading it is untested |
+| F-12 | Transfer the host's world to a joining client | Partial | single packet; seen in game both ways: a 485 KB save sent, and loaded by a client (a second instance, 2026-11-19); nothing replicated after the join |
 | F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | BUG-42 (no stable player identity); untested in game |
-| F-14 | Spawn a hobbit for a remote player | Partial | follows the room; static, default look; spawn seen in game, removal untested |
+| F-14 | Spawn a hobbit for a remote player | Partial | follows the room; static, default look; spawn and removal seen in game, on the host and on a real client |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
 | F-16 | Text chat transport and history sync | Partial | no UI |
 | F-17 | `!name` chat command | Built | untested in game |
@@ -46,7 +46,8 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 | F-91 | On-screen network overlay | Built | always on; seen in game, where it covers the quest tracker |
 | F-92 | Save/load tracing patches | Built | off unless `Debug` / `Trace Logging` is on |
 | F-93 | Build-and-deploy to the game folder, Nexus package folder | Built | deploys on every full build; seen working |
-| F-98 | Control tools for AI agents (status, host, join, leave, configure, bots) | Built | registered with TOTS_Control (TOTS_MCP repo) when it is installed, unused without it; all but a successful join seen in game (`systems/13-control-tools.md`) |
+| F-98 | Control tools for AI agents (status, host, join, leave, configure, bots) | Built | registered with TOTS_Control (TOTS_MCP repo) when it is installed, unused without it; all seen in game, a successful join from a second instance included (`systems/13-control-tools.md`) |
+| F-99 | Two game instances on one machine as host and client | Built | a recipe, not code (`TESTING.md`): Steam's launch environment and a second BepInEx folder; seen 2026-11-19; harness support is backlog H-01 |
 
 ## Proposed
 

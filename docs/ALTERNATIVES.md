@@ -41,8 +41,17 @@ Design choices in the current code, what else could be done, and a recommendatio
 | **Host-authoritative requests** (client asks, host applies and broadcasts the result) | Clear ownership; natural place for validation; fits a host-owned save | Every action needs a request and a result message; input feels delayed without prediction |
 | **Owner-authoritative objects** (each object has an owner who broadcasts its state) | Good for hobbits and carried items | Conflicts on shared objects need rules |
 | **Lock-step / deterministic simulation** | Tiny bandwidth | The game was not built deterministic; impractical from a plugin |
+| **Host streams for everyone** (remote hobbits keep their streaming agent, so the host loads every player's surroundings) | One authority for everything; no ownership handoffs | The host loads and runs several players' surroundings in a game built for one; not measured |
 
-**Recommendation:** owner-authoritative for each player's hobbit (unreliable, unsequenced), host-authoritative requests for world changes, and drop `Sender`/`Owned` sequencing unless a concrete need appears.
+**Decision (2026-11-19):** host-authoritative, with area owners as the fallback. Full rules in `systems/14-authority-and-areas.md`:
+
+- the host decides global state (clock, items, household inventories, quests, NPCs, …), every area it has loaded, and is the only one that saves;
+- an area is one streamed scene (`StreamingScene`); one the host has not loaded is decided by the first player who loaded it, who sends its state to the host;
+- each player owns their hobbit (unreliable, unsequenced);
+- world changes are requests the authority applies and broadcasts;
+- drop `Sender`/`Owned` sequencing unless a concrete need appears.
+
+Backlog G-06 measures the "host streams for everyone" row before the area code is written.
 
 ## 4. Representing other players in the world
 
@@ -112,16 +121,18 @@ Design choices in the current code, what else could be done, and a recommendatio
 
 ## 9. Testing multiplayer on one machine
 
-**Current:** a bot client inside the game process, on real Photon.
+**Current (2026-11-19):** two game instances on one machine, seen working on Photon (`TESTING.md`, `TEST-RUNS.md`); the in-process bot for network-only checks.
 
 | Option | For | Against |
 |---|---|---|
-| **In-process bot on Photon (current)** | Exercises the real transport | Shares statics and the game's singletons with the host; uses a real connection slot |
+| **In-process bot on Photon** | Exercises the real transport; cheap | Shares statics and the game's singletons with the host; uses a real connection slot; has no world, so it cannot load one or act in it |
 | **In-process bot on `MockRealtimeService`** | No network; deterministic; already in the repo | Mock is incomplete; does not test Photon behaviour |
-| **Two game instances** | Real client behaviour, including world load and rendering | Needs a second BepInEx profile/config and enough memory; Steam may refuse a second launch |
+| **Two game instances (current)** | Real client behaviour: the join, the world load, rendering, every activity through the harness | The game's Steam DRM stub hands a direct launch to Steam, which refuses a second copy: the second copy is started with Steam's launch environment instead. It needs its own BepInEx folder (a Doorstop argument and directory junctions). Both share the save folder and one Steam identity (Photon only); about 9.5 GB of memory |
+| **Copy of the game folder, Windows Sandbox, a second Windows user** | Full separation | Not needed; a copy (2.9 GB) does not get around the Steam stub on its own; Sandbox is not in Windows 11 Home |
+| **Second machine and Steam account** | The only way to test the Steam transport | Needs the user |
 | **Unit tests outside the game** | Fast feedback on sequencing and serialization | Only covers code with no Unity or game types |
 
-**Recommendation:** two game instances for end-to-end checks, unit tests for `ANetworkService` sequencing and packet serialization, and keep the bot only as an opt-in chat/roster tool.
+**Recommendation:** two game instances for every end-to-end check (each backlog task's "done means" is written for them), the bot for quick network and movement checks (H-02), unit tests for `ANetworkService` sequencing and packet serialization, and a second machine only for the Steam transport.
 
 ## 10. Packet serialization
 

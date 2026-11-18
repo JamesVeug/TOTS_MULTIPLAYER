@@ -1,6 +1,6 @@
 # Control tools (for AI agents)
 
-**Status:** seven tools, registered with TOTS_Control when it is installed. Seen working in game on Photon (`TEST-RUNS.md`, 2026-11-19): status, host, leave, configure, bot spawn and removal, and a join refused or failing as it should. A join that succeeds has not run (it needs a second machine or game instance hosting).
+**Status:** seven tools, registered with TOTS_Control when it is installed. Seen working in game on Photon (`TEST-RUNS.md`, 2026-11-19): status, host, leave, configure, bot spawn and removal, and a join refused or failing as it should. A join that succeeds was seen on 2026-11-19 from a second game instance on port 8766 (`TESTING.md`), and the client loaded the host's world.
 
 ## Key files
 
