@@ -1,6 +1,6 @@
 # Authority and areas
 
-**Status:** decided 2026-11-19, nothing implemented. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
+**Status:** decided 2026-11-19. Implemented: the join rule (G-02, in the handoff table below). Nothing else yet. This page is the rule every world-sync task in `BACKLOG.md` follows. The facts about the game come from the decompiled source (`Decompiled/Assembly-CSharp/TotS/`) and from the two-instance run of 2026-11-19 (`TEST-RUNS.md`); where something is a guess it says so.
 
 ## The decision
 
@@ -99,7 +99,7 @@ The host stores it as that scene's `m_Buffer` (and merges the item records) and 
 | **The owner leaves the area** | It unloads the scene, sends the snapshot with `ReleaseArea`. If other players still have the area loaded, the host hands it to the one who loaded it earliest; otherwise the area is unowned and the host keeps the buffer. |
 | **The owner leaves the room or drops** | No final snapshot: the host keeps the last one it received (hence the periodic snapshots) and hands the area on as above. Changes since the last snapshot are lost. |
 | **The host leaves the area** | It unloads the scene; its own `UnloadStart` writes the buffer, which it keeps. Players still in the area: the earliest becomes owner, and loads nothing (it already has the scene; it just starts deciding). |
-| **A player joins mid-session** | Before the host saves the join snapshot it asks every owner for a fresh snapshot (with a time limit) and installs them, so the snapshot is the whole current world. The joiner also receives the owner table. It claims areas as it loads them like anyone else. |
+| **A player joins mid-session** | Before the host saves the join snapshot it asks every owner for a fresh snapshot (with a time limit) and installs them, so the snapshot is the whole current world. The joiner also receives the owner table. It claims areas as it loads them like anyone else. Nothing that happens after the snapshot is lost: the joiner parks every packet from its join and, once the world has loaded, replays them in arrival order, skipping those the snapshot contains (done in G-02; `06-network-services.md`, Join handshake). A world event therefore has to be a sequenced packet (`Host` or `Sender`) and its service has to write its state in `GetSyncPacketData`. |
 | **The host leaves the room** | The session ends (host migration is `BACKLOG.md` 4.3). |
 
 ### Time

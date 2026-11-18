@@ -1,6 +1,6 @@
 # Packet and event pipeline
 
-**Status:** routing and app-level event fan-out are wired. Seen in game (`TEST-RUNS.md`): `RequestSyncServices` and `ServiceSync` routed to the right service on host and bot. The app-level fan-out (`NetworkEvents<T>` for a packet) has not been seen working.
+**Status:** routing and app-level event fan-out are wired. Seen in game (`TEST-RUNS.md`): `RequestSyncServices` and `ServiceSync` routed to the right service on host, bot and a second game instance; `ChatMessage` sent both ways, through the host (2026-11-19, G-02). The app-level fan-out (`NetworkEvents<T>` for a packet) has not been seen working.
 
 ## Key files
 

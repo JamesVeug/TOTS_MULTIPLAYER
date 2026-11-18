@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using RealtimeService;
+using RealtimeService.Events;
 using RealtimeService.Scripts;
 using TotS;
 using UnityEngine;
@@ -36,8 +37,8 @@ internal static class ControlTools
     {
         Add(addTool, "status",
             "The Multiplayer mod's state: transport (Photon or Steam), connection, the room (name, players, whether this player hosts), " +
-            "every player in it with their user and actor ids, the test bots, the remote hobbits in the world, and the config " +
-            "(room name, player name, max players).",
+            "every player in it with their user and actor ids, the join handshake (sync: phase, timings, parked packets), the test bots, " +
+            "the remote hobbits in the world, and the config (room name, player name, max players).",
             (Func<string, string>)Status, null, readOnly: true);
 
         Add(addTool, "host",
@@ -73,6 +74,18 @@ internal static class ControlTools
             "\"roomName\": {\"type\": \"string\", \"description\": \"Photon / Room Name. Does not rename a room already hosted.\"}, " +
             "\"playerName\": {\"type\": \"string\", \"description\": \"Photon / Player Name.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}}}");
+
+        Add(addTool, "chat",
+            "Read or send chat in the room (the mod's chat service; the game has no chat window yet). Without send: this player's chat " +
+            "history, oldest first, and the join handshake's state. With send: sends the text. With count > 1 it sends '<send> 1' to " +
+            "'<send> <count>', the first at once and then one every interval seconds in the background, and answers at once. " +
+            "Refused while this player is still joining (its world has not loaded yet).",
+            (Func<string, string>)Chat,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"send\": {\"type\": \"string\", \"description\": \"Text to send. Text starting with ! is a chat command (!name <new name>).\"}, " +
+            "\"count\": {\"type\": \"integer\", \"description\": \"Send a numbered series of this many messages (1-200, default 1).\"}, " +
+            "\"interval\": {\"type\": \"number\", \"description\": \"Seconds between the messages of a series (0.05-60, default 1).\"}, " +
+            "\"last\": {\"type\": \"integer\", \"description\": \"Return only the last this many messages of the history (default: all).\"}}}");
 
         Add(addTool, "bot_spawn",
             "TEST AID: add a simulated second player (a bot with its own Photon connection, in this game process) and have it join the room. " +
@@ -147,6 +160,7 @@ internal static class ControlTools
                 actorId = local.ActorID,
                 isHost = local.IsHost,
             },
+            sync = SyncReport(),
             players = !inRoom || RealtimeService.PlayerManager.Instance == null
                 ? new List<object>()
                 : RealtimeService.PlayerManager.Instance.Players.Select(p => (object)new
@@ -180,6 +194,33 @@ internal static class ControlTools
             },
         };
     }
+
+    /// <summary>The join handshake (SyncPacketService) and each service's state.</summary>
+    private static object SyncReport()
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        SyncPacketService sync = manager != null ? manager.GetComponent<SyncPacketService>() : null;
+        if (sync == null)
+        {
+            return null;
+        }
+
+        ANetworkService[] services = manager.GetComponents<ANetworkService>();
+        return new
+        {
+            phase = sync.Phase.ToString(),
+            // Seconds from joining the room to asking the host for the snapshot, and so on
+            requestAfterJoinSeconds = Seconds(sync.JoinedAt, sync.RequestedAt),
+            snapshotAfterRequestSeconds = Seconds(sync.RequestedAt, sync.SnapshotAt),
+            syncedAfterJoinSeconds = Seconds(sync.JoinedAt, sync.SyncedAt),
+            parked = services.Sum(s => s.ParkedCount),
+            replayed = sync.Replayed,
+            alreadyApplied = sync.AlreadyApplied,
+            services = services.Select(s => new { service = s.ServiceType.ToString(), synced = s.IsSynced, parked = s.ParkedCount }).ToList(),
+        };
+    }
+
+    private static double? Seconds(float from, float to) => from < 0 || to < 0 ? null : Math.Round(to - from, 3);
 
     private static List<object> RemoteHobbits()
     {
@@ -311,6 +352,106 @@ internal static class ControlTools
 
         Debug.Log($"Control tool: left room '{roomName}'");
         return Json(new { left = roomName, status = Report() });
+    }
+
+    // ---- chat ----
+
+    private static string Chat(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        RealtimeManager manager = Network();
+        MessagingPacketService chat = manager.GetComponent<MessagingPacketService>() ?? throw new InvalidOperationException("the chat service is missing");
+        string text = Str(args, "send");
+        int count = Int(args, "count") ?? 1;
+        double interval = Number(args, "interval") ?? 1;
+        int? last = Int(args, "last");
+        if (last is < 0)
+        {
+            throw new ArgumentException("'last' cannot be negative");
+        }
+
+        object sending = null;
+        if (text != null)
+        {
+            if (text.Trim().Length == 0)
+            {
+                throw new ArgumentException("'send' cannot be empty");
+            }
+
+            if (count < 1 || count > 200)
+            {
+                throw new ArgumentException("'count' must be 1-200");
+            }
+
+            if (interval < 0.05 || interval > 60)
+            {
+                throw new ArgumentException("'interval' must be 0.05-60 seconds");
+            }
+
+            if (!manager.HasJoinedRoom)
+            {
+                throw new InvalidOperationException("not in a room");
+            }
+
+            if (!chat.IsSynced)
+            {
+                throw new InvalidOperationException("still joining: chat can be sent once this player's world has loaded (multiplayer_status sync.phase)");
+            }
+
+            if (count == 1)
+            {
+                MessageNetworkEvent.Broadcast(text);
+                sending = new { sent = text };
+            }
+            else
+            {
+                SendChatSeries(chat, text, count, (float)interval).Forget();
+                sending = new { series = count, first = $"{text} 1", last = $"{text} {count}", intervalSeconds = interval };
+            }
+        }
+
+        IReadOnlyList<MessagingPacketService.Message> history = chat.History;
+        int skip = last == null ? 0 : Math.Max(0, history.Count - last.Value);
+        return Json(new
+        {
+            sending,
+            sync = SyncReport(),
+            count = history.Count,
+            history = history.Skip(skip).Select((m, i) => new
+            {
+                index = skip + i + 1,
+                from = m.Sender?.Name,
+                userId = m.Sender?.UserID,
+                text = m.MessageText,
+            }).ToList(),
+        });
+    }
+
+    private static async UniTaskVoid SendChatSeries(MessagingPacketService chat, string text, int count, float interval)
+    {
+        try
+        {
+            for (int i = 1; i <= count; i++)
+            {
+                RealtimeManager manager = RealtimeManager.Instance;
+                if (chat == null || manager == null || !manager.HasJoinedRoom || !chat.IsSynced)
+                {
+                    Debug.LogWarning($"Control tool: chat series '{text}' stopped after {i - 1} of {count}: not in a room, or not synced");
+                    return;
+                }
+
+                MessageNetworkEvent.Broadcast($"{text} {i}");
+                Debug.Log($"Control tool: chat series sent '{text} {i}' ({i}/{count})");
+                if (i < count)
+                {
+                    await UniTask.Delay(TimeSpan.FromSeconds(interval), ignoreTimeScale: true);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+        }
     }
 
     private static string Configure(string argsJson)

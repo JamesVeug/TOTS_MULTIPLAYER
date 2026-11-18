@@ -55,9 +55,25 @@ public class SyncFile : SaveGameManager.ISaveFile
         
       }
 
+      /// <summary>
+      /// Called with the save's bytes from <see cref="AsyncWrite"/>, which the game's SaveOperation calls in the same
+      /// step in which it has just written every system: the moment the save describes.
+      /// </summary>
+      public Action<byte[]> Written;
+
       public Task AsyncWrite(MemoryStream stream)
       {
         results = stream.ToArray();
+        try
+        {
+          Written?.Invoke(results);
+        }
+        catch (Exception e)
+        {
+          // Thrown into the game's save operation it would stop the save from finishing
+          UnityEngine.Debug.LogException(e);
+        }
+
         return Task.CompletedTask;
       }
 

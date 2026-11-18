@@ -27,6 +27,9 @@ namespace RealtimeService
 
         [ShowInInspector, ReadOnly] private List<Message> Messages = new List<Message>();
 
+        /// <summary>The chat as this player has it, oldest first.</summary>
+        public IReadOnlyList<Message> History => Messages;
+
         protected override void StartListeningForPackets()
         {
             // I am sending a packet so parse the command
@@ -96,7 +99,8 @@ namespace RealtimeService
             writer.Write(Messages.Count);
             foreach (var message in Messages)
             {
-                writer.Write(message.Sender.UniqueID);
+                // 0 when the sender is unknown (a message synced from a player no longer in the room)
+                writer.Write(message.Sender?.UniqueID ?? 0);
                 writer.Write(message.MessageText);
             }
         }

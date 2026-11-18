@@ -1,13 +1,13 @@
 # Network services
 
-**Status:** chat and sync handshake are wired; sequencing is half-implemented.
+**Status:** chat and the join handshake work: seen in game with two instances on 2026-11-19 (`TEST-RUNS.md`, G-02), including chat sent across a join. `Host` sequencing is the only kind in use; `Sender` and `None` packets have not been through a join yet, and nothing recovers a packet that never arrived.
 
 ## Key files
 
 - `TOTS_Multiplayer/Example/Services/ANetworkService.cs` — base class.
 - `.../Services/HostPacketService.cs` — kick.
 - `.../Services/MessagingPacketService.cs` — chat.
-- `.../Services/SyncPacketService.cs` — late-join handshake.
+- `.../Services/SyncPacketService.cs` — the join handshake.
 - `.../Services/SaveGameManagerService/` — world transfer (see `09-world-sync-and-save-data.md`).
 
 ## What a service is
@@ -15,7 +15,7 @@
 A `MonoBehaviour` on the `RealtimeManager` object that owns a slice of replicated state. It:
 
 - registers packet handlers in `StartListeningForPackets()` with `OnPreSendPacket<T>` (runs on the sender only; returns `bool`, can cancel) and `OnReceivedPacket<T>`;
-- can serialize its whole state for a late joiner (`GetSyncPacketData`, preceded by an awaited `PrepareSyncPacketData` for state that takes several frames to gather) and restore it (`SyncUsingPacketDataFromHost`);
+- can serialize its whole state for a joiner (`GetSyncPacketData`, called synchronously at the snapshot instant) and restore it (`SyncUsingPacketDataFromHost`);
 - has a `ServiceTypes` enum value used to address sync packets.
 
 In `Awake` it finds the connection controller, the `IRealtimeLayer` and the dispatcher, and calls `dispatcher.AddService(this)`.
@@ -24,29 +24,40 @@ In `Awake` it finds the connection controller, the `IRealtimeLayer` and the disp
 
 | `SequencedType` | Sender is local | Received from network |
 |---|---|---|
-| `Host` | Not host: send to host only, do not process yet. Host: queue a broadcast, process now. | Host: queue a rebroadcast with the original sender attached, process now. Client: process if it came from the host. |
-| `Sender` | Queue a broadcast with own sequence ID, process now. | Process if the sequence ID is the next expected one for that sender; otherwise park it in the out-of-order list. |
-| `None` | Process now. | Process now. |
+| `Host` | Not host: send to host only, do not process yet. Host: queue a broadcast, process now. | Host: queue a rebroadcast with the original sender attached, process now. Client, from the host: skip an ID below the expected one (already applied: in the snapshot, or a copy); otherwise process and expect the next. A gap (an ID above the expected one) is logged and processed anyway: the transports deliver the host's packets reliably and in order, so it should not happen. |
+| `Sender` | Queue a broadcast with own sequence ID, process now. | Process if the sequence ID is the next expected one for that sender; skip it if it is lower (already applied); park it in the out-of-order list if it is higher. |
+| `None` | Process now. | Process now. Without an ID it is always applied, also when replayed after a join. |
 | `Owned` | Not implemented: the dispatcher logs an error and does not send. | Not implemented: the dispatcher refuses the packet. |
 
-Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Parked packets are retried in `Update` once the expected sequence ID catches up; each is removed from the list before it is replayed with its own sequence ID, and one whose sender has left is dropped.
+Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Out-of-order `Sender` packets are retried in `Update` once the expected sequence ID catches up; each is removed from the list before it is replayed with its own sequence ID, and one whose sender has left is dropped. Packets that arrive before a join is finished are kept apart (below).
 
-Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, starting at 1.
+Sequence IDs are 32-bit, one counter per actor per service, kept in each service's `m_NextSequenceID`, starting at 1. The host's own counter numbers everything it sends in that service, its own packets and those it relays.
 
-## Sync handshake
+## Join handshake
 
-1. A service is "synced" immediately if the local player is host when the room is joined. Leaving a room clears the flag along with the queues and the sequence table.
-2. Otherwise it parks incoming packets and refuses local sends.
-3. `SyncPacketService` on the client waits 5 s after joining, then sends `RequestSyncServices` to the host.
-4. The host waits 1 s, then sends one `ServiceSync` packet per service: `[ServiceType: byte][count: int32][(actorID: int32, nextSeq: int32)…][service data]`. The table is that service's own (`ANetworkService.WriteSequenceTable`).
-5. The client's `SyncPacketService` routes each packet to the matching service: `SyncUsingPacket` restores the sequence table, calls `SyncUsingPacketDataFromHost`, drops parked packets the sync already covers, then `SetSynced()`.
+The rule every world-sync service relies on: **from the moment a client joins a room it parks every incoming packet; it asks the host for the snapshot at once; once its world has loaded it replays the parked packets in arrival order, skipping those the snapshot already contains.** A service gets this by using sequenced packets (`Host` or `Sender`) and writing its state in `GetSyncPacketData`; nothing else is needed.
+
+1. **Joining.** A service is synced at once if the local player is host when the room is joined (`SyncPacketService.Phase` `Host`). On a client every service starts un-synced: `HandlePacket` parks every incoming packet except the handshake's own (`RequestSyncServices`, `ServiceSync`) in `m_ParkedUntilSynced`, stamped with a process-wide arrival number, and refuses local sends. Leaving a room clears the flag, the snapshot flag, the queues, the parked packets and the sequence table.
+2. **Asking.** `SyncPacketService` on the client sends `RequestSyncServices` to the host as soon as the room names a host and the game can take a world (`SaveGameManagerService.IsReadyToLoadWorld`: the save manager is free); both normally hold on the frame of the join (0.001 s in the 2026-11-19 run). It gives up after 30 s.
+3. **The snapshot.** The host (`SendSnapshotTo`) calls `SaveGameManagerService.SnapshotWorld`, which waits until the host has a world loaded and its save manager is free (up to 120 s: a host can be in its room while its own save still loads), then runs a save into memory. In the save's write step, in the same call in which the game writes every system, it captures every service: `ANetworkService.CreateSyncPacket` writes `[ServiceType: byte][count: int32][(actorID: int32, nextSeq: int32)…][service data]`. The table is that service's own and says, per sender, the first sequence ID the snapshot does not contain. Because every service is captured in one call, no packet can be handled between two of them or between the world save and the tables. It is all or nothing: a capture that throws sends nothing. A save that cannot be made sends an empty world, which the client refuses.
+4. **Sending.** One `ServiceSync` packet per service, straight to the joiner, after the save has finished. Packets queued before the snapshot may reach the joiner after it; their IDs are below the table's, so they are skipped.
+5. **Applying.** The client's `SyncPacketService` hands each packet to its service: `SyncUsingPacket` restores the sequence table and calls `SyncUsingPacketDataFromHost` (the world service starts loading the world here), and marks the service as having its snapshot. Nothing parked is dropped yet, and the service keeps parking.
+6. **Finishing.** When every service has its snapshot (`Phase` `LoadingWorld`), `SyncPacketService` waits for the world to load (`SaveGameManagerService.WaitForWorldLoaded`: the game's `LoadingWorldCompletedEvent`, up to 300 s), then calls `ANetworkService.FinishSync`: every service is marked synced, and every parked packet of every service is replayed in arrival order through the normal path, which skips those below the snapshot's next ID for their sender (`alreadyApplied`) and applies the rest (`Phase` `Synced`).
+7. **Failing.** A snapshot that cannot be applied, no host named within 30 s, or a world that does not load within 300 s: the client logs why and leaves the room (`Phase` `Failed`).
+
+`multiplayer_status` shows the handshake under `sync`: the phase, the seconds from joining to asking, from asking to the whole snapshot and from joining to synced, the packets parked now, and how many were replayed and skipped at the end of the last join.
+
+Limits of the rule:
+
+- `None` packets carry no ID, so the snapshot cannot say whether it contains one: every parked `None` packet is applied after the load. Use them only for state where applying an old value again does no harm (movement).
+- The snapshot instant is the save's write step, but the game's `StreamingManager` captures each loaded streamed scene earlier, in its pre-write tasks (`StreamingScene.PreWrite`), a few frames before. A change to a streamed scene in those frames would be in neither the world nor the replay. Area state (G-12) has to close that gap.
 
 ## The concrete services
 
 - **HostPacketService** — kick. `KickPlayerNetworkEvent.Broadcast(actorID)` on the host passes the pre-send check (host only), and the host sends the packet to the target; the target leaves the room. Nothing calls `Broadcast` yet (no UI, and the `!kick` chat command is a stub).
 - **MessagingPacketService** — keeps the chat log. Pre-send hook parses `!` commands (`!name <newName>` changes the local player's name; host commands are a stub). Sync data is the full message list keyed by player `UniqueID`. Raises `MessagesSyncedNetworkEvent` after a sync.
-- **SyncPacketService** — the handshake above. No state of its own.
-- **SaveGameManagerService** — sync payload is the whole world save.
+- **SyncPacketService** — the handshake above. No state of its own; keeps the join's phase and timings for `multiplayer_status`.
+- **SaveGameManagerService** — sync payload is the whole world save. It also sets the snapshot instant and tells the client when the world has loaded (`09-world-sync-and-save-data.md`).
 
 ## Adding a service
 
@@ -55,9 +66,7 @@ Sequence IDs are 32-bit, one counter per actor, kept in `m_NextSequenceID`, star
 
 ## Known issues
 
-BUG-43 in `BUGS.md` covers these two, which are part of the unfinished sequencing design:
-
-- A packet parked while the service was un-synced is replayed only when its sequence ID equals the expected one for its sender. For `Host` and `None` packets nothing advances that expected ID on a client, so at most one parked packet per sender is replayed; chat sent while a client is still syncing can be lost.
-- After a sync, parked packets with an ID `<=` the synced *next* ID are dropped, which also drops the first packet sent after the snapshot.
+- Nothing recovers a packet that never arrived (`BACKLOG.md` 4.2). With reliable, ordered transports that should only happen when the host leaves, which ends the room anyway (host migration is 4.3).
+- A snapshot that never comes (the host left, or never answered) has no time limit of its own: the join's wait for the host's world (`FrontEndMainMenuPagePatches.WaitForHostWorld`) leaves the room after 120 s if no world load has started.
 
 Open TODOs at the top of `ANetworkService` (above `m_NextSequenceID`): per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

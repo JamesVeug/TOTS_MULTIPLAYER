@@ -17,7 +17,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 |---|---|---|
 | 1 | ~~H-01 Two-instance launch in the harness~~ (done 2026-11-19) | Test rig and blocking bugs |
 | 2 | ~~G-01 Stable player identity (BUG-42)~~ (done 2026-11-19) | |
-| 3 | G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43) | |
+| 3 | ~~G-02 Join handshake: request when ready, lose nothing after the snapshot (BUG-43)~~ (done 2026-11-19) | |
 | 4 | G-03 Chunked, compressed world transfer | |
 | 5 | G-04 Room bookkeeping fixes (BUG-46, 51, 52, 53) | |
 | 6 | G-05 Remote hobbit movement | Seeing each other |
@@ -75,7 +75,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Done means:** A hosts, B joins: the user IDs in `multiplayer_status` on both are the configured ones. B leaves and joins again: same ID. A `multiplayer_leave` then `multiplayer_host`: same ID (on 2026-11-19 it changed).
 - **Done 2026-11-19** (`TEST-RUNS.md`): all three seen. The rejoin also needed `PhotonService` to point a returning player's record at their new actor. Keeping an absent player's record is BUG-55, in G-21.
 
-### G-02 — Join handshake: request when ready, lose nothing after the snapshot
+### G-02 — Join handshake: request when ready, lose nothing after the snapshot — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`). B asked for the snapshot 0.001 s after joining; A's 20 messages, sent across B's join, all reached B in order (one skipped as already in the snapshot, 15 replayed after the world load); chat both ways; a rejoin from inside the world lost nothing either. The rule is in `systems/06-network-services.md` (Join handshake): the snapshot is taken for every service in the game's save write step, and a replayed packet is skipped when its sequence ID is below the snapshot's next ID for its sender. `multiplayer_chat` is the new tool; `multiplayer_status` has a `sync` section. Not seen: `Sender` and `None` packets during a join (none registered yet), a failed handshake.
 - **Needs:** nothing. **Was:** 1.9, BUG-43 (and the replay half of 4.2).
 - **Game / code:** `SyncPacketService` (fixed 5 s and 1 s waits), `ANetworkService.OnReceivePacket` / `Update` / `SyncUsingPacket`, `SaveGameManagerService`; the joiner's load (`SaveGameManager.LoadGame`, `LoadingWorldCompletedEvent`).
 - **Authority:** host. Every later world-sync task relies on this rule: from the moment the joiner asks for the snapshot it parks every incoming world event, and once its world has loaded it replays, in order, those the snapshot does not contain.
@@ -242,7 +243,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 
 | # | Item | Refs |
 |---|---|---|
-| 4.2 | Missing-packet recovery ("light sync" / "full sync"), or drop custom sequencing in favour of the transport's ordering (the replay of parked packets is G-02) | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs` |
+| 4.2 | Missing-packet recovery ("light sync" / "full sync"), or drop custom sequencing in favour of the transport's ordering (the replay of parked packets was done in G-02; a gap in the host's IDs is now logged and applied anyway) | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs` |
 | 4.3 | Host migration: hand over sequence state, world authority and area buffers, or end the session cleanly | F-40 |
 | 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone (rejoin itself is G-21) | F-41 |
 | 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |
@@ -301,7 +302,6 @@ Written and compiling on `fix/bugs`; the ones seen in game are in `TEST-RUNS.md`
 | Location | Note |
 |---|---|
 | `Example/Services/ANetworkService.cs`, above `m_NextSequenceID` | local and per-player sequence IDs; verify sequence; light sync; full sync |
-| `ANetworkService.SyncUsingPacket` | drop parked packets already covered by a sync (BUG-43, G-02) |
 | `Example/RealtimeConnectionController.cs`, `SendRequest` | sync state before sending a request |
 | `Example/NetworkObjectCollection.cs`, `OnObjectDestroyed` and `OnObjectUpdated` | host rebroadcast of object destroy/update |
 | `SaveData/NetworkPlayerData.cs`, `WriteSaveGame` and `ReadSaveGame` | local vs remote players when saving/loading |

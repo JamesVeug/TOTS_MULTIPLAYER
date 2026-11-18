@@ -35,7 +35,7 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 - answers chat messages that `@mention` it and end in `?`;
 - greets players who join and says goodbye to players who leave, as chat messages.
 
-`SimulatedSaveGameManagerService.GetBytes` reads the newest save file from disk instead of running a save operation (used if a bot is host). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything.
+`SimulatedSaveGameManagerService.SnapshotWorld` reads the newest save file from disk instead of running a save operation (used if a bot is host). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything. It is always ready to take a world and loads none, so a bot's join handshake finishes as soon as every service has its snapshot.
 
 A bot always uses its own `PhotonService`, so it can only join a Photon room. On the Steam transport `Plugin.OnWorldLoaded` logs a warning and spawns nothing: a process has one Steam identity, and a Steam room needs one per player. To test with a bot, set `Multiplayer` / `Transport` to `Photon` and restart the game.
 
@@ -46,7 +46,7 @@ The control tools (`13-control-tools.md`) spawn a bot into the current room at a
 ## Known issues
 
 - A bot counts as a concurrent user against the Photon app's CCU allowance.
-- BUG-49 — if a bot were ever the host, `SimulatedSaveGameManagerService.GetBytes` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
+- BUG-49 — if a bot were ever the host, `SimulatedSaveGameManagerService.SnapshotWorld` would send the save file from disk including its file header, which a client's `SyncFile` does not skip. Bots only join rooms today, so this path is not reached.
 
 ## Suggested direction
 

@@ -1,6 +1,6 @@
 # World sync and save data
 
-**Status:** the world transfer is written end to end and still travels as one packet. Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet.
+**Status:** the world transfer is written end to end and still travels as one packet. Seen in game (`TEST-RUNS.md`): the host serialising a real save (484,882 bytes) and sending it, and the save system registering and making the local player on a save without mod data. A client (a second game instance) received a 484,854-byte world and loaded it on 2026-11-19, and its save system made a hobbit for the host. The same day (G-02) the snapshot moved into the save's write step and the client's replay waits for the load to finish; seen working with chat sent across the join. Not seen: a save with the mod's data being written to disk and read back. Player user IDs are stable (G-01), but multi-player save data still drops a player who is not in the room when the host saves (BUG-55), so it does not persist a player across sessions yet.
 
 Two related pieces: sending the host's world to a joiner, and storing more than one player in a save.
 
@@ -31,9 +31,11 @@ Everything below depends on these rules:
 
 The payload is `[uint save format version][save bytes]`.
 
-**Host (`PrepareSyncPacketData` → `GetBytes`)** — waits (up to 60 seconds, as it does for the save itself; on timeout it sends an empty world, which the client refuses) until the game's `SaveGameManager` is idle, creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), starts a `SaveGameManager.SaveOperation` against it and installs it as the manager's `m_CurrentOperation`. The game then advances it one step per frame like any other save, and no other save or load can overlap it. When it is done the bytes in `file.results` are cached, and `GetSyncPacketData` writes them. Like every save, it ends with the game rotating old autosaves.
+**Host (`SnapshotWorld`)** — waits (up to 120 seconds) until a world is loaded (`TotsSystemGameStates.Current` is `InWorld`) and the game's `SaveGameManager` is idle, creates a `SyncFile` (an in-memory `SaveGameManager.ISaveFile`), starts a `SaveGameManager.SaveOperation` against it and installs it as the manager's `m_CurrentOperation`. The game then advances it one step per frame like any other save (up to 60 seconds), and no other save or load can overlap it. The operation's write step writes every system and then calls `SyncFile.AsyncWrite` in the same call; `SyncFile.Written` hands the bytes to the service, which keeps them for `GetSyncPacketData` and runs the join handshake's capture of every service right there (`06-network-services.md`, Join handshake). That call is the snapshot instant. If the world cannot be saved the capture still runs, afterwards, with an empty world, which the client refuses. Nothing is written to disk (seen 2026-11-19: no save file appeared).
 
 **Client (`SyncUsingPacketDataFromHost`)** — reads the host's save format version and refuses the world if it differs from the local game's (`SyncFile.GameSaveVersion`, read from the game's `kSaveGameVersion`, currently 5); then reads the remaining bytes into a `SyncFile` that reports that version (the game skips the read for any version outside 2–5) and makes the same two calls as the game's Load button: `SaveGameManager.Instance.LoadGame(file, reloadWorld: true)` and `TotsSystemGameStates.LoadWorld()`. An empty payload, or a save manager that is busy, is refused. `reloadWorld` has to be `true`: with `false` the game runs the load in a tight loop, and the streaming tasks it waits on only finish across frames.
+
+**Client, after the load (`WaitForWorldLoaded`)** — the join handshake replays the packets it parked only once the world has loaded: when the game raises `LoadingWorldCompletedEvent` (`LoadingWorldGameState.LoadComplete`, after `IsEverythingLoaded`: streaming and the save manager idle, nothing holding the loading screen). As a fallback for a reload without the loading screen, the load also counts as done once the save manager is free and the game is `InWorld`; from the main menu that cannot hold early, because the game is in its `Loading` state until the event. A join from inside a world (`multiplayer_join {force}`) raised the event too on 2026-11-19.
 
 The payload travels as a single `ServiceSync` Photon event.
 
@@ -84,5 +86,5 @@ Most of these were checked against the decompiled game source. None of the save-
 ## Open design questions
 
 - A whole save in one Photon event will hit message-size limits; chunking or compression is needed. See `ALTERNATIVES.md` §2.
-- A save snapshot only gets a joiner to the host's state at one moment. Nothing replicates changes afterwards.
+- A save snapshot only gets a joiner to the host's state at one moment. The join handshake makes sure the packets after that moment are applied in order once the world has loaded, but no world change is sent as a packet yet.
 - Who saves? Today every client would write its own copy of everything.

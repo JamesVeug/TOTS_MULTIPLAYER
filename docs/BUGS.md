@@ -10,7 +10,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 | ID | Severity | Area | One-line |
 |---|---|---|---|
-| BUG-43 | Medium | Services | Packets parked during sync are mostly never replayed |
 | BUG-44 | Medium | World sync | A joiner's hobbit is a copy of the host's |
 | BUG-45 | Low | Config | `Multiplayer / Active = false` leaves the save patches on |
 | BUG-46 | Low | Session | Hosting at boot can start a second, overlapping connection |
@@ -41,15 +40,6 @@ This was deliberate while BUG-42 stood (the Photon user ID changed with every co
 
 ## Medium
 
-### BUG-43 — Packets parked during sync are mostly never replayed
-`Example/Services/ANetworkService.cs` (`Update`, `OnReceivePacket`, `SyncUsingPacket`) · Confirmed
-
-While a service is un-synced every incoming packet is parked. After the sync, `Update` replays a parked packet only when its sequence ID equals the expected ID for its sender. For `Host` and `None` packets nothing advances that expected ID on a client, so at most one parked packet per sender is ever replayed; `None` packets carry ID 0 while the expected ID starts at 1, so they never match. In addition, `SyncUsingPacket` drops parked packets with an ID `<=` the synced *next* ID, which includes the first packet sent after the host's snapshot.
-
-Effect: chat sent while a client is still in its sync window (five seconds or more after joining) can be lost for that client.
-
-**Fix:** once synced, replay parked `Host` and `None` packets in arrival order and prune with `<`; or drop the custom sequencing in favour of the transport's ordering (`ALTERNATIVES.md` §3).
-
 ### BUG-44 — A joiner's hobbit is a copy of the host's
 `Example/Services/SaveGameManagerService/SaveGameManagerService.cs`; the game's `PlayerManager.PostReadSaveGame` · Verified against game code
 
@@ -74,7 +64,7 @@ A joining client loads the host's save. The game's own `Player` block in it desc
 `Example/NetworkEvents/PlayerStatusNetworkEvent.cs` · Confirmed. The event has only `Joined` and `Left`, and its constructor maps every other `PlayerChangeType` (`Inactive`) to `Joined`. Listeners cannot tell a disconnecting player from a new one; remote-hobbit handling copes only because it is idempotent.
 
 ### BUG-49 — A bot acting as host would send a save with its file header
-`Bot/SimulatedSaveGameManagerService.cs` (`GetBytes`) · Confirmed, latent. It sends the newest save file from disk as is, including the header that `SyncFile` neither writes nor skips, so a client could not read it. Bots only join rooms today.
+`Bot/SimulatedSaveGameManagerService.cs` (`SnapshotWorld`) · Confirmed, latent. It sends the newest save file from disk as is, including the header that `SyncFile` neither writes nor skips, so a client could not read it. Bots only join rooms today.
 
 ### BUG-51 — `Room.PlayerCount` stays at its value from the join
 `Example/RoomManager/RoomManager.cs`, `Example/RoomManager/Room.cs` · Seen in game 2026-11-19. `RoomManager` builds its `Room` snapshot when the room is joined and only updates it from room-property events, which Photon does not raise when a player joins. With a bot in the room `multiplayer_status` showed `playerCount: 1` next to two players; the `NetworkMetre` overlay prints the same number. **Fix:** count `PlayerManager.Players` (or the layer's `ActivePlayers`) instead, or update the snapshot on player events.

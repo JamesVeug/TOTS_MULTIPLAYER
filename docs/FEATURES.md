@@ -20,8 +20,8 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 | F-05 | Auto reconnect / rejoin | Partial | no resync; recreates the room if it has gone |
 | F-06 | Player list, host flag, player properties (name, colour, ping) | Built | main client only; a joiner appearing in the host's list seen in game |
 | F-07 | Room properties (max players, visibility, open) | Built | no UI |
-| F-08 | Typed packets with authority and sequencing rules | Partial | BUG-43 (sequencing recovery unfinished) |
-| F-09 | Late-join sync handshake per service | Built | fixed 5 s / 1 s delays; seen in game between host and bot |
+| F-08 | Typed packets with authority and sequencing rules | Partial | no recovery of a missing packet (`BACKLOG.md` 4.2); `Owned` not implemented; Host sequencing (chat) seen in game |
+| F-09 | Late-join sync handshake per service | Built | asks at once, one snapshot instant for every service, parked packets replayed after the world load (G-02); seen in game with two instances |
 | F-10 | Ping measurement | Built | transport round-trip time; untested in game |
 | F-11 | Transport abstraction (`IRealtimeLayer`) with Photon, Steam and mock implementations; `Multiplayer` / `Transport` picks Photon or Steam | Built | Photon and the settings dropdown seen in game; Steam never run (needs two Steam accounts); mock not wired in |
 

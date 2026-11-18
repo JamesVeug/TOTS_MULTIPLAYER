@@ -2,6 +2,40 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — join handshake: park, snapshot, replay (G-02), Photon, one machine
+
+Backlog G-02 (BUG-43): a joiner asks for the snapshot as soon as it is in the room, parks every incoming packet, and after its world has loaded replays in arrival order those the snapshot does not contain. Two instances through the harness (`TESTING.md`), driven with the agent's `tots` tools; the new `multiplayer_chat` tool was reached with `mod_call`.
+
+**Setup:** Multiplayer 0.1.0 (this task's build), TOTS_Control and ModdingTools as installed. Save "MrPlayer Tunnelly 04th Summer 1390, 09_30 AM", backed up first (`20261119-031506-g02-handshake`).
+
+**What was done:** `game_transport {transport: Photon, bot: false}`; `game_quickstart` (A hosts); `game_launch {instance: 2}` and wait for B's main menu. Then, back to back: `multiplayer_chat {send: "A msg", count: 20, interval: 1}` on A and `multiplayer_join` on B. When B could move: `multiplayer_chat` on both, `send` from B and from A. Then B `multiplayer_leave`, A `multiplayer_chat {send: "A again", count: 10}` and B `multiplayer_join {force: true}` (from inside its world). Then `save_discard_new`, `game_quit` B and A, `save_restore`, `game_transport {restore: true}`.
+
+### Seen working
+
+| What | Evidence |
+|---|---|
+| **B asking for the snapshot as soon as it is in the room** (not after 5 s) | B: `Asking the host (Player) for the snapshot, 0.001 s after joining the room`; `multiplayer_status` `sync.requestAfterJoinSeconds: 0.001` (0.000 on the rejoin). BepInEx log lines carry no timestamps, so the delay is logged instead |
+| The host taking the snapshot at once, every service in the save's write step | A: `Snapshot of MessagingPacketService: 53 bytes, actor 1 next #4`, `Snapshot of SaveGameManagerService: 484853 bytes`, then `Saved the world into 484844 bytes for the snapshot`, `Sent the snapshot (4 services, 484916 bytes) to Player2, 0.373 s after the request` (0.086 s on the rejoin) |
+| **B parking from the join** | `Parked ChatMessage #3 from actor 1 until the sync is done (1 parked)`, before the snapshot arrived; #4 to #18 parked while the world loaded |
+| The client keeping the snapshot's sequence table | `Applied the host's snapshot (actor 1 next #4). 1 packet(s) parked so far.`; `Every service has the host's snapshot, 4.612 s after asking; 1 packet(s) parked. Waiting for the world to load.` |
+| **The replay after the world load, skipping what the snapshot had** | `Skipping ChatMessage #3 from the host: already applied (expected #4)`, then `Processing packet: ChatMessage` #4 to #18 in order; `Synced with the host, 16.479 s after joining. Replayed 15 parked packet(s) in arrival order; skipped 1 the snapshot already had.`; #19 and #20 handled on arrival |
+| **All 20 messages on B, in order** | B's `multiplayer_chat`: `count: 20`, `A msg 1` … `A msg 20` in order, from `Player` (A's user ID); A's history the same |
+| **Chat both ways afterwards** | `send: "hello from B"` on B and `"hello from A"` on A: both histories end `A msg 20`, `hello from A`, `hello from B` (B's goes through the host, so it lands after A's) |
+| A rejoin from inside B's world losing nothing | after `leave` and `join {force: true}`: snapshot `actor 1 next #25` (A had sent `A again 1`-`2`), `A again 3`-`10` parked as #25-#32 and replayed (`replayed: 8`); B's history 32 messages, all in order, including `hello from B` from the snapshot |
+| The game's own load-complete event ending the wait, also for an in-world reload | `The world sent by the host has finished loading.` on both joins |
+| Saves untouched | `save_discard_new`: nothing written (the snapshot save goes to memory only); `save_restore`: 17/17 identical; the transport config restored byte-identical |
+
+### Problems seen
+
+- None from the mod: no exception and no error line from it in either log.
+
+### Not exercised
+
+- `Sender`- and `None`-sequenced packets during a join: no such packet is registered yet. G-05 (movement, `None`) is the first.
+- A failed handshake (a refused world, a host that never answers): the client now leaves the room, unseen.
+- A second joiner arriving while a first is still loading, and a bot joining with this build.
+- The Steam transport.
+
 ## 2026-11-19 — stable player identity (G-01), Photon, one machine
 
 Backlog G-01 (BUG-42): each install connects to Photon with its own `Multiplayer` / `Player Id`. Two instances through the harness (`TESTING.md`); the duplicate-ID case and B's relaunch were driven over stdio with a build of the new bridge, everything else with the agent's own `tots` tools and TOTS_Control's HTTP routes.

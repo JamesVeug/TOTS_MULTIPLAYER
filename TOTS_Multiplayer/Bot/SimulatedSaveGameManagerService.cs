@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using Cysharp.Threading.Tasks;
 using TotS.SaveGame;
 using UnityEngine;
@@ -7,13 +8,21 @@ namespace RealtimeService
 {
     public class SimulatedSaveGameManagerService : SaveGameManagerService
     {
-        public override UniTask<byte[]> GetBytes()
+        /// <summary>
+        /// A bot never really hosts (BUG-49). If it did, it would send the most recent save file from disk, header
+        /// included, rather than save the host's world a second time.
+        /// </summary>
+        public override UniTask<bool> SnapshotWorld(Action capture)
         {
             SaveGameManager.SaveFileSystemWin32.SaveFileWin32 file = (SaveGameManager.SaveFileSystemWin32.SaveFileWin32)SaveGameManager.Instance.FileSystem.GetFiles()[0];
-            byte[] readAllBytes = File.ReadAllBytes(file.m_FilePath);
-            Debug.Log("SimulatedSaveGameManagerService read " + file.m_FilePath + " recent save data of size: " + readAllBytes.Length);
-            return UniTask.FromResult(readAllBytes);
+            m_SyncBytes = File.ReadAllBytes(file.m_FilePath);
+            Debug.Log("SimulatedSaveGameManagerService read " + file.m_FilePath + " recent save data of size: " + m_SyncBytes.Length);
+            capture();
+            return UniTask.FromResult(true);
         }
+
+        /// <summary>The bot loads no world, so it is always ready for one.</summary>
+        public override bool IsReadyToLoadWorld => true;
 
         /// <summary>
         /// A bot runs inside the host's process and shares its SaveGameManager.

@@ -1,6 +1,6 @@
 # Control tools (for AI agents)
 
-**Status:** seven tools, registered with TOTS_Control when it is installed. Seen working in game on Photon (`TEST-RUNS.md`, 2026-11-19): status, host, leave, configure, bot spawn and removal, and a join refused or failing as it should. A join that succeeds was seen on 2026-11-19 from a second game instance on port 8766 (`TESTING.md`), and the client loaded the host's world.
+**Status:** eight tools, registered with TOTS_Control when it is installed. Seen working in game on Photon (`TEST-RUNS.md`, 2026-11-19): status, host, leave, configure, bot spawn and removal, and a join refused or failing as it should. A join that succeeds was seen on 2026-11-19 from a second game instance on port 8766 (`TESTING.md`), and the client loaded the host's world. `multiplayer_chat` (a single message, a 20-message series, the history) and the status's `sync` section were seen working on both instances the same day (G-02).
 
 ## Key files
 
@@ -23,9 +23,10 @@ TOTS_Control serves each tool at `/mods/multiplayer/<name>` and the agent sees i
 
 | Tool | What it does | Refused when |
 |---|---|---|
-| `multiplayer_status` (read-only) | Transport (and the one after a restart, if the config differs), region, connection state, world state, the room (name, player count, max, open, visible, whether this player hosts), the local player, every player in the room (name, user id, actor id, host, local, active, ping, bot), the bots, the remote hobbits (user id, position), the config (room name, player name, `playerId`, max players, test bot) | never |
+| `multiplayer_status` (read-only) | Transport (and the one after a restart, if the config differs), region, connection state, world state, the room (name, player count, max, open, visible, whether this player hosts), the local player, the join handshake (`sync`: phase, seconds from joining to asking for the snapshot / asking to having it / joining to synced, packets parked now, packets replayed and skipped at the end of the last join, each service's synced flag and parked count), every player in the room (name, user id, actor id, host, local, active, ping, bot), the bots, the remote hobbits (user id, position), the config (room name, player name, `playerId`, max players, test bot) | never |
 | `multiplayer_host {room?, force?, timeout?}` | `Connection.CreateRoom` now, under the given name or the config's | in a room; a join running; no world loaded unless `force` |
 | `multiplayer_join {room?, force?, timeout?}` | `FrontEndMainMenuPagePatches.JoinRoom`, as the Multiplayer button: join, then wait in the background (120 s) for the host's world to load | in a room; a join running; not at the main menu unless `force` |
+| `multiplayer_chat {send?, count?, interval?, last?}` | Without `send`: this player's chat history (`index`, `from`, `userId`, `text`, oldest first; the `last` n only if given) and the `sync` section. With `send`: `MessageNetworkEvent.Broadcast`, as chat typed in a game would. With `count` > 1: sends `<send> 1` to `<send> <count>`, the first at once and then one every `interval` s (default 1) in the background, and answers at once; the series stops if the player leaves the room. On a client the message goes to the host and comes back, so it reaches the history a round trip later | `send` empty; `count` outside 1-200; `interval` outside 0.05-60; not in a room; still joining (not synced) |
 | `multiplayer_leave {timeout?}` | `Connection.LeaveRoom`. The world stays loaded | not in a room |
 | `multiplayer_configure {roomName?, playerName?, maxPlayers?}` | Sets the config entries (saved to the file). The player name is sent to the server at once when connected. Max players is also written into the live `RealtimeConfig`, which the transport reads when it creates a room | nothing given; an empty name; max players outside 1-250 |
 | `multiplayer_bot_spawn {room?, timeout?}` | `LocalSimulatedPlayerManager.Create`, then `SimulatedPlayer.JoinRoomAsync` into the current room (or the one named) | not on Photon; not in a room and no room named |
@@ -41,6 +42,7 @@ TOTS_Control's own `/state` (and the bridge's `game_status`) uses `multiplayer_s
 - `SimulatedPlayer.JoinRoomAsync` returns the join's result; `JoinRoom` still fires and forgets.
 - `NetworkManager.GetLocalPlayerProperties` is `internal static`, so the configure tool can send a new name.
 - The Multiplayer button's join became `FrontEndMainMenuPagePatches.JoinRoom(roomName)`, which returns the join result and runs the wait for the host's world in the background; `IsJoining` covers both.
+- `MessagingPacketService.History` exposes the chat; `ANetworkService.IsSynced` / `ParkedCount` and `SyncPacketService.Phase` and its timings feed the status's `sync` section.
 - `NetworkPlayerSaveDataManager` listens to `RoomStatusChangedNetworkEvent`: leaving a room with the world loaded raised no player events, so the other players' hobbits stayed (seen 2026-11-19, fixed the same day).
 
 ## Known issues
