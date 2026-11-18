@@ -30,6 +30,8 @@ Currently registered in `Plugin.cs`:
 | `KickPlayer` | OnlyHost | None |
 | `HobbitMove` | Everyone | None (sent unreliably by `HobbitMovementService` itself) |
 | `PlayerLook` | Everyone | Host (a player's look, from its owner; `PlayerLookService`, G-08) |
+| `Clock` | OnlyHost | None (the host's clock, at every change and every 2 s, with a counter; sent by `ClockService` itself, G-10) |
+| `ClockVote` | Everyone | None (whether a client's game would run the clock, to the host only; sent by `ClockService` itself, G-10) |
 
 ## Send path
 

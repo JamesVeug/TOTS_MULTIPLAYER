@@ -114,7 +114,10 @@ namespace RealtimeService.Scripts.SteamLayer
             }
 
             byte[] packet = Pack(code, sequenceID, originallyFromActorID, data);
-            Log("Broadcasting packet with code: " + code);
+            if (FrequentPackets.ShouldLog(code))
+            {
+                Log("Broadcasting packet with code: " + code);
+            }
 
             if (m_Role != Role.Host)
             {

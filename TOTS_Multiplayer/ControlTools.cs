@@ -41,7 +41,7 @@ internal static partial class ControlTools
         Add(addTool, "status",
             "The Multiplayer mod's state: transport (Photon or Steam), connection, the room (name, players, whether this player hosts), " +
             "every player in it with their user and actor ids, the join handshake (sync: phase, timings, parked packets), the test bots, " +
-            "the remote hobbits in the world, and the config (room name, player name, max players).",
+            "the remote hobbits in the world, the shared clock (G-10: who runs it, votes, corrections, refused changes), and the config (room name, player name, max players).",
             (Func<string, string>)Status, null, readOnly: true);
 
         Add(addTool, "host",
@@ -255,6 +255,8 @@ internal static partial class ControlTools
             look = Safe(LookReport),
             // Item IDs per player (G-09): the slot this game makes new item IDs in, and the slot table
             itemIds = Safe(ItemIdReport),
+            // The shared clock (G-10): role, the host's rule and votes, a client's corrections and refused changes
+            clock = Safe(ClockReport),
             config = new
             {
                 roomName = Configs.Photon_RoomName,

@@ -515,7 +515,10 @@ namespace RealtimeService.Scripts.PhotonService {
             
             byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
 
-            Log("Sending custom packet with code: " + code + " to actor ID: " + actorID);
+            if (FrequentPackets.ShouldLog(code))
+            {
+                Log("Sending custom packet with code: " + code + " to actor ID: " + actorID);
+            }
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
         }
 
@@ -629,7 +632,7 @@ namespace RealtimeService.Scripts.PhotonService {
             {
                 LogError($"Failed to send broadcast packet with code: {code}");
             }
-            else
+            else if (FrequentPackets.ShouldLog(code))
             {
                 Log($"Broadcast packet sent with code: {code}");
             }

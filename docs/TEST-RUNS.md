@@ -2,6 +2,33 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — shared clock, calendar and weather (G-10), Photon, one machine
+
+Backlog G-10: the host's clock, calendar and weather for everyone; the clock runs while at least one player's own game would run it, and in a room no pause menu pauses the game (`systems/15-clock-and-weather.md`). Driven by an agent through TOTS_Control on both copies; this mod's `multiplayer_status` gained a `clock` section. A scratch script (not in the repo) read both statuses at the same moment and compared the clocks to the second.
+
+**Setup:** Multiplayer 0.1.0. Photon region USA, East (ping about 220 ms). Saves backed up first (`20261119-115401-before-g10`). A hosted from Continue (`MrPlayer Tunnelly`, 04th Summer 1390) and set its clock to 9 AM; B joined with the Multiplayer button. 60 real seconds a game hour (a game minute a second). Run 1 on the first build; run 2, a short one, on the build that was committed (the fix below, exact minutes in the logs, no per-packet log lines for votes, a speed-scaled correction threshold).
+
+| Check | Seen |
+|---|---|
+| The join | B's snapshot carried the host's clock (`#1 04/01/1390 09:39 +0.80s, running (the host is roaming)`); the first `Clock` packet after B's world loaded moved B's clock on by the load time (+14.4 game minutes; +12.0 in run 2), then B voted (`would run`) |
+| **After the join, 5 min 40 s** | 18 paired samples, every 20 s: A and B **at most 0.34 game minutes apart** (mean 0.14; a game minute is a real second), through a stop and restart, and no correction needed after the join's: the two clocks run at the same speed and the gap is the network delay. Run 2: at most 0.24 over 40 s |
+| **`debug_time {hour: 20}` on A** | B showed **8:00 PM 0.43 s** after A's change (B's log: `Following the host's clock: … 03:45 PM -> 08:00 PM (the host set its clock)`; `ShireTime.ToString` rounds to the quarter hour, so 03:45 was 3:53, as the samples show); back to 9 AM: 0.31 s |
+| **B in a dialogue** (Young Tom Cotton) | B's vote `would stop (Dialogue)`; A's clock and B's kept running (`the host is roaming`), 0.34 game minutes apart |
+| A in its pause menu (Lorebook) and B in the dialogue | both clocks stopped at 11:28 (`every player is busy (host: Pause, Player2: Dialogue)`); **A's `timeScale` stayed 1** (`Pause would pause this game; in a room with others it keeps running`) |
+| B leaves the dialogue, A still in the menu | both clocks ran again (`Player2 is roaming`) |
+| **B warps 165 m to Day Dreamer's Orchard while A is in its menu** | A loaded the six orchard tiles (4 → 10 tiles, B's hobbit in 12 zones) without leaving the menu. In G-06's follow-up a paused host had stayed at 4 |
+| **`debug_time {weather: Rainy}` on A** | B: `The host overrides the weather: Rainy.`; rain falling at the orchard on B's screen a few seconds later (`g10_B_before_rain.jpg`, `g10_B_rain_from_A.jpg` in the session notes); `/time` on B read Rainy |
+| **`debug_time` on B** (hour 6, weather Dry) | **Refused**: B's log `Not setting the clock to …06:00 AM: the host owns the clock, calendar and weather in a room (G-10)` and `Not overriding the weather (Dry)`; B stayed at the host's 12:44 PM, Rainy. Speed 10 s and pause on B: back to the host's 60 s and running the next frame (the pause only took B's vote away). TOTS_Control's own answer still lists the change as made, with `before` equal to `now` |
+| B's debug "next day" (`POST /time/next-day`) | refused: no night on either game (`Not starting a night (bed, passing out or next day): … (G-19)`); TOTS_Control answered 500 "the game did not start a day transition" |
+| Season and speed on A | `season: Autumn` on A: B Autumn (overridden) within 1.5 s; `off` (season and weather): both back to Summer, Dry. Speed 30 s a game hour on A: B took it; 0.46 game minutes apart at double speed (the same network delay) |
+| B leaves the room | both games back on their own clock: `Out of the shared clock: this game's own clock again (running, Default)` on each |
+
+**Found and fixed in the run (no BUG number):** closing A's pause menu logged `Default pauses this game again`: for the frame between the state change and the game's own time-scale update, the per-frame check put `timeScale` back to 0 (the game set it to 1 at the end of that frame). It now leaves the time scale alone when the pause ends that frame (`GameStateManager.m_NextTimeState`). Run 2: opening and closing A's menu, `timeScale` 1 throughout, no such line.
+
+No exception in either log in either run. Not seen: midnight and the night (G-19), a client's cutscene, festival or day-jumping quest (their clock and weather changes are refused: A-09, A-10, A-01), a test bot (it does not vote), more than one client, the Steam transport.
+
+**After the run:** no save was written (`save_discard_new` found none); both games quit cleanly; all 17 save files match the backup. Transport config restored byte-identical.
+
 ## 2026-11-19 — item ID ranges per player (G-09), Photon, one machine
 
 Backlog G-09: every game makes item IDs in a range of its own, `slot × 2^32 + number`, the host's slot 0 and each joiner's given by the host at the join (`systems/09-world-sync-and-save-data.md`, section 3). Driven by an agent through TOTS_Control on both copies, with this mod's new `multiplayer_item_ids` (the check: items by slot, every place holding an item, a save file's `ItemManager` block) and two TOTS_Control additions (TOTS_MCP): `/inventory {ids: true}` gives each entry's item IDs, and `debug_give` answers with the new items' IDs.

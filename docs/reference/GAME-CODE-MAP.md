@@ -116,7 +116,7 @@ Loading is not passive. Notable effects when a system reads its data (relevant b
 | `StreamingManager` | Unloads and reloads streamed scenes; instantiates and destroys placed objects. Queues async tasks. |
 | `PlayerHandManager` | Attaches the equipped tool to the hobbit; needs `PlayerManager` and `ItemManager` loaded first. |
 | `QuestManager` | Resets Articy globals, pumps the quest graph (can fire quest events). |
-| `DateTimeManager` | Sets the clock and registers replay callbacks for time, season and weather events. |
+| `DateTimeManager` | Sets the clock and registers replay callbacks for time, season and weather events. The clock runs only while the active game state says `DateTimeRunning` (roaming, an encyclopedia page); every other state stops it, and the pause menu, pausing modals, saving and quitting also set `Time.timeScale` to 0 (`systems/15-clock-and-weather.md`). |
 | `TutorialManager` | Stops and rebuilds the tutorial runner. |
 | `SharedMealManager` | Queues the saved meal and may start it immediately. |
 | `NPCManager` | On an empty read, rolls new-game NPC data. |

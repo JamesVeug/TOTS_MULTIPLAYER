@@ -58,6 +58,10 @@ internal class Plugin : BaseUnityPlugin
 
         // Movement goes 10 times a second per player: its per-packet log lines only with trace logging
         FrequentPackets.Add(PacketCodes.HobbitMove);
+        // The host's clock goes every 2 s (G-10): logged by the clock service when it changes, per packet only with trace logging
+        FrequentPackets.Add(PacketCodes.Clock);
+        // A client repeats its vote every 10 s; the clock service logs when it changes
+        FrequentPackets.Add(PacketCodes.ClockVote);
         FrequentPackets.Verbose = () => Configs.Debug_TraceLogging;
 
         CreateRealtimeManager();
@@ -190,6 +194,10 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.HobbitMove, Authority.Everyone, SequencedType.None),
             // Each player sends their own look (G-08); the host keeps it and passes it on
             new (PacketCodes.PlayerLook, Authority.Everyone, SequencedType.Host),
+            // The host's clock (G-10): the whole state each time, with a counter; sent by ClockService itself
+            new (PacketCodes.Clock, Authority.OnlyHost, SequencedType.None),
+            // Whether a client's game would run the clock (G-10), to the host only; sent by ClockService itself
+            new (PacketCodes.ClockVote, Authority.Everyone, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -200,5 +208,6 @@ internal class Plugin : BaseUnityPlugin
         HobbitMovementService hobbitMovementService = realtimeManager.AddComponent<HobbitMovementService>();
         PlayerLookService playerLookService = realtimeManager.AddComponent<PlayerLookService>();
         ItemIdService itemIdService = realtimeManager.AddComponent<ItemIdService>();
+        ClockService clockService = realtimeManager.AddComponent<ClockService>();
     }
 }

@@ -41,6 +41,7 @@ namespace Multiplayer
             SimulatedHobbitMovementService hobbitMovementService = go.AddComponent<SimulatedHobbitMovementService>();
             SimulatedPlayerLookService playerLookService = go.AddComponent<SimulatedPlayerLookService>();
             SimulatedItemIdService itemIdService = go.AddComponent<SimulatedItemIdService>();
+            SimulatedClockService clockService = go.AddComponent<SimulatedClockService>();
 
 
             GameObject service = new GameObject("PhotonService");

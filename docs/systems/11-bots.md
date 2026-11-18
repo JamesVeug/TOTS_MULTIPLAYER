@@ -24,7 +24,7 @@ SimulatedPlayer (inactive while being built)
  ├ SimulatedPlayer, SimulatedNetworkEventDispatcher
  ├ SimulatedRealtimeConnectionController, SimulatedRoomManager, SimulatedPlayerManager
  ├ HostPacketService, SimulatedMessagingPacketService, SyncPacketService, SimulatedSaveGameManagerService,
- │ SimulatedHobbitMovementService, SimulatedPlayerLookService, SimulatedItemIdService
+ │ SimulatedHobbitMovementService, SimulatedPlayerLookService, SimulatedItemIdService, SimulatedClockService
  └ PhotonService child: ConnectionHandler, PhotonService, PhotonPingServer
 ```
 
