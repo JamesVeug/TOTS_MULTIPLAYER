@@ -20,7 +20,8 @@ namespace RealtimeService.Scripts.PhotonService {
         
         public int InstanceID => m_instanceID;
         public bool IsConnected => m_LoadBalancingClient != null && m_LoadBalancingClient.IsConnectedAndReady;
-        public bool LocalPlayerIsHost => m_LoadBalancingClient != null && m_LoadBalancingClient.LocalPlayer.IsMasterClient;
+        // Photon makes another player master client when the host leaves; that player is not the host (no host migration).
+        public bool LocalPlayerIsHost => m_LoadBalancingClient != null && m_LoadBalancingClient.LocalPlayer.IsMasterClient && !m_HostLeft;
         public int LocalPlayerActorID => m_LoadBalancingClient != null ? m_LoadBalancingClient.LocalPlayer.ActorNumber : -1;
         public bool HasJoinedRoom => m_LoadBalancingClient != null && m_LoadBalancingClient.InRoom;
         public List<IPlayer> ActivePlayers => m_ActivePlayers;
@@ -48,7 +49,10 @@ namespace RealtimeService.Scripts.PhotonService {
         private Dictionary<string, int> m_PlayerUserIDToUniqueID = new Dictionary<string, int> ();
         private IPlayer m_LocalPlayer = null;
         private IPlayer m_HostPlayer = null;
-        
+
+        // Set when the host left the room this player is in; the room is over for it and it is on its way out.
+        private bool m_HostLeft = false;
+
         private MyLoadBalancingClient m_LoadBalancingClient = null;
         private ConnectionHandler m_ConnectionHandler = null;
         private IRealtimePlayerProperties m_LocalPlayerProperties = null;
@@ -1215,6 +1219,7 @@ namespace RealtimeService.Scripts.PhotonService {
         public void OnJoinedRoom()
         {
             Log("Joined room successfully with name: " + m_LoadBalancingClient.CurrentRoom.Name);
+            m_HostLeft = false;
             m_CurrentRoom = new PhotonRoom(m_LoadBalancingClient.CurrentRoom, m_ActivePlayers);
             m_LastPublishedPing = -1000; // publish our ping afresh in this room
 
@@ -1294,6 +1299,7 @@ namespace RealtimeService.Scripts.PhotonService {
             Log("Left room successfully.");
             // Notify listeners that the player has left the room
             m_CurrentRoom = null;
+            m_HostLeft = false;
             m_AllPlayers.Clear();
             m_PlayerUserIDToUniqueID.Clear(); // it indexes m_AllPlayers; unique IDs start again in the next room
             ActivePlayers.Clear();
@@ -1390,11 +1396,43 @@ namespace RealtimeService.Scripts.PhotonService {
         public void OnMasterClientSwitched(Player newMasterClient)
         {
             Log($"Master client switched to {newMasterClient.NickName}.");
+
+            // Photon switches the master client only when the master leaves or drops: the host has gone. There is no
+            // host migration (BACKLOG 4.3), so the room ends for everyone, as on Steam: this player leaves it and its
+            // game carries on offline. Without this Photon's new master client became the "host" of a copy of the
+            // host's world, could save it, and kept the room (and its name) from the real host (G-22).
+            if (m_HostPlayer != null && m_HostPlayer.UserID != newMasterClient.UserId && m_LoadBalancingClient != null && m_LoadBalancingClient.InRoom)
+            {
+                if (!m_HostLeft)
+                {
+                    m_HostLeft = true;
+                    Log($"The host {m_HostPlayer.Name} left the room: there is no host migration, so this player leaves it too.");
+                    LeaveBecauseTheHostLeft().Forget();
+                }
+                return;
+            }
+
             // Notify listeners about the master client switch
             PhotonPlayer photonPlayer = SetPhotonPlayer(newMasterClient);
             foreach (var listener in m_PlayerChangedListeners)
             {
                 listener.OnHostStatusChanged(photonPlayer);
+            }
+        }
+
+        /// <summary>Leaves the room whose host has gone, once Photon's callback that said so has returned.</summary>
+        private async UniTaskVoid LeaveBecauseTheHostLeft()
+        {
+            await UniTask.Yield();
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.InRoom)
+            {
+                return;
+            }
+
+            Result result = await LeaveRoom();
+            if (!result.Successful)
+            {
+                LogError($"Could not leave the room after the host left: {result.Message}");
             }
         }
 
