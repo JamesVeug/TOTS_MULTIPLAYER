@@ -58,6 +58,11 @@ internal static partial class ControlTools
                     local = false,
                     inRoom = player != null,
                     hasHobbit = data.Player != null,
+                    // Where the record puts their hobbit (G-21): where it stood when they left, or in the save this world came
+                    // from; null when the record knows no place yet (they would start at the spawn point)
+                    recordPosition = data.PositionKnown && data.PlayerData != null
+                        ? new { x = Math.Round(data.PlayerData.Position.x, 2), y = Math.Round(data.PlayerData.Position.y, 2), z = Math.Round(data.PlayerData.Position.z, 2) }
+                        : null,
                     // mirror: as the player's game last sent it (the host's copy, which its save writes); none: no inventory known
                     source = data.HasInventory ? "mirror" : "none",
                     counter = data.InventoryCounter,

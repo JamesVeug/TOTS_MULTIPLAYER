@@ -35,6 +35,9 @@ public partial class NetworkPlayerSaveDataManager
         }
     }
 
+    /// <summary>This game hosts the room it is in.</summary>
+    private static bool LocalIsHost => LocalUserID != null && RealtimeManager.Instance.Layer != null && RealtimeManager.Instance.Layer.LocalPlayerIsHost;
+
     /// <summary>Whether a user ID is this game's own player in the room.</summary>
     internal static bool IsLocalUser(string userID)
     {
@@ -236,14 +239,20 @@ public partial class NetworkPlayerSaveDataManager
 
         // Each player is serialized on its own first. A player that fails to write is left out,
         // instead of leaving half a record behind or (by throwing) emptying the whole block.
+        // A player with no hobbit here (not in the room) keeps their record (BUG-55, G-21): it is written from what it holds,
+        // their look, where they last stood and their inventory, so they find all of it when they next join this world.
         List<byte[]> records = new List<byte[]>();
+        int away = 0;
         foreach (NetworkPlayerData data in AllPlayerData)
         {
-            if (data.Player == null || string.IsNullOrEmpty(data.UserID))
+            if (string.IsNullOrEmpty(data.UserID))
             {
-                // No hobbit in the world: the player is not here. Their record is not carried forward yet (BUG-55, G-21);
-                // the host keeps it in memory while it hosts, so a rejoin finds their inventory (G-14).
                 continue;
+            }
+
+            if (data.Player == null)
+            {
+                away++;
             }
 
             try
@@ -273,7 +282,16 @@ public partial class NetworkPlayerSaveDataManager
         {
             writer.Write(record);
         }
+
+        LastWriteRecords = records.Count;
+        LastWriteAway = away;
+        Debug.Log($"[NetworkPlayerSaveDataManager] Wrote {records.Count} player record(s), {away} of them for players who are not here");
     }
+
+    /// <summary>The records the last write held, and how many of them were players with no hobbit here (G-21). For the status.</summary>
+    public int LastWriteRecords { get; private set; } = -1;
+
+    public int LastWriteAway { get; private set; } = -1;
 
     private void ReadEmptySaveGameCore(SaveGameContext context)
     {
@@ -366,19 +384,23 @@ public partial class NetworkPlayerSaveDataManager
 
             if (IsLocalUser(data.UserID))
             {
-                if (PlayerManager.Instance.ActivePlayer == null && data.PlayerData != null)
+                // A client's hobbit is the one in its record, which the host keeps (G-21: where it last stood). The host's
+                // own is the game's "Player" block, which it wrote with the same hobbit; and that block is the fresher of
+                // the two when the save was written offline, where this game's record was one more absent player.
+                if (PlayerManager.Instance.ActivePlayer == null && data.PlayerData != null && !LocalIsHost)
                 {
                     CreateLocalPlayer(data.PlayerData);
                 }
 
+                // The host's hobbit does not exist yet here: EnsureLocalPlayer makes it and files it under this record
                 data.Player = PlayerManager.Instance.ActivePlayer;
             }
             else if (IsInRoom(data.UserID))
             {
-                data.Player = CreateRemotePlayer(data.UserID);
+                data.Player = CreateRemotePlayer(data);
                 DressRemoteHobbit(data);
             }
-            // Otherwise the player is not here: no hobbit, and SyncRemotePlayersWithRoom drops the record.
+            // Otherwise the player is not here: no hobbit; the record stays for their next join and is saved again (G-21).
         }
     }
 

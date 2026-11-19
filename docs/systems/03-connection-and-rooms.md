@@ -37,7 +37,7 @@ Wraps layer calls in `SendRequest`, which:
 
 It tracks a `State` enum (`Disconnected` … `JoinedRoom`, `LeavingRoom`) for display, and remembers `m_RoomName` / `m_PreviousRoomName`. A request sets its own state (`CreatingRoom`, `JoiningRoom`, …) before each attempt; leaving a room sets `Connected` (Photon reads as not connected for a moment while it goes back to its master server; a real disconnect reports itself).
 
-On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or `ReconnectToServer()`. Manual disconnects and kicks do not reconnect. Only one such recovery runs at a time: a further drop while it is running is left to that recovery's own retries.
+On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or `ReconnectToServer()`. Manual disconnects and kicks do not reconnect. The rejoin creates the room only when this game hosted it (`m_HostedLastRoom`, set from `LocalPlayerIsHost` when a room is joined; G-21): a client whose host's room has gone stays connected and out of a room, in its world, instead of hosting a copy of the host's world. Only one such recovery runs at a time: a further drop while it is running is left to that recovery's own retries.
 
 ### RoomManager / Room
 
@@ -53,5 +53,5 @@ On an unexpected disconnect it either calls `RejoinRoom()` (if it had a room) or
 
 ## Known issues
 
-- `RejoinRoom` defaults to `createIfNotExists: true`. If the room has gone by the time a dropped client comes back, the client recreates it under the same name and becomes host of an empty room with whatever world it has loaded. Whether that is wanted is undecided (`BACKLOG.md` 4.4).
+- A client that drops and rejoins the room (the automatic recovery) is treated like any join from inside a world: it is sent the host's world, which loads in place of its own (BUG-50's errors). Not run; what a client should do when its connection drops is `BACKLOG.md` 4.4.
 - The `State` value is informational only. Connects and automatic recovery are single-flight, but nothing guards against other overlapping requests (for example a menu join while a recovery is rejoining).

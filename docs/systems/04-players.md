@@ -33,7 +33,7 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 `PlayerManager` implements `IPlayerChangedListener`:
 
 - `OnPlayerListChanged` — rebuilds `Players` from scratch (fires when the local client joins a room) and raises `PlayerListChangedNetworkEvent`.
-- `OnPlayerStatusChanged` — `Joined` / `Left` / `Inactive` for *other* players; raises `PlayerStatusNetworkEvent`.
+- `OnPlayerStatusChanged` — `Joined` / `Left` / `Inactive` for *other* players; raises `PlayerStatusNetworkEvent`, whose `EventType` has the same three (BUG-48, fixed in G-21: `Inactive` used to be reported as `Joined`). On Photon a player whose connection drops is `Inactive` (still listed, `IsActive` false, their hobbit kept) for the room's player TTL, then `Left`; seen with a killed process: inactive 8 s after the kill, gone 1 s later.
 - `OnHostStatusChanged` — updates `IsHost` flags; raises `PlayerHostChangedNetworkEvent`.
 - `OnPlayerPropertiesChanged` — applies sparse property changes; raises `PlayerPropertiesChangedNetworkEvent`.
 
@@ -44,5 +44,4 @@ Changing your own properties goes the other way: `PlayerPropertiesChangedNetwork
 ## Known issues
 
 - A client that joins a room gets `OnPlayerListChanged`, not a `Joined` event per existing player. Code that needs everyone present has to listen for `PlayerListChangedNetworkEvent` as well (remote-hobbit creation does).
-- BUG-48 — `PlayerStatusNetworkEvent` has only `Joined` and `Left`; a player going *inactive* is reported as `Joined`.
 - The player name comes only from the BepInEx config; the config text promises a fallback to the save's hobbit name that is not implemented.

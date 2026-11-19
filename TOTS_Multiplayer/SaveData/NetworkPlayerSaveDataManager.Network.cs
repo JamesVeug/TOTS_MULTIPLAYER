@@ -17,6 +17,8 @@ public partial class NetworkPlayerSaveDataManager
 
     private void OnNetworkPlayerEvent(PlayerStatusNetworkEvent obj)
     {
+        // Inactive (BUG-48): the player's connection dropped and the room still lists them until the transport lets them go.
+        // Their hobbit stays until then (they may come back as the same actor); Left removes it.
         Debug.Log("Player " + obj.Player.Name + " " + obj.PlayerEventType);
         SyncRemotePlayersWithRoom();
     }
@@ -39,8 +41,9 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>
-    /// Removes the hobbit and record of every stored player who is not in the room,
-    /// and creates a record and hobbit for every other player who is.
+    /// Removes the hobbit of every stored player who is not in the room, and creates a record and hobbit for every other player
+    /// who is. The record of a player who is not here stays (G-21, BUG-55): with where their hobbit last stood, their look and
+    /// their inventory; the host's saves write it and their next join starts from it.
     /// Safe to call at any time and any number of times.
     /// </summary>
     private void SyncRemotePlayersWithRoom()
@@ -69,21 +72,14 @@ public partial class NetworkPlayerSaveDataManager
                     continue;
                 }
 
-                if (data.HasInventory)
+                if (data.Player != null)
                 {
-                    // Their inventory stays with their record while this world is loaded, for their next join (G-14)
-                    if (data.Player != null)
-                    {
-                        Debug.Log("Player " + data.UserID + " is not in the room. Removing their hobbit; keeping their record (inventory: " + data.Inventory + ")");
-                        DestroyRemoteHobbit(data, immediate: false);
-                    }
-
-                    continue;
+                    Player hobbit = data.Player;
+                    data.RememberHobbit(hobbit);
+                    Debug.Log($"Player {data.UserID} is not in the room. Removing their hobbit; keeping their record (at {hobbit.transform.position}" +
+                              (data.HasInventory ? ", inventory: " + data.Inventory : ", no inventory") + ")");
+                    DestroyRemoteHobbit(data, immediate: false);
                 }
-
-                Debug.Log("Player " + data.UserID + " is not in the room. Removing their hobbit");
-                DestroyRemoteHobbit(data, immediate: false);
-                AllPlayerData.RemoveAt(i);
             }
 
             RealtimeService.PlayerManager networkPlayers = RealtimeService.PlayerManager.Instance;
@@ -147,15 +143,16 @@ public partial class NetworkPlayerSaveDataManager
         if (data.PlayerData == null)
         {
             data.PlayerData = new PlayerManager.PlayerData();
-            data.PlayerData.PlayerName = new PlayerName()
-            {
-                FirstName = new Name(networkPlayer.Name, PlayerNameAssignedType.Manual),
-                LastName = new Name("", PlayerNameAssignedType.Manual)
-            };
         }
 
+        data.PlayerData.PlayerName ??= new PlayerName()
+        {
+            FirstName = new Name(networkPlayer.Name, PlayerNameAssignedType.Manual),
+            LastName = new Name("", PlayerNameAssignedType.Manual)
+        };
+
         data.PlayerName = data.PlayerData.PlayerName;
-        data.Player = CreateRemotePlayer(networkPlayer.UserID, networkPlayer);
+        data.Player = CreateRemotePlayer(data, networkPlayer);
         DressRemoteHobbit(data);
     }
 

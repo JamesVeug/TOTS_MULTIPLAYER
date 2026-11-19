@@ -26,9 +26,9 @@
 
 ## How it works
 
-`CreateRemotePlayer(userID, networkPlayer)`:
+`CreateRemotePlayer(record, networkPlayer)`:
 
-1. Gets the spawn location from the game's `PlayerManager`.
+1. Takes where the player's record puts their hobbit (G-21, BUG-64: where it stood when they left, or in the save the world was read from; `NetworkPlayerData.PositionKnown`), else the spawn location from the game's `PlayerManager` (a player new to this world). On the host this matters beyond its own view: the join snapshot writes the joiner's record from this hobbit, so it is where the joiner's own game puts them.
 2. Creates an **inactive** temporary parent and instantiates `PlayerManager.m_PlayerPrefab` under it, so `Awake` is deferred.
 3. Adds a `RemotePlayer` component and calls `SetPlayer`, which names the object after the network player (looked up by user ID when not passed in; the user ID itself if they are unknown), disables `PlayerCamera`, `PlayerMovement` and the `NavMeshAgent` (see Movement) and the parts that act on the whole game (see What a remote hobbit runs), adds an obstacle for the NPCs in the agent's place, `RemoteHobbitMotion`, a `RemoteHobbitNameTag` (Name tags) and `RemoteHobbitAnimation`, and logs the hobbit's components in one line (`RemotePlayer <name>: Components: …`; with trace logging, every behaviour on its children too).
 4. Reparents the hobbit under `RealtimeManager`, which wakes it up (`Awake`, then `OnEnable`, where `CharacterBase` finds its art and sets its state to `Awake`), then calls `player.Activate(false)` and destroys the temporary parent. The order matters: activated while still inactive, the hobbit finds no art and its `Activated` state is wiped by `OnEnable`.
@@ -96,7 +96,7 @@ Each player owns their look: the three UMA recipe strings the game keeps for its
 
 **Sending** (`PlayerLookService`, `PlayerLookNetworkEvent`, packet `PlayerLook`: `Authority.Everyone`, `SequencedType.Host`): a joiner sends its look once its world has loaded (the first frame it is synced), read off its own hobbit (`PlayerLook.FromHobbit`, with the getters the game's save writer uses); anyone sends it again 1 s after closing a wardrobe (`CharacterCustomisationManager.CloseWardrobe` postfix; compiled, not seen). A client sends it to the host, which stamps it, keeps it and passes it on.
 
-**Keeping:** every game keeps the others' looks by user ID. The host also writes each into that player's record (`NetworkPlayerSaveDataManager.OnPlayerLook`: the look strings and the hobbit's name in `NetworkPlayerData.PlayerData`), so its save has it; the record is written from the remote hobbit's avatar by the game's own writer. A record is still dropped when its player is not in the room at a save (BUG-55), so a returning player's look comes from their own save again.
+**Keeping:** every game keeps the others' looks by user ID. The host also writes each into that player's record (`NetworkPlayerSaveDataManager.OnPlayerLook`: the look strings and the hobbit's name in `NetworkPlayerData.PlayerData`), so its save has it; the record is written from the remote hobbit's avatar by the game's own writer. A player who is not in the room keeps their record, look included, and the host's saves write it (G-21); a returning player still wears the look from their own save (`WearJoinerLook`) and sends it again.
 
 **The join snapshot** carries every look the host has: its own, read off its hobbit at the moment of the snapshot, and every other player's in the room. A joiner keeps all but its own before its world loads, so `DressRemoteHobbit` dresses each remote hobbit as the load makes it. After that looks change only by packets, which the snapshot's sequence table orders like any world event.
 

@@ -68,7 +68,9 @@ internal static partial class ControlTools
         Add(addTool, "leave",
             "Leave the room. The world stays loaded; the other players' hobbits go. Hosting again: multiplayer_host.",
             (Func<string, Task<string>>)Leave,
-            "{\"type\": \"object\", \"properties\": {" + TimeoutProperty + "}}");
+            "{\"type\": \"object\", \"properties\": {" + TimeoutProperty + ", " +
+            "\"at\": {\"type\": \"number\", \"description\": \"Test aid: leave at this Unix time in milliseconds (UTC), at most 15 s ahead, e.g. right after a gift was asked for (G-21).\"}, " +
+            "\"delay\": {\"type\": \"number\", \"description\": \"Test aid: seconds from now to leave (when at is not given).\"}}}");
 
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
@@ -788,6 +790,14 @@ internal static partial class ControlTools
         }
 
         string roomName = manager.CurrentRoom?.Name;
+        long firesAt = FiresAt(args, 15);
+        await UniTask.WaitUntil(() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= firesAt);
+        long leftAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (!manager.HasJoinedRoom)
+        {
+            throw new InvalidOperationException("not in a room any more");
+        }
+
         (bool done, Result result) = await WithTimeout(manager.Connection.LeaveRoom(), Wait(args));
         if (!done)
         {
@@ -800,7 +810,7 @@ internal static partial class ControlTools
         }
 
         Debug.Log($"Control tool: left room '{roomName}'");
-        return Json(new { left = roomName, status = Report() });
+        return Json(new { left = roomName, leftAtMs = leftAt, status = Report() });
     }
 
     // ---- chat ----

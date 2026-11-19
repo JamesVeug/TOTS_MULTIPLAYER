@@ -1,4 +1,5 @@
 using System.IO;
+using ProtoBuf;
 using TotS;
 using TotS.SaveGame;
 using TotS.Units;
@@ -17,6 +18,13 @@ public class NetworkPlayerData
     public string UserID;
     public PlayerName PlayerName;
     public PlayerManager.PlayerData PlayerData;
+
+    /// <summary>
+    /// <see cref="PlayerData"/>'s position is where this player's hobbit stood: read from a save, or taken from their hobbit
+    /// when it was removed (G-21). False for a record made here before the player had a hobbit, whose position is no place.
+    /// Not saved: every record in a save has one.
+    /// </summary>
+    public bool PositionKnown;
 
     /// <summary>
     /// This player's own inventories and money (G-14), as the host mirrors them from the player's game. Meaningful only when
@@ -57,6 +65,13 @@ public class NetworkPlayerData
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
+        if (Player == null)
+        {
+            WriteAbsentPlayer(writer);
+            WriteInventory(writer);
+            return;
+        }
+
         // Write Hobbit data with the game's own PlayerManager writer, which serializes "the active player".
         // This hobbit stands in as the active player for the duration of the call. The game's real
         // active player and name are put back whatever happens: leaving them swapped breaks the game.
@@ -78,9 +93,70 @@ public class NetworkPlayerData
             playerManager.m_PlayerName = activePlayerName;
         }
 
+        WriteInventory(writer);
+    }
+
+    private void WriteInventory(BinaryWriter writer)
+    {
         // Same layout as version 1 (currency, then the inventories by ID), plus the flag
         (HasInventory ? Inventory : new PlayerInventory()).Write(writer);
         writer.Write(HasInventory);
+    }
+
+    /// <summary>
+    /// A player with no hobbit in this world (not in the room; BUG-55, G-21): their record is written from what it holds, in
+    /// the layout the game's <c>PlayerManager</c> writer gives a hobbit (its version 2 block, the game's own protobuf contract),
+    /// so it reads back like any other. A record whose position nobody knows gets the world's spawn point.
+    /// </summary>
+    private void WriteAbsentPlayer(BinaryWriter writer)
+    {
+        PlayerManager.PlayerData data = PlayerData ?? new PlayerManager.PlayerData();
+        UnityEngine.Vector3 position = data.Position;
+        float rotation = data.Rotation;
+        if (!PositionKnown && PlayerManager.Exists)
+        {
+            Location spawn = PlayerManager.Instance.GetPlayerSpawnLocation();
+            position = spawn.Position;
+            rotation = spawn.Rotation.eulerAngles.y;
+        }
+
+        PlayerManager.PersistentDataV2 block = new PlayerManager.PersistentDataV2
+        {
+            Position = position,
+            Rotation = rotation,
+            DNAJSON = data.DNAJSON,
+            WardrobeJSON = data.WardrobeJSON,
+            ColorJSON = data.ColorJSON,
+            Unlocks = "", // as the game writes it
+            PlayerName = PlayerName ?? data.PlayerName ?? new PlayerName(),
+            Personality = data.Personality,
+            EquippedToolIndex = data.EquippedToolIndex,
+            ToolStashed = data.ToolStashed,
+        };
+
+        writer.Write(AbsentPlayerBlockVersion);
+        writer.Flush();
+        Serializer.SerializeWithLengthPrefix(writer.BaseStream, block, PrefixStyle.Fixed32);
+    }
+
+    /// <summary>The game's <c>PlayerManager</c> block version that <see cref="WriteAbsentPlayer"/> writes (its <c>PersistentDataV2</c>).</summary>
+    private const int AbsentPlayerBlockVersion = 2;
+
+    /// <summary>
+    /// The player's hobbit is about to go (they left the room, G-21): its place goes into the record, so a save written while
+    /// they are away, and their next join, put them back where they were. Their look is kept current by <c>OnPlayerLook</c>.
+    /// </summary>
+    public void RememberHobbit(Player hobbit)
+    {
+        if (hobbit == null)
+        {
+            return;
+        }
+
+        PlayerData ??= new PlayerManager.PlayerData { PlayerName = PlayerName ?? new PlayerName() };
+        PlayerData.Position = hobbit.transform.position;
+        PlayerData.Rotation = hobbit.transform.eulerAngles.y;
+        PositionKnown = true;
     }
 
     public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
@@ -98,6 +174,7 @@ public class NetworkPlayerData
             // Keep what was read before the field is restored
             PlayerData = PlayerManager.Instance.m_PlayerData;
             PlayerName = PlayerData != null ? PlayerData.PlayerName : null;
+            PositionKnown = PlayerData != null;
         }
         finally
         {

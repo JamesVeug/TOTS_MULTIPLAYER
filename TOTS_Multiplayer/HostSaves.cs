@@ -177,8 +177,9 @@ public static class HostSaves
         {
             SavesWritten++;
             NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
-            int records = players != null ? players.AllPlayerData.Count(d => d.Player != null && !string.IsNullOrEmpty(d.UserID)) : 0;
-            Record($"Wrote save #{SavesWritten} here ({LastSave ?? "?"}): {records} player record(s)" +
+            int records = players != null ? players.LastWriteRecords : 0;
+            int away = players != null ? players.LastWriteAway : 0;
+            Record($"Wrote save #{SavesWritten} here ({LastSave ?? "?"}): {records} player record(s)" + (away > 0 ? $" ({away} of players not here)" : "") +
                    (HandItemsWritten > 0 ? $", {HandItemsWritten} item(s) from other players' hands in their inventories" : "") + ".");
         }
 

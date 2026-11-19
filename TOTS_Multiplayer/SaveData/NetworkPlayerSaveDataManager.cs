@@ -106,12 +106,25 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     }
 
 
-    public Player CreateRemotePlayer(string dataUserID, RealtimeService.Player realtimePlayer = null)
+    /// <summary>
+    /// Makes another player's hobbit. It stands where their record says (G-21, BUG-64: where it stood when they left, or in
+    /// the save this world was read from), else at the world's spawn point (a player new to this world). The host's join
+    /// snapshot writes the joiner's record from this hobbit, so this is where their own game puts them.
+    /// </summary>
+    public Player CreateRemotePlayer(NetworkPlayerData data, RealtimeService.Player realtimePlayer = null)
     {
-        Debug.Log("Creating remote player for user: " + dataUserID);
-        
-        // Create
-        Location spawnLocation = PlayerManager.Instance.GetPlayerSpawnLocation();
+        string dataUserID = data.UserID;
+        Location spawnLocation;
+        if (data.PositionKnown && data.PlayerData != null)
+        {
+            spawnLocation = new Location(data.PlayerData.Position, Quaternion.Euler(0f, data.PlayerData.Rotation, 0f));
+            Debug.Log($"Creating remote player for user: {dataUserID}, where their record says ({spawnLocation.Position})");
+        }
+        else
+        {
+            spawnLocation = PlayerManager.Instance.GetPlayerSpawnLocation();
+            Debug.Log($"Creating remote player for user: {dataUserID}, at the spawn point ({spawnLocation.Position}): new to this world");
+        }
 
         // Instantiated under an inactive parent so that nothing on the hobbit wakes up yet.
         // The RemotePlayer marker has to be on it before Player.Awake runs, or the game's Player would
