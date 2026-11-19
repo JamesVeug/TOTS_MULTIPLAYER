@@ -745,10 +745,25 @@ namespace RealtimeService
 
         // ------------------------------------------------------------------ every frame
 
+        /// <summary>Every frame on the game's own service (not a test bot's): for handlers with work of their own (G-18's leavers).</summary>
+        public static event Action EveryFrame;
+
         // LateUpdate, not Update: an Update here would hide ANetworkService's
         private void LateUpdate()
         {
             float now = Time.realtimeSinceStartup;
+            if (IsGame && EveryFrame != null)
+            {
+                try
+                {
+                    EveryFrame();
+                }
+                catch (Exception e)
+                {
+                    LogError("A world action's frame work failed: " + e);
+                }
+            }
+
             if (m_Pending.Count > 0)
             {
                 foreach (Pending pending in m_Pending.Values.Where(p => now - p.SentAt > RequestTimeoutSeconds).ToList())

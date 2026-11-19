@@ -35,12 +35,12 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 18 | ~~G-15 Shared storage~~ (done 2026-11-19) | |
 | 19 | ~~G-16 Giving and trading items between players~~ (done 2026-11-19) | |
 | 20 | ~~G-17 Gardening~~ (done 2026-11-19) | |
-| 21 | G-18 Decorating | |
+| 21 | ~~G-18 Decorating~~ (done 2026-11-19) | |
 | 22 | G-19 Sleeping and the day transition | Ending the day, saving, coming back |
 | 23 | G-20 Saving: only the host writes | |
 | 24 | G-21 Leaving and rejoining | |
 | 25 | G-22 Goal acceptance run | |
-| — | A-01 to A-11: quests, NPCs, relationships, shops, mail, cooking, fishing, shared meals, cutscenes, weather and festivals, unlocks and clubs | After the goal |
+| — | A-01 to A-12: quests, NPCs, relationships, shops, mail, cooking, fishing, shared meals, cutscenes, weather and festivals, unlocks and clubs, home styling | After the goal |
 
 ## M0 — Hygiene
 
@@ -216,7 +216,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** the garden's area authority (the host when it is at home); seeds come from the planter's seed bag, the harvest goes to the harvester's backpack, each player's can holds its own water.
 - **Done means:** B plants a lettuce in the garden (`garden_plant`): A's `garden_status` shows it. A waters it: B's shows it watered. After a night (G-19, or `debug_next_day` on A: since G-10 B's clock jumps to A's new morning) both show the same growth stage. B harvests: the lettuce is in B's backpack and gone on A.
 
-### G-18 — Decorating
+### G-18 — Decorating — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), two instances over Photon, two runs, the second on the build that was committed. Decorating is three world actions (`DecorActions.cs`, `Patches/Decorate_Patches.cs`; `systems/16-world-actions.md`, Decorating). **Take** (`DecorTake`, global, the host decides): `DecorationUtils.UnstashAndDecorate` out of a household inventory (the storage page's pick, duplicate, the chain after a placement); the host takes it with the game's code and announces it, a client asks and its `Grant` runs the game's own unstash, so an item is only ever in one hand; every game takes it out of its copy of the inventory. **Place** (`DecorPlace`, the authority of the area the place is in), at `Placeable.InternalMoveEnd`: the player's own game has already put it down (an item in the hand is that player's alone; two players moving one placed item both get their move, the last decided last); the authority checks it is in no other player's hand and not put away, and puts it there with the game's calls (`DecorSync.Show`: the placeable context, `Kinetic.SetPosition` with the item it stands on, stack heights, styling areas, display state); every game that shows the place does the same, and a game whose own player is moving that item leaves it in the hand. **Stash** (`DecorStash`, global, the host decides), at `Placeable.InternalStashed` and `Placeable.Stash` (a move from storage cancelled): every game puts it away with the game's `InventoryManager.Stash`, first ending its own player's move of it. The storage half is the host's and the world half the area's authority's, so a client-owned area gets the two steps with no special case. A client does not chain the next item out of a household inventory after a placement (it picks the next one from the storage page). The host puts back into storage every item a player who left the room had in hand. **Seen:** B placed a chair from storage (take answered in 0.55 s, place in 0.50 s): A showed it at the same place and yaw ((5.00, 9.52, −65.00), 88.0°) and the storage went 3 → 2 on both; A moved it, B showed (6.50, 9.52, −63.50), 178.0°; B stashed it: gone from A's world, 3 in storage on both. With both in decorate mode: both taking the top chair in the same millisecond (the host won, B refused `gone`, the chair left B's storage), both placing at once, both moving one chair at once (the last decided won on both games; B kept its own move in hand meanwhile), A stashing a chair B held (B's move ended, the chair in storage on both), and B leaving the room with a chair in hand (back in A's storage). `multiplayer_item_ids` `ok` on both after every step, every chair in one place. Run 1 found the host emptying its hand table before putting a leaver's chair back (alone in the room it no longer counts as a shared world); fixed and seen in run 2. **Not done / not seen:** a decorated area a client owns (with `Host Streams For Remote Hobbits = true` the host decides every area B loads), an item in a client's hand when the host saves (BUG-62, G-20), a refused placement, items standing on others (a lantern on a table), wall decorations, the placement's validity is not checked again on the authority (two different items can overlap), shared meals (left to each game), the home's styling (A-12), the Steam transport.
 - **Needs:** G-12, G-15. **Was:** 3.5, F-33.
 - **Since G-13:** place, move and stash are world actions (`systems/16-world-actions.md`); taking the item out of shared storage is the host's half, which the helper does not do yet for a client-owned area (add the two-step there).
 - **Since G-15:** the household's inventories are the host's: a `StorageMove` (a global world action, no area) moves items in and out of them, decided by the host (`StorageMoveHandler`). Decorating's unstash takes a placeable out of `Storage` and its stash puts it back (`InventoryManager.Stash`, `DecorationUtils.UnstashAndDecorate`), not through `Transfer`, so they are not covered yet: on a client the storage half of a placement is a `StorageMove`-like request to the host (or part of the placement's own action when the host decides the area).
@@ -237,6 +238,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ### G-20 — Saving: only the host writes
 - **Needs:** G-12, G-14. **Was:** 3.9, F-37.
+- **Since G-18:** an item a client takes out of storage in decorate mode is in that client's hand until it is placed or put back: the host has it in no inventory and no scene, so a save the host writes meanwhile loses it (BUG-62). Write hand items into the inventory they came from (`DecorSync.Hands`), or put them back before the save.
 - **Game:** `SaveGameManager` (`SaveOperation`, autosaves and their rotation, manual saves from the menu), `StreamingManager`'s block; this mod's `NetworkPlayerSaveDataManager`.
 - **Authority:** host. Before writing, it collects fresh area snapshots (G-12) and player data (G-14). A client in a room never writes a world save, and its menus say the host saves.
 - **Since G-14:** the host's save writes every present client's inventory (their mirror) and the items; the join snapshot already carries them, and a rejoin was seen to restore them. Check A save, reload, B rejoin here.
@@ -245,6 +247,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ### G-21 — Leaving and rejoining
 - **Needs:** G-01, G-14, G-20. **Was:** 2.1 (rest), 4.4 (part), F-41; BUG-48.
+- **Since G-18:** the host puts back into storage every item a player who left had in decorate mode's hand (`DecorSync.ReturnLeaversItems`, seen); the leaver's own game keeps it in its hand, offline.
 - **Game / code:** `NetworkPlayerSaveDataManager` (`SyncRemotePlayersWithRoom`, `WriteSaveGame` drops absent players today: BUG-55), `PlayerStatusNetworkEvent` (BUG-48), `RealtimeConnectionController.RejoinRoom`. Photon refuses a join while the player's previous actor is still in the room (32746), which a killed process leaves behind until Photon times it out.
 - **Authority:** host keeps absent players' records; areas the leaver owned are handed on (G-12).
 - **Since G-14:** the host keeps the record of a player who left (with their inventory) in memory while the world is loaded, and a rejoin was seen to restore their backpack and coins; the save still drops it (BUG-55). Also check that a join snapshot taken before the host has made the joiner's hobbit cannot leave their record out (`WriteSaveGameCore` skips records without a hobbit; with Photon the join event reaches the host first).
@@ -272,6 +275,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | A-09 | Cutscenes | `CutsceneManager`, `QuestCutSceneGameState`, night scenes | Host decides who watches; the other player is held or carries on |
 | A-10 | Weather and festivals | `SetWeatherConditionOverride`, festival day periods (`ApplyFestivalChanges`) | Host (beyond G-10) |
 | A-11 | Unlocks, clubs, tutorials | `UnlockManager` (global), `ClubManager`, `ClubMissionController`, `TutorialManager` (local) | Host; tutorials stay local |
+| A-12 | Home styling | `StylingManager` (the styling state, `StylingOptionSelected`: walls, floors, colours), `DecorationAreaContents` | Host (global); left out of G-18, whose world actions cover placeables only |
 
 ## Later milestones
 

@@ -1,6 +1,6 @@
 # World actions: request, apply, broadcast
 
-**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. The helper is meant for every later world task (decorating G-18). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
+**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. G-18 (2026-11-19, seen the same way) added decorating: taking a placeable out of storage, placing or moving it, and putting it away. This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
 
 ## Key files
 
@@ -11,7 +11,8 @@
 - `TOTS_Multiplayer/StorageActions.cs` (`StorageMove`, `StorageMoveHandler`), `Patches/InventoryManager_Patches.cs` (`Transfer`), `Patches/StorageUIScreen_Patches.cs` and `Patches/Inventory_Patches.cs` (the storage screen's trash) — the household's inventories (G-15), the first global action.
 - `TOTS_Multiplayer/GiftActions.cs` (`Gift`, `GiftHandler`) and `Patches/BackpackInventoryScreen_Patches.cs` (the backpack screen's give) — gifts between players (G-16); `PlayerInventoryService` carries each game's last gift seen (G-14's message).
 - `TOTS_Multiplayer/GardenActions.cs` (`GardenSync`, `GardenPlantHandler`, `GardenWaterHandler`, `GardenHarvestHandler`, `GardenDayHandler`) and `Patches/Garden_Patches.cs` — gardening (G-17).
-- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` (`worldActions.garden` since G-17) and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`.
+- `TOTS_Multiplayer/DecorActions.cs` (`DecorSync`, `DecorTakeHandler`, `DecorPlaceHandler`, `DecorStashHandler`) and `Patches/Decorate_Patches.cs` — decorating (G-18).
+- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` (`worldActions.garden` since G-17) and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`; `ControlTools.Decor.cs` — `worldActions.decor` and `multiplayer_test_decor_take`.
 
 ## The round
 
@@ -60,7 +61,7 @@ the authority's own player             any other player
    - otherwise `Request(kind, area, name, target, data, context)` and skip the original. `context` is any object the handler needs later (what the player saw when it asked).
 5. Add a line to the status (`ControlTools.WorldActions.cs`) and a check to the backlog task.
 
-An action that also touches global state (shared storage, a player's money) runs on the area's authority; when that is an owner it first needs the host's half (`14-authority-and-areas.md`, "Who decides what"). The helper does not do that two-step yet: G-18 adds it (G-15's storage actions are global only).
+An action that also touches global state (shared storage, a player's money) runs on the area's authority; when that is an owner it first needs the host's half (`14-authority-and-areas.md`, "Who decides what"). Decorating (G-18) splits it into two actions rather than one with two steps: the global half (taking the item out of storage, putting it back) is a global action the host decides, and the area half (where it stands) is decided by the area's authority once the item is in the player's hand.
 
 ## Global actions (G-15)
 
@@ -136,6 +137,29 @@ Seen (`TEST-RUNS.md`, G-16): A gave B 2 Carrots with the tool and with the scree
 
 **Not done / not seen:** a refused planting (seed back), two players harvesting one plant at once, digging up, the global fallback for an unstreamed bed, a garden area a client owns (its periodic snapshots carry the beds too), the Steam transport. The game's gardening debug panel (water all, grow a day, stop drying) changes the game it runs on only. From the code, not seen: a planting refused while the planter is still in planting mode gives the seed back to the bag, but the mode's seed carousel shows one fewer until the mode restarts.
 
+## Decorating (G-18)
+
+**What:** decorate mode's furniture and decorations (placeables: `Placeable`, an item shown in `PlaceableAspect`'s context). An item is in one of three places: a household inventory (the storage, the pantry: G-15, the host's), a player's hand (decorate mode's Moving state), or placed in the world (a dynamic item of the streamed scene at its place, or standing on another placeable). Seeds and plants are G-17's planting; a shared meal's dishes are left to each game. The game's own code does every change: these actions say who decides and repeat it on the other games.
+
+**The three actions** (`DecorActions.cs`; the patches in `Patches/Decorate_Patches.cs`):
+
+| Action | Kind | Decided by | The game's call it hooks |
+|---|---|---|---|
+| Take: out of a household inventory into the hand | `DecorTake` | the host (global) | `DecorationUtils.UnstashAndDecorate` (the storage page's pick, duplicate, the chain after a placement) |
+| Place: from the hand, or a placed item moved, to a place | `DecorPlace` | the authority of the area the place is in | `Placeable.InternalMoveEnd` (every move ends there, placed or put back) |
+| Stash: from the world or the hand into a household inventory | `DecorStash` | the host (global) | `Placeable.InternalStashed` (the stash button) and `Placeable.Stash` (a move from storage cancelled) |
+
+- **Take is asked, not predicted.** The first player to ask gets the item: with two players taking the top chair of a stack in the same millisecond, the host won and the other was refused `gone` (the storage screen's failed-transfer sound). A client's pick changes nothing; the host takes the item out of its storage and notes it in that player's hand (`DecorSync.Hands`, on every game from the results); the client's `Grant` runs the game's own `UnstashAndDecorate` (the item comes into the hand about 0.5 s after the pick, as from the storage page). If the client can no longer hold it (left decorate mode, holding something else), it hands it back with a stash. Every other game takes the item out of its copy of the inventory, so its storage page no longer offers it. After a placement from storage the game takes the next item of the kind out (the chain); a client skips that for a household inventory (`DecorateInput.Moving.CanDecorateAgain`) and picks the next one from the storage page.
+- **Place and stash are the player's own game first.** An item in the hand is that player's alone, so its placement cannot clash with anyone's: the player's game puts it down with the game's code at once, and tells the area's authority (place) or the host (stash). The authority checks the item is in no other player's hand and not put away meanwhile, and does the same with the game's calls; a refusal puts the item back where the last decided action left it (`DecorSync.LastKnown`). A placed item can be picked up by two players at once (nothing marks it taken): both moves happen, in the order the authority decides them, so the last decided place stands on every game (seen: A's move then B's, B's place on both). A game whose own player is moving an item when another player's place for it arrives leaves it in the hand and notes the place; a stash of an item a player is moving ends that move first (the game's own cancel, quietly) and puts it away.
+- **Every game** (`ApplyResult`) puts a placed item where the result says, with the game's calls as its placement leaves a placeable (`DecorSync.Show`: the placeable context, the root's position and rotation under the item it stands on with `Kinetic.SetPosition`, the stack heights, the home's styling areas, the display state), or takes it out of its world when it does not show that place (its area's copy brings it, G-12); and puts a stashed item away with `InventoryManager.Stash`. An item already at the place, or already put away, is left as it is.
+- **A client-owned area:** the storage half is the host's (take and stash are global) and the world half the owner's (place), so an owner places in its own area at once and announces it, and its result reaches the host like any other. The owner's game applies a stash's world half from the result. Not seen in game (the host decided every area B loaded).
+- **A player who leaves the room** with an item in hand: the host puts it back into the inventory it came from and announces it (seen). An item in a client's hand when the host saves is in no inventory in that save (BUG-62, G-20).
+- **The area of a place:** the streamed scene at the item's position, or that of the item it stands on (as `Kinetic` assigns it). A place in no streamed scene is decided by the host and shown by every game.
+
+Seen (`TEST-RUNS.md`, G-18): B placed a chair from storage (take 0.55 s, place 0.50 s), the same position and yaw on A, the storage 3 → 2 on both; A moved it and B followed; B stashed it, gone from A's world and back in storage on both; both in decorate mode: a same-millisecond take, two placements at once, one chair moved by both at once, a stash of a chair the other player held, a leaver's chair put back; never an item in two places.
+
+**Not done / not seen:** the placement's validity is not checked again on the authority (two different items placed at the same spot at once both stand); items standing on others (a lantern on a table) and wall decorations were not tried; a refused placement; a client-owned decorated area; the home's styling (`StylingManager`, global; A-12); shared meals' dishes (A-08); the Steam transport. Another player's item in hand is not shown while they hold it (it appears where they put it down).
+
 ## Foraging (G-13)
 
 `ForageableItem.Interact` is what the game's Use runs once its `InteractableItem` has allowed the pick (tool and room checked). In a shared world:
@@ -150,7 +174,7 @@ Seen (`TEST-RUNS.md`, G-16): A gave B 2 Carrots with the tool and with the scree
 - **Gardening** (G-17): see its section; quests are each player's for planting, watering and harvesting (the game's events are raised on the game of the player who did it), whose quests count is A-01's.
 - **Gifts** (G-16): only the backpack's items; no coins, no wardrobe or seed bag items, no two-sided trade (a gift each way does it). A gift between two clients (it needs a third player), a timed-out request with its late result, and leaving with a gift unanswered were not seen.
 
-- **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), decorating's stash and unstash (`InventoryManager.Stash`, `DecorationUtils.UnstashAndDecorate`, G-18). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
+- **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), a shared meal's dishes (A-08). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
 
 - **Pick-ups** (`CollectibleInteractionHandler.Interact`: an item lying in the world put into an inventory) are not world actions yet: on a replica they stay local, as picks did before G-13.
 - **A replica's spawner refresh**: a forage spawner refreshes on its own game when the date changes (`ItemSpawnerLocation.OnDateChanged`). Since G-10 a client's clock jumps to the host's morning after the host's night, so each client would refresh its loaded spawners with its own random draws (G-19 must stop that on replicas and send the authority's refresh).

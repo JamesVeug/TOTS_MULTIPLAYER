@@ -2,6 +2,31 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — decorating (G-18), Photon, one machine
+
+Backlog G-18: taking a placeable out of the household's storage and putting it away are global world actions the host decides; placing and moving it are decided by the authority of the area it lands in (`systems/16-world-actions.md`, Decorating).
+
+**Setup:** two runs, Photon region USA, East; run 2 on the build that was committed (run 1's build differed in two fixes, below). Saves backed up first (`20261119-170910-before-g18`, `20261119-171858-before-g18-run2`). Each run: A (host, "Player") Continue at the Ivy Bush, warped home, `debug_give` 3 Cottage Dining Chairs into Storage (items 1973-1975, A's range), entered and left decorate mode once (its first-time tutorial); B ("Player2") joined from the main menu and warped home. The garden is `World_3_2`, which A has loaded: A decides it. In run 1 B's game read its mouse's left button as held (the interaction input stuck in Reset, decorate mode would not open; `/input/release-stuck` did not hold, as in G-15); restarting B fixed it.
+
+| Check | Seen |
+|---|---|
+| **1. B places a chair from storage (`decorate_place {item: Cottage Dining Chair, x: 5, z: -65, rotation: 90}`)** | B's storage pick asked the host (`DecorTake of item 1973 … done by Player after 0.55 s`), and the chair came into B's hand 0.5 s after the pick; B placed it (`DecorPlace … done by Player after 0.50 s`). **A: chair 1973 at (5.00, 9.52, −65.00), yaw 88.0°, as on B** (`worldActions.decor.items`), on A's screen by the path stones (screenshot); **storage 3 → 2 on both**. The game's chain (the next chair into the hand) did not run on B (`chainsSkipped`). |
+| **2. A moves it (`decorate_move` to (6.5, −63.5), 180°)** | Announced by A as the area's authority. **B: (6.50, 9.52, −63.50), yaw 178.0°**, the same as A. |
+| **3. B stashes it (`decorate_stash`)** | B's game put it away at once and asked the host (`done by Player after 0.51 s`). **Gone from A's world** (no placed chair near the spot), **3 in storage on both.** |
+| **4. Both take the top chair in the same millisecond (`multiplayer_test_decor_take {at}` on both)** | Both fired at the same millisecond for item 1974: A (the host) took it; **B refused `gone` ("no longer in the Storage (actor 1 took it first)") after 0.45 s**, and 1974 left B's storage. Twice (runs 1 and 2). With B 0.4 s first: B got 1975, A then 1973. |
+| **5. Both in decorate mode, each holding a chair, place at once** | **Both games: 1973 (or 1974) at (6.50, −63.50) 28.0° and 1975 at (5.00, −65.00) 118.0°**, the storage 1 on both. |
+| **6. Both move one chair at once** | A placed 1975 at (4.80, −67.80) first, B at (5.40, −64.00) 0.5 s later: **both games end with B's place, (5.40, 9.52, −64.00) 268.0°**; B's game kept its own move in hand when A's result came (`keptInHand 1`). |
+| **7. A stashes a chair B is holding** | B picked 1973 (1974 in run 2) up; A stashed it 0.5 s later: B's log `This player is moving … which another player has just put away: the move ends here`; **in storage on both**, B back in decorate mode's idle state, no request from B. The harness's job on B, turning the chair, failed with a `NullReferenceException` as the chair went (the harness, not the game). |
+| **8. B leaves the room with a chair in hand (`multiplayer_test_decor_take` then `multiplayer_leave`)** | Run 1: A emptied its hand table first (alone in the room, no longer a shared world) and the chair was in no inventory on A. Fixed (`DecorSync.Tick` returns leavers' items first). **Run 2: A put it back into its storage (`returnedForLeavers 1`), 2 in storage.** |
+| **9. Item IDs** | `multiplayer_item_ids` on both after every step: `sharedCount 0`, `missingCount 0`, `ok`; each chair in one place (Storage, or `world World_3_2`). |
+| Errors | None from the game or the mod in either log (TOTS_Control's known `Start() can not take parameters` lines, and its job's error in check 7). |
+
+**Fixed between the runs:** the leaver case (check 8), and the host's own placement coming back to it while its Moving state was still ending was logged as "left in the hand" (harmless; it now checks the place first: `keptInHand 0` on A in run 2).
+
+**Not seen:** a decorated area a client owns (the two steps across two games; with `Host Streams For Remote Hobbits = true` the host decides every area B loads), a refused placement, items standing on others, wall decorations, the chain on the host after a client's take, the Steam transport.
+
+**After the runs:** nothing was saved (`save_discard_new` found no new files); both games quit; `save_restore` for each backup: all 17 files match. `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — gardening (G-17), Photon, one machine
 
 Backlog G-17: planting, watering and harvesting are world actions decided by the garden's area authority, and each bed's day is the authority's (`systems/16-world-actions.md`, Gardening).

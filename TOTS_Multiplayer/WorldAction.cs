@@ -47,6 +47,24 @@ public enum WorldActionKind : byte
     /// the bed's area authority grew them. Only announced; nobody asks for it.
     /// </summary>
     GardenDay = 7,
+
+    /// <summary>
+    /// Take a placeable out of a household inventory into a player's hand in decorate mode (G-18, <see cref="DecorTakeHandler"/>).
+    /// A global action: the host decides, the first to ask gets it.
+    /// </summary>
+    DecorTake = 8,
+
+    /// <summary>
+    /// Put a placeable at a place in the world: placed from the hand, or moved (G-18, <see cref="DecorPlaceHandler"/>), decided
+    /// by the authority of the area the place is in.
+    /// </summary>
+    DecorPlace = 9,
+
+    /// <summary>
+    /// Put a placeable away into a household inventory, from the world or the hand (G-18, <see cref="DecorStashHandler"/>). A
+    /// global action: the host decides.
+    /// </summary>
+    DecorStash = 10,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

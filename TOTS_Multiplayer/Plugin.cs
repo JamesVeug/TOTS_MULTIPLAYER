@@ -72,6 +72,10 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new GardenWaterHandler());
         WorldActionService.RegisterHandler(new GardenHarvestHandler());
         WorldActionService.RegisterHandler(new GardenDayHandler());
+        WorldActionService.RegisterHandler(new DecorTakeHandler());
+        WorldActionService.RegisterHandler(new DecorPlaceHandler());
+        WorldActionService.RegisterHandler(new DecorStashHandler());
+        WorldActionService.EveryFrame += DecorSync.Tick;
 
         CreateRealtimeManager();
         

@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08). The next new bug is BUG-62.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08). The next new bug is BUG-63.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -18,6 +18,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
 | BUG-55 | High | Save data | A player who is not in the room when the host saves loses their record |
 | BUG-61 | High | Foraging / day | Every game refreshes the forage spawners it has loaded at a date change, with its own random draws |
+| BUG-62 | Medium | Decorating / save | An item in a client's hand when the host saves is in no inventory in that save |
 
 ---
 
@@ -42,6 +43,17 @@ A loaded forage spawner listens to `DateChangedEvent` and `SeasonChangedEvent` a
 **A sign of it in game (G-17's run, 2026-11-19):** over four `debug_next_day`s on A, B's items in its own ID range went from 147 to 639 (its backpack, seed bag and wardrobe changed by a handful), and B held about 500 fewer of A's slot-0 items than A (1,967 against 2,470). Not checked item by item.
 
 **Fix (G-19):** on a game that does not decide an area, skip the refresh of its spawners (`ItemSpawnerLocation.TryRefresh` while the area has another authority), and send the authority's refreshed state to the games that have the area loaded (a world action carrying the new items, or a fresh area copy). G-17's garden day (`GardenDayHandler`, `GrowthMediumAspect_DateChanged_Patch`) is that pattern for beds.
+
+---
+
+## Medium
+
+### BUG-62 — An item in a client's hand when the host saves is in no inventory in that save
+`DecorActions.cs` (`DecorTakeHandler`, `DecorSync.Hands`) · Confirmed from the design (G-18), not seen
+
+When a client takes a placeable out of the household's storage in decorate mode, the host takes it out of its own storage and notes it in that client's hand until the client places it or puts it back. A save the host writes meanwhile (its autosave, a save as it quits) has the item in its `ItemManager` but in no inventory and no scene, so after that save is loaded the item is nowhere. The host's saves do not wait for a client to put its item down. A join snapshot is the same save write; a joiner gets the item later with the placement's result, so only the host's save files lose it. A player who leaves the room is handled (the host puts their items back), a host that saves or quits is not.
+
+**Fix (G-20):** as the host writes its save, write every hand item into the inventory it came from (`DecorSync.Hands` keeps it), or put them back before the save and take them out again after.
 
 ---
 
