@@ -11,6 +11,12 @@ public enum WorldActionKind : byte
 
     /// <summary>Pick a forageable (G-13): its plant goes for everyone, the item to the picker's backpack.</summary>
     ForagePick = 1,
+
+    /// <summary>
+    /// Move items into, out of or between the household's inventories (storage, pantry, chicken trough...), or throw them
+    /// away from one (G-15, <see cref="StorageMoveHandler"/>). A global action: no area, the host decides.
+    /// </summary>
+    StorageMove = 2,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>
@@ -49,8 +55,11 @@ public sealed class WorldAction
         /// <summary>The target is there but cannot take this action now (a forageable not ready).</summary>
         public const string NotReady = "notReady";
 
-        /// <summary>The player has no room for what the action gives.</summary>
+        /// <summary>The player has no room for what the action gives (or the target inventory is full).</summary>
         public const string NoRoom = "noRoom";
+
+        /// <summary>The game does not allow it (an item that does not belong in that inventory).</summary>
+        public const string NotAllowed = "notAllowed";
 
         /// <summary>Nobody could decide the area in time (the host's load, an owner's grant).</summary>
         public const string NoAuthority = "noAuthority";
@@ -68,8 +77,13 @@ public sealed class WorldAction
     public WorldActionKind Kind;
     public WorldActionStage Stage = WorldActionStage.Request;
 
-    /// <summary>The area's scene key (the lower-cased scene path, as in <c>StreamingManager.m_Scenes</c>).</summary>
+    /// <summary>
+    /// The area's scene key (the lower-cased scene path, as in <c>StreamingManager.m_Scenes</c>). Empty for a global action
+    /// (the household's inventories, G-15): the host decides it.
+    /// </summary>
     public string AreaKey = "";
+
+    public bool IsGlobal => string.IsNullOrEmpty(AreaKey);
 
     /// <summary>The area's name, for logs (World_1_3).</summary>
     public string AreaName = "";
@@ -171,7 +185,7 @@ public sealed class WorldAction
         return action;
     }
 
-    /// <summary>For logs: "ForagePick of item 4294967401 in World_1_3, request 3 from Player2".</summary>
+    /// <summary>For logs: "ForagePick of item 4294967401 in World_1_3, request 3 from Player2" ("in the household" for a storage move).</summary>
     public override string ToString()
     {
         string who = IsAuthorityOwn ? (string.IsNullOrEmpty(DoneByName) ? "" : $" by {DoneByName}") : $", request {RequestID} from {RequesterName}";

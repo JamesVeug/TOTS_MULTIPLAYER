@@ -170,8 +170,9 @@ internal static partial class ControlTools
         NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
         if (players != null)
         {
-            // A record's inventory (G-14): on the host, each client's mirror; a record's own player keeps it in the game's inventories
-            foreach (NetworkPlayerData data in players.AllPlayerData.Where(d => d != null && d.HasInventory))
+            // A record's inventory (G-14): on the host, each client's mirror; a record's own player keeps it in the game's inventories,
+            // so a client's copy of its own record (from the join snapshot) is not a second place
+            foreach (NetworkPlayerData data in players.AllPlayerData.Where(d => d != null && d.HasInventory && !NetworkPlayerSaveDataManager.IsLocalUser(d.UserID)))
             {
                 foreach (KeyValuePair<string, List<ulong>> inventory in data.Inventory.Ids)
                 {

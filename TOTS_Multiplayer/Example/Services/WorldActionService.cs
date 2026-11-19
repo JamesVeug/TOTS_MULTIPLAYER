@@ -323,8 +323,18 @@ namespace RealtimeService
             };
 
             service.Announced++;
-            service.Record($"{result}: done here as the area's authority; telling everyone.");
+            service.Record($"{result}: done here as {(result.IsGlobal ? "the host" : "the area's authority")}; telling everyone.");
             WorldActionResultNetworkEvent.Broadcast(result.Serialize());
+        }
+
+        /// <summary>This game's actor number in the room (0 outside one).</summary>
+        public static int LocalActorNumber => s_Local?.LocalActor ?? 0;
+
+        /// <summary>A player's user ID by actor number (the key of their record, <c>NetworkPlayerData</c>), or null.</summary>
+        public static string UserIdOf(int actor)
+        {
+            WorldActionService service = s_Local;
+            return actor == 0 || service?.m_RealtimeLayer == null ? null : service.m_RealtimeLayer.GetPlayerByActorID(actor)?.UserID;
         }
 
         /// <summary>Whether this game is waiting for an answer to a request of this kind for this target.</summary>
@@ -373,7 +383,7 @@ namespace RealtimeService
                 IPlayer host = service.m_RealtimeLayer.GetHostPlayer();
                 service.m_RealtimeLayer.SendCustomPacket(PacketCodes.WorldActionRequest, new WorldActionRequestNetworkEvent(null, request.Serialize()).Serialize(),
                     host.ActorID);
-                service.Record($"{request}: sent to the host (this game does not decide the area).");
+                service.Record($"{request}: sent to the host ({(request.IsGlobal ? "the host decides it" : "this game does not decide the area")}).");
             }
 
             return true;
@@ -453,6 +463,13 @@ namespace RealtimeService
         private bool TryRouteNow(WorldAction request, out string why)
         {
             why = null;
+            if (request.IsGlobal)
+            {
+                // Global state (the household's inventories, G-15): the host decides it, always with its live objects
+                Decide(request);
+                return true;
+            }
+
             if (!SceneExists(request.AreaKey))
             {
                 Refuse(request, WorldAction.Reasons.NoAuthority, "the host has no such area");
@@ -532,7 +549,7 @@ namespace RealtimeService
             result.Reason = "";
             result.Data = data ?? Array.Empty<byte>();
             Decided++;
-            Record($"{request}: done here as the area's authority; telling everyone.");
+            Record($"{request}: done here as {(request.IsGlobal ? "the host" : "the area's authority")}; telling everyone.");
             WorldActionResultNetworkEvent.Broadcast(result.Serialize());
         }
 
@@ -659,7 +676,7 @@ namespace RealtimeService
                 return;
             }
 
-            if (IsHost && packet?.Sender != null && !packet.Sender.IsLocal)
+            if (IsHost && packet?.Sender != null && !packet.Sender.IsLocal && !result.IsGlobal)
             {
                 // A client's result: it should be the area's owner (a moment after a take-over it may still think it is)
                 AreaClaimService claims = Claims;

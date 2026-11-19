@@ -68,7 +68,7 @@ Grouped to match `BACKLOG.md` milestones.
 | ID | Feature |
 |---|---|
 | F-30 | Shared clock, calendar and weather; rule for sleeping/ending the day |
-| F-31 | Shared storage and pantry; per-player backpack |
+| F-31 | Shared storage and pantry; per-player backpack (done: per-player backpack G-14, the storage screen's moves and trash decided by the host G-15, both seen 2026-11-19; cooking, purchases, rewards and decorating still change a client's copy only) |
 | F-32 | Shared garden, foraging and fishing state |
 | F-33 | Shared home decoration and placeables |
 | F-34 | Shops, currency and mail (shared or per player, to decide) |

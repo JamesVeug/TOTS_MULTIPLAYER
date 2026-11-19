@@ -35,7 +35,8 @@ public partial class NetworkPlayerSaveDataManager
         }
     }
 
-    private static bool IsLocalUser(string userID)
+    /// <summary>Whether a user ID is this game's own player in the room.</summary>
+    internal static bool IsLocalUser(string userID)
     {
         string localUserID = LocalUserID;
         return localUserID != null && userID != null && userID.Equals(localUserID, StringComparison.OrdinalIgnoreCase);

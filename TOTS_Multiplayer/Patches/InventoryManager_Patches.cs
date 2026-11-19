@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
 using HarmonyLib;
+using RealtimeService;
+using TotS.Items;
 using TotS.SaveGame;
 using UnityEngine;
 
@@ -50,6 +53,36 @@ public static class InventoryManager_Patches
         NetworkPlayerSaveDataManager.Unregister();
     }
     
+    /// <summary>
+    /// The household's inventories in a shared world (G-15, <see cref="StorageMoveHandler"/>). <c>Transfer</c> is what the
+    /// storage screen runs to move items between the backpack and the pantry, chicken trough or storage. A move that touches
+    /// a household inventory runs on the host (which decides the household) and is announced; a client asks the host and
+    /// moves nothing until the answer, which runs this method again for it (<see cref="StorageMoveHandler.Granting"/>).
+    /// </summary>
+    [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), nameof(TotS.Inventory.InventoryManager.Transfer))]
+    [HarmonyPrefix]
+    public static bool Transfer_Prefix(TotS.Inventory.InventoryManager __instance, ref IEnumerable<Item> items, TotS.Inventory.Inventory toInventory,
+        out StorageMoveHandler.OwnMoves __state)
+    {
+        __state = null;
+        if (StorageMoveHandler.Granting || !WorldActionService.InSharedWorld || items == null || toInventory == null)
+        {
+            return true;
+        }
+
+        return StorageMoveHandler.BeforeTransfer(__instance, ref items, toInventory, out __state);
+    }
+
+    [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), nameof(TotS.Inventory.InventoryManager.Transfer))]
+    [HarmonyPostfix]
+    public static void Transfer_Postfix(StorageMoveHandler.OwnMoves __state)
+    {
+        if (__state != null)
+        {
+            StorageMoveHandler.AfterOwnTransfer(__state);
+        }
+    }
+
     [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), "TotS.SaveGame.ISaveGameSystem.ReadEmptySaveGame", new Type[]{typeof(SaveGameContext)})]
     [HarmonyPrefix]
     public static bool InventoryManager_Prefix(SaveGameContext context)

@@ -100,7 +100,7 @@ Seen on 2026-11-19 (`TEST-RUNS.md`): A's Carrot 1973, B's 4294967296 (slot 1 #0)
 
 ## 4. Personal inventories and money (G-14)
 
-**Whose:** the game's `Backpack`, `Wardrobe`, `Gardening` and `SeedBag`, and the coins (`InventoryManager.m_PlayerCurrency`), belong to each player (`PlayerInventory.Keys`). Every other inventory (`Storage`, `Pantry`, `Tools`, `Recipes`, `Quest`, `Mailbox`, `ChickenTrough`) is the household's, the host's world: a client has its copy from the host's save, and its changes to it stay local until G-15 (storage) and later tasks.
+**Whose:** the game's `Backpack`, `Wardrobe`, `Gardening` and `SeedBag`, and the coins (`InventoryManager.m_PlayerCurrency`), belong to each player (`PlayerInventory.Keys`). Every other inventory (`Storage`, `Pantry`, `Tools`, `Recipes`, `Quest`, `Mailbox`, `ChickenTrough`) is the household's, the host's world: a client has its copy from the host's save. Since G-15 a move between a player's own inventory and the household's (the storage screen) and the screen's trash are decided by the host (`16-world-actions.md`, Storage); other changes a client makes to them still stay local (cooking, purchases, rewards, decorating).
 
 **Authority:** each player acts on their own with the game's own code, in their own game (pick, sell, buy, `debug_give`, cook…); the host mirrors every client's, with the items' `ItemManager` records, as the copy its save writes. The host decides nothing here, and no other client sees another player's inventory.
 
@@ -118,7 +118,9 @@ The host's own and an offline game's inventories are the game's own and are neve
 
 **Seen** (2026-11-19, `TEST-RUNS.md`): B, new to A's world, got the new-game state, and A's mirror had it 4 s later; B's `debug_give` 3 Carrots and `debug_money +100` reached A's mirror in one message; B's pick (G-13) and its sale of 2 Carrots followed (A destroyed its copies of the two); B quit and joined again and had its 360 coins and backpack back under the same IDs. `multiplayer_status` `inventories` shows every player's (`13-control-tools.md`).
 
-**Not done:** a save written while a player is away loses their record (BUG-55, G-21); A saving and reloading with B's record in it is G-20's check; the household inventories a client changes (storage, pantry, tools, so its watering can's water) stay local (G-15, G-17); a client's wardrobe was not opened with the new-game wardrobe.
+**Moves to and from the household (G-15).** An item a client puts into the pantry or storage is the same item, under the same ID and record: the host takes the ID out of that player's record as it decides the move and puts the item into its own inventory, and the client's next message no longer lists it (a message sent before the answer that still lists it has it left out). An item taken out of the household enters the player's record at once and arrives with the next message. Seen: never an ID in two places through moves and races (`TEST-RUNS.md`, G-15).
+
+**Not done:** a save written while a player is away loses their record (BUG-55, G-21); A saving and reloading with B's record in it is G-20's check; household inventories a client changes other than through the storage screen (tools, so its watering can's water, G-17; cooking, purchases, rewards, decorating) stay local; a client's wardrobe was not opened with the new-game wardrobe.
 
 ## Known issues
 

@@ -434,6 +434,13 @@ namespace RealtimeService
             AreaState.ApplyResult records = AreaState.ApplyItemRecords(update.Items);
             (int destroyed, int kept) = DestroyHere(update, data, players, inventories);
 
+            // An item the household holds here was moved there for this player (G-15) after it sent this: the household wins
+            int inHousehold = StorageMoveHandler.LeaveOutHouseholdItems(update.State, inventories);
+            if (inHousehold > 0)
+            {
+                Record($"{NameOf(sender)}'s inventory #{message.Counter} lists {inHousehold} item(s) the household holds here (moved there since it was sent); left out of its record.");
+            }
+
             data.Inventory = update.State;
             data.HasInventory = true;
             data.InventoryCounter = message.Counter;

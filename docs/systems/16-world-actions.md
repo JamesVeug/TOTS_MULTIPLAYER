@@ -1,6 +1,6 @@
 # World actions: request, apply, broadcast
 
-**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. The helper is meant for every later world task (gardening G-17, decorating G-18, storage G-15 where it touches an area). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
+**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. The helper is meant for every later world task (gardening G-17, decorating G-18). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
 
 ## Key files
 
@@ -8,7 +8,8 @@
 - `TOTS_Multiplayer/WorldAction.cs` — the message (`WorldAction`, `WorldActionKind`, `WorldActionStage`, refusal codes `WorldAction.Reasons`) and the game half each kind supplies (`IWorldActionHandler`).
 - `TOTS_Multiplayer/Example/NetworkEvents/WorldActionNetworkEvent.cs` — the three packets.
 - `TOTS_Multiplayer/ForagingActions.cs` (`ForagePickHandler`) and `Patches/ForageableItem_Patches.cs` — foraging, the first user.
-- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` and `multiplayer_test_pick`.
+- `TOTS_Multiplayer/StorageActions.cs` (`StorageMove`, `StorageMoveHandler`), `Patches/InventoryManager_Patches.cs` (`Transfer`), `Patches/StorageUIScreen_Patches.cs` and `Patches/Inventory_Patches.cs` (the storage screen's trash) — the household's inventories (G-15), the first global action.
+- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`.
 
 ## The round
 
@@ -57,7 +58,31 @@ the authority's own player             any other player
    - otherwise `Request(kind, area, name, target, data, context)` and skip the original. `context` is any object the handler needs later (what the player saw when it asked).
 5. Add a line to the status (`ControlTools.WorldActions.cs`) and a check to the backlog task.
 
-An action that also touches global state (shared storage, a player's money) runs on the area's authority; when that is an owner it first needs the host's half (`14-authority-and-areas.md`, "Who decides what"). The helper does not do that two-step yet: G-15 / G-18 add it.
+An action that also touches global state (shared storage, a player's money) runs on the area's authority; when that is an owner it first needs the host's half (`14-authority-and-areas.md`, "Who decides what"). The helper does not do that two-step yet: G-18 adds it (G-15's storage actions are global only).
+
+## Global actions (G-15)
+
+An action on state no area holds (the household's inventories) has an empty area key (`WorldAction.IsGlobal`): the host decides it, always against its live objects, and nobody else ever does.
+
+- `IsAuthorityFor("")` is true on the host only (and outside a shared world). The host's own player acts with the game's code and announces it; a client requests it.
+- The host routes a global request straight to its handler (`Validate`, `Apply`): no owner, no hold, no area to be live. The result is Host-sequenced like any other, so a joiner parks and replays it.
+- The handler's `AreaName` is only for logs ("in the household").
+
+## Storage (G-15)
+
+**Whose:** every inventory of the game's `InventoryManager` that is not a player's own (`PlayerInventory.Keys`, G-14) belongs to the household, the host's world: `Storage`, `Pantry`, `ChickenTrough`, `Tools`, `Recipes`, `Quest`, `Mailbox` (`StorageMoveHandler.IsHousehold`). A shop's inventory or any other is neither.
+
+**The game's side:** the storage screen (`StorageUIScreen`: the pantry, the chicken trough) moves stacks with `InventoryManager.Transfer` (after its own check, `CanTransfer`: `StorageAspect.ValidInventories` and room), and throws them away with `Inventory.Remove(items, destroyItem: true)` in `ConfirmStorageTrash`. `Transfer` is the only caller of `AddFromTransfer`, and only the storage screen calls `Transfer`.
+
+- **On the host** both run as always (items in no inventory any more, taken by a client a moment ago, are left out of a `Transfer` so the game's code does not throw), and a postfix announces what moved, with the items' records.
+- **On a client** a `Transfer` that touches a household inventory (from it or into it) is asked of the host, one request per inventory the items come from, and nothing moves; likewise the screen's trash of household items. A request for a stack already asked about is not sent again.
+- **The host decides** (`StorageMoveHandler.Validate` / `Apply`): a take-out moves the items still in its inventory (none: refused `gone`, the first request wins); a put-in needs each item to be in none of the host's inventories nor another player's record, to belong in that inventory (`notAllowed`) and to fit (`noRoom`). The request carries the records of items leaving the player's own inventory, which the host applies first (its mirror can be a moment behind). The host moves the items with the inventories' own `Remove` / `AddFromTransfer`, and **keeps the requester's mirror (G-14) in step**: the IDs leave the record's inventory they came from or enter the one they go to. The result carries the item IDs moved and their records.
+- **The requester** (`Grant`) runs the game's own `Transfer` (or `Remove` for trash) for the items it shows where they were; an item it lacks is made from the result's record and put straight in. Items taken out that no longer fit its inventory are sent back with another request.
+- **Every game** (`ApplyResult`, idempotent) makes or updates the items from the records, takes them out of the household inventory they left and puts them into the one they went to; a move into a player's own inventory changes nothing on the other games (they do not hold other players' inventories; the item record stays, unattached). An open storage screen follows by itself (its grids watch the inventories); its stack count is set again.
+- **A stale mirror message:** a client message sent before the host's answer may still list an item the household now holds; the host leaves it out of the player's record (`mirrorItemsLeftOut`). The reverse (a take-out the message does not show yet) leaves the item out of the record until the client's next message, about a second.
+- **A refusal** plays the storage screen's own failed-transfer sound, and for `noRoom` its "full" animation.
+
+Seen (`TEST-RUNS.md`, G-15): B's put-in on A 0.69 s after B's request, a take-out on A gone from B's open screen, both taking the last item in one millisecond (the host won, B refused `gone` in 0.45 s) and B 0.3 s first (B won); never an ID in two places; trash both ways.
 
 ## Foraging (G-13)
 
@@ -69,6 +94,8 @@ An action that also touches global state (shared storage, a player's money) runs
 - **The harness** (TOTS_Control's `gather`) records a Use that added nothing although the item would fit as `pending`, and waits up to 12 s for the pick, the plant to go (someone else got it: skipped), or the backpack-full prompt.
 
 ## Not done
+
+- **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), decorating's stash and unstash (`InventoryManager.Stash`, `DecorationUtils.UnstashAndDecorate`, G-18). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
 
 - **Pick-ups** (`CollectibleInteractionHandler.Interact`: an item lying in the world put into an inventory) are not world actions yet: on a replica they stay local, as picks did before G-13.
 - **A replica's spawner refresh**: a forage spawner refreshes on its own game when the date changes (`ItemSpawnerLocation.OnDateChanged`). Since G-10 a client's clock jumps to the host's morning after the host's night, so each client would refresh its loaded spawners with its own random draws (G-19 must stop that on replicas and send the authority's refresh).

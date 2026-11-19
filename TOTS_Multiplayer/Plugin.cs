@@ -66,6 +66,7 @@ internal class Plugin : BaseUnityPlugin
 
         // The game halves of the world actions (G-13): every game registers the same ones
         WorldActionService.RegisterHandler(new ForagePickHandler());
+        WorldActionService.RegisterHandler(new StorageMoveHandler());
 
         CreateRealtimeManager();
         
