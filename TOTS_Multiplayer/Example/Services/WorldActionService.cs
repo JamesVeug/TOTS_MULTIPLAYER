@@ -337,6 +337,27 @@ namespace RealtimeService
             return actor == 0 || service?.m_RealtimeLayer == null ? null : service.m_RealtimeLayer.GetPlayerByActorID(actor)?.UserID;
         }
 
+        /// <summary>This game's player's user ID in the room (null outside one).</summary>
+        public static string LocalUserId => s_Local?.m_RealtimeLayer?.HasJoinedRoom == true ? s_Local.m_RealtimeLayer.GetLocalPlayer()?.UserID : null;
+
+        /// <summary>Whether this game is the room's host.</summary>
+        public static bool LocalIsHost => s_Local != null && s_Local.IsHost;
+
+        /// <summary>The players in the room now (this game's own included); empty outside one.</summary>
+        public static List<IPlayer> PlayersInRoom()
+        {
+            WorldActionService service = s_Local;
+            return service != null && service.InRoom && service.m_RealtimeLayer.ActivePlayers != null
+                ? service.m_RealtimeLayer.ActivePlayers.Where(p => p != null).ToList()
+                : new List<IPlayer>();
+        }
+
+        /// <summary>A player in the room by user ID, or null.</summary>
+        public static IPlayer PlayerByUserId(string userId)
+        {
+            return string.IsNullOrEmpty(userId) ? null : PlayersInRoom().FirstOrDefault(p => string.Equals(p.UserID, userId, StringComparison.OrdinalIgnoreCase));
+        }
+
         /// <summary>Whether this game is waiting for an answer to a request of this kind for this target.</summary>
         public static bool HasPending(WorldActionKind kind, ulong target)
         {

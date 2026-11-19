@@ -40,6 +40,18 @@ public class NetworkPlayerData
     public int InventoryMissing;
 
     /// <summary>
+    /// The player's backpack capacity (stacks) as their game last reported it (G-16, for the host's room check of a gift);
+    /// -1 when unknown. Not saved.
+    /// </summary>
+    public int BackpackCapacity = -1;
+
+    /// <summary>
+    /// The highest gift number (G-16, <see cref="GiftHandler"/>) the player's game had applied when it sent its last inventory.
+    /// Not saved.
+    /// </summary>
+    public int GiftsSeen;
+
+    /// <summary>
     /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
     /// (block version 2; version 1 had no flag and never held a real inventory).
     /// </summary>

@@ -63,6 +63,7 @@ namespace RealtimeService
         private float m_FirstChangeAt = -1f;
         private float m_LastChangeAt = -1f;
         private int m_Counter;
+        private int m_SentGiftsSeen;
 
         private readonly List<AreaClaimService.Decision> m_Log = new List<AreaClaimService.Decision>();
 
@@ -136,6 +137,18 @@ namespace RealtimeService
         public override void OnRoomStatusChanged(IRoom room, RoomChangeType roomChangeType)
         {
             base.OnRoomStatusChanged(room, roomChangeType);
+            if (IsGame)
+            {
+                if (roomChangeType == RoomChangeType.Left)
+                {
+                    GiftHandler.OnLeftRoom(); // items held for a gift go back
+                }
+                else
+                {
+                    GiftHandler.OnJoined();
+                }
+            }
+
             ResetClient();
         }
 
@@ -150,6 +163,7 @@ namespace RealtimeService
             m_FirstChangeAt = -1f;
             m_LastChangeAt = -1f;
             m_Counter = 0;
+            m_SentGiftsSeen = 0;
         }
 
         // ------------------------------------------------------------------ client: send own
@@ -178,7 +192,7 @@ namespace RealtimeService
             if (now >= m_NextPoll)
             {
                 m_NextPoll = now + PollSeconds;
-                bool changed = m_DestroyedPending.Count > 0 || !PlayerInventory.FromGame(inventories).SameAs(m_LastSent);
+                bool changed = m_DestroyedPending.Count > 0 || m_SentGiftsSeen != GiftHandler.GiftsSeen || !CurrentState(inventories).SameAs(m_LastSent);
                 if (!changed && now >= m_NextRecordCheck)
                 {
                     m_NextRecordCheck = now + RecordCheckSeconds;
@@ -306,6 +320,29 @@ namespace RealtimeService
             return false;
         }
 
+        /// <summary>
+        /// This game's own inventories as it sends them: the game's, plus the items held out of the backpack for a gift the
+        /// host has not answered yet (G-16): they are still this player's.
+        /// </summary>
+        private static PlayerInventory CurrentState(GameInventoryManager inventories) => GiftHandler.WithEscrow(PlayerInventory.FromGame(inventories));
+
+        /// <summary>
+        /// A client sends its inventory now, whatever the poll would wait for (G-16: before a gift request, so the host checks
+        /// it against an up-to-date mirror; the same reliable channel delivers it first). Nothing on the host or outside a room.
+        /// </summary>
+        public static void SendNow()
+        {
+            PlayerInventoryService service = s_Local;
+            if (service == null || !service.InRoom || service.IsHost || !service.IsSynced || !service.m_StartedThisJoin ||
+                !GameInventoryManager.TryGetInstance(out GameInventoryManager inventories) || inventories == null)
+            {
+                return;
+            }
+
+            service.m_FirstChangeAt = service.m_LastChangeAt = -1f;
+            service.Send(inventories);
+        }
+
         private void Send(GameInventoryManager inventories)
         {
             IPlayer host = m_RealtimeLayer.GetHostPlayer();
@@ -316,8 +353,15 @@ namespace RealtimeService
 
             try
             {
-                PlayerInventory state = PlayerInventory.FromGame(inventories);
-                PlayerInventory.Update update = new PlayerInventory.Update { Full = m_NeedFull, State = state };
+                PlayerInventory state = CurrentState(inventories);
+                TotS.Inventory.Inventory backpack = inventories.Backpack;
+                PlayerInventory.Update update = new PlayerInventory.Update
+                {
+                    Full = m_NeedFull,
+                    State = state,
+                    GiftsSeen = GiftHandler.GiftsSeen,
+                    BackpackCapacity = backpack.Capacity.IsInfinite ? int.MaxValue : (int)backpack.Capacity,
+                };
                 HashSet<ulong> ids = new HashSet<ulong>(state.AllIds);
                 Dictionary<ulong, ulong> hashes = new Dictionary<ulong, ulong>();
                 foreach (ulong id in ids)
@@ -360,7 +404,8 @@ namespace RealtimeService
                 LastSentBytes = body.Length;
                 LastSentRecords = update.Items.Count;
                 LastSentAt = Time.realtimeSinceStartup;
-                Record($"Sent #{counter}{(m_NeedFull ? " (full)" : "")}: {state}; {update.Items.Count} item record(s), {update.Destroyed.Count} destroyed; " +
+                Record($"Sent #{counter}{(m_NeedFull ? " (full)" : "")}: {state}; {update.Items.Count} item record(s), {update.Destroyed.Count} destroyed" +
+                       (update.GiftsSeen > 0 ? $", gifts seen {update.GiftsSeen}" : "") + "; " +
                        $"{body.Length:N0} bytes{(compressed ? $" ({raw.Length:N0} raw)" : "")}.");
 
                 m_LastSent = state;
@@ -374,6 +419,7 @@ namespace RealtimeService
 
                 m_DestroyedPending.Clear();
                 m_NeedFull = false;
+                m_SentGiftsSeen = update.GiftsSeen;
             }
             catch (Exception e)
             {
@@ -432,6 +478,15 @@ namespace RealtimeService
 
             Received++;
             AreaState.ApplyResult records = AreaState.ApplyItemRecords(update.Items);
+
+            // Gifts the host decided that this message does not show yet (G-16): laid over it, so the record has them right
+            int overlaid = GiftHandler.OverlayUnseenGifts(sender.UserID, update);
+            if (overlaid > 0)
+            {
+                Record($"{NameOf(sender)}'s inventory #{message.Counter} was sent before it applied gift(s) the host decided (it had seen #{update.GiftsSeen}); " +
+                       $"{overlaid} item(s) put right in its record.");
+            }
+
             (int destroyed, int kept) = DestroyHere(update, data, players, inventories);
 
             // An item the household holds here was moved there for this player (G-15) after it sent this: the household wins
@@ -445,6 +500,13 @@ namespace RealtimeService
             data.HasInventory = true;
             data.InventoryCounter = message.Counter;
             data.InventoryAt = Time.realtimeSinceStartup;
+            data.GiftsSeen = update.GiftsSeen;
+            if (update.BackpackCapacity >= 0)
+            {
+                data.BackpackCapacity = update.BackpackCapacity;
+            }
+
+            GiftHandler.PruneLedger();
             ItemManager items = Singleton<ItemManager>.Instance;
             data.InventoryMissing = update.State.AllIds.Count(id => items.GetItem(ItemID.Create(id)) == null);
 

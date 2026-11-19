@@ -17,6 +17,12 @@ public enum WorldActionKind : byte
     /// away from one (G-15, <see cref="StorageMoveHandler"/>). A global action: no area, the host decides.
     /// </summary>
     StorageMove = 2,
+
+    /// <summary>
+    /// Give items from one player's backpack to another player's (G-16, <see cref="GiftHandler"/>). A global action: the host
+    /// checks the giver has them and the receiver has room, and moves them between the two players' records.
+    /// </summary>
+    Gift = 3,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>
@@ -60,6 +66,9 @@ public sealed class WorldAction
 
         /// <summary>The game does not allow it (an item that does not belong in that inventory).</summary>
         public const string NotAllowed = "notAllowed";
+
+        /// <summary>The player does not hold what the action gives away (a gift of items not in their backpack, G-16).</summary>
+        public const string NotOwned = "notOwned";
 
         /// <summary>Nobody could decide the area in time (the host's load, an owner's grant).</summary>
         public const string NoAuthority = "noAuthority";

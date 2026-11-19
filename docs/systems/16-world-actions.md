@@ -1,6 +1,6 @@
 # World actions: request, apply, broadcast
 
-**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. The helper is meant for every later world task (gardening G-17, decorating G-18). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
+**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. The helper is meant for every later world task (gardening G-17, decorating G-18). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
 
 ## Key files
 
@@ -9,7 +9,8 @@
 - `TOTS_Multiplayer/Example/NetworkEvents/WorldActionNetworkEvent.cs` — the three packets.
 - `TOTS_Multiplayer/ForagingActions.cs` (`ForagePickHandler`) and `Patches/ForageableItem_Patches.cs` — foraging, the first user.
 - `TOTS_Multiplayer/StorageActions.cs` (`StorageMove`, `StorageMoveHandler`), `Patches/InventoryManager_Patches.cs` (`Transfer`), `Patches/StorageUIScreen_Patches.cs` and `Patches/Inventory_Patches.cs` (the storage screen's trash) — the household's inventories (G-15), the first global action.
-- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`.
+- `TOTS_Multiplayer/GiftActions.cs` (`Gift`, `GiftHandler`) and `Patches/BackpackInventoryScreen_Patches.cs` (the backpack screen's give) — gifts between players (G-16); `PlayerInventoryService` carries each game's last gift seen (G-14's message).
+- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`.
 
 ## The round
 
@@ -84,6 +85,27 @@ An action on state no area holds (the household's inventories) has an empty area
 
 Seen (`TEST-RUNS.md`, G-15): B's put-in on A 0.69 s after B's request, a take-out on A gone from B's open screen, both taking the last item in one millisecond (the host won, B refused `gone` in 0.45 s) and B 0.3 s first (B won); never an ID in two places; trash both ways.
 
+## Gifts (G-16)
+
+**What:** a player gives items from their backpack to another player in the room. The game has no player-to-player exchange; a gift is a global world action (`WorldActionKind.Gift`, `GiftHandler`): the host decides it, against its own backpack and its mirrors of the clients' (G-14, `09-world-sync-and-save-data.md` section 4). The items keep their IDs and records (G-09): the same carrot changes hands.
+
+**The in-game way: the game's own backpack screen.** With another player's hobbit within 3.5 m (`GiftHandler.GiveRange`, the nearest one), selecting an item in the Backpack tab shows the screen's use hint as "Give to *name*", and choosing it (the grid's pick: click or the confirm button, which in the base game does something only for a seed) opens the screen's own quantity picker, as its trash does, with the transfer look, up to the stack's count. Confirming gives that many; closing the picker gives nothing (`Patches/BackpackInventoryScreen_Patches.cs`). Seeds, the Tale Items and Seed Bag tabs, the fishing screen, and items the game does not let the player throw away (`ItemManager.CanTrash`) keep the game's behaviour. Decided against: the game's mail (`MailManager.QueueGenericMail`) and rewards (`RewardsManager.QueueReward`) both give new items made from the game's databases (a mail ID, a reward key), not the given items with their IDs, and mail arrives on the next morning; the NPC gifting screen is tied to dialogue, quests and relationships. `multiplayer_give` does the same give from a control tool.
+
+**The round:**
+
+- **The host's own player gives:** the host checks and does it at once (its backpack's `Remove`; the receiver's record gains the IDs) and announces it (`Announce`, Host-sequenced).
+- **A client gives:** it first sends its inventory now (`PlayerInventoryService.SendNow`, on the same reliable channel, so the host's mirror of it is current when the request arrives), then takes the items out of its backpack and holds them (`EscrowIds`: its inventory messages still list them as its own) and asks the host (`Request`). Until the answer the player cannot use them.
+- **The host decides** (`Validate`, `Apply`): the receiver is in the room, is not the giver, and its record has an inventory (it has finished joining); every item is in the giver's backpack (the host's own, or the giver's record, after applying the request's records) and in no household inventory or other player's record; the items fit the receiver's backpack by the game's stack rules (`Inventory.CanAdd`: the host's own backpack, or a scratch inventory holding the receiver's mirror at the capacity its game reports in its inventory messages). Refusals: `notOwned` (not all held), `noRoom`, `gone` (receiver left), `notReady`. Then it moves the IDs: out of the giver (its own backpack with the game's `Remove`, or the giver's record), into the receiver (its own backpack with the game's `AddRange(items, showGainedItemPrompt: true)`, or the receiver's record), numbers the gift (`Gift.Number`, in the order it decides them) and broadcasts the result with every item's record.
+- **The giver's game** (`Grant`, then `ApplyResult`) lets go of the held items and plays the game's gift sound (`ConfirmGift`); a refusal puts them back into its backpack (quietly, no toast) and plays the failed-transfer sound. A result that comes after the request timed out (`noAnswer`, 10 s, items put back) takes them out again: the host's decision stands.
+- **The receiver's game** (`ApplyResult`) makes the items from the result's records and puts them into its backpack with the game's own `Inventory.AddRange(items, showGainedItemPrompt: true)`: the "item gained" toast, the game's item-added event (quests that count items gained), the new-item badge. An item that no longer fits (the receiver's backpack filled in the moment the host's mirror was behind) goes in over the capacity, logged, so nothing is lost (`forcedIn`).
+- **Other games** do nothing (they do not hold other players' inventories).
+
+**Late inventory messages** (G-14's mirror; "nothing doubles or goes missing"): an inventory message a player's game sent before it applied a gift arrives after the host moved the items: the giver's would still list them, the receiver's would lack them. Each message carries the last gift number its game had applied (`GiftsSeen`, `PlayerInventory.Update` format 2), and the host keeps the gifts it decided for clients in a ledger until both players' messages show them (`GiftHandler.OverlayUnseenGifts`, `PruneLedger`): every gift a message does not show yet is laid over it before it becomes the player's record (the giver's loses the items, the receiver's gains them). Seen both ways (`TEST-RUNS.md`, G-16).
+
+**Leaving:** a client that leaves the room with a gift unanswered puts the held items back into its own game (`OnLeftRoom`); the host's records keep what the host decided, and a rejoin takes the host's record. Not seen yet (G-21).
+
+Seen (`TEST-RUNS.md`, G-16): A gave B 2 Carrots with the tool and with the screen, B gave back (0.50-0.51 s a round), the same IDs on both; the toast on the receiver; more than held refused (on the giver's game, and by the host with `unchecked`); a full backpack refused both ways; both late-message cases put right; never an ID in two places.
+
 ## Foraging (G-13)
 
 `ForageableItem.Interact` is what the game's Use runs once its `InteractableItem` has allowed the pick (tool and room checked). In a shared world:
@@ -94,6 +116,8 @@ Seen (`TEST-RUNS.md`, G-15): B's put-in on A 0.69 s after B's request, a take-ou
 - **The harness** (TOTS_Control's `gather`) records a Use that added nothing although the item would fit as `pending`, and waits up to 12 s for the pick, the plant to go (someone else got it: skipped), or the backpack-full prompt.
 
 ## Not done
+
+- **Gifts** (G-16): only the backpack's items; no coins, no wardrobe or seed bag items, no two-sided trade (a gift each way does it). A gift between two clients (it needs a third player), a timed-out request with its late result, and leaving with a gift unanswered were not seen.
 
 - **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), decorating's stash and unstash (`InventoryManager.Stash`, `DecorationUtils.UnstashAndDecorate`, G-18). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
 

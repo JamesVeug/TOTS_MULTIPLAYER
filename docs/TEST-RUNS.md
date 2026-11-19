@@ -2,6 +2,35 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — giving items between players (G-16), Photon, one machine
+
+Backlog G-16: a player gives items from their backpack to another player. The host decides every gift (`Gift`, a global world action: `systems/16-world-actions.md`, Gifts): the giver must hold the items, the receiver must have room; the items keep their IDs and records. The in-game way is the game's own backpack screen with another player's hobbit within 3.5 m.
+
+**Setup:** two runs, Photon region USA, East. Saves backed up first (`20261119-161437-before-g16`). A (host, "Player") Continue at the Ivy Bush; B ("Player2") joined from the main menu, new to the world (G-14's new-game state: Oats, Milk, 2 Rhubarb, a 10-stack backpack). Run 1 on a first build; run 2 on the build that was committed (the same gift code, plus the late-message test aids and a fix of the screen's hint, below).
+
+| Check | Seen |
+|---|---|
+| **1. A gives B 2 Carrots (`multiplayer_give`)** | A had 5 (`debug_give`, IDs 1973-1977). Given at once on A (the host decides; gift #1): A's backpack 3. B's log `Received: gift #1: 2 Carrot from Player to Player2`; B's `/inventory`: Carrot ×2 **with IDs 1973 and 1974**, its change log `added Carrot 2 Backpack` (the game's item-added event). B's next inventory message said `gifts seen 1`; A's record of B listed both. |
+| **2. B gives one back (`multiplayer_give`)** | B held 1973 out of its backpack and asked; `done by Player after 0.51 s` (gift #2). 1973 back in A's backpack. `multiplayer_item_ids` on A: 1973 in A's backpack, 1974 in B's record, every other Carrot in one place; `sharedCount 0`, `missingCount 0`. |
+| **3. The in-game way: A's backpack screen** | B warped 1.8 m from A. A opened its backpack (pad Inventory) and selected the Carrot: the hint row showed **"Ⓐ Give to Player2"** beside Trash and Inspect (`g16_A_backpack_give_hint.jpg` in the session notes). A pressed A: the screen's own quantity picker opened, "Max: 4", with the transfer look (`g16_A_give_picker.jpg`); right → 2, A → gift #3: A's stack 4 → 2, B's log `Received: gift #3`. |
+| **4. The in-game way: B's backpack screen** | B's screen showed "Give to Player" and a picker up to 9 (B's stack); 1 given: held, asked, `done by Player after 0.50 s` (gift #4), the Carrot in A's backpack. |
+| **5. The receiver's game shows it as the game does** | B gave A 2 Rhubarb (0.59 s): A's screen showed the game's own "item gained" toast, Rhubarb ×2, backpack 9/10 (`g16_A_received_toast.jpg`). |
+| **6. Giving more than you have** | B (1 Carrot) asked for 3: refused on B before anything was sent (`the backpack holds 1 Carrot, fewer than 3`). With `unchecked: true` (the missing two as IDs nobody holds) the host refused it, `notOwned: 2 of the 3 items are not in Player2's backpack`, in 0.47 s, and B's held Carrot went back into its backpack. A (the host, 4 Carrots) `unchecked` 6: refused on A the same way. |
+| **7. Giving to a full backpack** | B's backpack filled to 10/10 (`debug_give` 999 Rhubarb, Carrot stack 9): A's gift of 2 Carrots refused, `noRoom: Player2's backpack has no room for 2 Carrot` (checked against A's mirror of B at the capacity B's game reported). A's filled the same way: B's gift of 1 Carrot refused `noRoom` by A's live backpack in 0.56 s, and B's Carrot came back. |
+| **8. A late inventory message from the giver** (run 2) | B gave 2 Carrots with `staleMessage: true`: right after asking, B sent its inventory again, still listing the 2 (held for the gift, not yet answered). It reached A after A had decided the gift: A's log `Player2's inventory #4 was sent before it applied gift(s) the host decided (it had seen #1); 2 item(s) put right in its record`: B's record 5 items, not 7. |
+| **9. A late inventory message from the receiver** (run 2) | `multiplayer_give {at: T}` on A and `multiplayer_test_send_inventory {at: T + 50 ms}` on B: B's message left after A had decided gift #3 and before B had it. A's log `#6 was sent before it applied gift(s) the host decided (it had seen #2); 2 item(s) put right in its record`: B's record kept the 2 Carrots (7 items); B's next message (gifts seen 3) listed them itself. |
+| **10. Out of range** (run 2) | B where it joined, about 49 m away: A's backpack showed no "Give to" hint, and picking the Carrot did nothing (the game's own behaviour for an item that is not a seed). |
+| **11. Every ID in one place** (run 2) | After 5 gifts and both late messages: the 7 Carrots made on A were 1973, 1974 and 1979 in A's backpack and 1975-1978 in B's record; `multiplayer_item_ids` `sharedCount 0`, `missingCount 0`. |
+| Errors | None from the mod in either log. |
+
+**Fixed during the run:** after a gift from the screen, the "Give to" hint was gone until the selection moved (the screen re-selects the cell as its picker closes, a frame before it clears its picker flag, and the hint skipped that). Run 2: the hint stays.
+
+**Harness snags:** my first attempt to provoke a late message by timing (`multiplayer_give` on B then `debug_give` on B) was too slow: the change went out in the message after the answer. The test aids above make it deterministic. `debug_give` with a count that does not fit makes the items that do not fit and leaves them in the game's `ItemManager` (the IDs jumped by the 945 not added); harmless here (nothing saved), but it inflates a save written afterwards (TOTS_MCP).
+
+**Not seen:** a gift between two clients (needs a third player); a request that times out and its late result (the giver puts the items back, the late result takes them out again); a giver leaving the room with a gift unanswered (the items go back); an item forced into a full backpack (`forcedIn` stayed 0); the Steam transport.
+
+**After the runs:** no save was written (`save_discard_new` found none); both games quit; all 17 save files match the backup; `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — shared storage (G-15), Photon, one machine
 
 Backlog G-15: the household's inventories (pantry, storage, chicken trough and the rest) are the host's. A client's move into or out of one, and the storage screen's trash, is a request the host decides against what is still there (`StorageMove`, a global world action: `systems/16-world-actions.md`, Storage); the host keeps that player's mirror (G-14) in step.

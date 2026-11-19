@@ -204,16 +204,24 @@ public sealed class PlayerInventory
     /// host may not have yet or that changed (all of them when <see cref="Full"/>), and the items the client destroyed since
     /// the last one (sold, eaten, used), which the host destroys too.
     /// <code>
-    /// [format: byte = 1][full: bool][state: PlayerInventory.Write]
+    /// [format: byte = 2][full: bool][gifts seen: int32][backpack capacity: int32][state: PlayerInventory.Write]
     /// [record count: int32]([item ID: uint64][item type: string][length: int32][Item.WriteSaveGame bytes])...
     /// [destroyed count: int32]([item ID: uint64])...
     /// </code>
+    /// Format 1 (G-14) had no gifts seen nor capacity.
     /// </summary>
     public sealed class Update
     {
-        private const byte Format = 1;
+        private const byte Format = 2;
 
         public bool Full;
+
+        /// <summary>The highest gift number (G-16) this game had applied when it took the state.</summary>
+        public int GiftsSeen;
+
+        /// <summary>This game's backpack capacity in stacks (G-16: the host checks a gift's room against it); -1 unknown.</summary>
+        public int BackpackCapacity = -1;
+
         public PlayerInventory State = new PlayerInventory();
         public readonly List<AreaState.ItemRecord> Items = new List<AreaState.ItemRecord>();
         public readonly List<ulong> Destroyed = new List<ulong>();
@@ -225,6 +233,8 @@ public sealed class PlayerInventory
             {
                 writer.Write(Format);
                 writer.Write(Full);
+                writer.Write(GiftsSeen);
+                writer.Write(BackpackCapacity);
                 State.Write(writer);
                 writer.Write(Items.Count);
                 foreach (AreaState.ItemRecord item in Items)
@@ -249,12 +259,19 @@ public sealed class PlayerInventory
         {
             using BinaryReader reader = new BinaryReader(new MemoryStream(bytes));
             byte format = reader.ReadByte();
-            if (format != Format)
+            if (format != Format && format != 1)
             {
-                throw new InvalidDataException($"inventory format {format}, this version reads {Format}");
+                throw new InvalidDataException($"inventory format {format}, this version reads 1 and {Format}");
             }
 
-            Update update = new Update { Full = reader.ReadBoolean(), State = PlayerInventory.Read(reader) };
+            Update update = new Update { Full = reader.ReadBoolean() };
+            if (format >= 2)
+            {
+                update.GiftsSeen = reader.ReadInt32();
+                update.BackpackCapacity = reader.ReadInt32();
+            }
+
+            update.State = PlayerInventory.Read(reader);
             int count = reader.ReadInt32();
             if (count < 0 || count > bytes.Length)
             {
