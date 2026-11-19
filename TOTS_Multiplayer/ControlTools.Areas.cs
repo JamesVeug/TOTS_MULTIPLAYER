@@ -57,6 +57,7 @@ internal static partial class ControlTools
         AreaTable table = service.CurrentTable;
         bool host = service.Role == AreaClaimService.AreaRole.Host;
         int count = service.DecisionLog.Count;
+        AreaStateService stateService = AreaStateService.Local;
         return new
         {
             // Host: this game decides; Client: the host's table; None: not in a room, or not synced yet
@@ -78,6 +79,9 @@ internal static partial class ControlTools
                 holders = e.Holders.Select(h => new { name = h.Name, actorId = h.Actor, role = h.Role, claim = h.ClaimNumber }).ToList(),
                 replicas = e.Holders.Where(h => h.Role == AreaTable.Replica).Select(h => h.Name).ToList(),
                 loadedHere = loadedHere.Contains(e.Key),
+                // G-12: the host's copy of its state (version, counted up each time a copy differs from the last), or on
+                // a client the version of the host's copy it last received for it
+                version = host ? stateService?.CopyOf(e.Key)?.Version : ReceivedVersion(stateService, e.Key),
             }).ToList(),
             // The areas this game has loaded (scenes holding world state)
             loadedHere = loadedNames.OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList(),
@@ -101,6 +105,86 @@ internal static partial class ControlTools
             },
             // The last decisions and claims, oldest first
             log = service.DecisionLog.Skip(Math.Max(0, count - 30)).Select(d => new { secondsAgo = Math.Round(now - d.At, 2), text = d.Text }).ToList(),
+            // G-12: the areas' state as it moves between games
+            state = AreaStateReport(stateService, host, now),
+        };
+    }
+
+    private static int? ReceivedVersion(AreaStateService service, string key)
+    {
+        return service != null && service.ReceivedCopies.TryGetValue(key, out AreaStateService.Received received) ? received.Version : null;
+    }
+
+    /// <summary>
+    /// G-12: on the host, its copy of every area it has recorded one for (version, hash of the buffer's content, size,
+    /// where it came from, how old); on a client, the last copy received per area and whether a load used it. Counters
+    /// and the event log for both.
+    /// </summary>
+    private static object AreaStateReport(AreaStateService service, bool host, float now)
+    {
+        if (service == null)
+        {
+            return null;
+        }
+
+        int count = service.EventLog.Count;
+        return new
+        {
+            clientHoldSeconds = AreaStateService.ClientHoldSeconds,
+            hostHoldSeconds = AreaStateService.HostHoldSeconds,
+            periodicSeconds = AreaStateService.PeriodicSeconds,
+            copies = !host ? null : service.Copies.Values.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(c => new
+            {
+                scene = c.Name,
+                key = c.Key,
+                version = c.Version,
+                hash = c.Hash,
+                bytes = c.Bytes,
+                itemRecords = c.ItemRecords,
+                from = c.Source,
+                secondsAgo = Math.Round(now - c.At, 1),
+            }).ToList(),
+            received = host ? null : service.ReceivedCopies.Values.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).Select(r => new
+            {
+                scene = r.Name,
+                key = r.Key,
+                version = r.Version,
+                hash = r.Hash,
+                bytes = r.Bytes,
+                kind = r.Kind,
+                from = r.From,
+                items = r.Items,
+                waitedSeconds = r.WaitedSeconds < 0 ? (double?)null : Math.Round(r.WaitedSeconds, 2),
+                usedByLoad = r.UsedByLoad,
+                secondsAgo = Math.Round(now - r.At, 1),
+            }).ToList(),
+            host = !host ? null : new
+            {
+                requests = service.RequestsReceived,
+                answeredLive = service.AnsweredLive,
+                answeredStored = service.AnsweredStored,
+                answeredStateless = service.AnsweredStateless,
+                ownerRequestsSent = service.OwnerRequestsSent,
+                ownerSnapshotsTaken = service.OwnerSnapshotsTaken,
+                ownerSnapshotsRefused = service.OwnerSnapshotsRefused,
+                loadsHeld = service.HostHolds,
+                loadsHeldTimedOut = service.HostHoldTimeouts,
+                awaitingOwners = service.AwaitingOwners,
+            },
+            client = host ? null : new
+            {
+                requestsSent = service.RequestsSent,
+                answersReceived = service.AnswersReceived,
+                loadsHeld = service.ClientHolds,
+                loadsHeldTimedOut = service.ClientHoldTimeouts,
+                answersTooLate = service.AnswersTooLate,
+                longestHoldSeconds = Math.Round(service.LongestHoldSeconds, 2),
+                pendingLoads = service.PendingLoads,
+                periodicSent = service.PeriodicSent,
+                finalsSent = service.FinalsSent,
+                ownerAnswersSent = service.OwnerAnswersSent,
+            },
+            log = service.EventLog.Skip(Math.Max(0, count - 30)).Select(d => new { secondsAgo = Math.Round(now - d.At, 2), text = d.Text }).ToList(),
         };
     }
 

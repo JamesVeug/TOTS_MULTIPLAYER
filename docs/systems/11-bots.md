@@ -9,6 +9,7 @@
 - `TOTS_Multiplayer/Bot/SimulatedHobbitMovementService.cs` — the bot's movement: receives, and walks its own hobbit along a path (namespace `RealtimeService`).
 - `TOTS_Multiplayer/Bot/SimulatedPlayerLookService.cs` — the bot's look service: takes the snapshot part, sends no look and dresses no hobbit (G-08).
 - `TOTS_Multiplayer/Bot/SimulatedAreaClaimService.cs` — the bot's area service: takes the area table, claims nothing by itself (it shares the host's scenes); `multiplayer_test_area_race` makes it claim (G-11).
+- `TOTS_Multiplayer/Bot/SimulatedAreaStateService.cs` — the bot's area state service (G-12): loads and writes no area; asked for a snapshot of an area it was granted, it answers that it has none.
 - `TOTS_Multiplayer/Example/Bot/SimulatedNetworkEventDispatcher.cs` — the only class used from `Example/Bot/`.
 - `TOTS_Multiplayer/Example/Bot/*` — the original sample's versions (namespace `RealtimeService`); compiled but unused.
 
@@ -26,7 +27,7 @@ SimulatedPlayer (inactive while being built)
  ├ SimulatedRealtimeConnectionController, SimulatedRoomManager, SimulatedPlayerManager
  ├ HostPacketService, SimulatedMessagingPacketService, SyncPacketService, SimulatedSaveGameManagerService,
  │ SimulatedHobbitMovementService, SimulatedPlayerLookService, SimulatedItemIdService, SimulatedClockService,
- │ SimulatedAreaClaimService
+ │ SimulatedAreaClaimService, SimulatedAreaStateService
  └ PhotonService child: ConnectionHandler, PhotonService, PhotonPingServer
 ```
 

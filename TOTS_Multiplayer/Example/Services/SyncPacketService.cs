@@ -409,6 +409,17 @@ namespace RealtimeService
                 packets = captured;
             }
 
+            // G-12: areas a client owns (the host has not loaded them) go into the snapshot as their owners have them now
+            AreaStateService areas = GetComponent<AreaStateService>();
+            if (areas != null)
+            {
+                await areas.RefreshOwnedAreasForJoin(player.Name);
+                if (!StillSendingTo(player, generation))
+                {
+                    return;
+                }
+            }
+
             SaveGameManagerService world = GetComponent<SaveGameManagerService>();
             if (world != null)
             {

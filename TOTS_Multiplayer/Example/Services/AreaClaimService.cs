@@ -481,12 +481,49 @@ namespace RealtimeService
                 area.OwnerActor = 0;
                 area.OwnerName = "";
                 area.OwnerSince = -1f;
+
+                // G-12: a release comes with the owner's final snapshot; a player who left sends none
+                AreaStateService state = GetComponent<AreaStateService>();
+                if (state != null)
+                {
+                    if (m_RealtimeLayer.GetPlayerByActorID(holder.Actor) == null)
+                    {
+                        state.OnOwnerGone(area.Key, area.Name, holder.Name);
+                    }
+                    else
+                    {
+                        state.OnOwnerReleased(area.Key, area.Name, holder.Actor, holder.Name);
+                    }
+                }
             }
 
             string after = wasOwner
                 ? area.HostHas ? " (it owned it; the host has it)" : area.Holders.Count > 0 ? $" (it owned it; handing it on to {area.Holders[0].Name})" : " (it owned it; unowned now)"
                 : "";
             Record($"{area.Name}: {holder.Name} {why}{after}.");
+        }
+
+        /// <summary>The host: the client that owns an area now (G-12 asks it for snapshots). False when the host decides it or nobody does.</summary>
+        public bool TryGetOwner(string key, out int actor, out string name)
+        {
+            if (Role == AreaRole.Host && key != null && m_Areas.TryGetValue(key, out Area area) && area.OwnerActor != 0)
+            {
+                actor = area.OwnerActor;
+                name = area.OwnerName;
+                return true;
+            }
+
+            actor = 0;
+            name = "";
+            return false;
+        }
+
+        /// <summary>The host: every area a client owns now.</summary>
+        public List<(string key, string name, int actor, string ownerName)> OwnedAreas()
+        {
+            return Role != AreaRole.Host
+                ? new List<(string, string, int, string)>()
+                : m_Areas.Values.Where(a => a.OwnerActor != 0).Select(a => (a.Key, a.Name, a.OwnerActor, a.OwnerName)).ToList();
         }
 
         /// <summary>Applies the rule to one area: who decides it now, and each holder's role.</summary>
@@ -504,7 +541,9 @@ namespace RealtimeService
                 if (area.OwnerActor != 0)
                 {
                     HostTookOver++;
-                    Record($"{area.Name}: the host has loaded it (LoadCount {area.HostLoadCount}): the host decides it from now; {area.OwnerName} is a replica (G-12 moves its state).");
+                    Record($"{area.Name}: the host has loaded it (LoadCount {area.HostLoadCount}): the host decides it from now; {area.OwnerName} is a replica " +
+                           "(the host's load waits for its last snapshot).");
+                    GetComponent<AreaStateService>()?.OnHostTakeOver(area.Key, area.Name, area.OwnerActor, area.OwnerName);
                     area.OwnerActor = 0;
                     area.OwnerName = "";
                     area.OwnerSince = -1f;

@@ -204,6 +204,11 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.ReleaseArea, Authority.Everyone, SequencedType.None),
             // The host's area table (G-11): the whole table each time, with a counter; sent by AreaClaimService itself
             new (PacketCodes.AreaTable, Authority.OnlyHost, SequencedType.None),
+            // Area state (G-12): a loading client asks the host for an area's copy; the host asks an owner for a snapshot;
+            // the copies themselves travel in pieces, host to loader or owner to host. All sent by AreaStateService itself.
+            new (PacketCodes.AreaStateRequest, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.AreaStateChunk, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.AreaSnapshotRequest, Authority.OnlyHost, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -216,5 +221,6 @@ internal class Plugin : BaseUnityPlugin
         ItemIdService itemIdService = realtimeManager.AddComponent<ItemIdService>();
         ClockService clockService = realtimeManager.AddComponent<ClockService>();
         AreaClaimService areaClaimService = realtimeManager.AddComponent<AreaClaimService>();
+        AreaStateService areaStateService = realtimeManager.AddComponent<AreaStateService>();
     }
 }

@@ -35,6 +35,9 @@ Currently registered in `Plugin.cs`:
 | `ClaimArea` | Everyone | None (a client loaded an area, to the host only; sent by `AreaClaimService` itself, G-11) |
 | `ReleaseArea` | Everyone | None (a client started unloading an area, to the host only; `AreaClaimService`, G-11) |
 | `AreaTable` | OnlyHost | None (who decides each area and who has it loaded, at every change, with a counter; `AreaClaimService`, G-11) |
+| `AreaStateRequest` | Everyone | None (a client about to load an area asks the host for its copy; sent by `AreaStateService` itself, G-12) |
+| `AreaStateChunk` | Everyone | None (a piece of an area's copy, compressed: host to a loading client, or an owner's snapshot to the host; `AreaStateService`, G-12) |
+| `AreaSnapshotRequest` | OnlyHost | None (the host asks an area's owner for a fresh snapshot; `AreaStateService`, G-12) |
 
 ## Send path
 
