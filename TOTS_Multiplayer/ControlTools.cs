@@ -264,6 +264,8 @@ internal static partial class ControlTools
             areas = Safe(AreaReport),
             // World actions (G-13): requests to an area's authority, results, refusals, freezes; foraging's counts and the round's log
             worldActions = Safe(WorldActionReport),
+            // Each player's own inventories and money (G-14): this game's own; on the host every other player's mirror
+            inventories = Safe(InventoryReport),
             config = new
             {
                 roomName = Configs.Photon_RoomName,

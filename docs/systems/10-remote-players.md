@@ -159,7 +159,7 @@ The rule (`NetworkPlayerSaveDataManager.Network.cs`): while a world is loaded, e
 - on every `PlayerListChangedNetworkEvent` (we joined a room, or disconnected);
 - on `RoomStatusChangedNetworkEvent` `Left` (we left the room with the world still loaded, as `multiplayer_leave` does). Both transports forget the room before raising it, so nobody counts as in the room and every remote hobbit goes. Before 2026-11-19 nothing ran here and the hobbits stayed.
 
-It does nothing until the save system has been read for the loaded world, so joins that happen in the main menu or during loading are picked up by that read. A hobbit is destroyed only if it carries the `RemotePlayer` component, so the game's own hobbit can never be removed this way. When the world unloads (`InventoryManager.OnDisable`), all remote hobbits are destroyed immediately, while the game's `PlayerManager` still exists for `Player.OnDestroy` to call.
+It does nothing until the save system has been read for the loaded world, so joins that happen in the main menu or during loading are picked up by that read. A player who leaves loses their hobbit; their record goes too, unless it holds their inventory (G-14, `09-world-sync-and-save-data.md` section 4), which the host keeps while the world is loaded for their next join. A hobbit is destroyed only if it carries the `RemotePlayer` component, so the game's own hobbit can never be removed this way. When the world unloads (`InventoryManager.OnDisable`), all remote hobbits are destroyed immediately, while the game's `PlayerManager` still exists for `Player.OnDestroy` to call.
 
 ### Why `Player.Awake` must be skipped (from the game source)
 

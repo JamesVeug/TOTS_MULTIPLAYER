@@ -1,0 +1,296 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using TotS;
+using TotS.Inventory;
+using TotS.Items;
+using GameInventoryManager = TotS.Inventory.InventoryManager;
+
+namespace Multiplayer;
+
+/// <summary>
+/// One player's own inventories and money (backlog G-14): the game's backpack, wardrobe, gardening and seed bag, by item
+/// ID, and the coins. Every other inventory of the game (storage, pantry, tools, recipes, quest, mailbox, chicken trough)
+/// belongs to the household, which is the host's world.
+/// <para>
+/// Each player acts on their own: a client's game keeps its own in the game's <c>InventoryManager</c> and sends it to the
+/// host at every change (<see cref="RealtimeService.PlayerInventoryService"/>, as an <see cref="Update"/>); the host keeps
+/// it, with the items' <c>ItemManager</c> records, in that player's record (<see cref="NetworkPlayerData.Inventory"/>),
+/// which its save writes. A player's join starts from that record (the host's world save carries it), or, the first time
+/// in this world, from the game's own new-game state for these inventories.
+/// </para>
+/// </summary>
+public sealed class PlayerInventory
+{
+    /// <summary>The game's inventories that belong to each player.</summary>
+    public static readonly string[] Keys =
+    {
+        GameInventoryManager.kBackpackInventoryID,
+        GameInventoryManager.kWardrobeInventoryID,
+        GameInventoryManager.kGardeningInventoryID,
+        GameInventoryManager.kSeedBagInventoryID,
+    };
+
+    public static bool IsPersonal(string inventoryID) =>
+        inventoryID != null && Keys.Any(k => string.Equals(k, inventoryID, StringComparison.OrdinalIgnoreCase));
+
+    public int Currency;
+
+    /// <summary>The item IDs in each of <see cref="Keys"/>, in the game's order.</summary>
+    public readonly Dictionary<string, List<ulong>> Ids = new Dictionary<string, List<ulong>>(StringComparer.OrdinalIgnoreCase);
+
+    public PlayerInventory()
+    {
+        foreach (string key in Keys)
+        {
+            Ids[key] = new List<ulong>();
+        }
+    }
+
+    public IEnumerable<ulong> AllIds => Ids.Values.SelectMany(ids => ids);
+
+    public int ItemCount => Ids.Values.Sum(ids => ids.Count);
+
+    /// <summary>This game's own, read from the game's <c>InventoryManager</c>.</summary>
+    public static PlayerInventory FromGame(GameInventoryManager manager)
+    {
+        PlayerInventory state = new PlayerInventory { Currency = manager.PlayerCurrency };
+        foreach (string key in Keys)
+        {
+            Inventory inventory = manager.GetInventory(key);
+            List<ulong> ids = state.Ids[key];
+            foreach (Item item in inventory.Items)
+            {
+                if (item != null)
+                {
+                    ids.Add(item.ID);
+                }
+            }
+        }
+
+        return state;
+    }
+
+    public bool SameAs(PlayerInventory other)
+    {
+        if (other == null || other.Currency != Currency)
+        {
+            return false;
+        }
+
+        foreach (string key in Keys)
+        {
+            if (!Ids[key].SequenceEqual(other.Ids[key]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // ------------------------------------------------------------------ the layout a save and the wire share
+
+    /// <summary>
+    /// [currency: int32][count: int32]([inventory ID: string][the game's Inventory layout: version 1, item count, item IDs])...
+    /// </summary>
+    public void Write(BinaryWriter writer)
+    {
+        writer.Write(Currency);
+        writer.Write(Keys.Length);
+        foreach (string key in Keys)
+        {
+            writer.Write(key);
+            WriteInventory(writer, Ids[key]);
+        }
+    }
+
+    /// <summary>Reads <see cref="Write"/>'s layout. An inventory this version does not keep is stepped over.</summary>
+    public static PlayerInventory Read(BinaryReader reader)
+    {
+        PlayerInventory state = new PlayerInventory { Currency = reader.ReadInt32() };
+        int count = reader.ReadInt32();
+        for (int i = 0; i < count; i++)
+        {
+            string key = reader.ReadString();
+            List<ulong> ids = ReadInventory(reader);
+            if (state.Ids.TryGetValue(key, out List<ulong> list))
+            {
+                list.AddRange(ids);
+            }
+        }
+
+        return state;
+    }
+
+    /// <summary>As the game's <c>Inventory.WriteSaveGame</c>: [version: int32 = 1][count: int32][item ID: uint64]...</summary>
+    public static void WriteInventory(BinaryWriter writer, IReadOnlyCollection<ulong> ids)
+    {
+        writer.Write(1);
+        writer.Write(ids.Count);
+        foreach (ulong id in ids)
+        {
+            writer.Write(id);
+        }
+    }
+
+    /// <summary>As the game's <c>Inventory.ReadSaveGame</c>, without looking the items up: another version carries no items.</summary>
+    public static List<ulong> ReadInventory(BinaryReader reader)
+    {
+        List<ulong> ids = new List<ulong>();
+        if (reader.ReadInt32() != 1)
+        {
+            return ids;
+        }
+
+        int count = reader.ReadInt32();
+        for (int i = 0; i < count; i++)
+        {
+            ids.Add(reader.ReadUInt64());
+        }
+
+        return ids;
+    }
+
+    // ------------------------------------------------------------------ into the game
+
+    /// <summary>
+    /// Makes the game's own backpack, wardrobe, gardening and seed bag this state, and its money, with the game's own
+    /// <c>Inventory.ReadSaveGame</c> (by item ID; an item the <c>ItemManager</c> lacks is left out, as a save's read does).
+    /// Returns how many items were left out.
+    /// </summary>
+    public int ApplyToGame(GameInventoryManager manager)
+    {
+        ItemManager items = Singleton<ItemManager>.Instance;
+        int missing = 0;
+        manager.m_PlayerCurrency = Currency;
+        foreach (string key in Keys)
+        {
+            List<ulong> ids = Ids[key];
+            missing += ids.Count(id => items.GetItem(ItemID.Create(id)) == null);
+
+            Inventory inventory = manager.GetInventory(key);
+            using (MemoryStream stream = new MemoryStream())
+            {
+                using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+                {
+                    WriteInventory(writer, ids);
+                }
+
+                stream.Position = 0;
+                using (BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, true))
+                {
+                    inventory.ReadSaveGame(reader);
+                }
+            }
+
+            manager.InventoryChanged(inventory);
+        }
+
+        return missing;
+    }
+
+    public override string ToString()
+    {
+        return $"{Currency} coins, " + string.Join(", ", Keys.Select(k => $"{k} {Ids[k].Count}"));
+    }
+
+    // ------------------------------------------------------------------ what a client sends
+
+    /// <summary>
+    /// A client's inventory as it sends it to the host: the whole state, the <c>ItemManager</c> records of the items the
+    /// host may not have yet or that changed (all of them when <see cref="Full"/>), and the items the client destroyed since
+    /// the last one (sold, eaten, used), which the host destroys too.
+    /// <code>
+    /// [format: byte = 1][full: bool][state: PlayerInventory.Write]
+    /// [record count: int32]([item ID: uint64][item type: string][length: int32][Item.WriteSaveGame bytes])...
+    /// [destroyed count: int32]([item ID: uint64])...
+    /// </code>
+    /// </summary>
+    public sealed class Update
+    {
+        private const byte Format = 1;
+
+        public bool Full;
+        public PlayerInventory State = new PlayerInventory();
+        public readonly List<AreaState.ItemRecord> Items = new List<AreaState.ItemRecord>();
+        public readonly List<ulong> Destroyed = new List<ulong>();
+
+        public byte[] Serialize()
+        {
+            using MemoryStream stream = new MemoryStream();
+            using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+            {
+                writer.Write(Format);
+                writer.Write(Full);
+                State.Write(writer);
+                writer.Write(Items.Count);
+                foreach (AreaState.ItemRecord item in Items)
+                {
+                    writer.Write(item.ID);
+                    writer.Write(item.Type ?? "");
+                    writer.Write(item.Data.Length);
+                    writer.Write(item.Data);
+                }
+
+                writer.Write(Destroyed.Count);
+                foreach (ulong id in Destroyed)
+                {
+                    writer.Write(id);
+                }
+            }
+
+            return stream.ToArray();
+        }
+
+        public static Update Deserialize(byte[] bytes)
+        {
+            using BinaryReader reader = new BinaryReader(new MemoryStream(bytes));
+            byte format = reader.ReadByte();
+            if (format != Format)
+            {
+                throw new InvalidDataException($"inventory format {format}, this version reads {Format}");
+            }
+
+            Update update = new Update { Full = reader.ReadBoolean(), State = PlayerInventory.Read(reader) };
+            int count = reader.ReadInt32();
+            if (count < 0 || count > bytes.Length)
+            {
+                throw new InvalidDataException($"{count} item records in {bytes.Length} bytes");
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                ulong id = reader.ReadUInt64();
+                string type = reader.ReadString();
+                int length = reader.ReadInt32();
+                if (length < 0 || length > bytes.Length)
+                {
+                    throw new InvalidDataException($"item record {id} of {length} bytes");
+                }
+
+                update.Items.Add(new AreaState.ItemRecord(id, type, reader.ReadBytes(length)));
+            }
+
+            int destroyed = reader.ReadInt32();
+            if (destroyed < 0 || destroyed > bytes.Length)
+            {
+                throw new InvalidDataException($"{destroyed} destroyed items in {bytes.Length} bytes");
+            }
+
+            for (int i = 0; i < destroyed; i++)
+            {
+                update.Destroyed.Add(reader.ReadUInt64());
+            }
+
+            if (reader.BaseStream.Position != bytes.Length)
+            {
+                throw new InvalidDataException($"{bytes.Length - reader.BaseStream.Position} bytes left over after the inventory");
+            }
+
+            return update;
+        }
+    }
+}

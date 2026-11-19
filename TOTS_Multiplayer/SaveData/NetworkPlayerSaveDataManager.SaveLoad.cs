@@ -58,6 +58,75 @@ public partial class NetworkPlayerSaveDataManager
         return AllPlayerData.FirstOrDefault(a => a.UserID != null && a.UserID.Equals(userID, StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>A player's record, made (with no hobbit yet) if there is none.</summary>
+    public NetworkPlayerData GetOrCreateRecord(string userID)
+    {
+        NetworkPlayerData data = GetPlayerData(userID);
+        if (data == null)
+        {
+            data = new NetworkPlayerData { UserID = userID };
+            AllPlayerData.Add(data);
+        }
+
+        return data;
+    }
+
+    /// <summary>A player's record, or null.</summary>
+    public NetworkPlayerData FindRecord(string userID) => string.IsNullOrEmpty(userID) ? null : GetPlayerData(userID);
+
+    // ------------------------------------------------------------------ a joiner's own inventory (G-14)
+
+    /// <summary>This game, a client, has set its own inventories for the world it has loaded (from its record, or emptied).</summary>
+    public bool OwnInventoryApplied { get; set; }
+
+    /// <summary>The world's save had no inventory for this client: it starts from the game's new-game state (PlayerInventoryService).</summary>
+    public bool OwnInventoryIsNew { get; set; }
+
+    /// <summary>
+    /// A client's world was read from the host's save, so the game's backpack, wardrobe, gardening, seed bag and coins are
+    /// the host's. They are replaced with this player's own (G-14): their record in that save, which the host keeps from
+    /// their game; or, for a player new to this world, emptied (PlayerInventoryService then gives the new-game state once
+    /// the world has loaded). Runs after every save system has read (the items are in the save's ItemManager block). The
+    /// host's and an offline game's inventories are the game's own and are left alone.
+    /// </summary>
+    public void ApplyOwnInventory(string when)
+    {
+        if (OwnInventoryApplied)
+        {
+            return;
+        }
+
+        string localUserID = LocalUserID;
+        if (localUserID == null || RealtimeManager.Instance.Layer == null || RealtimeManager.Instance.Layer.LocalPlayerIsHost)
+        {
+            return;
+        }
+
+        if (!TotS.Inventory.InventoryManager.TryGetInstance(out TotS.Inventory.InventoryManager inventories) || inventories == null)
+        {
+            Debug.LogError("[NetworkPlayerSaveDataManager] No InventoryManager to put this player's inventory into (" + when + ")");
+            return;
+        }
+
+        OwnInventoryApplied = true;
+        PlayerInventory hosts = PlayerInventory.FromGame(inventories);
+        NetworkPlayerData data = GetPlayerData(localUserID);
+        if (data != null && data.HasInventory)
+        {
+            int missing = data.Inventory.ApplyToGame(inventories);
+            OwnInventoryIsNew = false;
+            Debug.Log($"[NetworkPlayerSaveDataManager] This player's inventory from the host's record ({when}): {data.Inventory}" +
+                      (missing > 0 ? $"; {missing} item(s) not in the world, left out" : "") + $". (The save's own, the host's, was {hosts}.)");
+        }
+        else
+        {
+            new PlayerInventory().ApplyToGame(inventories);
+            OwnInventoryIsNew = true;
+            Debug.Log($"[NetworkPlayerSaveDataManager] This player has no inventory in this world ({when}): emptied the host's ({hosts}); " +
+                      "the new-game inventories follow once the world has loaded.");
+        }
+    }
+
     /// <summary>
     /// Makes sure the game has its own hobbit, and records it in AllPlayerData when we are in a room.
     ///
@@ -171,8 +240,8 @@ public partial class NetworkPlayerSaveDataManager
         {
             if (data.Player == null || string.IsNullOrEmpty(data.UserID))
             {
-                // No hobbit in the world: the player is not here. Their record is not carried forward.
-                // (A user ID only lasts for one connection, so it could never be matched to them again.)
+                // No hobbit in the world: the player is not here. Their record is not carried forward yet (BUG-55, G-21);
+                // the host keeps it in memory while it hosts, so a rejoin finds their inventory (G-14).
                 continue;
             }
 
@@ -243,7 +312,8 @@ public partial class NetworkPlayerSaveDataManager
             switch (version)
             {
                 case 1:
-                    ReadVersionV1(context, reader, version);
+                case 2:
+                    ReadRecords(context, reader, version);
                     break;
                 default:
                     Debug.LogError("Unhandled NetworkPlayerSaveDataManager version " + version);
@@ -273,7 +343,8 @@ public partial class NetworkPlayerSaveDataManager
         Debug.Log("Done reading modded network players");
     }
 
-    private void ReadVersionV1(SaveGameContext context, BinaryReader reader, int version)
+    /// <summary>Versions 1 and 2: the same layout, except that each version 2 record ends with its inventory flag.</summary>
+    private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {
         // Blocks written before the household inventories were left to InventoryManager carry a copy of them.
         // Step over it. It must never be applied: InventoryManager has already loaded the real ones.
@@ -331,6 +402,15 @@ public partial class NetworkPlayerSaveDataManager
 
     public void PostReadSaveGame(SaveGameContext context)
     {
+        // Every save system has read by now, the ItemManager among them: a joiner's own inventory can go in (G-14)
+        try
+        {
+            ApplyOwnInventory("after the save read");
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(PostReadSaveGame), e);
+        }
     }
 
     public void PostWriteSaveGame(SaveGameContext context)

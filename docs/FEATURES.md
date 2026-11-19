@@ -30,7 +30,7 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F-12 | Transfer the host's world to a joining client | Partial | deflated and sent in 16 KB pieces (G-03); seen in game: the largest local save (584 KB of snapshot, 83 KB sent) loaded by a client, and a lost or late piece failing the join cleanly (a second instance, 2026-11-19); nothing replicated after the join |
-| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | Player identity stable since G-01; BUG-55 (absent players' records dropped); untested in game |
+| F-13 | Multi-player save data (per-player inventories and hobbit data; household inventories stay with the game) | Partial | Player identity stable since G-01; personal inventories and coins mirrored on the host and kept across a rejoin, seen 2026-11-19 (G-14); BUG-55 (absent players' records dropped from a save); a save and reload not seen |
 | F-14 | Spawn a hobbit for a remote player | Partial | follows the room; moves with its owner (F-20), animates (F-21: walking, skipping, tools, generic animations; G-07), wears its owner's look and a name tag (F-22, F-23; G-08); spawn and removal seen in game, on the host and on a real client |
 | F-20 | Position and rotation sync with interpolation | Built | G-05: owner sends 10 a second unreliably, the host relays, receivers play back 0.15 s behind; seen in game 2026-11-19 (two instances: 0.375 s behind over Photon US East, warps at once); the Steam send is untested |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |

@@ -365,27 +365,40 @@ public sealed class AreaState
     /// <summary>Adds the <c>ItemManager</c> record of each item that exists here; returns how many did not.</summary>
     public int AddItemRecords(IEnumerable<ulong> ids)
     {
-        ItemManager manager = Singleton<ItemManager>.Instance;
         int missing = 0;
         foreach (ulong id in ids)
         {
-            Item item = manager.GetItem(ItemID.Create(id));
-            if (item == null || item.ItemType == null)
+            if (TryMakeItemRecord(id, out ItemRecord record))
+            {
+                Items.Add(record);
+            }
+            else
             {
                 missing++;
-                continue;
             }
-
-            using MemoryStream stream = new MemoryStream();
-            using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
-            {
-                item.WriteSaveGame(writer);
-            }
-
-            Items.Add(new ItemRecord(id, item.ItemType.SerialisedID.ToString(), stream.ToArray()));
         }
 
         return missing;
+    }
+
+    /// <summary>The <c>ItemManager</c> record of an item, as a save's ItemManager block holds it; false if it does not exist here.</summary>
+    public static bool TryMakeItemRecord(ulong id, out ItemRecord record)
+    {
+        record = default;
+        Item item = Singleton<ItemManager>.Instance.GetItem(ItemID.Create(id));
+        if (item == null || item.ItemType == null)
+        {
+            return false;
+        }
+
+        using MemoryStream stream = new MemoryStream();
+        using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            item.WriteSaveGame(writer);
+        }
+
+        record = new ItemRecord(id, item.ItemType.SerialisedID.ToString(), stream.ToArray());
+        return true;
     }
 
     /// <summary>What applying a state's item records did.</summary>
@@ -410,11 +423,14 @@ public sealed class AreaState
     /// this game made); an item it has gets the sender's aspect data, unless the item is shown in a scene loaded here
     /// (then it is not part of the area being loaded, and this game's live copy stays as it is).
     /// </summary>
-    public ApplyResult ApplyItemRecords()
+    public ApplyResult ApplyItemRecords() => ApplyItemRecords(Items);
+
+    /// <summary>Puts item records into this game's <c>ItemManager</c> (see the instance overload).</summary>
+    public static ApplyResult ApplyItemRecords(IEnumerable<ItemRecord> records)
     {
         ApplyResult result = default;
         ItemManager manager = Singleton<ItemManager>.Instance;
-        foreach (ItemRecord record in Items)
+        foreach (ItemRecord record in records)
         {
             try
             {

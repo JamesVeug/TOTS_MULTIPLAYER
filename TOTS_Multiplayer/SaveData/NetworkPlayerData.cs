@@ -1,53 +1,47 @@
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using TotS;
-using TotS.Inventory;
 using TotS.SaveGame;
 using TotS.Units;
 
 namespace Multiplayer;
 
+/// <summary>
+/// One player's record in this world (the host's save writes one per player): their hobbit's save data and look, and their
+/// own inventories and money (G-14).
+/// </summary>
 public class NetworkPlayerData
 {
     /// <summary>The hobbit in the world for this player. Null when the player has none (not in the room).</summary>
     public Player Player;
-    
+
     public string UserID;
-    public int PlayerCurrency;
     public PlayerName PlayerName;
     public PlayerManager.PlayerData PlayerData;
-        
-    public Inventory Backpack;
-    public Inventory Wardrobe;
-    public Inventory Gardening;
-    public Inventory SeedBag;
-        
-    public List<Inventory> Inventories;
-
-    public NetworkPlayerData()
-    {
-        Backpack = CreateInventory("Backpack");
-        Wardrobe = CreateInventory("Wardrobe");
-        Gardening = CreateInventory("Gardening");
-        SeedBag = CreateInventory("SeedBag");
-            
-        Inventories = new List<Inventory>();
-        Inventories.Add(Backpack);
-        Inventories.Add(Wardrobe);
-        Inventories.Add(Gardening);
-        Inventories.Add(SeedBag);
-    }
-
-    private Inventory CreateInventory(string key)
-    {
-        Capacity capacity;
-        TotS.Inventory.InventoryManager.Instance.m_Config.TryGetInventoryCapacity(key, out capacity);
-        return new Inventory(key, capacity, key.ToUpperInvariant() + "_PLAYERINVENTORY", (IItemSource) new ItemStore());
-    }
 
     /// <summary>
-    /// TODO: Consider local vs remote players
+    /// This player's own inventories and money (G-14), as the host mirrors them from the player's game. Meaningful only when
+    /// <see cref="HasInventory"/>; a host's own record never has one (its inventories are the game's own).
+    /// </summary>
+    public PlayerInventory Inventory = new PlayerInventory();
+
+    /// <summary>
+    /// The record holds the player's inventory: the host has had it from their game, now or in a session this save remembers.
+    /// False for a player new to this world (they start from the game's new-game state) and in blocks written before G-14.
+    /// </summary>
+    public bool HasInventory;
+
+    /// <summary>The counter of the last inventory the host applied from this player (G-14); 0 for none since it loaded.</summary>
+    public int InventoryCounter;
+
+    /// <summary>When the host last applied this player's inventory (realtimeSinceStartup); -1 for never since it loaded.</summary>
+    public float InventoryAt = -1f;
+
+    /// <summary>How many of the inventory's item IDs the host has no item for (should be 0).</summary>
+    public int InventoryMissing;
+
+    /// <summary>
+    /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
+    /// (block version 2; version 1 had no flag and never held a real inventory).
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
@@ -71,20 +65,12 @@ public class NetworkPlayerData
             playerManager.m_ActivePlayer = activePlayer;
             playerManager.m_PlayerName = activePlayerName;
         }
-                        
-        // Other
-        writer.Write(PlayerCurrency);
-        writer.Write(Inventories.Count);
-        foreach (Inventory inventory in Inventories)
-        {
-            writer.Write(inventory.ID);
-            inventory.WriteSaveGame(writer);
-        }
+
+        // Same layout as version 1 (currency, then the inventories by ID), plus the flag
+        (HasInventory ? Inventory : new PlayerInventory()).Write(writer);
+        writer.Write(HasInventory);
     }
 
-    /// <summary>
-    /// TODO: Consider local vs remote players
-    /// </summary>
     public void ReadSaveGame(SaveGameContext context, BinaryReader reader, int version)
     {
         // Read Hobbit data with the game's own PlayerManager reader.
@@ -105,18 +91,13 @@ public class NetworkPlayerData
         {
             PlayerManager.Instance.m_PlayerData = gamePlayerData;
         }
-                
-        // Other
-        PlayerCurrency = reader.ReadInt32();
-        int inventoryCount = reader.ReadInt32();
-        for (int i = 0; i < inventoryCount; i++)
+
+        // Item IDs only: the items are looked up when the inventory is put into a game, after every save system has read
+        Inventory = PlayerInventory.Read(reader);
+        HasInventory = version >= 2 && reader.ReadBoolean();
+        if (!HasInventory)
         {
-            string key = reader.ReadString();
-            Inventory value = Inventories.FirstOrDefault(a=>a.ID == key);
-            if (value != null)
-            {
-                value.ReadSaveGame(reader);
-            }
+            Inventory = new PlayerInventory();
         }
     }
 }

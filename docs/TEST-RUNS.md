@@ -2,6 +2,26 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — personal inventories and money (G-14), Photon, one machine
+
+Backlog G-14: each player's backpack, wardrobe, gardening, seed bag and coins are their own; a client's game sends its own to the host at every change, and the host keeps it, with the item records, in that player's record (`systems/09-world-sync-and-save-data.md` section 4).
+
+**Setup:** Multiplayer 0.1.0 with `PlayerInventoryService` (packet 73) and save block version 2, Photon region USA, East. Saves backed up first (`20261119-141112-before-g14`). A (host, "Player") Continue at the Ivy Bush: 220 coins, backpack Beef, Brown Tater, Chanterelle, Hedge Mustard, Oil, Penny Bun, Wild Beef (IDs up to 1686), 139 wardrobe items. B (`Player2`) joined from the main menu. TOTS_MCP unchanged.
+
+| Check | Seen |
+|---|---|
+| **B joins, new to the world** | B's log: `This player has no inventory in this world (after the save read): emptied the host's (220 coins, Backpack 7, Wardrobe 139 …)`, then the game's new-game state: 200 coins (the world's `InventoryManager` before any read), backpack Milk, Oats, 2 Rhubarb (IDs 4294967425-428, B's slot 1), 139 wardrobe items, empty gardening and seed bag. B sent it at once (`#1 (full)`, 143 item records, 11,193 bytes, 4,426 deflated); A's `multiplayer_status` `inventories` listed it 4 s later as Player2's `mirror` (`143 item(s) made`). |
+| **B `debug_give` 3 Carrots, `debug_money {add: 100}`** | Carrots 4294967439-441 on B. A's mirror, one message (#2): 300 coins, backpack Carrot 3, Milk, Oats, Rhubarb 2 (`3 item(s) made`). A's own: 220 coins and the same 7 items, in the status and in TOTS_Control's `/inventory` on A. |
+| **B picks (G-13)** | B `gather {item: Blackberry}`: `pending`, then picked; A's mirror #3 had the Blackberry (4294967442) 5 s later. |
+| **B sells (`shop_sell`)** | B sold 2 Carrots to Farmer Cotton for 60 (300 → 360). A's mirror #4: 360 coins, 1 Carrot; `2 destroyed here` (A destroyed its copies of the two sold carrots; `multiplayer_item_ids {type: Carrot}` on A then listed one Carrot, 4294967441, held by B's record). |
+| **B leaves and joins again** | `game_quit` on B: A removed B's hobbit and kept B's record (360 coins, its backpack; `inRoom: false`). B launched again and joined from the main menu: B's log `This player's inventory from the host's record (after the save read): 360 coins, Backpack 6 …`; TOTS_Control's `/inventory` on B: 360 coins, Oats, Milk, 2 Rhubarb, Carrot, Blackberry under the same IDs as before. B's full send updated A's 145 records and made none. |
+| A test bot joining | `SimulatedPlayerInventoryService` took its snapshot part and synced; the bot's record shows `source: none`. |
+| Errors | None from the mod in either log (only TOTS_Control's known `Start() can not take parameters` lines). |
+
+**Not seen:** A saving and reloading with B's record in it (G-20; a record of a player away when the host saves is still dropped, BUG-55); a client opening the wardrobe with its new-game wardrobe; an item changing in place in a backpack (the 15 s record check); the Steam transport.
+
+**After the run:** no save was written (`save_discard_new` found none); both games quit; all 17 save files match the backup; `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — foraging (G-13), Photon, one machine
 
 Backlog G-13: picks are world actions (`systems/16-world-actions.md`). The game that decides a forageable's area picks it with the game's own code and tells everyone; any other game asks it, and the picker gets the item from the answer.

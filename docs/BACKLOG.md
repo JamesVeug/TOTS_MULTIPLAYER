@@ -31,7 +31,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 14 | ~~H-03 Area inspection in the harness~~ (done 2026-11-19) | |
 | 15 | ~~G-12 Area state transfer (host to loading player; owner snapshots in the fallback)~~ (done 2026-11-19) | |
 | 16 | ~~G-13 Foraging~~ (done 2026-11-19) | Doing things together |
-| 17 | G-14 Personal inventories and currency | |
+| 17 | ~~G-14 Personal inventories and currency~~ (done 2026-11-19) | |
 | 18 | G-15 Shared storage | |
 | 19 | G-16 Giving and trading items between players | |
 | 20 | G-17 Gardening | |
@@ -184,7 +184,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Authority:** the area's authority decides each pick (first request wins); the picked item goes to the picker's backpack; the plant goes for everyone with the area loaded. This task builds the shared request, apply and broadcast helper the next tasks reuse.
 - **Done means:** A and B stand by the same forageables. B `gather {item: "Hedge Mustard", count: 1}`: A's `world_forageables` loses it within 1 s, B's backpack gains it, A's does not. Both pick the same plant at once: one gets it, the other is refused in the game's own words. B picks in an area A is not in (A has it loaded through B's hobbit, G-06): A, arriving later, sees B's picks. In a B-owned area (fallback, A's streaming switched off) the same.
 
-### G-14 — Personal inventories and currency
+### G-14 — Personal inventories and currency — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), two instances over Photon, on the build that was committed. The backpack, wardrobe, gardening, seed bag and coins are each player's (`PlayerInventory`); every other inventory is the household's (the host's world). A client acts on its own with the game's own code and sends its whole state to the host shortly after each change (`PlayerInventoryService`, packet `PlayerInventory` 73: the state by item ID, the item records the host may lack or that changed, the items it destroyed); the host applies the records to its `ItemManager` (in the client's ID range, G-09), destroys its copies of destroyed items, and keeps the state in that player's record (save block version 2, a flag per record), which its save writes. **Decision, a joiner's starting inventory:** its record in the host's world save, which the join snapshot carries (the host keeps the record while the world is loaded); a player new to the world starts from the game's own new-game state for these inventories (the new-game items, the starting wardrobe, a new game's 200 coins), made in its own range; never the host's. Recorded in `systems/09-world-sync-and-save-data.md` section 4. Seen: B new: 200 coins, Milk, Oats, 2 Rhubarb, mirrored on A in 4 s; B's 3 Carrots and +100 coins in A's `multiplayer_status` `inventories` (new per-player summary), A's own 220 coins and 7 items unchanged; B's pick and its sale of 2 Carrots (360 coins; A destroyed its two copies) followed; B quit and joined again with its 360 coins and backpack under the same IDs. Not seen: A saving and reloading with B's record (G-20; a record of a player away when the host saves is still dropped, BUG-55, G-21). Not done: the household inventories a client changes (storage, pantry, tools, the can's water) stay local (G-15, G-17); a client's quest, mailbox and recipe inventories are the host's (A-01, A-05, A-06).
 - **Needs:** G-09 (done), G-02. **Was:** 2.2, 3.3 (part), F-31 (part), F-13.
 - **Seen in G-09 (2026-11-19):** a joiner's backpack is read from the host's save, so B's held A's items under A's IDs (A's Carrot 1973 among them), each game with its own copy. Items B makes are in its own range (slot 1), so mirroring them on the host cannot clash with the host's.
 - **Game:** `InventoryManager` (`Backpack`, `Wardrobe`, `Gardening`, `SeedBag`; `AddCurrency` / `SubtractCurrency`), `ItemManager` records; this mod's `NetworkPlayerData`.
@@ -193,12 +194,14 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ### G-15 — Shared storage
 - **Needs:** G-14. **Was:** 3.3 (part), F-31.
+- **Since G-14:** a client's backpack is its own and mirrored on the host (`PlayerInventoryService`); its storage, pantry and other household inventories are still its local copy of the host's. A move from the backpack into storage changes the client's mirror (the item leaves it, not destroyed, so the host keeps its record); the host's half is putting that item into its own storage.
 - **Game:** `InventoryManager` household inventories (`Storage`, `Pantry`, `ChickenTrough`, …) and `InventoryManager.Transfer`; `StorageUIScreen`, `StorageAspect.ValidInventories`.
 - **Authority:** host; a client's move is a request the host checks against what is still there.
 - **Done means:** B `storage_move`s 2 items from its backpack into the pantry: A's `inventory` shows them within 1 s. A takes one out: B's storage screen shows it gone. Both take the last one at once: one gets it, no copy appears.
 
 ### G-16 — Giving and trading items between players
 - **Needs:** G-14. **Was:** F-39.
+- **Since G-14:** the host has every client's backpack and coins (their record's `Inventory`) and the items' records, but only the client changes its own: a gift needs a host-to-client message that the receiving game applies with the game's own code (and the giver's game removes the item), after which both mirrors follow.
 - **Game:** no player-to-player exchange exists in the game. Candidates: an interaction on a remote hobbit opening the backpack grid; delivery through the game's own mail (`MailManager.QueueGenericMail`) or rewards (`RewardsManager.QueueReward`). Decide in the task; a control tool comes first either way.
 - **Authority:** host moves the item between the two players' inventories (both mirrors) and checks the giver has it.
 - **Done means:** A gives B 2 Carrots (`multiplayer_give`, then the in-game way): A's backpack has 2 fewer, B's 2 more, same item IDs. B gives one back. Giving more than you have, or to a full backpack, is refused.
@@ -231,6 +234,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Needs:** G-12, G-14. **Was:** 3.9, F-37.
 - **Game:** `SaveGameManager` (`SaveOperation`, autosaves and their rotation, manual saves from the menu), `StreamingManager`'s block; this mod's `NetworkPlayerSaveDataManager`.
 - **Authority:** host. Before writing, it collects fresh area snapshots (G-12) and player data (G-14). A client in a room never writes a world save, and its menus say the host saves.
+- **Since G-14:** the host's save writes every present client's inventory (their mirror) and the items; the join snapshot already carries them, and a rejoin was seen to restore them. Check A save, reload, B rejoin here.
 - **Seen (2026-11-19, G-06's follow-up):** on a client, the wardrobe's "Save Changes & Exit" writes an autosave of the host's world into the save folder, named after the client's hobbit (`[AutoSave]Balbo Smallburrow …`), and the autosave rotation deletes one of the player's old autosaves to make room. Another path this task must close.
 - **Done means:** B tries a save (`/saves/save`, and the menu): refused, no file appears. A saves: the file holds both players' records and the changes made in a B-owned area. A quits, loads that save alone: the changes are there.
 
@@ -238,6 +242,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Needs:** G-01, G-14, G-20. **Was:** 2.1 (rest), 4.4 (part), F-41; BUG-48.
 - **Game / code:** `NetworkPlayerSaveDataManager` (`SyncRemotePlayersWithRoom`, `WriteSaveGame` drops absent players today: BUG-55), `PlayerStatusNetworkEvent` (BUG-48), `RealtimeConnectionController.RejoinRoom`. Photon refuses a join while the player's previous actor is still in the room (32746), which a killed process leaves behind until Photon times it out.
 - **Authority:** host keeps absent players' records; areas the leaver owned are handed on (G-12).
+- **Since G-14:** the host keeps the record of a player who left (with their inventory) in memory while the world is loaded, and a rejoin was seen to restore their backpack and coins; the save still drops it (BUG-55). Also check that a join snapshot taken before the host has made the joiner's hobbit cannot leave their record out (`WriteSaveGameCore` skips records without a hobbit; with Photon the join event reaches the host first).
 - **Done means:** B leaves (`multiplayer_leave`): its hobbit goes on A and its areas are handed on. B joins again: its backpack, money, look and position are as they were. A saves, quits, reloads and hosts; B rejoins: the same. B's process killed: A shows B inactive and then gone, never as a new join.
 
 ### G-22 — Goal acceptance run

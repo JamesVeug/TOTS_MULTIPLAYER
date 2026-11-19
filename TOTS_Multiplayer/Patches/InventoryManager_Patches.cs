@@ -15,6 +15,22 @@ public static class InventoryManager_Patches
     //     NetworkPlayerSaveDataManager.Instance.OnInventoriesInitialized();
     // }
     
+    /// <summary>
+    /// A new game's coins: the world's InventoryManager as the scene has it, before any save is read into it (a new game
+    /// keeps it, plus what the forced initial inventories add). A player new to a world starts with this (G-14).
+    /// </summary>
+    public static int NewGameCurrency { get; private set; }
+
+    [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), nameof(TotS.Inventory.InventoryManager.OnEnable))]
+    [HarmonyPrefix]
+    public static void InventoryManager_OnEnable_Prefix(TotS.Inventory.InventoryManager __instance)
+    {
+        if (!__instance.HasLoadedSaveGame)
+        {
+            NewGameCurrency = __instance.m_PlayerCurrency;
+        }
+    }
+
     [HarmonyPatch(typeof(TotS.Inventory.InventoryManager), nameof(TotS.Inventory.InventoryManager.OnEnable))]
     [HarmonyPostfix]
     public static void InventoryManager_OnEnable_Postfix()

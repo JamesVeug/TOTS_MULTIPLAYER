@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RealtimeService;
+using RealtimeService.Scripts;
+using TotS;
+using TotS.Items;
+using UnityEngine;
+using GameInventoryManager = TotS.Inventory.InventoryManager;
+
+namespace Multiplayer;
+
+/// <summary>Personal inventories and money (G-14): the status's <c>inventories</c>.</summary>
+internal static partial class ControlTools
+{
+    /// <summary>
+    /// Each player's own inventories and money: this game's own (the game's inventories), and on the host every other
+    /// player's as mirrored from their game; with the service's counts and log.
+    /// </summary>
+    private static object InventoryReport()
+    {
+        PlayerInventoryService service = PlayerInventoryService.Local;
+        NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
+        IRealtimeLayer layer = RealtimeManager.Instance != null ? RealtimeManager.Instance.Layer : null;
+        string localUserID = Safe(() => layer?.GetLocalPlayer()?.UserID);
+        float now = Time.realtimeSinceStartup;
+
+        List<object> entries = new List<object>();
+        if (GameInventoryManager.TryGetInstance(out GameInventoryManager inventories) && inventories != null)
+        {
+            entries.Add(new
+            {
+                userId = localUserID,
+                name = Safe(() => layer?.GetLocalPlayer()?.Name) ?? Configs.Photon_PlayerName,
+                local = true,
+                inRoom = layer != null && layer.HasJoinedRoom,
+                // This game's own: what the game's inventories hold now
+                source = "game",
+                inventory = DescribeInventory(PlayerInventory.FromGame(inventories)),
+            });
+        }
+
+        if (players != null)
+        {
+            foreach (NetworkPlayerData data in players.AllPlayerData.Where(d => d != null))
+            {
+                if (localUserID != null && string.Equals(data.UserID, localUserID, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                IPlayer player = Safe(() => layer?.ActivePlayers?.Find(p => p != null && string.Equals(p.UserID, data.UserID, StringComparison.OrdinalIgnoreCase)));
+                entries.Add(new
+                {
+                    userId = data.UserID,
+                    // The room name; for a player who has left, the one the host knew them by (a record's hobbit name may be a localisation key)
+                    name = player?.Name ?? ItemIdService.Local?.NameOf(data.UserID) ?? data.UserID,
+                    local = false,
+                    inRoom = player != null,
+                    hasHobbit = data.Player != null,
+                    // mirror: as the player's game last sent it (the host's copy, which its save writes); none: no inventory known
+                    source = data.HasInventory ? "mirror" : "none",
+                    counter = data.InventoryCounter,
+                    secondsAgo = data.InventoryAt < 0f ? (double?)null : Math.Round(now - data.InventoryAt, 2),
+                    missing = data.InventoryMissing,
+                    inventory = data.HasInventory ? DescribeInventory(data.Inventory) : null,
+                });
+            }
+        }
+
+        return new
+        {
+            players = entries,
+            ownApplied = players?.OwnInventoryApplied,
+            ownWasNew = players?.OwnInventoryIsNew,
+            startingInventory = service?.StartingInventory,
+            newGameCurrency = InventoryManager_Patches.NewGameCurrency,
+            service = service == null ? null : new
+            {
+                sent = service.Sent,
+                sentFull = service.SentFull,
+                counter = service.Counter,
+                lastSentBytes = service.LastSentBytes,
+                lastSentRecords = service.LastSentRecords,
+                lastSentSecondsAgo = service.LastSentAt < 0f ? (double?)null : Math.Round(now - service.LastSentAt, 2),
+                received = service.Received,
+                receivedOld = service.ReceivedOld,
+                destroyedHere = service.DestroyedHere,
+            },
+            log = service == null ? null : service.EventLog.Skip(Math.Max(0, service.EventLog.Count - 12))
+                .Select(d => $"{Math.Round(now - d.At, 1)} s ago: {d.Text}").ToList(),
+        };
+    }
+
+    /// <summary>An inventory by item name and count; the wardrobe (clothes, many) as a count only.</summary>
+    private static object DescribeInventory(PlayerInventory state)
+    {
+        ItemManager items = Singleton<ItemManager>.Instance;
+        object Describe(string key, bool listItems)
+        {
+            List<ulong> ids = state.Ids[key];
+            if (!listItems)
+            {
+                return new { count = ids.Count };
+            }
+
+            Dictionary<string, int> byName = new Dictionary<string, int>();
+            int unknown = 0;
+            foreach (ulong id in ids)
+            {
+                Item item = items != null ? items.GetItem(ItemID.Create(id)) : null;
+                if (item?.ItemType == null)
+                {
+                    unknown++;
+                    continue;
+                }
+
+                string name = TypeName(item.ItemType);
+                byName[name] = byName.TryGetValue(name, out int n) ? n + 1 : 1;
+            }
+
+            return new
+            {
+                count = ids.Count,
+                items = byName.OrderBy(p => p.Key).ToDictionary(p => p.Key, p => p.Value),
+                unknown,
+                // The newest few item IDs (each game makes them in its own range, G-09)
+                newestIds = ids.OrderByDescending(id => id).Take(5).ToList(),
+            };
+        }
+
+        return new
+        {
+            currency = state.Currency,
+            backpack = Describe(GameInventoryManager.kBackpackInventoryID, true),
+            wardrobe = Describe(GameInventoryManager.kWardrobeInventoryID, false),
+            gardening = Describe(GameInventoryManager.kGardeningInventoryID, true),
+            seedBag = Describe(GameInventoryManager.kSeedBagInventoryID, true),
+        };
+    }
+}

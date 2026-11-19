@@ -27,6 +27,20 @@ public static class ItemManager_Patches
         Rebase(__instance, "a world with no saved items (a new game)");
     }
 
+    /// <summary>
+    /// G-14: an item a client sold, ate or used up goes from its inventory; the host is told, so it destroys its copy of the
+    /// item too (<see cref="RealtimeService.PlayerInventoryService.OnItemDestroyed"/>; a cheap set lookup).
+    /// </summary>
+    [HarmonyPatch(typeof(ItemManager), nameof(ItemManager.DestroyItem))]
+    [HarmonyPrefix]
+    public static void BeforeDestroyItem(Item item)
+    {
+        if (item != null)
+        {
+            RealtimeService.PlayerInventoryService.OnItemDestroyed(item.ID);
+        }
+    }
+
     private static void Rebase(ItemManager items, string what)
     {
         // The game calls this from inside an empty catch: log here, or a failure would vanish

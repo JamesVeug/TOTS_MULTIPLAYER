@@ -69,6 +69,18 @@ public partial class NetworkPlayerSaveDataManager
                     continue;
                 }
 
+                if (data.HasInventory)
+                {
+                    // Their inventory stays with their record while this world is loaded, for their next join (G-14)
+                    if (data.Player != null)
+                    {
+                        Debug.Log("Player " + data.UserID + " is not in the room. Removing their hobbit; keeping their record (inventory: " + data.Inventory + ")");
+                        DestroyRemoteHobbit(data, immediate: false);
+                    }
+
+                    continue;
+                }
+
                 Debug.Log("Player " + data.UserID + " is not in the room. Removing their hobbit");
                 DestroyRemoteHobbit(data, immediate: false);
                 AllPlayerData.RemoveAt(i);

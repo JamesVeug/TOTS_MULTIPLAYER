@@ -170,13 +170,14 @@ internal static partial class ControlTools
         NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
         if (players != null)
         {
-            foreach (NetworkPlayerData data in players.AllPlayerData.Where(d => d != null))
+            // A record's inventory (G-14): on the host, each client's mirror; a record's own player keeps it in the game's inventories
+            foreach (NetworkPlayerData data in players.AllPlayerData.Where(d => d != null && d.HasInventory))
             {
-                foreach (Inventory inventory in data.Inventories.Where(i => i != null))
+                foreach (KeyValuePair<string, List<ulong>> inventory in data.Inventory.Ids)
                 {
-                    foreach (Item item in inventory.Items.Where(i => i != null))
+                    foreach (ulong id in inventory.Value)
                     {
-                        Add(item.ID, $"record {data.UserID} {inventory.ID}");
+                        Add(id, $"record {data.UserID} {inventory.Key}");
                     }
                 }
             }

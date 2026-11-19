@@ -101,7 +101,7 @@ Unloading follows too: the bot warped back beside A and its six tiles unloaded w
 | An area the host has loaded | Host |
 | An area the host has not loaded | Its owner: the first player who loaded it, as recorded by the host. Since G-06 only in the cases listed under "Streaming" |
 | A player's hobbit (position, animation, held tool) | That player (owner-authoritative, unreliable packets) |
-| A player's personal inventories and currency | That player acts on them; the host keeps the canonical copy for saving and checks transfers between players |
+| A player's personal inventories and currency (backpack, wardrobe, gardening, seed bag, coins) | That player acts on them in their own game; the host mirrors them, with the item records, as the copy its save writes and their next join starts from (G-14, `09-world-sync-and-save-data.md` section 4). Transfers between players go through the host (G-16) |
 
 An action that touches an area and global state together (taking furniture out of the shared storage and placing it; harvesting into a backpack) runs on the area's authority. If that is not the host, the owner first asks the host for the global half (reserve or move the item), and applies the area half only once the host agrees.
 

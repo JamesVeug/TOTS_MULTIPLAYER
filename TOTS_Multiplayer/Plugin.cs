@@ -218,6 +218,9 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.WorldActionRequest, Authority.Everyone, SequencedType.None),
             new (PacketCodes.WorldActionResult, Authority.Everyone, SequencedType.Host),
             new (PacketCodes.WorldActionRefused, Authority.Everyone, SequencedType.None),
+            // A client's own inventories and money (G-14), to the host only, at every change: the whole state with a counter;
+            // sent by PlayerInventoryService itself
+            new (PacketCodes.PlayerInventory, Authority.Everyone, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -232,5 +235,6 @@ internal class Plugin : BaseUnityPlugin
         AreaClaimService areaClaimService = realtimeManager.AddComponent<AreaClaimService>();
         AreaStateService areaStateService = realtimeManager.AddComponent<AreaStateService>();
         WorldActionService worldActionService = realtimeManager.AddComponent<WorldActionService>();
+        PlayerInventoryService playerInventoryService = realtimeManager.AddComponent<PlayerInventoryService>();
     }
 }

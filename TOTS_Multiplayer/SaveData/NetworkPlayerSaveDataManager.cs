@@ -25,7 +25,8 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     
     public List<NetworkPlayerData> AllPlayerData = new List<NetworkPlayerData>();
     
-    public int GetSystemVersion => 1;
+    // 2 (G-14): each record ends with whether it holds the player's inventory
+    public int GetSystemVersion => 2;
     public string GetSystemKey => "NetworkPlayerSaveData";
 
     // ModdedSaveManager keeps every system it is given in a list for good, so it gets this one exactly once
@@ -87,6 +88,8 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
 
         // The remote hobbits live under a persistent object, so they have to be taken down with the world
         Instance.RemoveAllRemotePlayers();
+        Instance.OwnInventoryApplied = false;
+        Instance.OwnInventoryIsNew = false;
 
         if (SaveGameManager.Exists)
         {
