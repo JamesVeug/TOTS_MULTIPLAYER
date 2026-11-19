@@ -44,6 +44,7 @@ namespace Multiplayer
             SimulatedClockService clockService = go.AddComponent<SimulatedClockService>();
             SimulatedAreaClaimService areaClaimService = go.AddComponent<SimulatedAreaClaimService>();
             SimulatedAreaStateService areaStateService = go.AddComponent<SimulatedAreaStateService>();
+            SimulatedWorldActionService worldActionService = go.AddComponent<SimulatedWorldActionService>();
 
 
             GameObject service = new GameObject("PhotonService");

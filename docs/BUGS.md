@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08). The next new bug is BUG-61.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08). The next new bug is BUG-62.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -17,6 +17,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
 | BUG-55 | High | Save data | A player who is not in the room when the host saves loses their record |
+| BUG-61 | High | Foraging / day | Every game refreshes the forage spawners it has loaded at a date change, with its own random draws |
 
 ---
 
@@ -30,6 +31,15 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 This was deliberate while BUG-42 stood (the Photon user ID changed with every connection, so such a record could never be matched again). BUG-42 was fixed on 2026-11-19 (G-01): user IDs are stable on both transports now, so the records are worth keeping.
 
 **Fix (G-21):** keep the records of absent players. A record is written through the game's `PlayerManager` writer, which serializes a `Player` in the world, so a record without a hobbit has to be carried forward as the bytes it was read from; `SyncRemotePlayersWithRoom` should remove only the hobbit.
+
+---
+
+### BUG-61 — Every game refreshes the forage spawners it has loaded at a date change, with its own random draws
+`TotS.Items.ItemSpawnerLocation` (`OnDateChanged`, `OnSeasonChanged`, `TryRefresh`), `TotS.Foraging.ItemSpawner` (`QueueRefresh`, `RefreshItems`) · Verified against game code, not seen in game
+
+A loaded forage spawner listens to `DateChangedEvent` and `SeasonChangedEvent` and refreshes when its days are up: new forageable items (made in that game's ID range, G-09), positions and counts drawn with `UnityEngine.Random`, and a new refresh interval. Since G-10 a client's clock jumps to the host's morning after the host's night, which raises the client's own date events, so every game would refresh the spawners of the tiles it has loaded, each differently. A client's forageables would then be items the host does not have: its picks are refused (`gone`), and the host's new forageables are not shown there until the client next loads the tile. G-12 and G-13 keep a tile in step between loads and for picks; a refresh is neither.
+
+**Fix (G-19):** on a game that does not decide an area, skip the refresh of its spawners (`ItemSpawnerLocation.TryRefresh` while the area has another authority), and send the authority's refreshed state to the games that have the area loaded (a world action carrying the new items, or a fresh area copy).
 
 ---
 

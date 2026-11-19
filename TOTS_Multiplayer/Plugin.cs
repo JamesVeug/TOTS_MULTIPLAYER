@@ -64,6 +64,9 @@ internal class Plugin : BaseUnityPlugin
         FrequentPackets.Add(PacketCodes.ClockVote);
         FrequentPackets.Verbose = () => Configs.Debug_TraceLogging;
 
+        // The game halves of the world actions (G-13): every game registers the same ones
+        WorldActionService.RegisterHandler(new ForagePickHandler());
+
         CreateRealtimeManager();
         
         gameObject.AddComponent<NetworkManager>();
@@ -209,6 +212,12 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.AreaStateRequest, Authority.Everyone, SequencedType.None),
             new (PacketCodes.AreaStateChunk, Authority.Everyone, SequencedType.None),
             new (PacketCodes.AreaSnapshotRequest, Authority.OnlyHost, SequencedType.None),
+            // World actions (G-13): a request goes to the host, which decides it or passes it on to the area's owner (sent
+            // by WorldActionService itself); a result is Host-sequenced, so a joiner replays those its snapshot lacks (an
+            // owner's goes through the host); a refusal goes back to the requester through the host
+            new (PacketCodes.WorldActionRequest, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.WorldActionResult, Authority.Everyone, SequencedType.Host),
+            new (PacketCodes.WorldActionRefused, Authority.Everyone, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -222,5 +231,6 @@ internal class Plugin : BaseUnityPlugin
         ClockService clockService = realtimeManager.AddComponent<ClockService>();
         AreaClaimService areaClaimService = realtimeManager.AddComponent<AreaClaimService>();
         AreaStateService areaStateService = realtimeManager.AddComponent<AreaStateService>();
+        WorldActionService worldActionService = realtimeManager.AddComponent<WorldActionService>();
     }
 }

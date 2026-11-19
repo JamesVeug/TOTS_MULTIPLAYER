@@ -2,6 +2,27 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — foraging (G-13), Photon, one machine
+
+Backlog G-13: picks are world actions (`systems/16-world-actions.md`). The game that decides a forageable's area picks it with the game's own code and tells everyone; any other game asks it, and the picker gets the item from the answer.
+
+**Setup:** Multiplayer 0.1.0 with `WorldActionService` and `ForagePickHandler`, TOTS_Control with `gather`'s `pending` step, Photon region USA, East. Saves backed up first (`20261119-134620-before-g13`). A (host, "Player") Continue at the Ivy Bush; B ("Player2") joined from the main menu. Item IDs and areas from `multiplayer_test_pick {list}` on each game, outcomes from the status's `worldActions`.
+
+| Check | Seen |
+|---|---|
+| **1. A and B by the same forageables** | Both warped beside four Hedge Mustards in `World_3_2` (items 911, 912, 913, and one further off); both games listed the same IDs, A with `decidedHere: true`, B `false`. Both backpacks held one Hedge Mustard (B's is read from A's save, G-14). |
+| **2. B `gather {item: "Hedge Mustard", count: 1}`** | B's Use at 70.00 s recorded `pending` (the item would fit, nothing added); B's log `request 1 … sent to the host`, then `done by Player after 0.50 s; this player gets its share`, and `gather` reported `picked Hedge Mustard (1*) → Backpack` at 70.50 s. A's log `request 1 from Player2: done here as the area's authority` and A's list without item 913 (A destroys the plant as it decides, so within B's 0.50 s round trip). Backpacks: B's Hedge Mustard 1 → 2, A's 1. |
+| **3. Both pick one plant at once** | `multiplayer_test_pick {itemId: 912, at}` on both: fired 1 ms apart. A (the authority) picked it at once and announced it; B's request reached A about 0.25 s later and A refused it: B's log `refused by Player after 0.49 s (gone: the forageable is gone (picked already))`, `[ForagePick] This player's pick of the Seasoning_Hedge_Mustard was refused`. A's Hedge Mustard 1 → 2, B's still 2; 912 gone from both lists. Again with B firing 0.3 s before A (item 911): B's request reached A first and was granted (0.49 s), A's own pick found the plant `gone before it fired`; B's Hedge Mustard 2 → 3. |
+| **4. B picks where A is not; A arrives later** | B warped to the orchard (-121.5, 8.6, 19.5); A, 135 m away, loaded `World_0_2`, `0_3`, `1_2`, `1_3` for B's hobbit (host decides them, B a replica); both listed the same 15 forageables. B `gather {count: 2}`: a Penny Bun (1678) and a Sperage (1098), each `pending` then picked 0.5 s later, each `done here` on A. B warped home: A unloaded the orchard tiles (`World_1_3` copy v2 from A's unload). A warped there: 13 forageables, 1678 and 1098 gone. |
+| **5. Fallback: B-owned area** | A home, `multiplayer_configure {hostStreamsForRemoteHobbits: false}` on A, B quit and joined again from the main menu. B warped to the orchard: granted all four tiles (owner). B saw the 13 (A's copy). B `gather {count: 2}` as owner: a Puffball (1111) and a Chanterelle (1677), no `pending` step; B's log `done here as the area's authority; telling everyone` twice; A applied both (results applied 5 → 7, no warning) and its copy of `World_1_3` went to v3 from B's periodic snapshot (45 item records, 2 fewer). Then A warped in while B picked 0.6 s later (`test_pick {item: Sperage}`): B logged `the host is taking it over; frozen here` for the four tiles, and its pick of 1674 went to A as a request, decided by A and granted in 0.46 s (A's load was already done: nothing was held). Both games then listed the same 10 forageables, 1111, 1677, 1674, 1678 and 1098 gone. |
+| A's pick reaching a replica | In the orchard, A picked 1092 (`test_pick`): gone from B's list 0.8 s later. |
+| A bush | B picked a Raspberry bush (1112, not destroyed on pick): not harvestable on both games, a Raspberry in B's backpack (granted in 0.48 s). |
+| Errors | None from either game's mod (`Exception` only in BepInEx's own banner line); no `does not own the area` warning. |
+
+**Not seen:** a request held by the host during its own load or a pending grant (`heldForAuthority` stayed 0), a request passed on to an owner (needs a third player), whether a forageable has the failed-pick sound (logged since the run, deployed untested), a backpack filling up between request and answer, the Steam transport.
+
+**After the run:** `Host Streams For Remote Hobbits` back to true; no save was written (`save_discard_new` found none); both games quit; all 17 save files match the backup; `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — area state transfer (G-12), Photon, one machine
 
 Backlog G-12: a client loads an area only from the host's latest copy (its load waits before `LoadEnd` for it), and in the fallback (G-11) an area's owner keeps the host's copy current with periodic, final and requested snapshots (`systems/14-authority-and-areas.md`, Area state transfer). Driven by an agent through TOTS_Control and the bridge on both copies; this mod's `multiplayer_status` `areas` gained each area's `version` and a `state` section.

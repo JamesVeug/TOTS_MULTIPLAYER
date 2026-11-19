@@ -36,8 +36,9 @@ namespace RealtimeService
     /// answered, at most <see cref="OwnerAnswerSeconds"/>). The host stores each as that scene's buffer, merges the item
     /// records, and counts a version per area.</item>
     /// </list>
-    /// Not done here: an owner does not freeze its area while it sends a snapshot (no world action is shared yet; G-13
-    /// brings the request path), and a replica's own changes to an area it does not decide are not undone.
+    /// World actions (picks, G-13) are not this service's: <see cref="WorldActionService"/> carries them live to every game
+    /// that has the area loaded; an owner asked for a snapshot because the host is loading the area freezes it there
+    /// (<see cref="TakeOverReason"/>).
     /// </summary>
     public class AreaStateService : ANetworkService
     {
@@ -58,6 +59,12 @@ namespace RealtimeService
 
         /// <summary>The host answers a loader within this long whatever happens (its own load failing, say).</summary>
         public const float MaxAnswerSeconds = 15f;
+
+        /// <summary>
+        /// The reason of the host's snapshot request when it is loading an area a client owns: the owner freezes the area
+        /// (G-13, <see cref="WorldActionService.FreezeForTakeOver"/>).
+        /// </summary>
+        public const string TakeOverReason = "the host is loading it";
 
         private const int LogSize = 80;
 
@@ -889,7 +896,7 @@ namespace RealtimeService
                 return;
             }
 
-            StartAwaiting(key, name, ownerActor, ownerName, "the host is loading it", HostHoldSeconds, onceForTakeOver: true);
+            StartAwaiting(key, name, ownerActor, ownerName, TakeOverReason, HostHoldSeconds, onceForTakeOver: true);
         }
 
         /// <summary>Called by <see cref="AreaClaimService"/> when an owner releases an area: its final snapshot is on its way.</summary>
@@ -947,7 +954,7 @@ namespace RealtimeService
         {
             if (Claims != null && Claims.TryGetOwner(key, out int owner, out string ownerName))
             {
-                StartAwaiting(key, name, owner, ownerName, "the host is loading it", HostHoldSeconds, onceForTakeOver: true);
+                StartAwaiting(key, name, owner, ownerName, TakeOverReason, HostHoldSeconds, onceForTakeOver: true);
             }
         }
 
@@ -1279,7 +1286,14 @@ namespace RealtimeService
                 return;
             }
 
-            AnswerOwnerRequest(request.Key, string.IsNullOrEmpty(request.Name) ? request.Key : request.Name, request.RequestID, request.Reason, m_RoomGeneration).Forget();
+            string name = string.IsNullOrEmpty(request.Name) ? request.Key : request.Name;
+            if (IsGame && request.Reason == TakeOverReason)
+            {
+                // G-13: from now on the host decides this area; this game's own actions there go through the host
+                WorldActionService.FreezeForTakeOver(request.Key, name);
+            }
+
+            AnswerOwnerRequest(request.Key, name, request.RequestID, request.Reason, m_RoomGeneration).Forget();
         }
 
         /// <summary>Answers the host's request for a snapshot: from the live scene, else the buffer written at its unload, else "none".</summary>

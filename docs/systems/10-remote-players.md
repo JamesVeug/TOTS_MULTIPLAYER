@@ -177,7 +177,7 @@ Other single-player assumptions to keep in mind:
 
 - **Animation, the rest.** Emotes, rig poses and where the head looks are not sent; the tool's hand rig (`Tool.m_ToolRigPrefab`, added to the art's `DynamicRigRoot` on the owner's game) is not added; only tools are shown in the hands, not other carried things (G-07).
 - **Appearance, the rest.** A look changed at a wardrobe is sent again (compiled, not seen in game). A remote hobbit shows the default look from when it is made until its owner's look arrives (on the host, for the joiner's whole load). No character creator for a player without saves: they get the default hobbit. A test bot has no look of its own.
-- **Interaction.** What a remote hobbit does to the world (gathering, watering a bed) is only its animation here; the effect comes with the world-sync tasks (G-13 onward).
+- **Interaction.** What a remote hobbit does to the world is only its animation here; the effect arrives as a world action (`16-world-actions.md`): a pick since G-13, watering, planting and decorating with G-17 and G-18.
 
 ## Known issues
 

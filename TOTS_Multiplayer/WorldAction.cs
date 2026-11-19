@@ -1,0 +1,215 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace Multiplayer;
+
+/// <summary>What a world action does. Each kind has one <see cref="IWorldActionHandler"/>.</summary>
+public enum WorldActionKind : byte
+{
+    None = 0,
+
+    /// <summary>Pick a forageable (G-13): its plant goes for everyone, the item to the picker's backpack.</summary>
+    ForagePick = 1,
+}
+
+/// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>
+public enum WorldActionStage : byte
+{
+    /// <summary>A player asks the area's authority to do it.</summary>
+    Request = 1,
+
+    /// <summary>The area's authority did it: every game with the area applies it.</summary>
+    Done = 2,
+
+    /// <summary>The area's authority (or the host) refused it.</summary>
+    Refused = 3,
+}
+
+/// <summary>
+/// One change to an area of the world that the area's authority decides (backlog G-13; the rule is in
+/// <c>docs/systems/14-authority-and-areas.md</c>, "How a player acts on an area it does not own", and the helper in
+/// <c>docs/systems/16-world-actions.md</c>). The same object travels as the request, the result and the refusal.
+/// <code>
+/// [format: byte = 1][kind: byte][stage: byte][area key: string][area name: string][target: uint64]
+/// [request ID: int32][requester actor: int32][requester name: string][done by actor: int32][done by name: string]
+/// [hops: byte][to owner: bool][reason code: string][reason: string][data length: int32][data]
+/// </code>
+/// </summary>
+public sealed class WorldAction
+{
+    private const byte Format = 1;
+
+    /// <summary>Refusal codes every handler can use (<see cref="ReasonCode"/>).</summary>
+    public static class Reasons
+    {
+        /// <summary>The target is no longer there (someone else got it first).</summary>
+        public const string Gone = "gone";
+
+        /// <summary>The target is there but cannot take this action now (a forageable not ready).</summary>
+        public const string NotReady = "notReady";
+
+        /// <summary>The player has no room for what the action gives.</summary>
+        public const string NoRoom = "noRoom";
+
+        /// <summary>Nobody could decide the area in time (the host's load, an owner's grant).</summary>
+        public const string NoAuthority = "noAuthority";
+
+        /// <summary>The game asked does not decide the area (any more): the host asks the area's authority again.</summary>
+        public const string NotAuthority = "notAuthority";
+
+        /// <summary>No answer came in time.</summary>
+        public const string NoAnswer = "noAnswer";
+
+        /// <summary>No handler for the kind on the authority's game.</summary>
+        public const string Unknown = "unknown";
+    }
+
+    public WorldActionKind Kind;
+    public WorldActionStage Stage = WorldActionStage.Request;
+
+    /// <summary>The area's scene key (the lower-cased scene path, as in <c>StreamingManager.m_Scenes</c>).</summary>
+    public string AreaKey = "";
+
+    /// <summary>The area's name, for logs (World_1_3).</summary>
+    public string AreaName = "";
+
+    /// <summary>What the action is done to: an item ID for the item actions.</summary>
+    public ulong Target;
+
+    /// <summary>The requester's number for its request (0 for an action the authority did on its own).</summary>
+    public int RequestID;
+
+    /// <summary>The player who asked (0 for an action the authority did on its own).</summary>
+    public int RequesterActor;
+    public string RequesterName = "";
+
+    /// <summary>The game that decided and did it (in a <see cref="WorldActionStage.Done"/> or refusal).</summary>
+    public int DoneByActor;
+    public string DoneByName = "";
+
+    /// <summary>How often the host has routed this request (it re-routes when an owner says it no longer decides the area).</summary>
+    public byte Hops;
+
+    /// <summary>The host passed this request on to the area's owner: the owner takes the host's word that it decides it.</summary>
+    public bool ToOwner;
+
+    /// <summary>A refusal's code (<see cref="Reasons"/>) and its text, for logs.</summary>
+    public string ReasonCode = "";
+    public string Reason = "";
+
+    /// <summary>The handler's own data: what the request asks, or what the authority did.</summary>
+    public byte[] Data = Array.Empty<byte>();
+
+    public bool IsAuthorityOwn => RequesterActor == 0;
+
+    public WorldAction Clone()
+    {
+        WorldAction copy = (WorldAction)MemberwiseClone();
+        copy.Data = Data == null ? Array.Empty<byte>() : (byte[])Data.Clone();
+        return copy;
+    }
+
+    public byte[] Serialize()
+    {
+        using MemoryStream stream = new MemoryStream();
+        using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            writer.Write(Format);
+            writer.Write((byte)Kind);
+            writer.Write((byte)Stage);
+            writer.Write(AreaKey ?? "");
+            writer.Write(AreaName ?? "");
+            writer.Write(Target);
+            writer.Write(RequestID);
+            writer.Write(RequesterActor);
+            writer.Write(RequesterName ?? "");
+            writer.Write(DoneByActor);
+            writer.Write(DoneByName ?? "");
+            writer.Write(Hops);
+            writer.Write(ToOwner);
+            writer.Write(ReasonCode ?? "");
+            writer.Write(Reason ?? "");
+            byte[] data = Data ?? Array.Empty<byte>();
+            writer.Write(data.Length);
+            writer.Write(data);
+        }
+
+        return stream.ToArray();
+    }
+
+    public static WorldAction Deserialize(byte[] bytes)
+    {
+        using MemoryStream stream = new MemoryStream(bytes ?? Array.Empty<byte>());
+        using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8);
+        byte format = reader.ReadByte();
+        if (format != Format)
+        {
+            throw new InvalidDataException($"world action format {format}, expected {Format}");
+        }
+
+        WorldAction action = new WorldAction
+        {
+            Kind = (WorldActionKind)reader.ReadByte(),
+            Stage = (WorldActionStage)reader.ReadByte(),
+            AreaKey = reader.ReadString(),
+            AreaName = reader.ReadString(),
+            Target = reader.ReadUInt64(),
+            RequestID = reader.ReadInt32(),
+            RequesterActor = reader.ReadInt32(),
+            RequesterName = reader.ReadString(),
+            DoneByActor = reader.ReadInt32(),
+            DoneByName = reader.ReadString(),
+            Hops = reader.ReadByte(),
+            ToOwner = reader.ReadBoolean(),
+            ReasonCode = reader.ReadString(),
+            Reason = reader.ReadString(),
+        };
+
+        int length = reader.ReadInt32();
+        action.Data = length > 0 ? reader.ReadBytes(length) : Array.Empty<byte>();
+        return action;
+    }
+
+    /// <summary>For logs: "ForagePick of item 4294967401 in World_1_3, request 3 from Player2".</summary>
+    public override string ToString()
+    {
+        string who = IsAuthorityOwn ? (string.IsNullOrEmpty(DoneByName) ? "" : $" by {DoneByName}") : $", request {RequestID} from {RequesterName}";
+        return $"{Kind} of item {Target} in {(string.IsNullOrEmpty(AreaName) ? AreaKey : AreaName)}{who}";
+    }
+}
+
+/// <summary>
+/// The game-specific half of one kind of world action (backlog G-13; <c>docs/systems/16-world-actions.md</c>). The
+/// <see cref="RealtimeService.WorldActionService"/> does the routing; a handler does what only the game knows: whether the
+/// action can be done now, the change to the world, and what the player who asked gets.
+/// </summary>
+public interface IWorldActionHandler
+{
+    WorldActionKind Kind { get; }
+
+    /// <summary>
+    /// On the area's authority, against its live objects: null when the action can be done now, else a refusal
+    /// (<paramref name="reasonCode"/> from <see cref="WorldAction.Reasons"/> and a text for logs).
+    /// </summary>
+    string Validate(WorldAction action, out string reasonCode);
+
+    /// <summary>
+    /// On the area's authority, after <see cref="Validate"/>: does the world half of the action with the game's own code
+    /// (never the requester's half: that is <see cref="Grant"/>, on the requester's game) and returns what the other games
+    /// need to repeat it (<see cref="WorldAction.Data"/> of the result).
+    /// </summary>
+    byte[] Apply(WorldAction request);
+
+    /// <summary>
+    /// On every game that receives a result, the authority's own included: repeats the world half if this game has the
+    /// target and has not done it yet. Must be safe to call more than once.
+    /// </summary>
+    void ApplyResult(WorldAction result);
+
+    /// <summary>On the requester's game, before <see cref="ApplyResult"/>: the requester's half (the picked item).</summary>
+    void Grant(WorldAction result, object requestContext);
+
+    /// <summary>On the requester's game: the request was refused (or no answer came). Shows it the way the game would.</summary>
+    void OnRefused(WorldAction refusal, object requestContext);
+}
