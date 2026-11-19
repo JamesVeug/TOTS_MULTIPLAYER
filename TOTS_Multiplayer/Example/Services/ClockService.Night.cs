@@ -286,7 +286,7 @@ namespace RealtimeService
             }
 
             AutosavesRefused++;
-            service.NightEvent("Not autosaving: in someone else's room only the host saves (G-19; G-20 for the rest).");
+            service.NightEvent("Not autosaving: in someone else's room only the host saves (G-19; every other save is refused at SaveGameManager.SaveGame, G-20).");
             return true;
         }
 

@@ -2,6 +2,27 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — saving: only the host writes (G-20), Photon, one machine
+
+Backlog G-20: a client in a room never writes a world save; the host collects every client's inventory and every client-owned area's snapshot before it writes; items in other players' decorate-mode hands are written into the inventory they came from (BUG-62). `systems/09-world-sync-and-save-data.md`, section 5.
+
+**Setup:** one run, on the build that was committed, Photon region USA, East. Saves backed up first (`20261119-182504-before-g20`). A (host, "Player") Continue at the Ivy Bush (4th Summer 1390, 9:46 AM); before B joined, A set the test aid `Host Streams For Remote Hobbits` to false (so B owns the areas A has not loaded, as in G-11 and G-12) and `debug_give` 3 Cottage Dining Chairs into Storage (IDs 1973-1975). B ("Player2") joined from the main menu, new to the world (200 coins, Milk, Oats, 2 Rhubarb).
+
+| Check | Seen |
+|---|---|
+| **1. B tries to save** | `POST /saves/save {force: true}` on B: 409, "the game does not allow a manual save now" (`CanManualSave` false on a client). `multiplayer_test_save` (the game's `SaveGameManager.SaveGame` called directly, past the menu's checks), manual and automatic: **refused, no save started, 15 save files before and after**. The Lorebook's Options page: **Save Game greyed out, and picking it shows "In multiplayer only the host saves the world."** (screenshot `g20_B_lorebook_save_refused.jpg` in the session notes). |
+| **2. A saves with B owning areas** | B warped to the orchard (-121.5, 8.6, 19.5) and owned World_0_2, World_0_3, World_1_2 and World_1_3; it picked a Penny Bun there (World_1_3's spawner 135, then empty). A saved at once (`save_checkpoint`, "MrPlayer Tunnelly 04th Summer 1390, 12_30 PM"): **the save waited 0.52 s for B's inventory (#3) and B's fresh snapshots of its four areas**, then wrote. The file (`multiplayer_save_contents`): **both players' records** (A's; B's with 200 coins and a backpack of 5, the Penny Bun among them, at (-123.0, 8.33, 19.6)), and **World_1_3 with the hash of B's latest snapshot** (`9690c8ea4e43d9e8`, the host's copy v3). |
+| **3. BUG-62: an item in B's hand** | B at home in decorate mode took chair 1973 out of storage into its hand (`multiplayer_test_decor_take`; the hands table on both games: actor 2, from Storage; A's live storage 2 chairs). A saved ("… 01_15 PM"): collected in 0.51 s (B's inventory #4 and the homestead's areas B owned: HouseInterior, World_2_1, World_3_1); `BUG-62: 1 item(s) in other players' hands written into the inventories they came from`. **The file lists chairs 1973, 1974 and 1975 in the Storage** (and in the `ItemManager` block). |
+| **4. A loads that save alone** | B put the chair back (storage 3 on A), went to the main menu (out of the room). A quit and Continue loaded "… 01_15 PM", alone in its room: **3 chairs in storage**; at the orchard **World_1_3's forage fingerprint `b25241d1755c` and World_1_2's `c6c3901da836` are B's at the time of the save**, spawner 135 empty, no Penny Bun where B picked it. |
+| **5. B joins the reloaded world (G-14)** | B joined from the main menu: **its own inventory from its record in A's save**: 200 coins, Milk, Oats, 2 Rhubarb and the Penny Bun, under the same IDs (the Penny Bun 4294967440, B's slot); A's mirror the same. A's join snapshot did not collect (`saves.collected` 0): a snapshot is not a save. |
+| Errors | None from the mod in either log. B logged the game's guide-bird `NullReferenceException` (20) after its second world load of the session (BUG-50). |
+
+**Found, not fixed:** after the rejoin (check 5) B's hobbit stood at (-1.49, 4.49, -30.62), where it had stood after its first join (inside the quest area `TGT_Pond_Lockdown`), not at the position in its record (5.00, 9.52, -64.00), though the mod made the hobbit from that record (`Creating local player`). Cause not looked into: BUG-64, G-21.
+
+**Not seen:** the host's autosave (the night's) with a client in the room since this change (it goes through the same pre-write step), a client that does not answer (the save goes on after 5.5 s), an owner leaving during the collection, a client loading the host's world while the host saves, more than one client, Steam. BUG-55 (a player away when the host saves) is untouched (G-21).
+
+**After the run:** `save_discard_new {backup: 20261119-182504-before-g20}` deleted A's two saves (and nothing else); both games quit; `save_restore` of that backup: verified, 17 files (`save_checkpoint` had taken a second backup, `20261119-182941-g20-save2`, before the second save, so the restore named the first). `Host Streams For Remote Hobbits` back to true, then `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — sleeping and the day transition (G-19), Photon, one machine
 
 Backlog G-19: the shared night (a player who confirms the bed waits for the others; the host starts the night for everyone with one wake-up date and time; each game plays its own) and BUG-61 (only an area's authority refreshes its forage spawners; the others take its refresh). `systems/15-clock-and-weather.md`, The night; `systems/16-world-actions.md`, Forage refresh.

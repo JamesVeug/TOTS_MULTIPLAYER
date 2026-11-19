@@ -1056,21 +1056,32 @@ namespace RealtimeService
         /// </summary>
         public async UniTask RefreshOwnedAreasForJoin(string joiner)
         {
+            await RefreshOwnedAreas($"{joiner} is joining", $"Before {joiner}'s join snapshot");
+        }
+
+        /// <summary>
+        /// Asks every client that owns an area for a fresh snapshot and waits until each has answered (at most
+        /// <see cref="OwnerAnswerSeconds"/>): before a join snapshot, and before the host writes a save (G-20). Returns one
+        /// line per area (its name, owner and what came of it); empty when no client owns an area.
+        /// </summary>
+        public async UniTask<List<string>> RefreshOwnedAreas(string reason, string logPrefix)
+        {
+            List<string> outcomes = new List<string>();
             if (!IsGame || !IsHost || Claims == null)
             {
-                return;
+                return outcomes;
             }
 
             List<(string key, string name, int actor, string ownerName)> owned = Claims.OwnedAreas();
             if (owned.Count == 0)
             {
-                return;
+                return outcomes;
             }
 
             float start = Time.realtimeSinceStartup;
             foreach ((string key, string name, int actor, string ownerName) in owned)
             {
-                StartAwaiting(key, name, actor, ownerName, $"{joiner} is joining", OwnerAnswerSeconds);
+                StartAwaiting(key, name, actor, ownerName, reason, OwnerAnswerSeconds);
             }
 
             while (owned.Any(o => m_Awaiting.TryGetValue(o.key, out Awaiting a) && StillWaiting(a)))
@@ -1078,11 +1089,12 @@ namespace RealtimeService
                 await UniTask.Yield();
             }
 
-            List<string> outcomes = owned.Select(o => $"{o.name} ({o.ownerName}): " +
-                                                      (m_Awaiting.TryGetValue(o.key, out Awaiting a) && a.Done ? a.Outcome : "no answer")).ToList();
+            outcomes.AddRange(owned.Select(o => $"{o.name} ({o.ownerName}): " +
+                                                (m_Awaiting.TryGetValue(o.key, out Awaiting a) && a.Done ? a.Outcome : "no answer")));
 
-            Record($"Before {joiner}'s join snapshot: asked the owners of {owned.Count} area(s) for fresh snapshots; {Time.realtimeSinceStartup - start:0.00} s; " +
+            Record($"{logPrefix}: asked the owners of {owned.Count} area(s) for fresh snapshots; {Time.realtimeSinceStartup - start:0.00} s; " +
                    string.Join("; ", outcomes) + ".");
+            return outcomes;
         }
 
         private void OnOwnerState(AreaState state, IPlayer sender)

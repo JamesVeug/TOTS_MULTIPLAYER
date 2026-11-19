@@ -236,6 +236,10 @@ internal class Plugin : BaseUnityPlugin
             // everyone with one wake-up date and time. Both sent by ClockService itself
             new (PacketCodes.NightReady, Authority.Everyone, SequencedType.None),
             new (PacketCodes.NightStart, Authority.OnlyHost, SequencedType.None),
+            // The host's save (G-20): it asks each client for its inventory before writing, and each answers once it has
+            // sent it. Both sent by PlayerInventoryService itself
+            new (PacketCodes.SaveCollect, Authority.OnlyHost, SequencedType.None),
+            new (PacketCodes.SaveCollected, Authority.Everyone, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         

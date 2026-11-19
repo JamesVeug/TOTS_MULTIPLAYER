@@ -109,9 +109,22 @@ namespace RealtimeService
 
                 SyncFile file = new SyncFile();
                 file.Written = CaptureOnce;
+
+                // Not a save (G-20): the host's pre-write collection and the items in players' hands are left out
+                Multiplayer.HostSaves.JoinSnapshotWriting = true;
                 SaveGameManager.SaveOperation saveOperation = new SaveGameManager.SaveOperation(manager, file);
                 manager.m_CurrentOperation = saveOperation; // SaveGameManager.Update drives it and clears it when done
-                if (!await WaitUntil(() => manager == null || saveOperation.IsDone, SaveWaitSeconds))
+                bool done;
+                try
+                {
+                    done = await WaitUntil(() => manager == null || saveOperation.IsDone, SaveWaitSeconds);
+                }
+                finally
+                {
+                    Multiplayer.HostSaves.JoinSnapshotWriting = false;
+                }
+
+                if (!done)
                 {
                     LogError("Saving the world did not finish: sending an empty world.");
                     return false;

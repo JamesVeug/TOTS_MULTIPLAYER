@@ -416,6 +416,14 @@ public partial class NetworkPlayerSaveDataManager
 
     public void PostWriteSaveGame(SaveGameContext context)
     {
+        try
+        {
+            HostSaves.OnPostWrite();
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(PostWriteSaveGame), e);
+        }
     }
 
     public void PreReadSaveGame(SaveGameContext context)
@@ -424,5 +432,14 @@ public partial class NetworkPlayerSaveDataManager
 
     public void PreWriteSaveGame(SaveGameContext context)
     {
+        // The host of a room collects the clients' inventories and owned areas before the write (G-20)
+        try
+        {
+            HostSaves.OnPreWrite(context);
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(PreWriteSaveGame), e);
+        }
     }
 }

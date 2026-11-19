@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08, BUG-61: G-19). The next new bug is BUG-64.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08, BUG-61: G-19, BUG-62: G-20). The next new bug is BUG-65.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -17,7 +17,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
 | BUG-55 | High | Save data | A player who is not in the room when the host saves loses their record |
-| BUG-62 | Medium | Decorating / save | An item in a client's hand when the host saves is in no inventory in that save |
+| BUG-64 | Medium | Players / save | A rejoining client's hobbit does not stand where its record says |
 | BUG-63 | Medium | Shops / day | Every game restocks the shops at a date change, with its own random draws |
 
 ---
@@ -37,12 +37,12 @@ This was deliberate while BUG-42 stood (the Photon user ID changed with every co
 
 ## Medium
 
-### BUG-62 — An item in a client's hand when the host saves is in no inventory in that save
-`DecorActions.cs` (`DecorTakeHandler`, `DecorSync.Hands`) · Confirmed from the design (G-18), not seen
+### BUG-64 — A rejoining client's hobbit does not stand where its record says
+`SaveData/NetworkPlayerSaveDataManager.SaveLoad.cs` (`ReadRecords`, `CreateLocalPlayer`) · Seen in game (G-20's run), cause not established
 
-When a client takes a placeable out of the household's storage in decorate mode, the host takes it out of its own storage and notes it in that client's hand until the client places it or puts it back. A save the host writes meanwhile (its autosave, a save as it quits) has the item in its `ItemManager` but in no inventory and no scene, so after that save is loaded the item is nowhere. The host's saves do not wait for a client to put its item down. A join snapshot is the same save write; a joiner gets the item later with the placement's result, so only the host's save files lose it. A player who leaves the room is handled (the host puts their items back), a host that saves or quits is not.
+In G-20's run B's record in A's save held its hobbit at (5.00, 9.52, -64.00) (`multiplayer_save_contents`). A loaded that save and hosted, B joined from the main menu, and the mod made B's hobbit from that record (`Creating local player`, its inventory from the same record arrived right), yet B stood at (-1.49, 4.49, -30.62): where it had stood after its first join of the session, as a new player, inside the quest area `TGT_Pond_Lockdown` ("Player's Home"). Something after the read moves a joiner's hobbit (a quest's lock area, the game's spawn location, a later `InitializePlayer`), or the position is taken from somewhere other than the record. Not looked into.
 
-**Fix (G-20):** as the host writes its save, write every hand item into the inventory it came from (`DecorSync.Hands` keeps it), or put them back before the save and take them out again after.
+**Fix (G-21):** find what places a joiner's hobbit and keep the record's position (G-21's done-means: "its backpack, money, look and position are as they were").
 
 ---
 

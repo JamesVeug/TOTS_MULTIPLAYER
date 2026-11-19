@@ -168,6 +168,7 @@ internal static partial class ControlTools
         RegisterAreas(addTool);
         RegisterWorldActions(addTool);
         RegisterNight(addTool);
+        RegisterSaves(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)
@@ -263,6 +264,8 @@ internal static partial class ControlTools
             clock = Safe(ClockReport),
             // The shared night (G-19): waiting in bed, who waits (host), the night's plan and how it went here
             night = Safe(NightReport),
+            // Saving in a room (G-20): a client's refused saves; the host's collection before it writes, items from hands written
+            saves = Safe(SavesReport),
             // Who decides each area (G-11): the host's table of areas the host or a client has loaded, owners, replicas, the decision log
             areas = Safe(AreaReport),
             // World actions (G-13): requests to an area's authority, results, refusals, freezes; foraging's counts and the round's log

@@ -85,6 +85,9 @@ namespace RealtimeService
         public int ReceivedOld { get; private set; }
         public int DestroyedHere { get; private set; }
 
+        /// <summary>A client: how often the host asked for this player's inventory before a save (G-20).</summary>
+        public int SaveCollectsAnswered { get; private set; }
+
         /// <summary>What this game gave itself as a player new to the world, or null.</summary>
         public string StartingInventory { get; private set; }
 
@@ -117,6 +120,84 @@ namespace RealtimeService
             // Sent by this service itself, to the host only
             OnPreSendPacket<PlayerInventoryNetworkEvent>(_ => false);
             OnReceivedPacket<PlayerInventoryNetworkEvent>(OnInventory);
+
+            // The host's save (G-20): sent by this service itself
+            OnPreSendPacket<SaveCollectNetworkEvent>(_ => false);
+            OnReceivedPacket<SaveCollectNetworkEvent>(OnSaveCollect);
+            OnPreSendPacket<SaveCollectedNetworkEvent>(_ => false);
+            OnReceivedPacket<SaveCollectedNetworkEvent>(OnSaveCollected);
+        }
+
+        // ------------------------------------------------------------------ the host's save (G-20)
+
+        /// <summary>
+        /// The host, before writing a save: asks every other player in the room for their inventory now
+        /// (<see cref="SaveCollectNetworkEvent"/>). Each answers with <see cref="SaveCollectedNetworkEvent"/> right after sending
+        /// it, which <see cref="Multiplayer.HostSaves"/> waits for. Returns the actors asked.
+        /// </summary>
+        public static List<int> AskForSave(int request)
+        {
+            PlayerInventoryService service = s_Local;
+            List<int> asked = new List<int>();
+            if (service == null || !service.IsHost || service.m_RealtimeLayer.ActivePlayers == null)
+            {
+                return asked;
+            }
+
+            foreach (IPlayer player in service.m_RealtimeLayer.ActivePlayers)
+            {
+                if (player != null && !player.IsLocal)
+                {
+                    asked.Add(player.ActorID);
+                }
+            }
+
+            if (asked.Count > 0)
+            {
+                service.m_RealtimeLayer.SendCustomPacket(PacketCodes.SaveCollect, new SaveCollectNetworkEvent(null, request).Serialize(), asked.ToArray());
+                service.Record($"The host is about to save (#{request}): asked {asked.Count} player(s) for their inventories.");
+            }
+
+            return asked;
+        }
+
+        /// <summary>A client: the host is about to save. Sends this player's inventory now, then the answer behind it.</summary>
+        private void OnSaveCollect(SaveCollectNetworkEvent message)
+        {
+            IPlayer sender = message.Packet?.Sender;
+            IPlayer host = m_RealtimeLayer?.GetHostPlayer();
+            if (sender == null || host == null || host.IsLocal || sender.ActorID != host.ActorID)
+            {
+                return;
+            }
+
+            // A test bot (no world) and a client without its world loaded yet answer at once, with nothing sent
+            bool sent = false;
+            if (IsGame && IsSynced && m_StartedThisJoin && GameInventoryManager.TryGetInstance(out GameInventoryManager inventories) && inventories != null)
+            {
+                m_FirstChangeAt = m_LastChangeAt = -1f;
+                Send(inventories);
+                sent = true;
+            }
+
+            m_RealtimeLayer.SendCustomPacket(PacketCodes.SaveCollected, new SaveCollectedNetworkEvent(null, message.Request, m_Counter, sent).Serialize(), host.ActorID);
+            if (IsGame)
+            {
+                SaveCollectsAnswered++;
+                Record($"The host is about to save (#{message.Request}): " + (sent ? $"sent this player's inventory (#{m_Counter})." : "nothing to send (no world here yet)."));
+            }
+        }
+
+        /// <summary>The host: a client has sent its inventory for the save (applied already: it came first on the same channel).</summary>
+        private void OnSaveCollected(SaveCollectedNetworkEvent message)
+        {
+            IPlayer sender = message.Packet?.Sender;
+            if (!IsGame || !IsHost || sender == null || sender.IsLocal)
+            {
+                return;
+            }
+
+            Multiplayer.HostSaves.OnInventoryCollected(sender.ActorID, NameOf(sender), message.Request, message.InventoryCounter, message.Sent);
         }
 
         // ------------------------------------------------------------------ the join
