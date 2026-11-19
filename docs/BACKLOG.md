@@ -1,6 +1,6 @@
 # Backlog
 
-**The goal:** two players walk around a world together, forage, decorate, garden, share items, sleep to the next day, save, and come back. The tasks below get there one session at a time, in order.
+**The goal:** two players walk around a world together, forage, decorate, garden, share items, sleep to the next day, save, and come back. The tasks below got there one session at a time, in order; **the goal was met on 2026-11-19** (G-22, `TEST-RUNS.md`), with the pantry's own screen the one gap (BUG-66).
 
 How to read a task:
 
@@ -39,7 +39,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 22 | ~~G-19 Sleeping and the day transition~~ (done 2026-11-19) | Ending the day, saving, coming back |
 | 23 | ~~G-20 Saving: only the host writes~~ (done 2026-11-19) | |
 | 24 | ~~G-21 Leaving and rejoining (BUG-48, 55, 64)~~ (done 2026-11-19) | |
-| 25 | G-22 Goal acceptance run | |
+| 25 | ~~G-22 Goal acceptance run (BUG-65)~~ (done 2026-11-19: the goal is met) | |
 | — | A-01 to A-12: quests, NPCs, relationships, shops, mail, cooking, fishing, shared meals, cutscenes, weather and festivals, unlocks and clubs, home styling | After the goal |
 
 ## M0 — Hygiene
@@ -259,7 +259,8 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 - **Since G-16:** a client giver holds a gift's items out of its backpack until the host answers; leaving the room puts them back in its own game (`GiftHandler.OnLeftRoom`), while the host's records keep whatever the host decided. A rejoin takes the host's record, so a decided gift stays given. Not seen yet: check it with a gift answered while the giver leaves.
 - **Done means:** B leaves (`multiplayer_leave`): its hobbit goes on A and its areas are handed on. B joins again: its backpack, money, look and position are as they were. A saves, quits, reloads and hosts; B rejoins: the same. B's process killed: A shows B inactive and then gone, never as a new join.
 
-### G-22 — Goal acceptance run
+### G-22 — Goal acceptance run — done 2026-11-19
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), two instances over Photon, one session: **the goal is met**, with the pantry's own screen the one gap (BUG-66). B joined (snapshot 1.0 s); both walked to the orchard (150-192 m) and picked there (B's picks granted in 0.48 s), the forage fingerprints equal; A gave B 2 Puffballs (`multiplayer_give`) and a Penny Bun through the backpack screen ("Give to Player2"), same IDs on both; B stored 2 Sperage in the pantry through the game's own `InventoryManager.Transfer` (the pantry would not open on either game: BUG-66); A and B planted three lettuces and each watered a bed, equal on both; B placed a chair from storage, at the same place and yaw on A, storage 2 → 1 on both; three shared nights (two in bed, one passing out together at midnight), the plants growing alike to Harvestable; B harvested two, A one; A saved with B present (B's inventory collected in 0.46 s). **A's quit found BUG-65**: Photon made B master client and B's game took itself for the host, keeping the room's name from A. Fixed (cd3b605: a client leaves the room when the host leaves, as on Steam). Then, twice on that committed build: A loaded the save and hosted, B rejoined where it had stood, and both games matched the state recorded before the save (positions, coins, every inventory by item ID, the pantry, storage, the chair, the garden, records, date); the second time A quit with B in the world and B left the room in the same second. Found: BUG-66 (the pantry stopped opening, cause not established), BUG-67 (an area-trigger exception on the host), BUG-50 seen on a first load. Not seen: Steam, more than one client, the shops (BUG-63, A-04).
 - **Needs:** all of the above.
 - **Done means:** one session on two instances, recorded in `TEST-RUNS.md`: B joins A; both walk to the orchard and forage; A gives B items; B stores some in the pantry; both plant and water; B places furniture; both sleep to the next day; they harvest; A saves and quits; A loads and hosts again; B rejoins; everything is where it was, both inventories intact.
 
@@ -289,10 +290,11 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | # | Item | Refs |
 |---|---|---|
 | 4.2 | Missing-packet recovery ("light sync" / "full sync"), or drop custom sequencing in favour of the transport's ordering (the replay of parked packets was done in G-02; a gap in the host's IDs is now logged and applied anyway) | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs` |
-| 4.3 | Host migration: hand over sequence state, world authority and area buffers, or end the session cleanly | F-40 |
+| 4.3 | Host migration: hand over sequence state, world authority and area buffers, or end the session cleanly. Since G-22 (BUG-65) the room ends for everyone when the host leaves, on Photon as on Steam: each client leaves and carries on offline in its copy of the host's world, which it can then save as its own; whether it should (or go back to the main menu) is still to decide | F-40 |
 | 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone (rejoin itself is G-21) | F-41 |
 | 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |
 | 4.9 | Mod and game version check on join | F-42 |
+| 4.10 | Find why the pantry stopped opening in G-22's world, on both games and in the saves (BUG-66): the game or this mod; fix it if it is the mod's | `BUGS.md` BUG-66 |
 
 ### M5 — Session UX
 

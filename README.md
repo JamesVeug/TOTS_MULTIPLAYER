@@ -2,7 +2,7 @@
 
 An unofficial BepInEx 5 mod (`Multiplayer.dll`) that adds online multiplayer to *Tales of the Shire*, over Photon Realtime or Steam networking.
 
-**Status: early prototype.** The code paths for hosting a world and joining it exist, but none of it has been confirmed working in the running game. It is not ready for players. Back up your saves before running it.
+**Status: prototype.** Over Photon, two players can now play a day together, seen in the running game on 2026-11-19 with two copies of the game on one machine (`docs/TEST-RUNS.md`, the goal's run G-22): the host opens a room by loading a save and the other player joins it from the main menu; they see each other walk and work (looks, animation, the tool in hand, name tags); they share the host's clock and weather, the forageables, the pantry and the other household stores, gifts from one backpack to the other, the garden (planting, watering, growth, harvest) and decorating; they sleep through the night together; only the host saves, with every player's backpack and coins in its save; and a player who leaves, or whose host quits and loads again, comes back where they were with what they had. Known gaps: the pantry's own screen stopped opening in the goal's run (BUG-66), shops, quests, NPCs, cooking, fishing and mail are not shared yet, the Steam transport has never run, and more than one joining player has not been tried (`docs/BUGS.md`, `docs/BACKLOG.md`). It is not ready for players. Back up your saves before running it.
 
 ## Layout
 

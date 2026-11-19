@@ -68,7 +68,7 @@ Grouped to match `BACKLOG.md` milestones.
 | ID | Feature |
 |---|---|
 | F-30 | Shared clock, calendar and weather; rule for sleeping/ending the day |
-| F-31 | Shared storage and pantry; per-player backpack (done: per-player backpack G-14, the storage screen's moves and trash decided by the host G-15, both seen 2026-11-19; decorating's take and stash decided by the host G-18; cooking, purchases and rewards still change a client's copy only) |
+| F-31 | Shared storage and pantry; per-player backpack (done: per-player backpack G-14, the storage screen's moves and trash decided by the host G-15, both seen 2026-11-19; decorating's take and stash decided by the host G-18; cooking, purchases and rewards still change a client's copy only; the pantry's screen stopped opening in G-22's world, BUG-66) |
 | F-32 | Shared garden, foraging and fishing state |
 | F-33 | Shared home decoration and placeables (done: furniture and decorations taken, placed, moved and put away, G-18, seen 2026-11-19; home styling is A-12) |
 | F-34 | Shops, currency and mail (shared or per player, to decide) |
@@ -82,7 +82,7 @@ Grouped to match `BACKLOG.md` milestones.
 
 | ID | Feature |
 |---|---|
-| F-40 | Host migration, or a clean "host left" ending |
+| F-40 | Host migration, or a clean "host left" ending (the clean ending is partly done: since G-22, BUG-65, every client leaves the room when the host leaves, on Photon as on Steam, and carries on offline; no migration) |
 | F-41 | Rejoin after a drop without losing progress (a player who leaves or drops and joins again from the main menu keeps their record: G-21; an automatic in-world rejoin after a drop is `BACKLOG.md` 4.4) |
 | F-42 | Version handshake: mod version, game version, and content-mod list |
 | F-43 | Packet rate limiting and size guards |
