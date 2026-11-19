@@ -57,7 +57,7 @@
 
 ## Not done (later tasks)
 
-- **The night and the day change (G-19):** a client never passes out or goes to bed; when the host's night starts the shared clock stops on every client, and when it ends the client's clock jumps to the host's morning (outright, so its date events fire) with no night of its own. Not seen yet: no run reached midnight.
+- **The night and the day change (G-19):** a client never passes out or goes to bed; when the host's night starts the shared clock stops on every client, and when it ends the client's clock jumps to the host's morning (outright, so its date events fire) with no night of its own. Seen in G-17's run (2026-11-19): four `debug_next_day`s on A each moved B to A's 6 AM, and B's date events fired (its beds' day ran into G-17's skip). What listens to the date on a client is either made to follow the authority (gardens since G-17: `16-world-actions.md`, Gardening) or still runs its own day there (forage spawners, BUG-61). Not seen yet: no run reached midnight.
 - **Cutscenes (A-09):** a cutscene's time-of-day marker on a client is refused, so a client's cutscene plays at the shared time; a host's cutscene sets the time for everyone, mid-play.
 - **Festivals (A-10):** a festival on the host overrides the weather and stops the clock for everyone; on a client its weather and day period are refused.
 - **Quests (A-01):** a client's quest that jumps to tomorrow (`QuestWaitNextDay`) or a shared meal's end moves no clock; the client waits for the host's next day.

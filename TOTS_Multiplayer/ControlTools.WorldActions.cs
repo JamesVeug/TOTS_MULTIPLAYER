@@ -98,11 +98,56 @@ internal static partial class ControlTools
             },
             storage = StorageReport(),
             gifts = GiftReport(),
+            garden = GardenReport(),
             testPicks = s_TestPicks.Select(t => new { itemId = t.Id, name = t.Name, firesAtMs = t.FiresAtMs, firedAtMs = t.FiredAtMs, outcome = t.Outcome }).ToList(),
             // The last lines of the round's log, oldest first, with their age in seconds
             log = service.EventLog.Skip(Math.Max(0, count - 30)).Select(d => $"-{now - d.At:0.0}s {d.Text}").ToList(),
         };
     }
+
+    /// <summary>Gardening (G-17), for multiplayer_status worldActions.</summary>
+    private static object GardenReport() => new
+    {
+        planting = new
+        {
+            requested = GardenPlantHandler.Requested,
+            granted = GardenPlantHandler.GrantedHere,
+            refused = GardenPlantHandler.RefusedHere,
+            announcedAsAuthority = GardenPlantHandler.AnnouncedHere,
+            decidedForOthers = GardenPlantHandler.DecidedForOthers,
+            shownFromOthers = GardenPlantHandler.ShownFromOthers,
+            lastRefusal = GardenPlantHandler.LastRefusal,
+        },
+        watering = new
+        {
+            requested = GardenWaterHandler.Requested,
+            amountRequested = R(GardenWaterHandler.AmountRequested),
+            unsent = R(GardenWaterHandler.Unsent),
+            granted = GardenWaterHandler.GrantedHere,
+            refused = GardenWaterHandler.RefusedHere,
+            announcedAsAuthority = GardenWaterHandler.AnnouncedHere,
+            decidedForOthers = GardenWaterHandler.DecidedForOthers,
+            appliedFromOthers = GardenWaterHandler.AppliedFromOthers,
+            lastRefusal = GardenWaterHandler.LastRefusal,
+        },
+        harvesting = new
+        {
+            requested = GardenHarvestHandler.Requested,
+            granted = GardenHarvestHandler.GrantedHere,
+            refused = GardenHarvestHandler.RefusedHere,
+            announcedAsAuthority = GardenHarvestHandler.AnnouncedHere,
+            decidedForOthers = GardenHarvestHandler.DecidedForOthers,
+            lastRefusal = GardenHarvestHandler.LastRefusal,
+        },
+        days = new
+        {
+            announcedAsAuthority = GardenDayHandler.AnnouncedHere,
+            appliedFromOthers = GardenDayHandler.AppliedFromOthers,
+            // Beds shown here whose day this game skipped: another game decides their area
+            skippedHere = GardenDayHandler.SkippedHere,
+            lastApplied = GardenDayHandler.LastApplied,
+        },
+    };
 
     private static float R(float value) => (float)Math.Round(value, 2);
 

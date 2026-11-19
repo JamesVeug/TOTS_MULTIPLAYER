@@ -1,6 +1,6 @@
 # World actions: request, apply, broadcast
 
-**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. The helper is meant for every later world task (gardening G-17, decorating G-18). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
+**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. The helper is meant for every later world task (decorating G-18). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
 
 ## Key files
 
@@ -10,7 +10,8 @@
 - `TOTS_Multiplayer/ForagingActions.cs` (`ForagePickHandler`) and `Patches/ForageableItem_Patches.cs` — foraging, the first user.
 - `TOTS_Multiplayer/StorageActions.cs` (`StorageMove`, `StorageMoveHandler`), `Patches/InventoryManager_Patches.cs` (`Transfer`), `Patches/StorageUIScreen_Patches.cs` and `Patches/Inventory_Patches.cs` (the storage screen's trash) — the household's inventories (G-15), the first global action.
 - `TOTS_Multiplayer/GiftActions.cs` (`Gift`, `GiftHandler`) and `Patches/BackpackInventoryScreen_Patches.cs` (the backpack screen's give) — gifts between players (G-16); `PlayerInventoryService` carries each game's last gift seen (G-14's message).
-- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`.
+- `TOTS_Multiplayer/GardenActions.cs` (`GardenSync`, `GardenPlantHandler`, `GardenWaterHandler`, `GardenHarvestHandler`, `GardenDayHandler`) and `Patches/Garden_Patches.cs` — gardening (G-17).
+- `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` (`worldActions.garden` since G-17) and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`.
 
 ## The round
 
@@ -106,6 +107,35 @@ Seen (`TEST-RUNS.md`, G-15): B's put-in on A 0.69 s after B's request, a take-ou
 
 Seen (`TEST-RUNS.md`, G-16): A gave B 2 Carrots with the tool and with the screen, B gave back (0.50-0.51 s a round), the same IDs on both; the toast on the receiver; more than held refused (on the giver's game, and by the host with `unchecked`); a full backpack refused both ways; both late-message cases put right; never an ID in two places.
 
+## Gardening (G-17)
+
+**Who decides:** the bed's area authority (the area of the bed's streamed scene: the home garden's beds are dynamic items of `World_3_2`). A bed shown in no streamed scene would be a global action the host decides (`GardenSync.TryGetArea`; not seen). Each kind's patch runs the game's code on the authority and announces it; any other game asks and changes nothing until the answer. Item IDs: a plant is made in the authority's range; produce and seeds in the harvester's (G-09).
+
+**Planting** (`GardenPlant`, `GardenPlantHandler`, patch on `GrowthMediumAspect.Instance.Plant(ItemType, Vector3, Quaternion)`): the game runs it when a seed is placed in planting mode (`PlacedSeedPlantSpawner.OnMoveEnd`, after `Placeable.CheckPlantValidity`) and when a planting quest is skipped; `PlantingDecorationMode.PlacedSeed` destroys the seed, which came out of the planter's own seed bag (G-14).
+- A requester asks with the plant type, place, rotation and bed (the request's target is a number of its own, so one bed can take several plantings at once). Nothing grows yet; the seed is spent.
+- The authority checks the bed is there and shown, the season (`PlantableSeasons`), and the game's distance rule against the plants in the bed now (`Placeable.IsTooCloseToOtherPlants`, with 5 cm of allowance: the first request wins a spot); plants with the game's `Plant`, without raising the game's planted event (`GardenManager.NewPlaceableSeedPlantedEvent`: the planter's quests, not the authority's); and broadcasts the plant's ID, type, place, bed and state (`GardenableAspect.Instance.WriteSaveGame`).
+- Every game that shows the bed makes the same plant with the game's own `Plant` (prefab, parent kinetic, streamed scene), with the item counter set to the authority's ID for that one call, and gives it the authority's state. A game that does not show the bed makes nothing: its area's copy brings the plant at its next load (G-12).
+- The planter (`Grant`) raises the game's planted event. A refusal gives it a seed of that kind back (`SeedBag.Add`, quietly) and plays the game's failed-planting sound (`PlantSeedsFail`).
+
+**Watering** (`GardenWater`, `GardenWaterHandler`, patches on `GrowthMedium.AddWater` and `WateringStopped`): the can pours every frame it is held over soil and adds each frame's water to every bed under its splash.
+- A requester adds nothing: it collects the pour per bed and asks for it once 0.15 s have been collected, one request per bed at a time (`HasPending`); what it pours meanwhile goes with the next request as the answer comes, and the rest when the pour stops. Seen: a 3-second pour went as 8 requests, each answered in 0.45-0.60 s.
+- The authority adds the amount (`GrowthMediumAspect.Instance.AddWater`) and broadcasts the bed's level; its own pour is announced as the level every 0.25 s and when it stops.
+- Every other game sets the bed's level (the authority keeps its own). The game's watered event (`GardenManager.PlantWateredEvent`: quests that ask for watered plants) is raised by the game whose pour made the bed watered: the authority's own by the game, a requester's by its `Grant`.
+- **The can's water is each player's:** every game empties only its own copy of the can (the can item is in the household's Tools inventory, G-15, but its water level is never sent). Seen: after both watered, A's can 9.5, B's 9.05.
+
+**Harvesting and digging up** (`GardenHarvest`, `GardenHarvestHandler`, patch on `Gardenable.Interact`): what Use runs on a plant once the game allows it (ripe and the produce fits the backpack, or the removal tool in hand).
+- The authority checks the plant is there and ripe (`gone` otherwise: the first request wins), then does the plant's half: `GardenableAspect.Instance.Harvest` (back to growing its crop, or destroyed after its last harvest, as `Interact` does), or destroys a dug-up plant. The result carries the plant's state, or that it went, and the produce type, quality and yield.
+- The harvester's `Grant` runs the game's own `Interact` for its player (produce into its backpack and any seeds into its seed bag with the "item gained" prompts, gardening club XP, the game's harvested event); its plant's half is then put right by the result. If the plant is no longer shown or ripe there, the produce is made from the result.
+- Every game then gives the plant the authority's state, or removes it. A refusal is only logged (the game has no words for it).
+
+**A bed's day** (`GardenDay`, `GardenDayHandler`, patch on `GrowthMediumAspect.Instance.DateChanged`): at a date change every placed bed takes the day's rain, grows its plants (`UpdatePlantGrowth`: by season and whether the bed is watered, with a random draw for quality) and loses a day of water.
+- The authority runs it with the game's code and announces the bed's state (water, rain day) with every plant's.
+- A game that shows the bed but does not decide its area **skips the game's own day for it** and takes the authority's state when it comes (whichever arrives first, the clock's date change or the state, the bed is grown once). So stage, growth and quality match; a plant that becomes ripe raises the game's `GardenableFullGrown` there too.
+- A bed a game does not show grows by the game's own day there; its area's copy (G-12) replaces it at the next load.
+- Seen: two `debug_next_day`s on A, both games CropGrowth, then Harvestable, quality 1; B skipped and applied 6 beds each time.
+
+**Not done / not seen:** a refused planting (seed back), two players harvesting one plant at once, digging up, the global fallback for an unstreamed bed, a garden area a client owns (its periodic snapshots carry the beds too), the Steam transport. The game's gardening debug panel (water all, grow a day, stop drying) changes the game it runs on only. From the code, not seen: a planting refused while the planter is still in planting mode gives the seed back to the bag, but the mode's seed carousel shows one fewer until the mode restarts.
+
 ## Foraging (G-13)
 
 `ForageableItem.Interact` is what the game's Use runs once its `InteractableItem` has allowed the pick (tool and room checked). In a shared world:
@@ -117,6 +147,7 @@ Seen (`TEST-RUNS.md`, G-16): A gave B 2 Carrots with the tool and with the scree
 
 ## Not done
 
+- **Gardening** (G-17): see its section; quests are each player's for planting, watering and harvesting (the game's events are raised on the game of the player who did it), whose quests count is A-01's.
 - **Gifts** (G-16): only the backpack's items; no coins, no wardrobe or seed bag items, no two-sided trade (a gift each way does it). A gift between two clients (it needs a third player), a timed-out request with its late result, and leaving with a gift unanswered were not seen.
 
 - **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), decorating's stash and unstash (`InventoryManager.Stash`, `DecorationUtils.UnstashAndDecorate`, G-18). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).

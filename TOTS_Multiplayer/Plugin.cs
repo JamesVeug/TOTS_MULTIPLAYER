@@ -68,6 +68,10 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new ForagePickHandler());
         WorldActionService.RegisterHandler(new StorageMoveHandler());
         WorldActionService.RegisterHandler(new GiftHandler());
+        WorldActionService.RegisterHandler(new GardenPlantHandler());
+        WorldActionService.RegisterHandler(new GardenWaterHandler());
+        WorldActionService.RegisterHandler(new GardenHarvestHandler());
+        WorldActionService.RegisterHandler(new GardenDayHandler());
 
         CreateRealtimeManager();
         

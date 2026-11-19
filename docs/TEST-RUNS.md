@@ -2,6 +2,30 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — gardening (G-17), Photon, one machine
+
+Backlog G-17: planting, watering and harvesting are world actions decided by the garden's area authority, and each bed's day is the authority's (`systems/16-world-actions.md`, Gardening).
+
+**Setup:** one run, Photon region USA, East, on the build that was committed. Saves backed up first (`20261119-163927-g17-gardening`). A (host, "Player") Continue at the Ivy Bush (4th Summer 1390, 9:52 AM), `debug_unlock {key: Unlock_Watering_Can_Level_1}` (the save had no can), warped into the home garden; B ("Player2") joined from the main menu, new to the world, `debug_give` 3 Lettuce Seeds (B's slot 1), warped into the garden. The garden's six beds are dynamic items of `World_3_2`, which A had loaded: A decided every garden action. Comparisons by a script reading both games' `/garden` (bed water and plants: stage, growth, harvestable, quality, harvests left).
+
+| Check | Seen |
+|---|---|
+| **1. B plants a lettuce (`garden_plant {seed: Lettuce, bed: 2}`)** | B's planting mode placed the seed; B's log `Asked to plant … in bed 529 (World_3_2); the seed is spent`, then `done by Player after 0.56 s`; `planted Lettuce plant at (5.47, 9.67, -69.43) (bed #2)`, B's seed bag 3 → 2. **A's `garden_status`: the Lettuce plant in bed #2 at the same place**, PlantGrowth, item 1974 (A's range) on both games. |
+| **2. A waters it (`garden_water {bed: 2}`)** | A poured 0 → 3 (watered) with the game's code and announced the level 10 times in about 3 s. **B's `garden_status`: bed #2 water 3.0, watered.** |
+| **3. A day step (`debug_next_day` on A)** | A's night to 5th Summer 6:00 AM; B's clock jumped to it. B's log `The day of bed 529 (World_3_2) from Player: water 0, 1 plant(s)` and the same for the other 5 beds; B's status `days.skippedHere 6`, `appliedFromOthers 6`. **Both: CropGrowth, growth 0, bed water 0.** |
+| **4. B waters (the client's way)** | B's pour went as 8 requests (3.95 water asked, the bed's maximum 3), each `done by Player after 0.45-0.60 s`; B's log `This player's pour made bed 529 watered (3)` (the game's watered event on B). **A: bed #2 3.0, watered.** Each can its own: A's 9.5, B's 9.05. |
+| **5. Second day step** | **Both: Harvestable, quality 1, harvests left 1**, bed water 0; B skipped and applied 6 beds again. |
+| **6. B harvests (`garden_harvest {plant: Lettuce}`)** | `done by Player after 0.50 s`; B's game ran the game's own harvest: `harvested Lettuce ×1`, **Lettuce 4294967935 (B's range) in B's backpack**, and A's mirror of B listed it. **The plant gone on A and B.** |
+| **7. A does it itself** | A planted a lettuce in bed #0 (announced; shown on B, `shownFromOthers 1`), watered it twice and grew it with two more day steps (both games CropGrowth, then Harvestable), and harvested it (announced): gone on B; A's Lettuce 2985 in A's backpack. |
+| **8. Item IDs** | `multiplayer_item_ids` on both after each harvest: `sharedCount 0`, `missingCount 0`, `ok`; each Lettuce in one place (B's in B's backpack, and in B's record on A; A's in A's backpack). |
+| Errors | None from the mod in either log (only TOTS_Control's known `Start() can not take parameters` lines). |
+
+**Harness:** TOTS_Control's `garden_plant` and `garden_harvest` now wait up to 4 s for a planting or harvest that comes with the authority's answer (changed before the run: they waited 0.3 s and 0.5 s, less than the round). B's `garden_status` listed the planting twice: TOTS_Control's postfix on the game's planted event also ran for the call this mod skips while it makes the plant; it now checks `__runOriginal` (compiled and deployed, not run). `save_restore` with the default `latest` took the `pre-discard` copy that `save_discard_new` had just made and put the four discarded autosaves back; restoring the run's own backup fixed it, and the bridge's `latest` now skips those copies (TOTS_MCP, compiled, not run). B first stood just outside the homestead boundary, where the game does not allow planting (`DecorationManager.CanPlantDecorate` false); a step inside fixed it.
+
+**Not seen:** a refused planting (the seed given back), two players taking one plant at once, digging up with the removal tool, seeds from a harvest (the lettuces gave none), a garden bed in no streamed area (the global fallback), a garden area a client owns, the Steam transport. Over the four day steps B's own-range item count grew from 147 to 639, a sign of BUG-61 (each game refreshes its forage spawners at a date change; G-19).
+
+**After the run:** four autosaves were written (A's `debug_next_day`s), and four old autosaves rotated out. `save_discard_new` deleted the new ones while the games ran; both games quit; `save_restore {backup: 20261119-163927-g17-gardening}` put the rotated ones back: all 17 files match the backup. `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — giving items between players (G-16), Photon, one machine
 
 Backlog G-16: a player gives items from their backpack to another player. The host decides every gift (`Gift`, a global world action: `systems/16-world-actions.md`, Gifts): the giver must hold the items, the receiver must have room; the items keep their IDs and records. The in-game way is the game's own backpack screen with another player's hobbit within 3.5 m.

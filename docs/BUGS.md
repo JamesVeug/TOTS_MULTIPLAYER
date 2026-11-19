@@ -39,7 +39,9 @@ This was deliberate while BUG-42 stood (the Photon user ID changed with every co
 
 A loaded forage spawner listens to `DateChangedEvent` and `SeasonChangedEvent` and refreshes when its days are up: new forageable items (made in that game's ID range, G-09), positions and counts drawn with `UnityEngine.Random`, and a new refresh interval. Since G-10 a client's clock jumps to the host's morning after the host's night, which raises the client's own date events, so every game would refresh the spawners of the tiles it has loaded, each differently. A client's forageables would then be items the host does not have: its picks are refused (`gone`), and the host's new forageables are not shown there until the client next loads the tile. G-12 and G-13 keep a tile in step between loads and for picks; a refresh is neither.
 
-**Fix (G-19):** on a game that does not decide an area, skip the refresh of its spawners (`ItemSpawnerLocation.TryRefresh` while the area has another authority), and send the authority's refreshed state to the games that have the area loaded (a world action carrying the new items, or a fresh area copy).
+**A sign of it in game (G-17's run, 2026-11-19):** over four `debug_next_day`s on A, B's items in its own ID range went from 147 to 639 (its backpack, seed bag and wardrobe changed by a handful), and B held about 500 fewer of A's slot-0 items than A (1,967 against 2,470). Not checked item by item.
+
+**Fix (G-19):** on a game that does not decide an area, skip the refresh of its spawners (`ItemSpawnerLocation.TryRefresh` while the area has another authority), and send the authority's refreshed state to the games that have the area loaded (a world action carrying the new items, or a fresh area copy). G-17's garden day (`GardenDayHandler`, `GrowthMediumAspect_DateChanged_Patch`) is that pattern for beds.
 
 ---
 

@@ -23,6 +23,30 @@ public enum WorldActionKind : byte
     /// checks the giver has them and the receiver has room, and moves them between the two players' records.
     /// </summary>
     Gift = 3,
+
+    /// <summary>
+    /// Plant a seed in a garden bed (G-17, <see cref="GardenPlantHandler"/>): the bed's area authority makes the plant (in its
+    /// own ID range) and everyone shows it; the seed came out of the planter's own seed bag.
+    /// </summary>
+    GardenPlant = 4,
+
+    /// <summary>
+    /// Water a garden bed (G-17, <see cref="GardenWaterHandler"/>): a few frames of the can's pour, added by the bed's area
+    /// authority; every game takes the bed's new water level. The can's own water stays each player's.
+    /// </summary>
+    GardenWater = 5,
+
+    /// <summary>
+    /// Harvest a ripe plant, or dig one up with the removal tool (G-17, <see cref="GardenHarvestHandler"/>): the bed's area
+    /// authority decides, the produce goes to the harvester's backpack.
+    /// </summary>
+    GardenHarvest = 6,
+
+    /// <summary>
+    /// A garden bed's state after a date change (G-17, <see cref="GardenDayHandler"/>): its water and its plants' growth as
+    /// the bed's area authority grew them. Only announced; nobody asks for it.
+    /// </summary>
+    GardenDay = 7,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>
