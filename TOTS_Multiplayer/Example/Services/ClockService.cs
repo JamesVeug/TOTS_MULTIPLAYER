@@ -31,13 +31,13 @@ namespace RealtimeService
     /// set outright. Weather and season overrides follow the host's.</item>
     /// <item>A client never changes the clock itself: in a room its own attempts (the debug panel, cutscene times,
     /// festivals, a quest's "wait for tomorrow") are refused and logged, and it neither passes out nor starts a night by
-    /// itself. The day changes only through the host's night (G-19).</item>
+    /// itself. The day changes only through the shared night the host starts (G-19, <c>ClockService.Night.cs</c>).</item>
     /// <item>In a room with another player, no player's pause menu or pausing modal (tutorials, the shared-meal prompt)
     /// pauses their game (<c>Time.timeScale</c> stays 1): the world goes on, it only counts as "busy" for the clock.
     /// Saving, quitting and the debug state still pause.</item>
     /// </list>
     /// </summary>
-    public class ClockService : ANetworkService
+    public partial class ClockService : ANetworkService
     {
         /// <summary>The host sends its clock at least this often.</summary>
         private const float HeartbeatSeconds = 2f;
@@ -176,10 +176,12 @@ namespace RealtimeService
             OnPreSendPacket<ClockVoteNetworkEvent>(_ => false);
             OnReceivedPacket<ClockNetworkEvent>(OnClock);
             OnReceivedPacket<ClockVoteNetworkEvent>(OnClockVote);
+            StartListeningForNightPackets();
         }
 
         // A clock that arrives during a join is older than the snapshot or covered by the next one
-        protected override bool KeepUntilSynced(PacketCodes code) => code != PacketCodes.Clock;
+        // A night that starts during a join is the host's and the players' already in the room (G-19)
+        protected override bool KeepUntilSynced(PacketCodes code) => code != PacketCodes.Clock && code != PacketCodes.NightStart;
 
         // ------------------------------------------------------------------ roles
 
@@ -264,7 +266,8 @@ namespace RealtimeService
                     return;
 
                 case ClockRole.Client:
-                    clock.m_DateTimeIsRunning = m_HostState.Running;
+                    // During this game's own part of the shared night its clock waits; the night sets it (G-19)
+                    clock.m_DateTimeIsRunning = m_HostState.Running && s_Night == null;
                     if (m_HostState.SecondsPerGameHour > 0f)
                     {
                         clock.m_GameHourDurationInRealTimeSeconds = m_HostState.SecondsPerGameHour;
@@ -289,7 +292,12 @@ namespace RealtimeService
         /// </summary>
         private (bool run, string why) SharedRule(DateTimeManager clock)
         {
-            if (clock.m_ActiveDayTransitionController != null)
+            if (s_Night != null)
+            {
+                return Decide(false, $"the shared night ({s_Night.Reason})");
+            }
+
+            if (clock.m_ActiveDayTransitionController != null && !s_Waiting)
             {
                 return Decide(false, "the host's night");
             }
@@ -341,7 +349,7 @@ namespace RealtimeService
         public static bool RefuseOnClient(string what)
         {
             ClockService service = s_Local;
-            if (service == null || s_Applying || !service.IsClientInRoom)
+            if (service == null || s_Applying || s_NightDateChanging || !service.IsClientInRoom)
             {
                 return false;
             }
@@ -350,34 +358,6 @@ namespace RealtimeService
             service.LastRefused = what;
             service.LogWarning($"Not {what}: the host owns the clock, calendar and weather in a room (G-10). This game follows the host's.");
             return true;
-        }
-
-        /// <summary>
-        /// Prefix on <c>DateTimeManager.CreateDayTransitionController</c>: true (start no night) on a client in a room.
-        /// The bed, passing out and the debug "next day" do nothing there; the day changes through the host's night (G-19).
-        /// </summary>
-        public static bool RefuseNightOnClient()
-        {
-            ClockService service = s_Local;
-            if (service == null || !service.IsClientInRoom)
-            {
-                return false;
-            }
-
-            service.Refused++;
-            service.LastRefused = "starting a night";
-            service.LogWarning("Not starting a night (bed, passing out or next day): in a room the day changes only through the host's night (G-19).");
-            return true;
-        }
-
-        /// <summary>
-        /// Prefix on <c>PlayerSleepController.UpdatePlayerSleepState</c>: true (skip) on a client in a room, so it is never
-        /// drowsy, never falls asleep and never passes out by itself (G-19 follows the host's).
-        /// </summary>
-        public static bool SkipSleepOnClient()
-        {
-            ClockService service = s_Local;
-            return service != null && service.IsClientInRoom;
         }
 
         /// <summary>
@@ -453,6 +433,8 @@ namespace RealtimeService
                 {
                     ClientUpdate(clock);
                 }
+
+                NightUpdate(clock);
             }
             catch (Exception e)
             {
@@ -661,6 +643,24 @@ namespace RealtimeService
 
         private void ApplyTime(DateTimeManager clock, ClockState host)
         {
+            if (s_Night != null && !s_Night.DateChangedHere)
+            {
+                // This game's own night sets its date (G-19): the host's date change is not repeated here
+                return;
+            }
+
+            if (m_NightCountFloor > 0)
+            {
+                if (host.OverrideCount < m_NightCountFloor)
+                {
+                    // This game's night changed its date before the host's did: a clock from before the host's date
+                    // change would take it back to midnight (and its date change would then fire here a second time)
+                    return;
+                }
+
+                m_NightCountFloor = 0;
+            }
+
             ShireDateTime target = host.DateTime;
             ShireDateTime mine = clock.CurrentDateTime;
             double offset = host.Minutes() - ClockState.Minutes(mine, clock.m_ElapsedSeconds, host.SecondsPerGameHour);
@@ -764,6 +764,7 @@ namespace RealtimeService
             m_VoteSent = null;
             m_LastSent = null;
             m_LastWhy = null;
+            ResetNightForRoom();
         }
     }
 }

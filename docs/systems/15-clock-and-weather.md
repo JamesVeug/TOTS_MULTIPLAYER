@@ -1,13 +1,14 @@
 # Clock, calendar and weather
 
-**Status:** shared since G-10 (2026-11-19), seen working with two game instances over Photon (`TEST-RUNS.md`): the clocks agree within half a game minute, the host's changes to time, speed, weather and season reach a client in under half a second, a client's own changes are refused, and in a room no pause menu pauses the game. The night and the day change are G-19's; nothing here runs a night on a client.
+**Status:** shared since G-10 (2026-11-19), seen working with two game instances over Photon (`TEST-RUNS.md`): the clocks agree within half a game minute, the host's changes to time, speed, weather and season reach a client in under half a second, a client's own changes are refused, and in a room no pause menu pauses the game. Since G-19 (2026-11-19, seen the same way) the night is shared too: a player in bed waits for the others, the host starts the night for everyone with one wake-up date and time, and each game plays its own night ("The night" below).
 
 ## Key files
 
 - `TOTS_Multiplayer/Example/Services/ClockService.cs` — the shared rule, the host's sending, a client following, the refusals and the pause rule; a test bot has `Bot/SimulatedClockService.cs` (takes the snapshot, does nothing else).
+- `TOTS_Multiplayer/Example/Services/ClockService.Night.cs` — the shared night (G-19): waiting in bed, the host's start, each game's own night; `TOTS_Multiplayer/SharedNight.cs` — the plan (`NightPlan`) and the bed page's wait (`NightWaitPage`); `Example/NetworkEvents/NightNetworkEvent.cs` — the `NightReady` and `NightStart` packets.
 - `TOTS_Multiplayer/ClockState.cs` — what the host sends: the clock and its settings, with a counter.
 - `TOTS_Multiplayer/Example/NetworkEvents/ClockNetworkEvent.cs` — the `Clock` and `ClockVote` packets.
-- `TOTS_Multiplayer/Patches/DateTimeManager_Patches.cs` — the game hooks (also `GameStateManager_Patches`, the pause rule).
+- `TOTS_Multiplayer/Patches/DateTimeManager_Patches.cs` — the game hooks (also `GameStateManager_Patches`, the pause rule, and `DayTransitionController_Patches`, the night).
 - `TOTS_Multiplayer/ControlTools.Clock.cs` — the `clock` section of `multiplayer_status`.
 
 ## The game's clock (verified against game code)
@@ -47,7 +48,7 @@
 - Runs its own clock at the host's speed while the host's runs (same prefix), so its own game ticks minutes, day periods and the date as usual.
 - On each `Clock` packet: takes the host's speed, running flag, weather and season overrides; if the host set its clock outright since the last one, sets its own with `OverrideTimeWithoutSleepSequence` (the same game events fire); otherwise, if it is more than half a game minute off (or half a real second, at high speeds), sets the time quietly as the game's own minute tick would (`SetCurrentDateTime`, a tick, and the sky's `DateOverridenEvent`), or as an outright jump when the date differs or it is an hour off. Last, the host's weather and season, whatever made them differ.
 - Sends its vote to the host (`ClockVote`: whether its game would run the clock, and its state's name) when it changes and every 10 s.
-- **Refused** (logged, counted in the status): `OverrideTimeWithoutSleepSequence`, `SetWeatherConditionOverride`, `RemoveWeatherOverride`, `SetSeasonOverride`, `RemoveSeasonOverride` from anything but the service itself; making a `DayTransitionController` (so no night: bed, passing out, debug "next day", quest day jumps); `PlayerSleepController.UpdatePlayerSleepState` (never drowsy, never falls asleep). A change of speed or the debug pause on a client is overridden the next frame (the pause only takes its vote away).
+- **Refused** (logged, counted in the status): `OverrideTimeWithoutSleepSequence`, `SetWeatherConditionOverride`, `RemoveWeatherOverride`, `SetSeasonOverride`, `RemoveSeasonOverride` from anything but the service itself (and the shared night's own date change); a night of its own (the debug "next day", a festival's end: the host starts nights, "The night" below). A change of speed or the debug pause on a client is overridden the next frame (the pause only takes its vote away).
 
 **The join:** the clock is the service's part of the join snapshot (with the counter), applied once the joiner's world has loaded (the world's own clock block is the same moment); `Clock` packets that arrive during the load are dropped (the next one is at most 2 s away). Seen: the first packet after the load moved the joiner's clock on by the load time (12 to 14 game minutes).
 
@@ -55,9 +56,37 @@
 
 **The pause rule** (`KeepSessionRunning`, after the game sets the time scale and every frame): while the game is paused and its active state is `PauseGameState` or a `ModalUIGameState`, in a room with another player, `Time.timeScale` is set back to 1; when the room empties, a still-open menu pauses again. The menu's own state stays `Paused` (the camera holds still, input goes to the menu).
 
+## The night (G-19, 2026-11-19)
+
+**The rule** (the backlog's proposal, as built): the host decides when the night starts, and everyone wakes on the same date at the same time; each game plays its own night; only the host saves.
+
+**Waiting in bed.** In a room with another player, confirming the bed's "Go to sleep?" does not start the night (`DayTransitionController.AdvanceDayTransitionSequence` is held while the question is up): the player waits in bed. The page says "Waiting for the others to go to bed (n of m in bed)..." (the host knows the count; a client's page says "Waiting for the others to go to bed..."), its Confirm button is greyed out, and its Cancel gets the player up (the game's own cancel). A client tells the host (`NightReady`, at each change and every 5 s while it waits). While a player waits their game does not run the clock (the night's states stop it), so it only takes their vote away: the others' clocks keep running. A waiting player is never drowsy, never falls asleep and never passes out by itself (`UpdatePlayerSleepState` skipped). If the room empties, the waiting player sleeps on as in single player.
+
+**The host starts the night** (`NightStart`, a `NightPlan`) when:
+
+- every player waits in bed (the host's own player and every client that votes for the clock; a test bot does not count): the bed's sequence, and the wake-up time by the game's own rule for a bed (`GetWakeUpDateTime`, one day on: dawn, 6:00 AM in the runs);
+- its clock reaches the pass-out time (midnight), whoever is in bed: the pass-out sequence, and the wake-up time after the game's sleep hours (9:00 AM in the runs). The host's own game passing out, or the host checking its clock each frame while its player waits in bed, both lead here;
+- its own game starts a night of its own: the debug "next day" (`DoDayTransition("Debug", date)`) or a festival's end: that sequence, its date and time.
+
+The plan carries the night's number, the wake-up date and time, the host's sequence and why, and the host's count of outright clock settings at the start.
+
+**Each game's night.** On the plan (the host at once, a client when it arrives):
+
+- a player waiting in bed (or still at the question) goes on with the bed's night;
+- a player in the world passes out with the host's sequence (passing out when the host's is the bed's): `DoDayTransition(sequence, wake-up)`;
+- a player busy elsewhere (a menu, a dialogue, a shop) passes out as soon as they are back in the world (or goes on with the bed if they use it first).
+
+Every game's night ends on the plan's date and time (the controller is set to that date-time, as the game's own date-time nights are, `PostDayTransitionToDateTime`), so all wake together on the same morning however long each game's cutscenes take; each player presses their own day summary's Continue. A client's own pass-out at its midnight is not a night of its own: it waits (quietly) for the host's plan, a moment away. Seen: nights 0.2-0.4 s apart; a busy host passed out 86 s after the plan, when it left its menu.
+
+**The clock during the night.** The shared clock stops from the plan until the host's own night is over (`the shared night`). A client's clock stops during its own night, and its night changes its date (the night's `OverrideTimeWithoutSleepSequence` is let through): the host's own date change is not repeated there. A client whose night changes its date before the host's does ignores the host's clock until the host's has changed its date too (the host's count of outright settings reaches the plan's + 1); otherwise a clock sent before the host's date change would take it back to midnight and fire its date events again (seen once in G-19's run, and fixed). After its night a client follows the host's clock again (quiet corrections on the same date).
+
+**Saving.** A client in a room never autosaves (`AutoSaveManager.StartAutoSave` refused): not the night's autosave, nor the wardrobe's or a quest's. The host's night autosave is the game's own and holds every present player's record (G-14). Manual saves on a client are G-20's.
+
+**What changes with the date** follows each area's authority: gardens since G-17 (`GardenDay`), forage spawners since G-19 (`ForageRefresh`, `16-world-actions.md`): a game that does not decide an area skips its own day for them and takes the authority's. Still each game's own: the shops' stock (BUG-63, A-04), mail, NPC schedules and quests (A-01, A-02, A-05).
+
 ## Not done (later tasks)
 
-- **The night and the day change (G-19):** a client never passes out or goes to bed; when the host's night starts the shared clock stops on every client, and when it ends the client's clock jumps to the host's morning (outright, so its date events fire) with no night of its own. Seen in G-17's run (2026-11-19): four `debug_next_day`s on A each moved B to A's 6 AM, and B's date events fired (its beds' day ran into G-17's skip). What listens to the date on a client is either made to follow the authority (gardens since G-17: `16-world-actions.md`, Gardening) or still runs its own day there (forage spawners, BUG-61). Not seen yet: no run reached midnight.
+- **The night (G-19), not seen yet:** a player cancelling the wait, a client waiting at midnight, a client in a dialogue or cutscene when the night starts (it passes out once back in the world; the shared clock stays stopped until the host's night is over), the host's debug "next day" with a client (the client plays the Debug sequence), a joiner arriving during a night, more than one client.
 - **Cutscenes (A-09):** a cutscene's time-of-day marker on a client is refused, so a client's cutscene plays at the shared time; a host's cutscene sets the time for everyone, mid-play.
 - **Festivals (A-10):** a festival on the host overrides the weather and stops the clock for everyone; on a client its weather and day period are refused.
 - **Quests (A-01):** a client's quest that jumps to tomorrow (`QuestWaitNextDay`) or a shared meal's end moves no clock; the client waits for the host's next day.

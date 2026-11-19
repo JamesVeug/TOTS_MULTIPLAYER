@@ -3,6 +3,8 @@ using RealtimeService;
 using TotS;
 using TotS.DateTime;
 using TotS.DateTime.Weather;
+using TotS.SaveGame;
+using TotS.Scripts.DateTime;
 
 namespace Multiplayer;
 
@@ -70,28 +72,79 @@ public static class DateTimeManager_Patches
     }
 
     /// <summary>
-    /// Every night (the bed, passing out, the debug "next day", a quest's day jump) starts by making a
-    /// <c>DayTransitionController</c>; when there is none, nothing happens. A client in a room starts none (G-19).
+    /// Every night starts here (the bed, passing out, the debug "next day", a festival's end). In a room the host starts
+    /// the night for everyone and each game plays its own (G-19, <see cref="ClockService"/>, ClockService.Night.cs).
     /// </summary>
-    [HarmonyPatch(typeof(DateTimeManager), nameof(DateTimeManager.CreateDayTransitionController))]
+    [HarmonyPatch(typeof(DateTimeManager), nameof(DateTimeManager.DoDayTransition), new[] { typeof(string), typeof(int), typeof(Location) })]
     [HarmonyPrefix]
-    public static bool BeforeCreateDayTransitionController(ref DayTransitionController __result)
+    public static bool BeforeDayTransitionByDays(DateTimeManager __instance, string dayTransitionSequenceID, int numberOfDaysToTransition)
     {
-        if (!ClockService.RefuseNightOnClient())
-        {
-            return true;
-        }
-
-        __result = null;
-        return false;
+        return ClockService.BeforeDoDayTransition(__instance, dayTransitionSequenceID, null, numberOfDaysToTransition);
     }
 
-    /// <summary>A client in a room is never drowsy, never falls asleep and never passes out by itself (G-19).</summary>
+    [HarmonyPatch(typeof(DateTimeManager), nameof(DateTimeManager.DoDayTransition), new[] { typeof(string), typeof(ShireDateTime), typeof(Location) })]
+    [HarmonyPrefix]
+    public static bool BeforeDayTransitionToDateTime(DateTimeManager __instance, string dayTransitionSequenceID, ShireDateTime newDateTime)
+    {
+        return ClockService.BeforeDoDayTransition(__instance, dayTransitionSequenceID, newDateTime, 0);
+    }
+
+    /// <summary>Not drowsy, not falling asleep, not passing out while waiting in bed or in the shared night (G-19).</summary>
     [HarmonyPatch(typeof(DateTimeManager.PlayerSleepController), nameof(DateTimeManager.PlayerSleepController.UpdatePlayerSleepState))]
     [HarmonyPrefix]
     public static bool BeforeUpdatePlayerSleepState()
     {
-        return !ClockService.SkipSleepOnClient();
+        return ClockService.SleepStateRuns();
+    }
+}
+
+/// <summary>
+/// The shared night (G-19, <see cref="ClockService"/>): the bed's confirmation waits for the others, the night ends on the
+/// host's date and time, and a client in a room writes no autosave.
+/// </summary>
+[HarmonyPatch]
+public static class DayTransitionController_Patches
+{
+    [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.AdvanceDayTransitionSequence))]
+    [HarmonyPrefix]
+    public static bool BeforeAdvance(DayTransitionController __instance)
+    {
+        return ClockService.BeforeAdvanceSequence(__instance);
+    }
+
+    [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.CancelDayTransitionSequence))]
+    [HarmonyPrefix]
+    public static void BeforeCancel()
+    {
+        ClockService.BeforeCancelSequence();
+    }
+
+    [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.DoDateChange))]
+    [HarmonyPrefix]
+    public static void BeforeDateChange(DayTransitionController __instance)
+    {
+        ClockService.BeforeDoDateChange(__instance);
+    }
+
+    [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.DoDateChange))]
+    [HarmonyFinalizer]
+    public static void AfterDateChange()
+    {
+        ClockService.AfterDoDateChange();
+    }
+
+    [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.DoDayTransitionSequenceCompleted))]
+    [HarmonyFinalizer]
+    public static void AfterCompleted()
+    {
+        ClockService.AfterSequenceCompleted();
+    }
+
+    [HarmonyPatch(typeof(AutoSaveManager), nameof(AutoSaveManager.StartAutoSave))]
+    [HarmonyPrefix]
+    public static bool BeforeAutoSave()
+    {
+        return !ClockService.RefuseAutoSaveOnClient();
     }
 }
 

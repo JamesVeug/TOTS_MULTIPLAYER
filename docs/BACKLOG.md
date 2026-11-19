@@ -36,7 +36,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | 19 | ~~G-16 Giving and trading items between players~~ (done 2026-11-19) | |
 | 20 | ~~G-17 Gardening~~ (done 2026-11-19) | |
 | 21 | ~~G-18 Decorating~~ (done 2026-11-19) | |
-| 22 | G-19 Sleeping and the day transition | Ending the day, saving, coming back |
+| 22 | ~~G-19 Sleeping and the day transition~~ (done 2026-11-19) | Ending the day, saving, coming back |
 | 23 | G-20 Saving: only the host writes | |
 | 24 | G-21 Leaving and rejoining | |
 | 25 | G-22 Goal acceptance run | |
@@ -228,6 +228,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 ## Phase 5 — Ending the day, saving, coming back
 
 ### G-19 — Sleeping and the day transition
+- **Done:** seen in game on 2026-11-19 (`TEST-RUNS.md`), two instances over Photon, four shared nights (the last on the build that was committed). **The shared night** (`systems/15-clock-and-weather.md`, The night; `ClockService.Night.cs`, packets `NightReady` and `NightStart`): a player who confirms the bed waits in it (the bed's page says "Waiting for the others to go to bed", its Sleep button off, Cancel gets up) and a client tells the host; the host starts the night for everyone (a `NightPlan`: one wake-up date and time by the game's own rule) when every player waits, when its clock reaches the pass-out time, or when its own game starts a night (the debug "next day", a festival's end). Each game plays its own night (the bed's for a player in bed, else the host's sequence, passing out for the bed's) and ends it on the plan's date and time; a player busy elsewhere (a menu, a dialogue) passes out once back in the world. A client's clock waits during its night and its night changes its date: the host's date change is not repeated there (a client whose date changed first ignores the host's clock until the host's has too). A client in a room writes no autosave (`AutoSaveManager.StartAutoSave` refused: the night's, the wardrobe's, a quest's). **BUG-61 fixed** (`ForageRefresh.cs`, `ItemSpawner_Patches`): a game that does not decide a spawner's area skips the game's refresh at a date or season change; the authority announces each spawner's refreshed state (`ForageRefresh`, a world action) and every game with the area loaded makes it match (the authority's items, IDs, places, harvestable). Seen: A in bed waited 81 s with both clocks running together; B confirmed and the two nights started 0.37 s apart; both woke on 06th Summer 6:00 AM; only A's autosave was written and it holds both players' records. Passing out at midnight: both nights 0.2 s apart, the same morning; with A in its pause menu at midnight, B passed out at once and A as soon as it left the menu. After every night the forage spawners of every area both games had loaded matched (`multiplayer_forage` fingerprints). Not seen: a player cancelling the wait, a client waiting at midnight, a client in a dialogue or cutscene when the night starts, the host's debug "next day" with a client (plays the Debug sequence there), more than one client, Steam. Found: every game restocks the shops at a date change (BUG-63, A-04), which is most of the own-range item growth G-17's run put down to BUG-61.
 - **Needs:** G-10. **Was:** 3.2 (part), F-30.
 - **Seen in G-13 (from the game code):** forage spawners refresh on each game's own date change (BUG-61). At the end of the shared night a replica must not refresh the spawners of areas it does not decide; it needs the authority's refresh (the new forageables' items) instead.
 - **Since G-17:** gardens already follow the authority at a date change (`GardenDay`, `systems/16-world-actions.md`, Gardening): a replica skips the game's own day for the beds it shows and takes the authority's state, however the date changes (the host's night, the clock's jump). The spawners' refresh can follow the same pattern (skip on replicas, announce the authority's result). In G-17's run B's own-range item count grew by about 490 over four day steps, as BUG-61 predicts.
@@ -238,6 +239,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 
 ### G-20 — Saving: only the host writes
 - **Needs:** G-12, G-14. **Was:** 3.9, F-37.
+- **Since G-19:** a client in a room never autosaves (`AutoSaveManager.StartAutoSave` is refused: the night's autosave, the wardrobe's "Save Changes & Exit", a quest's autosave; seen for the night: B wrote no file over four nights). Manual saves from the menu and `/saves/save` are still open.
 - **Since G-18:** an item a client takes out of storage in decorate mode is in that client's hand until it is placed or put back: the host has it in no inventory and no scene, so a save the host writes meanwhile loses it (BUG-62). Write hand items into the inventory they came from (`DecorSync.Hands`), or put them back before the save.
 - **Game:** `SaveGameManager` (`SaveOperation`, autosaves and their rotation, manual saves from the menu), `StreamingManager`'s block; this mod's `NetworkPlayerSaveDataManager`.
 - **Authority:** host. Before writing, it collects fresh area snapshots (G-12) and player data (G-14). A client in a room never writes a world save, and its menus say the host saves.
@@ -267,7 +269,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | A-01 | Quests and the story | `QuestManager` (every Articy global), quest steps, dialogue choices | Host; one shared story, steps done by any player count (F-35, was 3.7) |
 | A-02 | NPCs | `NPCManager` (spawns and schedules every villager), `NPCMovement`, dialogue with one NPC by two players | Host simulates, clients mirror positions (F-36, was 3.8) |
 | A-03 | Relationships and fellowship | `RelationshipManager` (friendship per NPC, village points), `NPCKnownInfoLookup` | Per player for friendship, shared for village points (to decide) |
-| A-04 | Shops | `ShopStockHandler`, `BuySell` screens | Host for stock; money per player (G-14) (F-34, was 3.6) |
+| A-04 | Shops | `ShopStockHandler`, `BuySell` screens | Host for stock; money per player (G-14) (F-34, was 3.6). Since G-19 every game rolls its own stock at each date change (BUG-63) |
 | A-05 | Mail | `MailManager`, rewards mailed when the backpack is full | Per player (F-34) |
 | A-06 | Cooking | the kitchen stations, `Cooking` minigames, meals as new items (G-09) | The player cooking; stations in the home's area (F-38) |
 | A-07 | Fishing | `FishingManager` (per-player bad-luck counters), fishing spots | The player fishing; spots per area |

@@ -65,6 +65,12 @@ public enum WorldActionKind : byte
     /// global action: the host decides.
     /// </summary>
     DecorStash = 10,
+
+    /// <summary>
+    /// A forage spawner's refresh at a date or season change (G-19, BUG-61, <see cref="ForageRefreshHandler"/>): its new
+    /// forageables as the area's authority drew them. Only announced; every other game skips its own refresh.
+    /// </summary>
+    ForageRefresh = 11,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

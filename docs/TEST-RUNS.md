@@ -2,6 +2,34 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-19 — sleeping and the day transition (G-19), Photon, one machine
+
+Backlog G-19: the shared night (a player who confirms the bed waits for the others; the host starts the night for everyone with one wake-up date and time; each game plays its own) and BUG-61 (only an area's authority refreshes its forage spawners; the others take its refresh). `systems/15-clock-and-weather.md`, The night; `systems/16-world-actions.md`, Forage refresh.
+
+**Setup:** two runs, Photon region USA, East. Saves backed up first (`20261119-174627-before-g19`). A (host, "Player") Continue at the Ivy Bush (4th Summer 1390, 10:54 AM); B ("Player2") joined from the main menu, new to the world. Run 1 (nights 1-3) on the first build; run 2 (night 4) on the build that was committed (one fix, below). Timings between the games come from a script polling both games' `GET /time` every 50 ms (wall clock).
+
+| Check | Seen |
+|---|---|
+| **0. After the join** | `multiplayer_forage` on both: the six world tiles both had loaded (World_2_1 to World_3_3) with the same fingerprints, and the same item counts (slot 0: 1,966, slot 1: 143). |
+| **1. A goes to bed (`sleep`), B stays up** | A confirmed "Go to sleep?" at 9:14 PM and stayed at the question: **the page said "Waiting for the others to go to bed (1 of 2 in bed)...", Confirm greyed out, Cancel live** (screenshot `g19_A_waiting_in_bed.jpg` in the session notes). Run 1: A waited 171 s while B roamed, then at midnight the host started the night (`night 1: wake 05/01/1390 09:00 (PassOut, midnight) (Player2: up)`): A's bed went on 3 ms after the plan, B passed out 11 ms after it arrived; both on **5th Summer 9:00 AM**. Night 2: A waited 81 s from 8:17 PM; **both clocks ran together** (8:20, 8:29 … 9:25 PM on both, sampled every 10 s). |
+| **2. B goes to bed** | (Night 2.) B's `sleep`: its first approach lost the bed's highlight to the story "look at" prompt beside it (a known harness quirk); warped 4 m away and slept again. B reached the question at t = 135.05 s; **A's night began at 136.377 s (RoamingToSequenceFade), B's at 136.742 s: 0.37 s apart**. Both day summaries on **6th Summer 6:00 AM**; A's job and B's both ended `done`, to 6:00 AM. |
+| **3. Only the host saves** | Over the four nights **B wrote no save file** (B's `night.autosavesRefused` 1 a night; `save_discard_new` found exactly A's four night autosaves new). **A's autosave `[AutoSave]MrPlayer Tunnelly 06th Summer 1390, 06_00 AM` holds both players' user IDs** in its `NetworkPlayerSaveData` block. |
+| **4. Passing out together (night 3)** | `debug_time 23:54` on A, both roaming at home: both fell asleep at 11:58 PM; at midnight A passed out and started the night; **fades 0.2 s apart** (A 209.397 s, B 209.596 s); both on **7th Summer 9:00 AM**. |
+| **5. A busy at midnight (night 4, run 2)** | A in its pause menu (the Lorebook) from 11:50 PM, B roaming. At midnight A's game started the night but its player was busy (`This player is busy (Pause): their night starts when they are back in the world`); **B passed out 5 ms after the plan** and reached its summary on 8th Summer 9:00 AM while A's clock stayed at midnight; **B's clock did not move back** (no clock jump on B). A left the menu (`Lorebook/Back`) 86 s later and passed out at once; both on **8th Summer 9:00 AM**. |
+| **6. BUG-61: forage after each night** | After every night, **every area both games had loaded (World_2_1, World_2_2, World_3_1, World_3_2) had the same spawner fingerprint on A and B** (IDs, shown, harvestable, places). B skipped 1,773 refreshes of its own over run 1 (1,100 in run 2) and took 935 (376) of A's; the new forageables were made on B with A's IDs (18; 3 in run 2); 2 of B's own were destroyed. `areas_compare` after night 2: the tables agree (version 22). |
+| **7. Gardens** | Night 1: B skipped the game's day for 18 beds and took A's state for each (G-17's `GardenDay`). |
+| Errors | None from the mod in either log. |
+
+**Found and fixed:** in night 3 B's night changed its date 2.5 s before A's did, and a clock from A sent before that arrived: B set its clock back to midnight and then forward to 9:00 AM, two more outright sets with their date events. A client whose date changed first now ignores the host's clock until the host's own night has changed its date (checked by the host's count of outright clock settings). Night 4 (run 2) is that case: B's clock stayed on 9:00 AM.
+
+**Found, not fixed:** **B's own-range items grew by about 240 a night** (143 → 388 → 628 → 873), and A's slot 0 by as many: nearly all furniture and decorations held nowhere, the shops' next-day stock each game rolls at a date change (BUG-63, A-04). The forage spawners agreed, so this is not BUG-61 and is most of what G-17's run counted as BUG-61.
+
+**Harness:** TOTS_Control's sleep job now reports `waiting for the others` when the confirmed bed waits and follows the night when it starts; the bridge's `sleep` returns at that phase (compiled; this session's bridge was the old one, so the waits went through `game_api POST /sleep` and `GET /sleep`). **Do not poll `GET /time` many times a second:** a 20 Hz poll of both games slowed A to about one frame in two seconds during night 4 (each `/time` looks for beds), which also stretched the game's 5-second "falling asleep" stop to over a minute (A had its pause menu open). The same poll in run 1 (nights 2 and 3) did not visibly slow either game; why it did in run 2 was not looked into. Stopping it brought A back to about 54 frames a second.
+
+**Not seen:** a player cancelling the wait (Cancel), a client waiting in bed while the host is up at midnight, a client in a dialogue or cutscene when the night starts, the host's debug "next day" with a client in the room (the client then plays the game's Debug night), a joiner arriving during a night, a client-owned area's spawners at a date change, more than one client, Steam.
+
+**After the runs:** `save_discard_new` deleted A's four night autosaves (and nothing else); both games quit; `save_restore`: all 17 files match the backup (the four autosaves the rotation had removed are back). `game_transport {restore: true}`: the config file byte-identical (Steam, test bot on).
+
 ## 2026-11-19 — decorating (G-18), Photon, one machine
 
 Backlog G-18: taking a placeable out of the household's storage and putting it away are global world actions the host decides; placing and moving it are decided by the authority of the area it lands in (`systems/16-world-actions.md`, Decorating).

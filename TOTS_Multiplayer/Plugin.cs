@@ -75,6 +75,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new DecorTakeHandler());
         WorldActionService.RegisterHandler(new DecorPlaceHandler());
         WorldActionService.RegisterHandler(new DecorStashHandler());
+        WorldActionService.RegisterHandler(new ForageRefreshHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
 
         CreateRealtimeManager();
@@ -231,6 +232,10 @@ internal class Plugin : BaseUnityPlugin
             // A client's own inventories and money (G-14), to the host only, at every change: the whole state with a counter;
             // sent by PlayerInventoryService itself
             new (PacketCodes.PlayerInventory, Authority.Everyone, SequencedType.None),
+            // The shared night (G-19): a client waits in bed or got up (to the host only), and the host starts the night for
+            // everyone with one wake-up date and time. Both sent by ClockService itself
+            new (PacketCodes.NightReady, Authority.Everyone, SequencedType.None),
+            new (PacketCodes.NightStart, Authority.OnlyHost, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         

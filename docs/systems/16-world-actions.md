@@ -1,6 +1,6 @@
 # World actions: request, apply, broadcast
 
-**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. G-18 (2026-11-19, seen the same way) added decorating: taking a placeable out of storage, placing or moving it, and putting it away. This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
+**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. G-18 (2026-11-19, seen the same way) added decorating: taking a placeable out of storage, placing or moving it, and putting it away. G-19 (2026-11-19, seen the same way) added forage spawners' refreshes at a date change, announced by the area's authority (BUG-61). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
 
 ## Key files
 
@@ -12,6 +12,7 @@
 - `TOTS_Multiplayer/GiftActions.cs` (`Gift`, `GiftHandler`) and `Patches/BackpackInventoryScreen_Patches.cs` (the backpack screen's give) — gifts between players (G-16); `PlayerInventoryService` carries each game's last gift seen (G-14's message).
 - `TOTS_Multiplayer/GardenActions.cs` (`GardenSync`, `GardenPlantHandler`, `GardenWaterHandler`, `GardenHarvestHandler`, `GardenDayHandler`) and `Patches/Garden_Patches.cs` — gardening (G-17).
 - `TOTS_Multiplayer/DecorActions.cs` (`DecorSync`, `DecorTakeHandler`, `DecorPlaceHandler`, `DecorStashHandler`) and `Patches/Decorate_Patches.cs` — decorating (G-18).
+- `TOTS_Multiplayer/ForageRefresh.cs` (`ForageRefreshHandler`) and `Patches/ItemSpawner_Patches.cs` — forage spawners' refreshes (G-19); `ControlTools.Night.cs` — `multiplayer_forage`.
 - `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` (`worldActions.garden` since G-17) and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`; `ControlTools.Decor.cs` — `worldActions.decor` and `multiplayer_test_decor_take`.
 
 ## The round
@@ -160,6 +161,19 @@ Seen (`TEST-RUNS.md`, G-18): B placed a chair from storage (take 0.55 s, place 0
 
 **Not done / not seen:** the placement's validity is not checked again on the authority (two different items placed at the same spot at once both stand); items standing on others (a lantern on a table) and wall decorations were not tried; a refused placement; a client-owned decorated area; the home's styling (`StylingManager`, global; A-12); shared meals' dishes (A-08); the Steam transport. Another player's item in hand is not shown while they hold it (it appears where they put it down).
 
+## Forage refresh (G-19, BUG-61)
+
+**What:** a forage spawner (`ItemSpawnerLocation` with its `ItemSpawner`, a static item of a world tile) refreshes at a date or season change when its days are up, and as its scene loads if they were up meanwhile: new forageables (items made in that game's range), their spawn points and counts, and the next interval, all drawn at random. Two games doing it would disagree (BUG-61).
+
+- **Only the area's authority refreshes at a date or season change.** Every other game skips the game's own refresh there (`ItemSpawnerLocation.OnDateChanged` and `OnSeasonChanged`, keeping the date and season the handler records). The refresh as a scene loads (the season event's new-listener call inside `LoadEnded`) is left to the game: a replica's copy comes from the host (G-12), so it is due only when the authority's is.
+- **The authority announces each spawner** once the spawner has made its items (`ItemSpawner.DoItemsRefresh`, Refresh or RemoveAll; the game makes one item a frame): `ForageRefresh`, target = the spawner's static item ID in its scene, data = its refresh date and days, its counts and each of its items (the item record, shown or not, place, harvestable, destroyed when picked, quality).
+- **Every game with the area loaded makes the spawner match:** makes the items it lacks with the authority's IDs (as an area copy does, `AreaState.ApplyItemRecords`), shows, hides or moves them (`Item.SwitchContext` to the forageable's context, as the spawner's own refresh does), sets harvestable and quality, destroys the spawner's items the authority does not have (a refresh of its own from before, or gone there), takes a refresh of its own still queued off the game's queue, and raises the spawner's `ItemsRefreshed` (bee hives' art, item finders, quest conditions). A game without the area loaded takes nothing (its next load reads the host's copy); the host takes an owner's item records.
+- **Volume:** a night's date change announced about 240-430 spawners on the host (about 115 bytes each without new items), one or a few a frame as the game refreshes them; the host also announces the refreshes as tiles load.
+
+Seen (`TEST-RUNS.md`, G-19): after each of four shared nights, every area both games had loaded had the same spawner fingerprint on both (`multiplayer_forage`); B skipped its own refreshes and made the authority's new forageables with A's IDs.
+
+**Not seen:** a client-owned area's spawners (the owner announces, the host keeps the records), a season change, `SetSpawnedItemsEnabled` (quests switching a spawner on or off: each game still does its own), the Steam transport.
+
 ## Foraging (G-13)
 
 `ForageableItem.Interact` is what the game's Use runs once its `InteractableItem` has allowed the pick (tool and room checked). In a shared world:
@@ -177,6 +191,6 @@ Seen (`TEST-RUNS.md`, G-18): B placed a chair from storage (take 0.55 s, place 0
 - **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), a shared meal's dishes (A-08). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
 
 - **Pick-ups** (`CollectibleInteractionHandler.Interact`: an item lying in the world put into an inventory) are not world actions yet: on a replica they stay local, as picks did before G-13.
-- **A replica's spawner refresh**: a forage spawner refreshes on its own game when the date changes (`ItemSpawnerLocation.OnDateChanged`). Since G-10 a client's clock jumps to the host's morning after the host's night, so each client would refresh its loaded spawners with its own random draws (G-19 must stop that on replicas and send the authority's refresh).
+- **The shops' stock** is rolled by every game at a date change, in its own ID range (BUG-63, A-04).
 - **A request held during the host's own load** was not seen: in the take-over run the host's load had finished before B's request arrived (0.4 s after the freeze).
 - **A request passed on to an owner** was not seen: with two players the owner's own picks are its own (announced), and the host's player stands only in areas the host decides. It needs a third player, as does an owner that is not the requester. Not run on the Steam transport either.
