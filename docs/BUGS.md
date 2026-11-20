@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08, BUG-61: G-19, BUG-62: G-20, BUG-48, 55 and 64: G-21, BUG-65: G-22). The next new bug is BUG-68.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08, BUG-61: G-19, BUG-62: G-20, BUG-48, 55 and 64: G-21, BUG-65: G-22). BUG-66 (the pantry stopped opening in G-22's world) was not a defect of this mod or the game but of the test harness's approach, fixed in TOTS_MCP (backlog 4.10, `TEST-RUNS.md` 2026-11-21). The next new bug is BUG-68.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -16,8 +16,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
 | BUG-63 | Medium | Shops / day | Every game restocks the shops at a date change, with its own random draws |
-| BUG-66 | Unknown (Medium if it is the mod's) | Pantry | The pantry stopped opening in the G-22 world, on both games and in the saves; cause not established |
-| BUG-67 | Unknown | Game / areas | The host's game threw "Multiple detector entries attempted" from area triggers as a client joined |
+| BUG-67 | Unknown | Game / areas | The host's game, and once a client's, threw "Multiple detector entries attempted" from area triggers as a client joined or walked |
 
 ---
 
@@ -68,18 +67,9 @@ Not known: whether the game does this without the mod. The second load also diff
 
 **To settle it:** start the game fresh and load once with the bot on. No errors means it is the reload; then repeat the load / quit / load sequence with `Multiplayer` / `Active` off to see whether the game does it alone.
 
-### BUG-66 — The pantry stopped opening in the G-22 world
-Game: `HouseInterior/KitchenPrefab/Pantry` (`PhysicalStorage`, its `Interactable`) · Observed in game on 2026-11-19 (G-22, `TEST-RUNS.md`); cause not established
-
-In G-22's run A used the pantry's look-at prompt (`LE_Intro_Pantry1`) before B joined, as in G-15, where the pantry then opened on both games. This time neither game could open it afterwards: after both had walked to the orchard and back, A and B each stood at every side of the pantry and the game touched nothing (`InteractionInput.TouchedInteractable` null, no "look at" prompt in the way, the interaction input idle, the pantry listed as an `Interactable`). It stayed so in the saves: A's fresh load of the save written at the end of the run, alone, before anyone joined, could not open it either. Other things in the house worked (the bed, decorate mode's storage). The household's inventories themselves stayed shared: B stored items in the pantry through the game's own `InventoryManager.Transfer` (what the pantry screen runs), decided by the host as G-15 does.
-
-What differed from G-15: three shared nights (5th to 7th Summer) and the walk away and back before the first try; G-15 opened the pantry right after the prompt, without leaving. `PhysicalStorage` sets its touch and quick-use verbs in `Awake` and clears them in `OnDisable` (never set again if the object is switched off and on), but a missing verb would still let the game touch it, and nothing in the game code was found that switches the pantry's colliders off; the touch collector simply found nothing.
-
-Not known: whether the game does this without the mod (a story step of the early tales taking the pantry, for one).
-
-**To settle it:** load the backup of the test save (4th Summer) with the multiplayer off, use the prompt, open the pantry, walk to the orchard and back and try again; then sleep three nights and try again. If the pantry still opens, repeat with a room and no client, then with a client.
-
 ### BUG-67 — The host's game threw "Multiple detector entries attempted" as a client joined
 Game: `TotS.Areas.AreaDetectorAggregator+VisitorDetectorDetections.EnteredVia` (`AreaDetectorAggregator.cs:121`), from `TriggerAreaDetector.OnTriggerEnter` · Observed in game on 2026-11-19 (G-22); not investigated
 
 Instance A (the host) logged `InvalidOperationException: Multiple detector entries attempted` twice in a row right after B's first join (as B released `World_3_1` and `World_2_1`), and twice again later as B released `World_1_2` on its way home from the orchard. Nothing was seen wrong in either game. An area visitor entered the same detector twice; remote hobbits' own area visitors are off (G-07), so it is either the host's own hobbit with scenes streaming around it or a visitor this mod leaves on. Not seen in the runs before, nor in the last session of the run (A reloaded, B rejoined: no errors in either log).
+
+- Seen again on 2026-11-21 (backlog 4.10's run, a client joining from the main menu, both walking to the orchard and back, three nights): A logged it 6 times, around B's releases of `World_2_1` and `World_1_2`, and **B, the client, twice**, on its way through the world (beside barks about a roofless building). So it is not only the host's game. A remote hobbit's area visitor is off on a client too (G-07), so there the visitor was the client's own hobbit or one of the game's own (an NPC's). Again nothing was seen wrong.

@@ -68,7 +68,7 @@ Grouped to match `BACKLOG.md` milestones.
 | ID | Feature |
 |---|---|
 | F-30 | Shared clock, calendar and weather; rule for sleeping/ending the day |
-| F-31 | Shared storage and pantry; per-player backpack (done: per-player backpack G-14, the storage screen's moves and trash decided by the host G-15, both seen 2026-11-19; decorating's take and stash decided by the host G-18; cooking, purchases and rewards still change a client's copy only; the pantry's screen stopped opening in G-22's world, BUG-66) |
+| F-31 | Shared storage and pantry; per-player backpack (done: per-player backpack G-14, the storage screen's moves and trash decided by the host G-15, both seen 2026-11-19; decorating's take and stash decided by the host G-18; cooking, purchases and rewards still change a client's copy only; the pantry's own screen opened on both games after an orchard walk and three shared nights, a client storing and taking out through it, seen 2026-11-21: G-22's BUG-66 was the test harness's) |
 | F-32 | Shared garden, foraging and fishing state |
 | F-33 | Shared home decoration and placeables (done: furniture and decorations taken, placed, moved and put away, G-18, seen 2026-11-19; home styling is A-12) |
 | F-34 | Shops, currency and mail (shared or per player, to decide) |
