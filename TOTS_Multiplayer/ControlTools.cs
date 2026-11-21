@@ -537,6 +537,10 @@ internal static partial class ControlTools
             // A-06: the owner's cooking animator parameters set here, and triggers fired
             parametersApplied = animation.ParametersApplied,
             triggersFired = animation.TriggersFired,
+            // A-07: the fisher's cross-fades played (or skipped: a state the animator lacks) and the rod's own animator values
+            crossFadesPlayed = animation.CrossFadesPlayed,
+            crossFadesSkipped = animation.CrossFadesSkipped,
+            toolParametersApplied = animation.ToolParametersApplied,
             animator = AnimatorReport(hobbit, false),
         };
     }

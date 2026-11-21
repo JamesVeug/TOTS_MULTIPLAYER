@@ -302,7 +302,8 @@ namespace RealtimeService
         /// The authority did an action with the game's own code: tells everyone (nothing in a world that is not shared).
         /// The result is Host-sequenced: an owner's goes to the host, which applies it to its copy and passes it on.
         /// </summary>
-        public static void Announce(WorldActionKind kind, string areaKey, string areaName, ulong target, byte[] data)
+        /// <param name="quiet">Not logged unless trace logging is on (A-07's periodic fishing spots).</param>
+        public static void Announce(WorldActionKind kind, string areaKey, string areaName, ulong target, byte[] data, bool quiet = false)
         {
             WorldActionService service = s_Local;
             if (!InSharedWorld)
@@ -323,7 +324,11 @@ namespace RealtimeService
             };
 
             service.Announced++;
-            service.Record($"{result}: done here as {(result.IsGlobal ? "the host" : "the area's authority")}; telling everyone.");
+            if (!quiet || Configs.Debug_TraceLogging)
+            {
+                service.Record($"{result}: done here as {(result.IsGlobal ? "the host" : "the area's authority")}; telling everyone.");
+            }
+
             WorldActionResultNetworkEvent.Broadcast(result.Serialize());
         }
 

@@ -25,6 +25,8 @@ namespace Multiplayer;
 /// <item>While cooking (A-06): the animator parameters the game's cooking sets on the hobbit (<c>CookingState</c>,
 /// <c>Cooking_AssemblyType</c>, the station triggers...): each integer and bool's value, and a count per trigger
 /// (<see cref="AnimatorParameterLog"/>), so the cook's poses under the generic animation "Cooking Action" follow.</item>
+/// <item>While fishing (A-07): the triggers, bools and floats the fishing controller sets on the hobbit's animator and the
+/// rod's, and its last cross-fade between "Fishing Action" states, in the same list.</item>
 /// </list>
 /// Not sent: emotes, fidgets (each game picks its own), where the head looks, the barrow lean.
 /// <code>
@@ -32,7 +34,8 @@ namespace Multiplayer;
 /// [hold animation: int][use animation: int][tool item type: uint, FNV-1a of its SerialisedID, 0 = none]
 /// [tool blend parameter: int][tool blend: byte, 0..255]
 /// flags &amp; Generic: [number: byte][logical state: int][start state: int][layer: byte][blend: ushort, ms]
-/// flags &amp; Parameters: [count: byte]([kind: byte, 0 int, 1 bool, 2 trigger][name hash: int][value or trigger count: int])...
+/// flags &amp; Parameters: [count: byte]([kind: byte, 0 int, 1 bool, 2 trigger, 3 float (thousandths), 4 cross-fade ((count &lt;&lt; 8) |
+/// hundredths of a second), + 0x80 for the rod's animator][name hash: int][value or trigger count: int])...
 /// </code>
 /// </summary>
 public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
@@ -76,7 +79,7 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
 
     public bool HasGeneric => GenericNumber != 0;
 
-    /// <summary>The cooking animator parameters (A-06), or null.</summary>
+    /// <summary>The cooking (A-06) or fishing (A-07) animator values, or null.</summary>
     public AnimatorParameterLog.Entry[] Parameters;
 
     public bool HasParameters => Parameters != null && Parameters.Length > 0;
@@ -339,12 +342,28 @@ public sealed class HobbitAnimationRecorder
 /// </summary>
 public static class AnimatorParameterLog
 {
+    /// <summary>
+    /// What an entry is. Fishing (A-07) adds floats and cross-fades, and entries for the rod's animator (<see cref="Rod"/> or'ed in).
+    /// </summary>
     public enum Kind : byte
     {
         Int = 0,
         Bool = 1,
         Trigger = 2,
+
+        /// <summary>A float, as thousandths.</summary>
+        Float = 3,
+
+        /// <summary>The last cross-fade (one entry): the state's hash, and (count &lt;&lt; 8) | the fade's hundredths of a second.</summary>
+        CrossFade = 4,
+
+        /// <summary>Or'ed into the kind: the entry is for the tool's (the rod's) own animator, not the hobbit's.</summary>
+        Rod = 0x80,
     }
+
+    public static Kind BaseKind(Kind kind) => kind & ~Kind.Rod;
+
+    public static bool IsRod(Kind kind) => (kind & Kind.Rod) != 0;
 
     public readonly struct Entry : IEquatable<Entry>
     {
@@ -368,19 +387,22 @@ public static class AnimatorParameterLog
         public override int GetHashCode() => Hash ^ Value ^ (int)Kind;
     }
 
-    private const int MaxEntries = 24;
+    private const int MaxEntries = 40;
     private const float ForgetAfterSeconds = 3f;
 
     private static readonly List<Entry> s_Entries = new List<Entry>();
     private static Entry[] s_Snapshot;
     private static float s_LastActiveAt = -100f;
 
-    /// <summary>True while the local hobbit's parameters are recorded: the game state "Cooking" is on.</summary>
+    /// <summary>
+    /// True while the local hobbit's parameters are recorded: the game state "Cooking" is on, or the rod is out of its idle
+    /// (casting, waiting, reeling, a catch: A-07).
+    /// </summary>
     public static bool Recording
     {
         get
         {
-            if (TotS.Cooking.CookingManager.Exists && TotS.Cooking.CookingManager.Instance.m_CookingGameState is { } state && state.Enabled)
+            if ((TotS.Cooking.CookingManager.Exists && TotS.Cooking.CookingManager.Instance.m_CookingGameState is { } state && state.Enabled) || Fishing)
             {
                 s_LastActiveAt = Time.realtimeSinceStartup;
                 return true;
@@ -388,6 +410,46 @@ public static class AnimatorParameterLog
 
             return false;
         }
+    }
+
+    private static bool Fishing =>
+        Singleton<TotS.Fishing.FishingController>.TryGetInstance(out TotS.Fishing.FishingController controller) && controller != null &&
+        controller.m_FishingState != TotS.Fishing.FishingController.FishingStates.Inactive && controller.m_FishingState != TotS.Fishing.FishingController.FishingStates.Idle;
+
+    /// <summary>
+    /// The fishing controller set a value on the local hobbit's animator or the rod's (A-07, <c>FishingAnimation</c>): recorded
+    /// whatever the rod's state (its first trigger is set as it leaves Idle). Triggers count up; the cross-fade is one entry.
+    /// </summary>
+    public static void RecordFishing(Kind kind, int hash, int value, bool rod)
+    {
+        s_LastActiveAt = Time.realtimeSinceStartup;
+        Kind full = rod ? kind | Kind.Rod : kind;
+        int index = kind == Kind.CrossFade ? s_Entries.FindIndex(e => e.Kind == full) : s_Entries.FindIndex(e => e.Hash == hash && e.Kind == full);
+        if (kind == Kind.Trigger)
+        {
+            value = index >= 0 ? s_Entries[index].Value + 1 : 1;
+        }
+        else if (kind == Kind.CrossFade)
+        {
+            int count = index >= 0 ? (s_Entries[index].Value >> 8) + 1 : 1;
+            value = ((count & 0xFFFFFF) << 8) | (value & 0xFF);
+        }
+
+        if (index >= 0)
+        {
+            if (s_Entries[index].Value == value && s_Entries[index].Hash == hash)
+            {
+                return;
+            }
+
+            s_Entries[index] = new Entry(full, hash, value);
+        }
+        else if (s_Entries.Count < MaxEntries)
+        {
+            s_Entries.Add(new Entry(full, hash, value));
+        }
+
+        s_Snapshot = null;
     }
 
     /// <summary>A postfix saw the local hobbit's animator get a parameter.</summary>

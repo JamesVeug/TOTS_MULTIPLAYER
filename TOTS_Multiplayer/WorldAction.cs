@@ -97,6 +97,18 @@ public enum WorldActionKind : byte
     /// kitchen and the household; the meal and its minigames are the cook's game's.
     /// </summary>
     Cooking = 15,
+
+    /// <summary>
+    /// A fishing location's fish shadows as its area's authority has them (A-07, <see cref="FishingSpotsHandler"/>): their fish,
+    /// places, holders and the location's catch count. Only announced; every other game skips its own spawning and takes these.
+    /// </summary>
+    FishingSpots = 16,
+
+    /// <summary>
+    /// A fisher's claim on a fish shadow, its release or retirement (landed or got away), or a request for a location's state
+    /// (A-07, <see cref="FishingHandler"/>), decided by the area's authority: a shadow is one fisher's at a time.
+    /// </summary>
+    Fishing = 17,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

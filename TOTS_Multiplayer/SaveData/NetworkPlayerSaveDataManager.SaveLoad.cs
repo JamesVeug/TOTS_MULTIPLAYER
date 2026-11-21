@@ -129,6 +129,18 @@ public partial class NetworkPlayerSaveDataManager
             Debug.Log($"[NetworkPlayerSaveDataManager] This player has no inventory in this world ({when}): emptied the host's ({hosts}); " +
                       "the new-game inventories follow once the world has loaded.");
         }
+
+        // The fishing counters (A-07): the save's are the host's; this player's own are in their record, else the new-game zeros
+        if (data != null && data.HasFishing)
+        {
+            data.Fishing.ApplyToGame();
+            Debug.Log($"[NetworkPlayerSaveDataManager] This player's fishing counters from the host's record ({when}): {data.Fishing}.");
+        }
+        else
+        {
+            FishingCounters.ResetGame();
+            Debug.Log($"[NetworkPlayerSaveDataManager] This player has no fishing counters in this world ({when}): the new-game zeros.");
+        }
     }
 
     /// <summary>
@@ -332,6 +344,7 @@ public partial class NetworkPlayerSaveDataManager
             {
                 case 1:
                 case 2:
+                case 3:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -362,7 +375,10 @@ public partial class NetworkPlayerSaveDataManager
         Debug.Log("Done reading modded network players");
     }
 
-    /// <summary>Versions 1 and 2: the same layout, except that each version 2 record ends with its inventory flag.</summary>
+    /// <summary>
+    /// Versions 1 to 3: the same layout, except that each version 2 record ends with its inventory flag, and each version 3
+    /// record then with its fishing counters (A-07).
+    /// </summary>
     private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {
         // Blocks written before the household inventories were left to InventoryManager carry a copy of them.

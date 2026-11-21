@@ -37,6 +37,9 @@ internal static partial class ControlTools
                 // This game's own: what the game's inventories hold now
                 source = "game",
                 inventory = DescribeInventory(PlayerInventory.FromGame(inventories)),
+                // A-07: this game's fishing "times not caught" counters
+                fishingCounters = FishingCounters.FromGame()?.ToString(),
+                fishingCountersTotal = FishingCounters.FromGame()?.Total,
             });
         }
 
@@ -69,6 +72,9 @@ internal static partial class ControlTools
                     secondsAgo = data.InventoryAt < 0f ? (double?)null : Math.Round(now - data.InventoryAt, 2),
                     missing = data.InventoryMissing,
                     inventory = data.HasInventory ? DescribeInventory(data.Inventory) : null,
+                    // A-07: the player's own fishing "times not caught" counters, as their game last sent them
+                    fishingCounters = data.HasFishing ? data.Fishing.ToString() : null,
+                    fishingCountersTotal = data.HasFishing ? data.Fishing.Total : (int?)null,
                 });
             }
         }

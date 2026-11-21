@@ -80,8 +80,11 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new ShopRestockHandler());
         WorldActionService.RegisterHandler(new StylingHandler());
         WorldActionService.RegisterHandler(new CookingHandler());
+        WorldActionService.RegisterHandler(new FishingSpotsHandler());
+        WorldActionService.RegisterHandler(new FishingHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += CookingSync.Tick;
+        WorldActionService.EveryFrame += FishingSync.Tick;
 
         CreateRealtimeManager();
         

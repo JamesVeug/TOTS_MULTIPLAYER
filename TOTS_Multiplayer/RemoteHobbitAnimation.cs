@@ -35,12 +35,35 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
     private int m_ToolBlendParameter;
     private RemoteHeldTool m_Tool;
     private uint m_ToolType;
-    private readonly Dictionary<int, int> m_TriggerCounts = new Dictionary<int, int>();
+    private readonly Dictionary<long, int> m_TriggerCounts = new Dictionary<long, int>();
     private bool m_ParametersSeen;
 
-    /// <summary>Animator parameters set from the owner's (A-06: cooking), and triggers fired.</summary>
+    /// <summary>Animator parameters set from the owner's (A-06: cooking, A-07: fishing), and triggers fired.</summary>
     public int ParametersApplied { get; private set; }
     public int TriggersFired { get; private set; }
+
+    /// <summary>Cross-fades played from the owner's (A-07: the fishing controller's), and the last one's state hash.</summary>
+    public int CrossFadesPlayed { get; private set; }
+    public int LastCrossFade { get; private set; }
+
+    /// <summary>Values set on the tool's (the rod's) own animator from the owner's (A-07).</summary>
+    public int ToolParametersApplied { get; private set; }
+
+    /// <summary>The owner's cross-fades to a state this animator does not have (not played: Unity would only warn).</summary>
+    public int CrossFadesSkipped { get; private set; }
+
+    private static bool HasState(Animator animator, int stateHash)
+    {
+        for (int layer = 0; layer < animator.layerCount; layer++)
+        {
+            if (animator.HasState(layer, stateHash))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>The owner's state shown last.</summary>
     public HobbitAnimationState State { get; private set; }
@@ -189,8 +212,9 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
     }
 
     /// <summary>
-    /// The animator parameters the owner's cooking set (A-06, <see cref="AnimatorParameterLog"/>): integers and bools as
-    /// they are there, and each trigger the owner set since the last block (its count went up).
+    /// The animator values the owner's cooking (A-06) or fishing (A-07) set (<see cref="AnimatorParameterLog"/>): integers, bools
+    /// and floats as they are there, each trigger the owner set since the last block (its count went up), and the owner's last
+    /// cross-fade when it is a new one; on the hobbit's animator, or the shown tool's (the rod's) for a rod entry.
     /// </summary>
     private void ApplyParameters(HobbitAnimationState state)
     {
@@ -201,30 +225,70 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
             return;
         }
 
+        Animator art = m_Art != null ? m_Art.Animator : null;
+        Animator tool = m_Tool != null ? m_Tool.Animator : null;
         foreach (AnimatorParameterLog.Entry entry in state.Parameters)
         {
-            switch (entry.Kind)
+            bool rod = AnimatorParameterLog.IsRod(entry.Kind);
+            if (rod && tool == null)
+            {
+                continue;
+            }
+
+            long countKey = ((long)(byte)entry.Kind << 32) | (uint)entry.Hash;
+            switch (AnimatorParameterLog.BaseKind(entry.Kind))
             {
                 case AnimatorParameterLog.Kind.Int:
-                    m_Animator.SetInteger(entry.Hash, entry.Value);
-                    ParametersApplied++;
+                    if (rod) { tool.SetInteger(entry.Hash, entry.Value); ToolParametersApplied++; }
+                    else { m_Animator.SetInteger(entry.Hash, entry.Value); ParametersApplied++; }
                     break;
 
                 case AnimatorParameterLog.Kind.Bool:
-                    m_Animator.SetBool(entry.Hash, entry.Value != 0);
-                    ParametersApplied++;
+                    if (rod) { tool.SetBool(entry.Hash, entry.Value != 0); ToolParametersApplied++; }
+                    else { m_Animator.SetBool(entry.Hash, entry.Value != 0); ParametersApplied++; }
+                    break;
+
+                case AnimatorParameterLog.Kind.Float:
+                    if (rod) { tool.SetFloat(entry.Hash, entry.Value / 1000f); ToolParametersApplied++; }
+                    else { m_Animator.SetFloat(entry.Hash, entry.Value / 1000f); ParametersApplied++; }
                     break;
 
                 case AnimatorParameterLog.Kind.Trigger:
-                    bool known = m_TriggerCounts.TryGetValue(entry.Hash, out int seen);
+                {
+                    bool known = m_TriggerCounts.TryGetValue(countKey, out int seen);
                     if (known ? entry.Value > seen : m_ParametersSeen)
                     {
-                        m_Animator.SetTrigger(entry.Hash);
+                        if (rod) { tool.SetTrigger(entry.Hash); ToolParametersApplied++; }
+                        else { m_Animator.SetTrigger(entry.Hash); }
                         TriggersFired++;
                     }
 
-                    m_TriggerCounts[entry.Hash] = entry.Value;
+                    m_TriggerCounts[countKey] = entry.Value;
                     break;
+                }
+
+                case AnimatorParameterLog.Kind.CrossFade:
+                {
+                    int count = entry.Value >> 8;
+                    bool known = m_TriggerCounts.TryGetValue(countKey, out int seen);
+                    Animator target = rod ? tool : art;
+                    if (target != null && (known ? count != seen : m_ParametersSeen))
+                    {
+                        if (HasState(target, entry.Hash))
+                        {
+                            target.CrossFadeInFixedTime(entry.Hash, (entry.Value & 0xFF) / 100f);
+                            CrossFadesPlayed++;
+                            LastCrossFade = entry.Hash;
+                        }
+                        else
+                        {
+                            CrossFadesSkipped++; // a state the game names but its animator lacks ("Fishing Action.FishingIdle"): it warns on the owner's game too
+                        }
+                    }
+
+                    m_TriggerCounts[countKey] = count;
+                    break;
+                }
             }
         }
 
@@ -293,6 +357,12 @@ public sealed class RemoteHeldTool
 
     public string Name { get; private set; }
 
+    /// <summary>
+    /// The tool's own animator (the rod's: its bend, cast and line pull, A-07), kept by the stripping, its events off (the scripts
+    /// that would receive them are gone). Null for a tool without one.
+    /// </summary>
+    public Animator Animator { get; private set; }
+
     public static RemoteHeldTool Create(ItemType toolType, Transform owner)
     {
         ToolAspect aspect = toolType.GetAspect<ToolAspect>();
@@ -326,6 +396,11 @@ public sealed class RemoteHeldTool
             string pouringPath = script is ToolWateringCan can && can.m_Pouring != null ? PathFrom(root, can.m_Pouring.transform) : null;
 
             StripToRenderers(tool);
+            held.Animator = tool.GetComponentInChildren<Animator>(true);
+            foreach (Animator animator in tool.GetComponentsInChildren<Animator>(true))
+            {
+                animator.fireEvents = false;
+            }
 
             held.m_Root = tool;
             root.SetParent(owner, false);

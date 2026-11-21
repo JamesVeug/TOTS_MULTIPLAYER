@@ -206,13 +206,13 @@ public sealed class PlayerInventory
     /// <code>
     /// [format: byte = 2][full: bool][gifts seen: int32][backpack capacity: int32][state: PlayerInventory.Write]
     /// [record count: int32]([item ID: uint64][item type: string][length: int32][Item.WriteSaveGame bytes])...
-    /// [destroyed count: int32]([item ID: uint64])...
+    /// [destroyed count: int32]([item ID: uint64])...[has fishing counters: bool][FishingCounters.Write]
     /// </code>
-    /// Format 1 (G-14) had no gifts seen nor capacity.
+    /// Format 1 (G-14) had no gifts seen nor capacity; format 2 (G-16) no fishing counters (A-07).
     /// </summary>
     public sealed class Update
     {
-        private const byte Format = 2;
+        private const byte Format = 3;
 
         public bool Full;
 
@@ -225,6 +225,9 @@ public sealed class PlayerInventory
         public PlayerInventory State = new PlayerInventory();
         public readonly List<AreaState.ItemRecord> Items = new List<AreaState.ItemRecord>();
         public readonly List<ulong> Destroyed = new List<ulong>();
+
+        /// <summary>The player's fishing counters (A-07), when they changed since the last message (or in a full one); else null.</summary>
+        public FishingCounters Fishing;
 
         public byte[] Serialize()
         {
@@ -250,6 +253,9 @@ public sealed class PlayerInventory
                 {
                     writer.Write(id);
                 }
+
+                writer.Write(Fishing != null);
+                Fishing?.Write(writer);
             }
 
             return stream.ToArray();
@@ -259,9 +265,9 @@ public sealed class PlayerInventory
         {
             using BinaryReader reader = new BinaryReader(new MemoryStream(bytes));
             byte format = reader.ReadByte();
-            if (format != Format && format != 1)
+            if (format < 1 || format > Format)
             {
-                throw new InvalidDataException($"inventory format {format}, this version reads 1 and {Format}");
+                throw new InvalidDataException($"inventory format {format}, this version reads 1 to {Format}");
             }
 
             Update update = new Update { Full = reader.ReadBoolean() };
@@ -300,6 +306,11 @@ public sealed class PlayerInventory
             for (int i = 0; i < destroyed; i++)
             {
                 update.Destroyed.Add(reader.ReadUInt64());
+            }
+
+            if (format >= 3 && reader.ReadBoolean())
+            {
+                update.Fishing = FishingCounters.Read(reader);
             }
 
             if (reader.BaseStream.Position != bytes.Length)

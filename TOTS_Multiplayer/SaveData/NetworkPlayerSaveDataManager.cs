@@ -26,7 +26,7 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     public List<NetworkPlayerData> AllPlayerData = new List<NetworkPlayerData>();
     
     // 2 (G-14): each record ends with whether it holds the player's inventory
-    public int GetSystemVersion => 2;
+    public int GetSystemVersion => 3;
     public string GetSystemKey => "NetworkPlayerSaveData";
 
     // ModdedSaveManager keeps every system it is given in a list for good, so it gets this one exactly once

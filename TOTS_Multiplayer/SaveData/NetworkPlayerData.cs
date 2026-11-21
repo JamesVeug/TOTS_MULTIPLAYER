@@ -60,8 +60,18 @@ public class NetworkPlayerData
     public int GiftsSeen;
 
     /// <summary>
+    /// The player's own fishing "times not caught" counters (A-07), as the host has them from their game. Meaningful only when
+    /// <see cref="HasFishing"/>; a host's own record never has them (its counters are the game's own block).
+    /// </summary>
+    public FishingCounters Fishing = new FishingCounters();
+
+    /// <summary>The record holds the player's fishing counters (false: new to this world, or a record written before A-07).</summary>
+    public bool HasFishing;
+
+    /// <summary>
     /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
-    /// (block version 2; version 1 had no flag and never held a real inventory).
+    /// [has fishing counters: bool][FishingCounters.Write] (block version 3; version 2 had no fishing counters, version 1 no
+    /// inventory flag and never held a real inventory).
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
@@ -101,6 +111,11 @@ public class NetworkPlayerData
         // Same layout as version 1 (currency, then the inventories by ID), plus the flag
         (HasInventory ? Inventory : new PlayerInventory()).Write(writer);
         writer.Write(HasInventory);
+        writer.Write(HasFishing);
+        if (HasFishing)
+        {
+            Fishing.Write(writer);
+        }
     }
 
     /// <summary>
@@ -188,5 +203,8 @@ public class NetworkPlayerData
         {
             Inventory = new PlayerInventory();
         }
+
+        HasFishing = version >= 3 && reader.ReadBoolean();
+        Fishing = HasFishing ? FishingCounters.Read(reader) : new FishingCounters();
     }
 }

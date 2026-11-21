@@ -65,6 +65,9 @@ namespace RealtimeService
         private int m_Counter;
         private int m_SentGiftsSeen;
 
+        // The fishing counters (A-07) as last sent: their signature (0 for none sent since the join)
+        private ulong m_SentFishing;
+
         private readonly List<AreaClaimService.Decision> m_Log = new List<AreaClaimService.Decision>();
 
         public override ServiceTypes ServiceType => ServiceTypes.PlayerInventoryService;
@@ -248,6 +251,7 @@ namespace RealtimeService
             m_LastChangeAt = -1f;
             m_Counter = 0;
             m_SentGiftsSeen = 0;
+            m_SentFishing = 0;
         }
 
         // ------------------------------------------------------------------ client: send own
@@ -276,7 +280,8 @@ namespace RealtimeService
             if (now >= m_NextPoll)
             {
                 m_NextPoll = now + PollSeconds;
-                bool changed = m_DestroyedPending.Count > 0 || m_SentGiftsSeen != GiftHandler.GiftsSeen || !CurrentState(inventories).SameAs(m_LastSent);
+                bool changed = m_DestroyedPending.Count > 0 || m_SentGiftsSeen != GiftHandler.GiftsSeen || !CurrentState(inventories).SameAs(m_LastSent) ||
+                               (FishingCounters.FromGame()?.Signature() ?? 0) != m_SentFishing;
                 if (!changed && now >= m_NextRecordCheck)
                 {
                     m_NextRecordCheck = now + RecordCheckSeconds;
@@ -447,6 +452,13 @@ namespace RealtimeService
                     GiftsSeen = GiftHandler.GiftsSeen,
                     BackpackCapacity = backpack.Capacity.IsInfinite ? int.MaxValue : (int)backpack.Capacity,
                 };
+                FishingCounters fishing = FishingCounters.FromGame();
+                ulong fishingSignature = fishing?.Signature() ?? 0;
+                if (fishing != null && (m_NeedFull || fishingSignature != m_SentFishing))
+                {
+                    update.Fishing = fishing; // A-07: only when they changed
+                }
+
                 HashSet<ulong> ids = new HashSet<ulong>(state.AllIds);
                 Dictionary<ulong, ulong> hashes = new Dictionary<ulong, ulong>();
                 foreach (ulong id in ids)
@@ -490,7 +502,7 @@ namespace RealtimeService
                 LastSentRecords = update.Items.Count;
                 LastSentAt = Time.realtimeSinceStartup;
                 Record($"Sent #{counter}{(m_NeedFull ? " (full)" : "")}: {state}; {update.Items.Count} item record(s), {update.Destroyed.Count} destroyed" +
-                       (update.GiftsSeen > 0 ? $", gifts seen {update.GiftsSeen}" : "") + "; " +
+                       (update.GiftsSeen > 0 ? $", gifts seen {update.GiftsSeen}" : "") + (update.Fishing != null ? $", fishing counters: {update.Fishing}" : "") + "; " +
                        $"{body.Length:N0} bytes{(compressed ? $" ({raw.Length:N0} raw)" : "")}.");
 
                 m_LastSent = state;
@@ -505,6 +517,7 @@ namespace RealtimeService
                 m_DestroyedPending.Clear();
                 m_NeedFull = false;
                 m_SentGiftsSeen = update.GiftsSeen;
+                m_SentFishing = fishingSignature;
             }
             catch (Exception e)
             {
@@ -583,6 +596,12 @@ namespace RealtimeService
 
             data.Inventory = update.State;
             data.HasInventory = true;
+            if (update.Fishing != null)
+            {
+                data.Fishing = update.Fishing; // A-07: the player's own fishing counters
+                data.HasFishing = true;
+            }
+
             data.InventoryCounter = message.Counter;
             data.InventoryAt = Time.realtimeSinceStartup;
             data.GiftsSeen = update.GiftsSeen;

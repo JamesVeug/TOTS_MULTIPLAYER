@@ -51,6 +51,7 @@ internal static partial class ControlTools
         RegisterShops(addTool);
         RegisterStyling(addTool);
         RegisterCooking(addTool);
+        RegisterFishing(addTool);
     }
 
     /// <summary>World actions (G-13), for multiplayer_status.</summary>
@@ -107,6 +108,7 @@ internal static partial class ControlTools
             shops = ShopReport(),
             styling = StylingReport(),
             cooking = CookingReport(),
+            fishing = FishingReport(),
             testPicks = s_TestPicks.Select(t => new { itemId = t.Id, name = t.Name, firesAtMs = t.FiresAtMs, firedAtMs = t.FiredAtMs, outcome = t.Outcome }).ToList(),
             // The last lines of the round's log, oldest first, with their age in seconds
             log = service.EventLog.Skip(Math.Max(0, count - 30)).Select(d => $"-{now - d.At:0.0}s {d.Text}").ToList(),

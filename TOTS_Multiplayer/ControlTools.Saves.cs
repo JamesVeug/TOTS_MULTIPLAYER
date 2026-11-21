@@ -182,6 +182,8 @@ internal static partial class ControlTools
                         position = data.PlayerData == null ? null : new { x = Math.Round(data.PlayerData.Position.x, 2), y = Math.Round(data.PlayerData.Position.y, 2), z = Math.Round(data.PlayerData.Position.z, 2) },
                         hasInventory = data.HasInventory,
                         inventory = data.HasInventory ? data.Inventory.ToString() : null,
+                        // A-07: the player's own fishing "times not caught" counters (block version 3)
+                        fishingCounters = data.HasFishing ? data.Fishing.ToString() : null,
                     });
                 }
             }
