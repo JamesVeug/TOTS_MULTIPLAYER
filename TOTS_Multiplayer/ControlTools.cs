@@ -172,6 +172,7 @@ internal static partial class ControlTools
         RegisterNight(addTool);
         RegisterSaves(addTool);
         RegisterCutscenes(addTool);
+        RegisterLooks(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)

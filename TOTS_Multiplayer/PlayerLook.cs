@@ -43,6 +43,27 @@ public sealed class PlayerLook
 
     public string HobbitNameText => HobbitName == null ? null : (HobbitName.FirstName?.Value + " " + HobbitName.LastName?.Value).Trim();
 
+    /// <summary>The same three recipes and personality (where the look came from and the name aside).</summary>
+    public bool SameRecipes(PlayerLook other) =>
+        other != null && DNA == other.DNA && Wardrobe == other.Wardrobe && Color == other.Color && Personality == other.Personality;
+
+    /// <summary>
+    /// A hobbit's name as the game shows it (<c>PlayerManager.GetPlayerFullNameLocalized</c>'s way: a name picked from the
+    /// game's lists is localised, a typed one is shown as typed). With <paramref name="sanitise"/> a typed name is wrapped
+    /// so that TextMesh Pro shows it as text, never as markup. Null for no name.
+    /// </summary>
+    public static string DisplayName(PlayerName name, bool sanitise)
+    {
+        if (name == null)
+        {
+            return null;
+        }
+
+        string first = name.FirstName != null ? name.FirstName.LocalizedValue("PLAYER_FIRSTNAME_DEFAULT", sanitise) : "";
+        string last = name.LastName != null ? name.LastName.LocalizedValue("PLAYER_LASTNAME_DEFAULT", sanitise) : "";
+        return (first + " " + last).Trim();
+    }
+
     public override string ToString() =>
         $"{Source} (hobbit '{HobbitNameText}', personality '{Personality}', recipes {DNA?.Length ?? 0}/{Wardrobe?.Length ?? 0}/{Color?.Length ?? 0} chars)";
 
@@ -116,7 +137,25 @@ public sealed class PlayerLook
     /// Dresses a hobbit in this look, in the order the game's <c>PlayerManager.UpdatePlayerFromSave</c> uses. A look the
     /// avatar cannot load leaves the default hobbit, as the game does.
     /// </summary>
-    public bool ApplyTo(Player hobbit)
+    public bool ApplyTo(Player hobbit) => ApplyTo(hobbit, OneBuild);
+
+    /// <summary>
+    /// TEST AID (BUG-71): false dresses with one UMA build per recipe, as before the fix, to compare. In memory only
+    /// (<c>multiplayer_test_look {redress, oneBuild}</c>).
+    /// </summary>
+    internal static bool OneBuild = true;
+
+    /// <summary>
+    /// BUG-71. Each of the three loads builds the avatar, and a UMA build first loads the recipes' assets (Addressables)
+    /// and builds once they are in, from what the avatar held when it was asked for: builds asked for together finish in
+    /// no set order. The first load (<c>SetColorJSON</c>, the game's own call) passes UMA no load flags, which UMA takes as
+    /// "load everything" from the colours recipe; its wardrobe set is empty, so UMA clears the wardrobe and puts the
+    /// avatar's default wardrobe on (<c>DynamicCharacterAvatar.ImportSettings</c>, <c>LoadDefaultWardrobe</c>) and builds
+    /// that; the DNA load builds it again; only the wardrobe load builds the look. When a default build finished last the
+    /// hobbit showed the default hobbit while its avatar held the right look (seen: 15,720 vertices for 14,509). With
+    /// <paramref name="oneBuild"/> building is held off for the three loads and the avatar is built once, from all of it.
+    /// </summary>
+    public bool ApplyTo(Player hobbit, bool oneBuild)
     {
         if (hobbit == null || !HasRecipes)
         {
@@ -124,8 +163,15 @@ public sealed class PlayerLook
         }
 
         DynamicCharacterArt art = hobbit.PlayerHub.DynamicCharacterArt;
+        UMA.CharacterSystem.DynamicCharacterAvatar avatar = hobbit.PlayerHub.DynamicCharacterAvatar;
+        bool holdBuild = oneBuild && avatar != null && avatar.BuildCharacterEnabled;
         try
         {
+            if (holdBuild)
+            {
+                avatar.BuildCharacterEnabled = false;
+            }
+
             art.SetColorJSON(Color);
             art.SetDNAJSON(DNA);
             art.SetWardrobeJSON(Wardrobe);
@@ -142,6 +188,104 @@ public sealed class PlayerLook
             Debug.LogError($"[PlayerLook] Could not dress hobbit {hobbit.name} in look {this}. It gets the default look.");
             hobbit.LoadDefaultHobbit();
             return false;
+        }
+        finally
+        {
+            if (holdBuild)
+            {
+                // Building on again builds the avatar once, from everything loaded above (UMA's own setter)
+                avatar.BuildCharacterEnabled = true;
+            }
+
+            SettleBuild(hobbit, "dressed in " + Source);
+        }
+    }
+
+    // ---- the settle build (BUG-71) ----
+
+    /// <summary>TEST AID (BUG-71): false skips the settle build, to compare. In memory only.</summary>
+    internal static bool Settle = true;
+
+    /// <summary>Settle builds made since the game started, for multiplayer_look.</summary>
+    internal static int SettleBuilds { get; private set; }
+
+    /// <summary>The last settle build, for multiplayer_look.</summary>
+    internal static string LastSettle { get; private set; } = "";
+
+    private const float SettleTimeoutSeconds = 15f;
+
+    // The newest settle asked for per avatar: an older one still waiting gives way to it
+    private static readonly System.Collections.Generic.Dictionary<int, int> s_SettleVersions = new System.Collections.Generic.Dictionary<int, int>();
+
+    /// <summary>
+    /// BUG-71. A UMA build loads the recipes' assets first and builds when they are in, from what the avatar held when the
+    /// build was asked for; builds asked for close together finish in no set order, and the last to finish is what shows.
+    /// A hobbit is built more than once around a dress: a new hobbit's own first build and the game's default look
+    /// (<c>Player.Activate</c>), the game's three loads at a world's read (<c>UpdatePlayerFromSave</c>), a look that
+    /// arrives while the last one is still building. Seen: a hobbit left showing the default wardrobe's mesh while its
+    /// avatar held its own look, a joiner's own hobbit after its load among them. Once every build UMA has for this avatar is done,
+    /// this builds it once more from what it holds, so the last build to finish is the right one.
+    /// </summary>
+    public static void SettleBuild(Player hobbit, string why)
+    {
+        UMA.CharacterSystem.DynamicCharacterAvatar avatar = hobbit != null && hobbit.PlayerHub != null ? hobbit.PlayerHub.DynamicCharacterAvatar : null;
+        if (!Settle || avatar == null || !Application.isPlaying)
+        {
+            return;
+        }
+
+        int key = avatar.GetInstanceID();
+        s_SettleVersions.TryGetValue(key, out int version);
+        s_SettleVersions[key] = ++version;
+        SettleWhenIdle(avatar, key, version, hobbit.name + ": " + why).Forget();
+    }
+
+    /// <summary>Builds still waiting for their assets on this avatar (UMA keeps them in a private queue).</summary>
+    internal static int PendingBuilds(UMA.CharacterSystem.DynamicCharacterAvatar avatar)
+    {
+        try
+        {
+            return HarmonyLib.Traverse.Create(avatar).Field("LoadQueue").Property("Count").GetValue<int>();
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
+    }
+
+    private static async Cysharp.Threading.Tasks.UniTaskVoid SettleWhenIdle(UMA.CharacterSystem.DynamicCharacterAvatar avatar, int key, int version, string why)
+    {
+        try
+        {
+            float started = Time.realtimeSinceStartup;
+
+            // Let the builds just asked for start, then wait until UMA has none left for this avatar
+            await Cysharp.Threading.Tasks.UniTask.DelayFrame(2);
+            while (avatar != null && Time.realtimeSinceStartup - started < SettleTimeoutSeconds &&
+                   (PendingBuilds(avatar) > 0 || avatar.UpdatePending() ||
+                    avatar.umaData != null && avatar.umaData.umaGenerator != null && avatar.umaData.umaGenerator.updateProcessing(avatar.umaData)))
+            {
+                await Cysharp.Threading.Tasks.UniTask.DelayFrame(1);
+            }
+
+            if (avatar == null || !s_SettleVersions.TryGetValue(key, out int newest) || newest != version)
+            {
+                return; // gone, or a newer settle will build it
+            }
+
+            s_SettleVersions.Remove(key);
+            if (!avatar.BuildCharacterEnabled)
+            {
+                return; // something is holding its builds back: it builds when it lets go
+            }
+
+            avatar.BuildCharacter(RestoreDNA: true, !avatar.BundleCheck);
+            SettleBuilds++;
+            LastSettle = $"{why}, built again {Time.realtimeSinceStartup - started:0.00} s after";
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[PlayerLook] Settle build failed ({why}): {e.Message}");
         }
     }
 

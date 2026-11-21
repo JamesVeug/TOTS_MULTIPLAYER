@@ -251,6 +251,16 @@ public partial class NetworkPlayerSaveDataManager
     public bool OwnMailApplied { get; set; }
 
     /// <summary>
+    /// This player's record in the world loaded (its look, name and place there), when it has one: a client's comes from
+    /// the host's join snapshot. Null for none (BUG-71).
+    /// </summary>
+    public PlayerManager.PlayerData OwnRecordPlayerData()
+    {
+        string userID = LocalUserID;
+        return userID == null ? null : GetPlayerData(userID)?.PlayerData;
+    }
+
+    /// <summary>
     /// Makes sure the game has its own hobbit, and records it in AllPlayerData when we are in a room.
     ///
     /// The transpiler on PlayerManager.ReadSaveGame stops the game creating its hobbit when it reads its own
@@ -272,8 +282,12 @@ public partial class NetworkPlayerSaveDataManager
             CreateLocalPlayer(playerManager.m_PlayerData);
         }
 
-        // Joined someone else's world: this player's hobbit wears its own look, not the host's (BUG-44, G-08)
-        PlayerManager_Patches.WearJoinerLook(playerManager, "this mod made the hobbit", dressNow: true);
+        // The game's post-read ran before the hobbit existed: it is dressed now, as the game would have (BUG-71). On a join
+        // the record already holds this player's own look (the post-read's prefix swapped it in, BUG-44, G-08).
+        bool dressed = PlayerManager_Patches.ApplyRecordIfMissed(playerManager, "this mod made the hobbit");
+
+        // Joined someone else's world: this player's hobbit wears its own look and name, not the host's (BUG-44, G-08)
+        PlayerManager_Patches.WearJoinerLook(playerManager, "this mod made the hobbit", dressNow: !dressed);
 
         string localUserID = LocalUserID;
         if (localUserID == null)

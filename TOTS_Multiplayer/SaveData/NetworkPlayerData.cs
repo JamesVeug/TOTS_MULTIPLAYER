@@ -107,6 +107,11 @@ public class NetworkPlayerData
         PlayerManager playerManager = PlayerManager.Instance;
         Player activePlayer = playerManager.m_ActivePlayer;
         PlayerName activePlayerName = playerManager.m_PlayerName;
+
+        // Another player's hobbit: the look written is the one they sent, not the avatar's (BUG-71)
+        System.IDisposable recordLook = Player != activePlayer && Player.GetComponent<RemotePlayer>() != null
+            ? DynamicCharacterArt_Patches.ReadRecordLook(Player.PlayerHub.DynamicCharacterArt, PlayerData)
+            : null;
         try
         {
             playerManager.m_ActivePlayer = Player;
@@ -120,6 +125,7 @@ public class NetworkPlayerData
         {
             playerManager.m_ActivePlayer = activePlayer;
             playerManager.m_PlayerName = activePlayerName;
+            recordLook?.Dispose();
         }
 
         WriteInventory(writer);

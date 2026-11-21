@@ -123,7 +123,63 @@ public static class PlayerManager_Patches
     [HarmonyPrefix]
     public static void PlayerManager_UpdatePlayerFromSave_Prefix(PlayerManager __instance)
     {
+        // BUG-71: the game dresses only a hobbit that exists. Noted so that the hobbit this mod makes later gets it.
+        s_RecordNotApplied = __instance.m_ActivePlayer == null ? __instance.m_PlayerData : null;
         WearJoinerLook(__instance, "the game dresses its hobbit", dressNow: false);
+
+        // BUG-71: the game's three loads build the hobbit three times, the first two in UMA's default wardrobe, finishing
+        // in no set order. Its builds are held off until the post-read ends (the finalizer below), then built once.
+        s_HeldAvatar = null;
+        UMA.CharacterSystem.DynamicCharacterAvatar avatar = __instance.m_ActivePlayer != null && __instance.m_PlayerData != null
+            ? __instance.m_ActivePlayer.PlayerHub.DynamicCharacterAvatar
+            : null;
+        if (avatar != null && avatar.BuildCharacterEnabled)
+        {
+            avatar.BuildCharacterEnabled = false;
+            s_HeldAvatar = avatar;
+        }
+    }
+
+    // The hobbit's avatar whose builds the post-read holds off (BUG-71)
+    private static UMA.CharacterSystem.DynamicCharacterAvatar s_HeldAvatar;
+
+    /// <summary>BUG-71: the game's post-read has dressed the hobbit; its avatar builds once, from all of it.</summary>
+    [HarmonyPatch(typeof(PlayerManager), "UpdatePlayerFromSave")]
+    [HarmonyFinalizer]
+    public static void PlayerManager_UpdatePlayerFromSave_Finalizer(PlayerManager __instance)
+    {
+        UMA.CharacterSystem.DynamicCharacterAvatar avatar = s_HeldAvatar;
+        s_HeldAvatar = null;
+        if (avatar != null)
+        {
+            avatar.BuildCharacterEnabled = true; // UMA's setter builds it
+            PlayerLook.SettleBuild(__instance.m_ActivePlayer, "dressed from the save's record");
+        }
+    }
+
+    // The game's player record whose look the game's post-read could not put on a hobbit, because there was none yet
+    private static PlayerManager.PlayerData s_RecordNotApplied;
+
+    /// <summary>
+    /// BUG-71. The game's managers are world-scoped and register with the save manager after a load from the main menu has
+    /// read the save, so each replays its read and post-read at once as it registers: <c>PlayerManager</c>'s post-read
+    /// (<c>UpdatePlayerFromSave</c>: the look, the wardrobe's slots, the player's unlock strings) then runs before this mod's
+    /// save system has made the hobbit (the transpiler above stops the game making it), finds none and does nothing. The
+    /// host's hobbit (and a solo player's) then kept the prefab's own look (white hair, plain clothes, no face or body
+    /// recipes), its saves wrote that look over the player's own, and its wardrobe changed that look. Called once this mod
+    /// has made the hobbit: runs the game's post-read again if it missed it. True if it ran.
+    /// </summary>
+    public static bool ApplyRecordIfMissed(PlayerManager manager, string when)
+    {
+        if (manager == null || s_RecordNotApplied == null || manager.m_ActivePlayer == null || manager.m_PlayerData != s_RecordNotApplied)
+        {
+            return false;
+        }
+
+        s_RecordNotApplied = null;
+        Debug.Log($"[PlayerManager_Patches] The game's post-read ran before there was a hobbit to dress; {when}, so it runs again now (BUG-71).");
+        manager.UpdatePlayerFromSave();
+        return true;
     }
 
     /// <summary>
@@ -151,20 +207,33 @@ public static class PlayerManager_Patches
                 return;
             }
 
-            if (record != s_SwappedRecord)
+            // BUG-71: a player coming back to this world wears the look its record here holds (the one it last had here,
+            // G-21); the host's records are read after the game's own Player block, so this is asked again once they are
+            PlayerLook recordLook = PlayerLook.FromPlayerData(NetworkPlayerSaveDataManager.Instance?.OwnRecordPlayerData(), "this world's record of this player");
+            bool takeRecord = recordLook != null && (JoinerLook == null || record != s_SwappedRecord || !JoinerLook.SameRecipes(recordLook));
+            if (record != s_SwappedRecord || takeRecord)
             {
-                string saveName = Configs.Multiplayer_AppearanceSave;
-                PlayerLook look = PlayerLook.ReadFromSave(saveName, out string error);
-                JoinerLookError = error;
+                PlayerLook look = recordLook;
                 if (look == null)
                 {
-                    look = hobbit != null ? PlayerLook.Default(hobbit) : null;
-                    Debug.LogWarning($"[PlayerManager_Patches] No look from save '{saveName}' ({error}). " +
-                                     (look != null ? "Wearing the default hobbit instead of the host's." : "Trying again when the hobbit is made."));
+                    // New to this world: this player's own look, from one of its own saves (G-08)
+                    string saveName = Configs.Multiplayer_AppearanceSave;
+                    look = PlayerLook.ReadFromSave(saveName, out string error);
+                    JoinerLookError = error;
                     if (look == null)
                     {
-                        return;
+                        look = hobbit != null ? PlayerLook.Default(hobbit) : null;
+                        Debug.LogWarning($"[PlayerManager_Patches] No look from save '{saveName}' ({error}). " +
+                                         (look != null ? "Wearing the default hobbit instead of the host's." : "Trying again when the hobbit is made."));
+                        if (look == null)
+                        {
+                            return;
+                        }
                     }
+                }
+                else if (look.HobbitName == null && JoinerLook?.HobbitName != null)
+                {
+                    look.HobbitName = new PlayerName(JoinerLook.HobbitName);
                 }
 
                 JoinerLook = look;
@@ -178,14 +247,17 @@ public static class PlayerManager_Patches
                 Debug.Log($"[PlayerManager_Patches] This player's hobbit wears its own look, not the host's: {look}");
             }
 
-            if (dressNow && hobbit != null && JoinerLook != null)
+            if (hobbit != null && JoinerLook != null)
             {
-                JoinerLook.ApplyTo(hobbit);
+                if (dressNow)
+                {
+                    JoinerLook.ApplyTo(hobbit);
 
-                // The wardrobe's slots, if the game filled them, hold the look the hobbit had before (BUG-60)
-                CharacterCustomisationManager_Patches.ForgetWardrobeSlots("this player's own look put on the hobbit");
+                    // The wardrobe's slots, if the game filled them, hold the look the hobbit had before (BUG-60)
+                    CharacterCustomisationManager_Patches.ForgetWardrobeSlots("this player's own look put on the hobbit");
+                }
 
-                // Making the hobbit named it from this player's record in the host's save (their name in the room)
+                // Making the hobbit named it from this player's record in the host's save
                 if (JoinerLook.HobbitName != null)
                 {
                     manager.SetPlayerName(new PlayerName(JoinerLook.HobbitName));
