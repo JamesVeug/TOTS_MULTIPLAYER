@@ -4,7 +4,7 @@ The 41 defects from the original code review (BUG-01 to BUG-41) were fixed on br
 
 The entries below were found while making those fixes and are still open. Like the originals they come from reading the code: "Confirmed" means the defect is evident from the code alone; "Verified against game code" means it was checked against the decompiled game source in `Decompiled/Assembly-CSharp/`.
 
-Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08, BUG-61: G-19, BUG-62: G-20, BUG-48, 55 and 64: G-21, BUG-65: G-22). BUG-66 (the pantry stopped opening in G-22's world) was not a defect of this mod or the game but of the test harness's approach, fixed in TOTS_MCP (backlog 4.10, `TEST-RUNS.md` 2026-11-21). The next new bug is BUG-68.
+Bugs fixed since are removed from this page; the backlog task that fixed each one says what was seen in the game (BUG-42: G-01, BUG-43: G-02, BUG-46, 51, 52, 53 and 56: G-04, BUG-57: G-06, BUG-54: G-07, BUG-44: G-08, BUG-58 and 59: G-06's follow-up, BUG-60: G-08, BUG-61: G-19, BUG-62: G-20, BUG-48, 55 and 64: G-21, BUG-65: G-22). BUG-66 (the pantry stopped opening in G-22's world) was not a defect of this mod or the game but of the test harness's approach, fixed in TOTS_MCP (backlog 4.10, `TEST-RUNS.md` 2026-11-21). BUG-67 ("Multiple detector entries attempted" from area triggers) is the game's own, seen with the multiplayer off: a trigger area detector in the home's interior (`HouseInterior/Areas/LocationArea/Colliders/room/sphere`, the location music and audio occlusion areas) has two overlapping trigger boxes, the game counts an entry per box, and a hobbit stepping into the second while in the first throws (`TEST-RUNS.md` 2026-11-21, BUG-67). The next new bug is BUG-68.
 
 Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Example/…`.
 
@@ -16,7 +16,6 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
 | BUG-63 | Medium | Shops / day | Every game restocks the shops at a date change, with its own random draws |
-| BUG-67 | Unknown | Game / areas | The host's game, and once a client's, threw "Multiple detector entries attempted" from area triggers as a client joined or walked |
 
 ---
 
@@ -66,10 +65,3 @@ Game code: `TotS.Navigation.NavigationBird.Initialise` (`NavigationBird.cs:81`),
 Not known: whether the game does this without the mod. The second load also differed in having `Spawn Test Bot` on, and other content mods were installed.
 
 **To settle it:** start the game fresh and load once with the bot on. No errors means it is the reload; then repeat the load / quit / load sequence with `Multiplayer` / `Active` off to see whether the game does it alone.
-
-### BUG-67 — The host's game threw "Multiple detector entries attempted" as a client joined
-Game: `TotS.Areas.AreaDetectorAggregator+VisitorDetectorDetections.EnteredVia` (`AreaDetectorAggregator.cs:121`), from `TriggerAreaDetector.OnTriggerEnter` · Observed in game on 2026-11-19 (G-22); not investigated
-
-Instance A (the host) logged `InvalidOperationException: Multiple detector entries attempted` twice in a row right after B's first join (as B released `World_3_1` and `World_2_1`), and twice again later as B released `World_1_2` on its way home from the orchard. Nothing was seen wrong in either game. An area visitor entered the same detector twice; remote hobbits' own area visitors are off (G-07), so it is either the host's own hobbit with scenes streaming around it or a visitor this mod leaves on. Not seen in the runs before, nor in the last session of the run (A reloaded, B rejoined: no errors in either log).
-
-- Seen again on 2026-11-21 (backlog 4.10's run, a client joining from the main menu, both walking to the orchard and back, three nights): A logged it 6 times, around B's releases of `World_2_1` and `World_1_2`, and **B, the client, twice**, on its way through the world (beside barks about a roofless building). So it is not only the host's game. A remote hobbit's area visitor is off on a client too (G-07), so there the visitor was the client's own hobbit or one of the game's own (an NPC's). Again nothing was seen wrong.
