@@ -2,6 +2,20 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-21 — the user's manual run (after A-08), Photon, one machine
+
+The user played both copies by hand on the build of A-08 (`1f2218a`): A ("Player") hosted by Continue (ModdingTools' Auto Continue, 4th Summer 1390 on the user's save), B ("Player2") joined with the Multiplayer button. Their notes, with what the logs and `multiplayer_status` showed while both still ran (evidence in `%LOCALAPPDATA%\TOTS_MCP\manual-test-20261121\`):
+
+| Note | Finding |
+|---|---|
+| Emotes are not synced | Not built: G-07 left emotes out. Backlog **A-15**. |
+| Changing my name doesn't update on the other screen | The tag over a hobbit shows the `Player Name` setting (`RemoteHobbitNameTag`), not the hobbit's in-game name. A's hobbit had been renamed to "MrPlayer2" and that name did reach B in A's look, but the tag still showed "Player". Which name to show is the user's decision: backlog **A-17**. |
+| Player has a feather on the mailbox (unread mail) and Player2 does not; Player has 2 letters, Player2 none | As A-05 designed: mail is each player's. B was new to this world, so it had no letters; A's two (`Mail_Meal_Thank_You_Orlo`, `Mail_Sleep_First_Orlo`) are A's own, unread. Who gets story letters is A-01's. |
+| Changing Player2's weight to the highest made its hobbit the default hobbit (white hair) at the highest weight, and turned Player on Player2's screen back into the default hobbit; changing Player's weight did the same to Player | **BUG-71** (High). |
+| Can't see the other players on the map | Not built. Backlog **A-16**. |
+| Player2 talked to a villager; the screen went black and never came back | **BUG-72** (High). B's game was in the world and its player could move, but the frame stayed black (screenshot). |
+| The settings' player name appears above the hobbit, the in-game name nowhere | As built (G-08); part of **A-17**'s decision. |
+
 ## 2026-11-21 — shared meals (A-08), Photon, one machine
 
 Backlog A-08: the household's one queued meal and who runs it are the host's (`SharedMeal`, a global world action); the runner's game plays the meal and drives its guests (A-02's driver rule extended); the other games show the guests, the runner's dishes (copies) and the players at the table; everyone at the table gets the guests' friendship, the runner the thank-you letters. Two instances: A hosts (Continue: 4th Summer 1390 on the test save, the Home venue unlocked, seating exactly two guests at a three-chair table), B joins from the main menu. Two game starts each; the second on the build that was committed.
