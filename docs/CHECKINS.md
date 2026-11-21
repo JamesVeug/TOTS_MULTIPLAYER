@@ -2,6 +2,15 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 12:05–13:00 NZST — triage and soak, run in the check-in session
+
+The user answered the check-in with "Begin". Sessions still cannot be started from this session (`start_session` not available), so the triage ran here, on `fix/bugs`, and the chip `task_ef0371f1` was withdrawn.
+
+- **Logs** (the user's 2026-11-22 trial, both instances): no mod errors; one new bug, **BUG-74** (Low: the host now and then refuses a client's fishing request at a location it has switched off). More evidence for **BUG-73**: most of the host's steady world-action stream is forage refreshes (696 of 785 lines), by day as well as at night, and B re-asking for fishing state. BUG-50 seen again on B. Commit `116d796`.
+- **Backlog:** a "Priority order (triage, 2026-11-22)" table under "Order at a glance": BUG-73, **BUG-75**, 4.3 (host quit), 4.4 (reconnect), BUG-70, BUG-74, 4.2, 4.9, then **A-01** (the story), A-10, A-14, A-13, BUG-50, then the user's 2026-11-21 polish list (A-15, A-16, 5.8, 5.9) and the rest. **Decided by Claude, review:** this puts A-01 ahead of the polish list the user set on 2026-11-21, following the scheduled task's order (blockers, then the story, then mechanics, then polish).
+- **Soak** (12:16–12:56, about 40 of the 60 minutes asked; Photon, two instances, build `22656f3`): joins, races (forage, pantry, villager talk), host saves with a client, a leave mid-action, a hard drop mid-action, joins during cooking, dialogue and a cutscene, a bed night and a pass-out night, idle stretches. Everything held except **BUG-75** (new, Medium): a kitchen or villager the host was using while alone is granted to a player who joins (two cooks at one kitchen, two players driving Rosie). BUG-74 seen live. Backup `20261122-121435-soak-20261122`; **restore succeeded** (folder identical to the backup, 18 files). Details in `TEST-RUNS.md`.
+- **Next:** the backlog session "TOTS: continue the backlog" is proposed as a task chip (it cannot be started from here); its first items are BUG-73 then BUG-75.
+
 ## 2026-11-22 12:01 NZST — scheduled check-in
 
 - Sessions found running: none. All 25 TOTS_Multiplayer sessions in the list were idle (latest activity: "Game testing interface", 2026-11-22 09:44 NZST).

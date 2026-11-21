@@ -2,6 +2,39 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — scheduled soak test (triage run), Photon, one machine
+
+Run by the scheduled check-in's triage (in the check-in session itself, `docs/CHECKINS.md` 2026-11-22 12:01), build `22656f3` (deployed 00:03, no code change since). A ("Player", the user's save via Continue) hosted; B ("Player2") joined with the Multiplayer button. 12:16 to 12:56 NZST, about 40 minutes of the hour asked for (the checks ran faster than planned; two idle stretches of 5 and 10 minutes and one of 10 with B walking filled the rest). Saves backed up first as `20261122-121435-soak-20261122`; at the end the four saves the run wrote were discarded (`save_discard_new`), both games quit and the backup restored: **restore succeeded**, the save folder identical to the backup (18 files, `save_backups {verify}`). `game_transport` was set to Photon with no bot, which is what the config already held (left so; its remembered values from an older run, Steam and the bot on, were not restored).
+
+| Case | Result |
+|---|---|
+| Join from the main menu (four times) | Worked each time: snapshot 78-80 KB in 5 pieces in about 0.25 s, synced about 13 s after the join. |
+| Two players race for one forageable (peach 893, same millisecond) | The host (the area's authority) got it; B refused with `gone` and the game's failed-pick sound. |
+| Two players race for the pantry's one Flour | The host moved it; B refused with `gone`, nothing doubled. |
+| Host save with a client present (twice) and a client's save | Each host save collected B's inventory in about 0.5 s and wrote 2 player records; B's direct `SaveGame` refused, no file. |
+| Client leaves 130 ms after asking for a pantry item | The host granted Beans into B's record as B left; B's rejoin brought them back. Nothing lost or doubled. |
+| A forced in-world join (`multiplayer_join {force}`), left again 28 s later while still loading | B ended offline in the loaded world, playable, with its record's items. The old world's unload logged 1,125 game exceptions on B (`NPCDialogue.IsInDialogue` from `NPCMovement.LateUpdate` 963 times, `ActivityRunner`, `NavigationBird`, `GrowthMedium`): BUG-50's pattern for a forced join, not a menu join. |
+| Hard drop: B's process killed about 3 s after a granted pantry move | The host marked B Inactive, then removed it and kept its record; B's rejoin from the menu put it where it stood, with its picks and the Brown Tater. The TOTS bridge lost its tools for a minute after the kill (harness, came back by itself). |
+| Join while the host cooks | **BUG-75.** A started cooking while alone in the room; B joined and its Use on the same kitchen was granted while A was still on the recipe screen. |
+| Two players race to talk to Rosie Cotton | The host got her; B refused. |
+| Join while the host is in a dialogue | **BUG-75.** B quit and rejoined during A's dialogue with Rosie; B's talk to her was granted, both games drove her (the host ignored B's 54 villager packets as from the wrong driver). |
+| Join while the host watches a cutscene (intro manager scene) | B's join snapshot said A was watching it; its end reached B. |
+| Shared night from the host's bed | B warped beside the bed; both woke at 06:00; every area's forage fingerprint matched. |
+| Shared pass-out at midnight | Both passed out and woke at 07 Summer 09:00; forage fingerprints matched in all four areas. |
+| Movement and foraging (B ran to the orchard and back, 4 picks) | Every pick granted in about 0.5 s. |
+| Idle stretches (5 and 10 min) | No mod errors; one BUG-50 guide-bird exception on A. |
+
+**Traffic** (`multiplayer_perf`): idle, the host sends 1.2-1.6 KB/s, almost all `NpcState` (13-15 packets/s); a client sends about 70 B/s. `WorldActionResult` about 1 a second even idle (fishing locations' states and forage refreshes): the host announced **896 forage refreshes** in 40 minutes with two nights (275 at the first night), most of the steady stream BUG-73 noted. 50-55 fps on both. Memory: A's private bytes 11.8 GB, Mono heap 380 MB in use of 486 MB.
+
+**Errors:** none from this mod. The game's own: BUG-50 (guide bird, once on A; the flood on B's forced join), BUG-67's `Multiple detector entries attempted` (2 on each), `ParticleSystem with name Dirt/Specks not found` once on A, `Failed to create agent because it is not close enough to the NavMesh` (2 on A). TOTS_Control's usual `Start() can not take parameters`.
+
+### Found
+- **BUG-75** (Medium): a kitchen or villager the host was using while alone is granted to a player who joins.
+- **BUG-74** seen live: 4 fishing requests in a row refused as B ran to the orchard, one in an area the host had loaded (`FishingSync.Locations` lists only active locations).
+
+### Not exercised
+Decorating during a join (the code has BUG-75's pattern), shops, gifts, gardening, fishing itself, styling, mail, shared meals; the Steam transport.
+
 ## 2026-11-22 — the user's manual trial (after BUG-71, BUG-72, A-17), Photon, one machine
 
 The user played both copies by hand on build `22656f3`: A ("Player") hosted by Continue (Auto Continue, the user's save), B ("Player2") joined with the Multiplayer button. Saves backed up first (`20261122-091800-before-manual-trial-2`).
