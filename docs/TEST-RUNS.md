@@ -13,7 +13,7 @@ The user played both copies by hand on the build of A-08 (`1f2218a`): A ("Player
 | Player has a feather on the mailbox (unread mail) and Player2 does not; Player has 2 letters, Player2 none | As A-05 designed: mail is each player's. B was new to this world, so it had no letters; A's two (`Mail_Meal_Thank_You_Orlo`, `Mail_Sleep_First_Orlo`) are A's own, unread. Who gets story letters is A-01's. |
 | Changing Player2's weight to the highest made its hobbit the default hobbit (white hair) at the highest weight, and turned Player on Player2's screen back into the default hobbit; changing Player's weight did the same to Player | **BUG-71** (High). |
 | Can't see the other players on the map | Not built. Backlog **A-16**. |
-| Player2 talked to a villager; the screen went black and never came back | **BUG-72** (High). B's game was in the world and its player could move, but the frame stayed black (screenshot). |
+| Player2 talked to a villager; the screen went black and never came back | **BUG-72** (High). B's game was in the world and its player could move, but the frame stayed black (screenshot). When the user quit A to the main menu, B left the room, its screen came back and the dialogue started; B had sent no talk request to the host (its log). |
 | The settings' player name appears above the hobbit, the in-game name nowhere | As built (G-08); part of **A-17**'s decision. |
 
 ## 2026-11-21 — shared meals (A-08), Photon, one machine
