@@ -39,6 +39,7 @@ Currently registered in `Plugin.cs`:
 | `AreaStateChunk` | Everyone | None (a piece of an area's copy, compressed: host to a loading client, or an owner's snapshot to the host; `AreaStateService`, G-12) |
 | `AreaSnapshotRequest` | OnlyHost | None (the host asks an area's owner for a fresh snapshot; `AreaStateService`, G-12) |
 | `NpcState` | Everyone | None (the villagers as their driver runs them, several to a packet, unreliable; sent by `NpcService` itself, A-02) |
+| `CutsceneState` | Everyone | Host (a player's game started or ended a cutscene: its kind and name, A-09) |
 
 ## Send path
 

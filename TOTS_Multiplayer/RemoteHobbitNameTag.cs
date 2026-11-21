@@ -6,8 +6,9 @@ namespace Multiplayer;
 /// <summary>
 /// The player's name over a remote hobbit (backlog G-08). One label per remote hobbit on a shared screen-space canvas,
 /// placed every frame over the hobbit's head where the main camera sees it, a little smaller further away. Hidden while
-/// the hobbit is behind the camera or far away, and while the game is paused (its menus stop time). Drawn under the
-/// game's own screen-space menus; it can show through walls, which helps to find the other player.
+/// the hobbit is behind the camera or far away, while the game is paused (its menus stop time), and while this game plays a
+/// cutscene or the night (A-09). While the player watches a cutscene on their own game, a line under the name says so (A-09).
+/// Drawn under the game's own screen-space menus; it can show through walls, which helps to find the other player.
 /// </summary>
 public class RemoteHobbitNameTag : MonoBehaviour
 {
@@ -76,6 +77,13 @@ public class RemoteHobbitNameTag : MonoBehaviour
         }
 
         string name = m_Owner != null ? m_Owner.PlayerName : gameObject.name;
+        string watching = m_Owner != null ? CutsceneSync.TagLine(m_Owner.UserID) : null;
+        if (watching != null)
+        {
+            // A-09: its player watches a cutscene on their own game; their hobbit stands where it was
+            name += "\n<size=70%><i>" + watching + "</i></size>";
+        }
+
         if (m_Text.text != name)
         {
             m_Text.text = name;
@@ -92,6 +100,10 @@ public class RemoteHobbitNameTag : MonoBehaviour
         else if (Time.timeScale <= 0f)
         {
             hidden = "game paused";
+        }
+        else if (CutsceneSync.LocalHoldsPlayer)
+        {
+            hidden = "this game plays a cutscene"; // its own UI is off too (A-09)
         }
         else
         {

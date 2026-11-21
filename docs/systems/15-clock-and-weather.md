@@ -88,11 +88,14 @@ Every game's night ends on the plan's date and time (the controller is set to th
 
 **What changes with the date** follows each area's authority: gardens since G-17 (`GardenDay`), forage spawners since G-19 (`ForageRefresh`, `16-world-actions.md`): a game that does not decide an area skips its own day for them and takes the authority's. The shops' stock since A-04: only the host restocks, a client skips the game's `ShopStockHandler.OnNewDay` and takes the host's stock (`16-world-actions.md`, Shops; BUG-63). Mail is each player's (A-05): each game delivers its own player's letters at its own date change, and a client's mail is kept in its record on the host (`09-world-sync-and-save-data.md` section 4, Mail). Still each game's own: NPC schedules and quests (A-01, A-02).
 
+## Cutscenes (A-09)
+
+In a shared world no cutscene sets the shared clock (`18-cutscenes.md`): a cutscene manager scene's time markers (`DateTimeOverrideMarker`) and its reset at the end (`CutsceneResetDateTimeOverrides`) are skipped on every game, the host's included, so it plays at the shared time of day and the others' sky, villagers' schedules and shops carry on (before A-09 a client's were refused and the host's set everyone's clock, mid-play: the long intro scene alone sets it nine times, through a night). A scene whose markers set the clock before the world was shared (the host alone when it started) puts the time back at its end, as the game does. Quest cutscenes set no time. A watcher only takes their own vote away, as in a menu; a quest's time stop around a cutscene (`QuestStopGameTimeWhileQuestPlaying`) stays a story-wide stop on the host until A-01. Seen 2026-11-21: A's scene with a time marker, B roaming, both clocks ran together through it.
+
 ## Not done (later tasks)
 
 - **The night (G-19, G-23), not seen yet:** a client in a dialogue, a menu or a cutscene when the night starts (it goes in once back in the world: to the host's bed for a bed night; the shared clock stays stopped until the host's night is over), the host's debug "next day" with a client (the client plays the Debug sequence), a joiner arriving during a night, more than one client (more players than the bed has spots), a bed with no bedside spot free, G-19's waiting since G-23 (off; A-13).
 - **BUG-70:** a client that reloads an area from the host's copy can leave a forageable the host shows not shown (Butterfly Cups, seen after G-23's warp to the bed and again on a daytime reload).
-- **Cutscenes (A-09):** a cutscene's time-of-day marker on a client is refused, so a client's cutscene plays at the shared time; a host's cutscene sets the time for everyone, mid-play.
 - **Festivals (A-10):** a festival on the host overrides the weather and stops the clock for everyone; on a client its weather and day period are refused.
 - **Quests (A-01):** a client's quest that jumps to tomorrow (`QuestWaitNextDay`) or a shared meal's end moves no clock; the client waits for the host's next day.
 - A test bot does not vote. More than one client, and the Steam transport, have not run.

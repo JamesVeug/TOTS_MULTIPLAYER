@@ -257,6 +257,8 @@ internal class Plugin : BaseUnityPlugin
             // The villagers as their driver runs them (A-02): the host's to everyone, a talking client's to the host, which
             // passes them on. Unreliable, unsequenced, several villagers to a packet; sent by NpcService itself
             new (PacketCodes.NpcState, Authority.Everyone, SequencedType.None),
+            // What a player's game plays (A-09): each player sends their own as a cutscene starts and ends; the host passes it on
+            new (PacketCodes.CutsceneState, Authority.Everyone, SequencedType.Host),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -273,5 +275,6 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService worldActionService = realtimeManager.AddComponent<WorldActionService>();
         PlayerInventoryService playerInventoryService = realtimeManager.AddComponent<PlayerInventoryService>();
         NpcService npcService = realtimeManager.AddComponent<NpcService>();
+        CutsceneService cutsceneService = realtimeManager.AddComponent<CutsceneService>();
     }
 }

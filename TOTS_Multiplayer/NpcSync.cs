@@ -111,6 +111,11 @@ public static class NpcSync
     // does not evaluate, so their generic animations would never start: they animate always meanwhile.
     private static readonly Dictionary<Animator, AnimatorCullingMode> s_Culling = new Dictionary<Animator, AnimatorCullingMode>();
 
+    // Why each of those animators animates always (bits): a remote hobbit near it (host), a cutscene hiding it (A-09)
+    private static readonly Dictionary<Animator, int> s_CullingReasons = new Dictionary<Animator, int>();
+    private const int CullingReasonRemoteReach = 1;
+    private const int CullingReasonCutscene = 2;
+
     /// <summary>Host: rate-limited animator updates made for villagers near remote hobbits.</summary>
     public static int ReachUpdates { get; private set; }
     private static float s_NextReachTick;
@@ -973,10 +978,20 @@ public static class NpcSync
         foreach (Animator gone in s_Culling.Keys.Where(a => a == null).ToList())
         {
             s_Culling.Remove(gone);
+            s_CullingReasons.Remove(gone);
         }
     }
 
     private static void AnimateAlways(NPCPerformanceManager.NPCComponentCache cache, bool always)
+    {
+        SetAnimateAlways(cache, CullingReasonRemoteReach, always);
+    }
+
+    /// <summary>
+    /// An animator animates always while it has a reason to (a remote hobbit near it on the host; a cutscene hiding it, A-09), and
+    /// gets its own culling mode back when the last reason goes.
+    /// </summary>
+    private static void SetAnimateAlways(NPCPerformanceManager.NPCComponentCache cache, int reason, bool always)
     {
         foreach (NPCPerformanceManager.NPCComponentCache.AnimatorWrapper wrapper in cache.Animators ?? Array.Empty<NPCPerformanceManager.NPCComponentCache.AnimatorWrapper>())
         {
@@ -986,6 +1001,7 @@ public static class NpcSync
                 continue;
             }
 
+            s_CullingReasons.TryGetValue(animator, out int reasons);
             if (always)
             {
                 if (!s_Culling.ContainsKey(animator))
@@ -993,15 +1009,57 @@ public static class NpcSync
                     s_Culling[animator] = animator.cullingMode;
                 }
 
+                s_CullingReasons[animator] = reasons | reason;
                 if (animator.cullingMode != AnimatorCullingMode.AlwaysAnimate)
                 {
                     animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 }
             }
-            else if (s_Culling.TryGetValue(animator, out AnimatorCullingMode mode))
+            else if ((reasons & reason) != 0)
             {
-                animator.cullingMode = mode;
-                s_Culling.Remove(animator);
+                reasons &= ~reason;
+                if (reasons != 0)
+                {
+                    s_CullingReasons[animator] = reasons;
+                }
+                else if (s_Culling.TryGetValue(animator, out AnimatorCullingMode mode))
+                {
+                    animator.cullingMode = mode;
+                    s_Culling.Remove(animator);
+                    s_CullingReasons.Remove(animator);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A cutscene hides this villager on this game (A-09, <see cref="CutsceneSync"/>): its animators animate always meanwhile, as a
+    /// hidden animator culls and a villager this game drives would wait for its generic animations until the scene ends.
+    /// </summary>
+    public static void AnimateAlwaysForCutscene(CharacterBase character, bool always)
+    {
+        NPCPerformanceManager performance = character != null ? PerformanceManager() : null;
+        NPCPerformanceManager.NPCComponentCache cache = performance?.m_Characters?.FirstOrDefault(c => c != null && c.Character == character);
+        if (cache != null)
+        {
+            SetAnimateAlways(cache, CullingReasonCutscene, always);
+        }
+    }
+
+    /// <summary>The cutscene is over: every animator kept animating for it goes back to its own culling (unless a remote hobbit is near).</summary>
+    public static void StopAnimateAlwaysForCutscene()
+    {
+        NPCPerformanceManager performance = PerformanceManager();
+        if (performance?.m_Characters == null)
+        {
+            return;
+        }
+
+        foreach (NPCPerformanceManager.NPCComponentCache cache in performance.m_Characters)
+        {
+            if (cache != null && !cache.IsPlayer)
+            {
+                SetAnimateAlways(cache, CullingReasonCutscene, false);
             }
         }
     }
@@ -1115,7 +1173,7 @@ public static class NpcSync
 
     /// <summary>
     /// The game freezes every villager's movement in its dialogue, map, photo mode and modal states. In a shared world they are
-    /// everyone's: those states leave them moving (a cutscene's suppression is A-09's).
+    /// everyone's: those states leave them moving (a cutscene's suppression is skipped too, A-09: <see cref="CutsceneSync"/>).
     /// </summary>
     public static GameStateManager.IStateCapabilityAI.GameStateAIMovementBehaviour MovementBehaviour(GameStateManager.IStateCapabilityAI.GameStateAIMovementBehaviour behaviour)
     {
