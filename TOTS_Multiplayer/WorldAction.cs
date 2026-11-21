@@ -115,6 +115,12 @@ public enum WorldActionKind : byte
     /// A global action told, not asked: the unlocking game has done it, the host repeats a client's, every game repeats it.
     /// </summary>
     Unlock = 18,
+
+    /// <summary>
+    /// Village points, the fellowship meter (A-03, <see cref="VillagePointsHandler"/>): the household's. A global action told,
+    /// not asked: the earning game has added them, the host adds a client's and announces its total, every game takes it.
+    /// </summary>
+    VillagePoints = 19,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

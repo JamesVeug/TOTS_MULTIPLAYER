@@ -132,7 +132,7 @@ public sealed class PlayerMail
     }
 
     /// <summary>An unclaimed reward as the game's <c>RewardsManager</c> saves it.</summary>
-    private static RewardsManager.UnclaimedRewardRepresentation Represent(RewardsManager.UnclaimedReward reward)
+    internal static RewardsManager.UnclaimedRewardRepresentation Represent(RewardsManager.UnclaimedReward reward)
     {
         return new RewardsManager.UnclaimedRewardRepresentation
         {

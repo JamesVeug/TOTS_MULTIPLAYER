@@ -11,7 +11,10 @@ using TotS.Unlock;
 
 namespace Multiplayer;
 
-/// <summary>Unlocks, clubs and tutorials (A-11): multiplayer_progress, and the status's <c>worldActions.unlocks</c>.</summary>
+/// <summary>
+/// Unlocks, clubs and tutorials (A-11), friendship, what a player knows of the villagers, the rewards waiting in dialogue and
+/// the village points (A-03): multiplayer_progress, and the status's <c>worldActions.unlocks</c> and <c>villagePoints</c>.
+/// </summary>
 internal static partial class ControlTools
 {
     private static void RegisterProgress(Action<IDictionary<string, object>> addTool)
@@ -20,10 +23,14 @@ internal static partial class ControlTools
             "Unlocks, clubs and tutorials (A-11). This game's own: each club's level and XP, the club missions (the board's date and " +
             "count per club, every claimed mission with its progress), the tutorials (how many are done, steps seen, skipping, the " +
             "steps the game showed this player this session), with a fingerprint of each of the game's three blocks (ClubManager, " +
-            "ClubMissionController, TutorialManager: each player's own; equal on two games = the same). The unlocks (the household's): " +
+            "ClubMissionController, TutorialManager: each player's own; equal on two games = the same). Relationships (A-03, each " +
+            "player's own): friendship with every villager above the start level (level, XP, met), what the player knows of the villagers, " +
+            "the rewards waiting for them in a giver's dialogue (giver, reward, copy), each with a fingerprint (RelationshipManager without " +
+            "the village points, NPCKnownInfoLookup, DialogueRewards). The village points (the household's: equal on every game) with the " +
+            "act and the round's counts and log. The unlocks (the household's): " +
             "how many keys, the unprocessed requests, a fingerprint (equal on two games = the same unlocks) and the unlock round's " +
             "counts and log. On the host also every other player's record (their clubs, missions and tutorials as their game last " +
-            "sent them, with the same fingerprints). A client says whether its own have been put in place of the host's. " +
+            "sent them, with the same fingerprints, relationships included). A client says whether its own have been put in place of the host's. " +
             "unlocks: also list the unlocked keys containing this text (\"*\" for all). tutorials: also list the tutorials not done. Read only.",
             (Func<string, string>)ProgressTool,
             "{\"type\": \"object\", \"properties\": {" +
@@ -116,6 +123,8 @@ internal static partial class ControlTools
             }).ToList(),
             missions = MissionsReport(clubs.ClubMissionController),
             tutorials = TutorialsReport(Bool(args, "tutorials")),
+            relationships = own != null ? PlayerRelationships.Describe(own) : null,
+            villagePoints = VillagePointsReport(),
             unlocks = UnlocksReport(Str(args, "unlocks")),
             records = host && players != null
                 ? players.AllPlayerData.Where(d => d != null && !NetworkPlayerSaveDataManager.IsLocalUser(d.UserID)).Select(d => new
@@ -206,6 +215,39 @@ internal static partial class ControlTools
             round = UnlocksRoundReport(),
         };
     }
+
+    private static object VillagePointsReport()
+    {
+        RelationshipManager manager = PlayerRelationships.Relationships;
+        if (manager == null)
+        {
+            return null;
+        }
+
+        RelationshipManager.VillagePointGate gate = manager.CurrentActGate;
+        return new
+        {
+            points = manager.VillagePoints,
+            act = gate.Act,
+            actGate = gate.VillagePointsToCompleteAct,
+            round = VillagePointsRoundReport(),
+        };
+    }
+
+    /// <summary>The village points round (A-03), for multiplayer_progress and multiplayer_status worldActions.</summary>
+    private static object VillagePointsRoundReport() => new
+    {
+        points = VillageSync.PointsHere,
+        earnedHere = VillageSync.EarnedHere,
+        toldTheHost = VillageSync.Told,
+        answered = VillagePointsHandler.Answered,
+        refused = VillagePointsHandler.RefusedHere,
+        announcedAsHost = VillagePointsHandler.AnnouncedHere,
+        addedForClients = VillagePointsHandler.AddedForOthers,
+        takenFromOthers = VillageSync.TakenFromOthers,
+        ownCorrectedToTheHosts = VillageSync.Corrected,
+        log = VillageSync.Log.ToList(),
+    };
 
     /// <summary>The unlock round (A-11), for multiplayer_progress and multiplayer_status worldActions.</summary>
     private static object UnlocksRoundReport() => new

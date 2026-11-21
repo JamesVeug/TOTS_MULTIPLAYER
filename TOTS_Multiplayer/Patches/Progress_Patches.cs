@@ -44,7 +44,7 @@ public static class Progress_Patches
     /// Noted here, not only on the records' manager: the <c>TutorialManager</c> is one of the game's persistent systems and
     /// reads a world's save before the first world has made the manager.
     /// </summary>
-    private static void Read(string key)
+    internal static void Read(string key)
     {
         PlayerProgress.MarkRead(key);
         NetworkPlayerSaveDataManager.Instance?.TryApplyOwnProgress(key, $"after the {key} read");

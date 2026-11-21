@@ -153,7 +153,8 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>
-    /// A client's world was read from the host's save, so the game's clubs, club missions and tutorials are the host's (A-11).
+    /// A client's world was read from the host's save, so the game's clubs, club missions and tutorials (A-11), friendship,
+    /// what it knows of the villagers and the rewards waiting in dialogue (A-03) are the host's.
     /// Each is replaced with this player's own, from their record (the game's own block, read with the game's own reader),
     /// or for a player new to this world the new-game clubs and no claimed mission (<see cref="PlayerProgress.Apply"/>). Runs
     /// once the records (<see cref="OwnInventoryApplied"/>) and that game system have both read this world's save, whichever
@@ -161,7 +162,7 @@ public partial class NetworkPlayerSaveDataManager
     /// </summary>
     public void TryApplyOwnProgress(string key, string when)
     {
-        if (PlayerProgress.IsApplied(key) || !OwnInventoryApplied || !PlayerProgress.HasRead(key))
+        if (PlayerProgress.IsApplied(key) || !OwnInventoryApplied || !PlayerProgress.HasRead(key) || !PlayerProgress.CanApply(key))
         {
             return;
         }
@@ -181,6 +182,11 @@ public partial class NetworkPlayerSaveDataManager
             Debug.Log(block != null
                 ? $"[NetworkPlayerSaveDataManager] This player's {key} from the host's record ({when}): {applied}."
                 : $"[NetworkPlayerSaveDataManager] This player has no {key} in this world ({when}): {applied}.");
+            if (key == PlayerRelationships.RelationshipsKey)
+            {
+                // A-03: the rewards waiting in dialogue go in after the friendship, whose read may have queued the host's
+                TryApplyOwnProgress(PlayerRelationships.DialogueRewardsKey, when);
+            }
         }
         catch (Exception e)
         {

@@ -17,8 +17,10 @@ namespace Multiplayer;
 
 /// <summary>
 /// One player's own progress (backlog A-11): their clubs (XP and level), club missions (the board and the ones they claimed)
-/// and tutorials (the steps they have seen, and whether they skip tutorials). Each game's <c>ClubManager</c>,
-/// <c>ClubMissionController</c> and <c>TutorialManager</c> are its own player's, kept by the game's own code; the game saves
+/// and tutorials (the steps they have seen, and whether they skip tutorials); since A-03 also their friendship with each
+/// villager, what they know about the villagers and the rewards waiting for them in a giver's dialogue
+/// (<see cref="PlayerRelationships"/>). Each game's <c>ClubManager</c>, <c>ClubMissionController</c>, <c>TutorialManager</c>,
+/// <c>RelationshipManager</c> and <c>NPCKnownInfoLookup</c> are its own player's, kept by the game's own code; the game saves
 /// them in its blocks of those keys, which in a shared world are the host's. So a client's are kept like its mail (A-05):
 /// the client sends the game's own three blocks with its inventory message when they changed, the host keeps them in the
 /// player's record (<see cref="NetworkPlayerData.Progress"/>, save block version 5), and a joiner's game reads its record's
@@ -36,8 +38,16 @@ public sealed class PlayerProgress
     public const string MissionsKey = "ClubMissionController";
     public const string TutorialsKey = "TutorialManager";
 
-    /// <summary>The game's save systems that are each player's, in the order they are written.</summary>
-    public static readonly string[] Keys = { ClubsKey, MissionsKey, TutorialsKey };
+    /// <summary>
+    /// The game's save systems that are each player's, in the order they are written; the last three are A-03's (the waiting
+    /// rewards go in after the friendship, whose read may queue a level's reward). A record written before A-03 lacks them:
+    /// the player is new to those (the block list names its blocks, so the format did not change).
+    /// </summary>
+    public static readonly string[] Keys =
+    {
+        ClubsKey, MissionsKey, TutorialsKey,
+        PlayerRelationships.RelationshipsKey, PlayerRelationships.KnownInfoKey, PlayerRelationships.DialogueRewardsKey,
+    };
 
     public sealed class Block
     {
@@ -90,7 +100,15 @@ public sealed class PlayerProgress
     {
         s_Read.Add(key);
         s_Applied.Remove(key); // a read brings the save's (the host's) back
+        if (key == PlayerRelationships.RelationshipsKey)
+        {
+            s_Applied.Remove(PlayerRelationships.DialogueRewardsKey); // its read may have queued the host's levels' rewards
+        }
     }
+
+    /// <summary>Whether this player's block of that key can go in now: the waiting rewards only after the friendship.</summary>
+    public static bool CanApply(string key) =>
+        key != PlayerRelationships.DialogueRewardsKey || s_Applied.Contains(PlayerRelationships.RelationshipsKey);
 
     public static bool IsApplied(string key) => s_Applied.Contains(key);
 
@@ -126,13 +144,21 @@ public sealed class PlayerProgress
             case TutorialsKey:
                 return Singleton<TutorialManager>.TryGetInstance(out TutorialManager tutorials) && tutorials != null ? tutorials : null;
             default:
-                return null;
+                return PlayerRelationships.SystemFor(key);
         }
     }
+
+    private static bool IsRelationshipKey(string key) =>
+        key == PlayerRelationships.RelationshipsKey || key == PlayerRelationships.KnownInfoKey || key == PlayerRelationships.DialogueRewardsKey;
 
     /// <summary>One of this game's blocks as the game writes it, or null without that system.</summary>
     public static Block BlockFromGame(string key)
     {
+        if (IsRelationshipKey(key))
+        {
+            return PlayerRelationships.BlockFromGame(key);
+        }
+
         ISaveGameSystem system = SystemFor(key);
         if (system == null)
         {
@@ -173,6 +199,11 @@ public sealed class PlayerProgress
     /// </summary>
     public static string Apply(string key, Block block)
     {
+        if (IsRelationshipKey(key))
+        {
+            return PlayerRelationships.Apply(key, block);
+        }
+
         ISaveGameSystem system = SystemFor(key) ?? throw new InvalidOperationException("no " + key);
         if (block == null)
         {
@@ -266,6 +297,11 @@ public sealed class PlayerProgress
     /// <summary>This game's system of that key, in a few words.</summary>
     public static string Summary(string key)
     {
+        if (IsRelationshipKey(key))
+        {
+            return PlayerRelationships.Summary(key);
+        }
+
         switch (SystemFor(key))
         {
             case ClubManager clubs:
@@ -409,6 +445,7 @@ public sealed class PlayerProgress
             clubsFingerprint = Fingerprint(ClubsKey),
             missions = new { claimed, boardDate = lastRefresh, fingerprint = Fingerprint(MissionsKey) },
             tutorialsFingerprint = Fingerprint(TutorialsKey),
+            relationships = PlayerRelationships.Describe(this),
             bytes = Blocks.Sum(b => b.Data.Length),
         };
     }
@@ -417,6 +454,9 @@ public sealed class PlayerProgress
     {
         string clubs = string.Join(", ", ClubsIn(Get(ClubsKey)).Select(c => $"{c.Club} {c.Level} ({c.Xp} XP)"));
         (_, int claimed) = MissionsIn(Get(MissionsKey));
-        return $"clubs {clubs}; {claimed} mission(s) claimed; tutorials {Fingerprint(TutorialsKey)}";
+        int friends = PlayerRelationships.FriendsIn(Get(PlayerRelationships.RelationshipsKey)).Count;
+        int waiting = PlayerRelationships.RewardsIn(Get(PlayerRelationships.DialogueRewardsKey)).Length;
+        return $"clubs {clubs}; {claimed} mission(s) claimed; tutorials {Fingerprint(TutorialsKey)}; " +
+               $"{friends} villager(s) above the start level (friendship {Fingerprint(PlayerRelationships.RelationshipsKey)}); {waiting} reward(s) waiting in dialogue";
     }
 }

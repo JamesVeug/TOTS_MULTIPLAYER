@@ -83,6 +83,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new FishingSpotsHandler());
         WorldActionService.RegisterHandler(new FishingHandler());
         WorldActionService.RegisterHandler(new UnlockHandler());
+        WorldActionService.RegisterHandler(new VillagePointsHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += CookingSync.Tick;
         WorldActionService.EveryFrame += FishingSync.Tick;
