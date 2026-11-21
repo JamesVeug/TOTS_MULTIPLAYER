@@ -40,6 +40,8 @@ internal static partial class ControlTools
                 // A-07: this game's fishing "times not caught" counters
                 fishingCounters = FishingCounters.FromGame()?.ToString(),
                 fishingCountersTotal = FishingCounters.FromGame()?.Total,
+                // A-05: this game's own mail (the game's MailManager; on a client its own once put in place of the host's)
+                mail = PlayerMail.FromGame()?.Describe(),
             });
         }
 
@@ -75,6 +77,8 @@ internal static partial class ControlTools
                     // A-07: the player's own fishing "times not caught" counters, as their game last sent them
                     fishingCounters = data.HasFishing ? data.Fishing.ToString() : null,
                     fishingCountersTotal = data.HasFishing ? data.Fishing.Total : (int?)null,
+                    // A-05: the player's own mail, as their game last sent it (its fingerprint matches theirs when in step)
+                    mail = data.HasMail ? data.Mail.Describe() : null,
                 });
             }
         }
@@ -84,6 +88,8 @@ internal static partial class ControlTools
             players = entries,
             ownApplied = players?.OwnInventoryApplied,
             ownWasNew = players?.OwnInventoryIsNew,
+            ownMailApplied = players?.OwnMailApplied,
+            mailChanges = PlayerMail.Changes,
             startingInventory = service?.StartingInventory,
             newGameCurrency = InventoryManager_Patches.NewGameCurrency,
             service = service == null ? null : new

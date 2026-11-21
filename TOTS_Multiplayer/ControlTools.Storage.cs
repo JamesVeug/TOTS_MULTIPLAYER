@@ -59,6 +59,11 @@ internal static partial class ControlTools
             appliedFromOthers = StorageMoveHandler.AppliedFromOthers,
             // The host: items a client's inventory message listed although the household holds them (left out of its record)
             mirrorItemsLeftOut = StorageMoveHandler.MirrorItemsLeftOut,
+            // A-05: a reward's items this game put into a household inventory, announced (the host) or told to the host (a client)
+            rewardItemsAnnounced = StorageMoveHandler.RewardItemsAnnounced,
+            rewardItemsAsked = StorageMoveHandler.RewardItemsAsked,
+            // The Recipes inventory, by count (left out of household below: many)
+            recipes = manager?.m_Inventories.Values.FirstOrDefault(i => i.ID == GameInventoryManager.kRecipesInventoryID)?.Items.Count,
             lastMove = StorageMoveHandler.LastMove,
             lastRefusal = StorageMoveHandler.LastRefusal,
             // This game's copy of the household's inventories that hold anything: item type and count

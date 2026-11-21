@@ -1,6 +1,7 @@
 ﻿using System;
 using Cysharp.Threading.Tasks;
 using HarmonyLib;
+using RealtimeService;
 using RealtimeService.Scripts;
 using TMPro;
 using TotS;
@@ -117,16 +118,22 @@ public static class FrontEndMainMenuPagePatches
     {
         try
         {
+            // BUG-69: the load of the host's world holds SaveGameManager.m_CurrentOperation for a frame or two only, so a poll
+            // could miss it and leave the room 120 s later. The join handshake's phase says it for good: once every service
+            // has its part of the snapshot the handshake waits for the world itself (SyncPacketService, its own time limit).
+            SyncPacketService sync = RealtimeManager.Instance.GetComponent<SyncPacketService>();
+            bool WorldComing() => SaveGameManager.Instance.m_CurrentOperation != null ||
+                                  (sync != null && sync.Phase is SyncPacketService.JoinPhase.LoadingWorld or SyncPacketService.JoinPhase.Synced);
+
             float deadline = Time.realtimeSinceStartup + WorldSyncWaitSeconds;
-            while (SaveGameManager.Instance.m_CurrentOperation == null && Time.realtimeSinceStartup < deadline &&
-                   RealtimeManager.Instance.HasJoinedRoom)
+            while (!WorldComing() && Time.realtimeSinceStartup < deadline && RealtimeManager.Instance.HasJoinedRoom)
             {
-                await UniTask.Delay(100);
+                await UniTask.Delay(100, ignoreTimeScale: true);
             }
 
-            if (SaveGameManager.Instance.m_CurrentOperation != null)
+            if (WorldComing())
             {
-                Debug.Log("Multiplayer loading world");
+                Debug.Log($"Multiplayer loading world (join {sync?.Phase})");
                 return;
             }
 

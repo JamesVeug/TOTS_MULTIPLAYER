@@ -82,7 +82,7 @@ Every game's night ends on the plan's date and time (the controller is set to th
 
 **Saving.** A client in a room never autosaves (`AutoSaveManager.StartAutoSave` refused): not the night's autosave, nor the wardrobe's or a quest's. The host's night autosave is the game's own and holds every present player's record (G-14). Since G-20 a client in a room writes no save at all (`09-world-sync-and-save-data.md` section 5), and the host's night autosave first collects every client's inventory and owned areas.
 
-**What changes with the date** follows each area's authority: gardens since G-17 (`GardenDay`), forage spawners since G-19 (`ForageRefresh`, `16-world-actions.md`): a game that does not decide an area skips its own day for them and takes the authority's. The shops' stock since A-04: only the host restocks, a client skips the game's `ShopStockHandler.OnNewDay` and takes the host's stock (`16-world-actions.md`, Shops; BUG-63). Still each game's own: mail, NPC schedules and quests (A-01, A-02, A-05).
+**What changes with the date** follows each area's authority: gardens since G-17 (`GardenDay`), forage spawners since G-19 (`ForageRefresh`, `16-world-actions.md`): a game that does not decide an area skips its own day for them and takes the authority's. The shops' stock since A-04: only the host restocks, a client skips the game's `ShopStockHandler.OnNewDay` and takes the host's stock (`16-world-actions.md`, Shops; BUG-63). Mail is each player's (A-05): each game delivers its own player's letters at its own date change, and a client's mail is kept in its record on the host (`09-world-sync-and-save-data.md` section 4, Mail). Still each game's own: NPC schedules and quests (A-01, A-02).
 
 ## Not done (later tasks)
 

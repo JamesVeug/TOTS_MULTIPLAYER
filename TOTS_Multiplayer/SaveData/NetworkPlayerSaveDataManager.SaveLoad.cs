@@ -141,7 +141,63 @@ public partial class NetworkPlayerSaveDataManager
             FishingCounters.ResetGame();
             Debug.Log($"[NetworkPlayerSaveDataManager] This player has no fishing counters in this world ({when}): the new-game zeros.");
         }
+
+        // The mail (A-05), once the game's MailManager and RewardsManager have read the save too (they may register later)
+        TryApplyOwnMail(when);
     }
+
+    /// <summary>
+    /// A client's world was read from the host's save, so the game's mail is the host's (A-05). It is replaced with this
+    /// player's own: their record's, or an empty mailbox for a player new to this world (<see cref="PlayerMail.ApplyToGame"/>).
+    /// Runs once the records (<see cref="OwnInventoryApplied"/>), the game's <c>MailManager</c> and its <c>RewardsManager</c>
+    /// have all read this world's save, whichever is last: the game registers some systems after the world's read, and
+    /// each reads its block as it registers (<c>Mail_Patches</c> calls this after the two game systems' reads).
+    /// </summary>
+    public void TryApplyOwnMail(string when)
+    {
+        if (OwnMailApplied || !OwnInventoryApplied || !PlayerMail.MailRead || !PlayerMail.RewardsRead)
+        {
+            return;
+        }
+
+        string localUserID = LocalUserID;
+        if (localUserID == null || LocalIsHost)
+        {
+            return;
+        }
+
+        NetworkPlayerData data = GetPlayerData(localUserID);
+        try
+        {
+            PlayerMail mail = data != null && data.HasMail ? data.Mail : PlayerMail.NewToWorld();
+            string applied = mail.ApplyToGame();
+            OwnMailApplied = true;
+            Debug.Log(data != null && data.HasMail
+                ? $"[NetworkPlayerSaveDataManager] This player's mail from the host's record ({when}): {applied}."
+                : $"[NetworkPlayerSaveDataManager] This player has no mail in this world ({when}): an empty mailbox; {applied}.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[NetworkPlayerSaveDataManager] Could not put this player's mail in place of the host's ({when}): {e}. " +
+                           "Its mail is not sent to the host this session, so its record keeps what it had.");
+        }
+    }
+
+    /// <summary>
+    /// The game's <c>MailManager</c> or <c>RewardsManager</c> has read this world's save (A-05): on a client that has put its
+    /// own mail in place already, the read brought the host's back, so it is put in again.
+    /// </summary>
+    public void OnMailSystemRead(string what)
+    {
+        OwnMailApplied = false;
+        TryApplyOwnMail($"after the {what} read");
+    }
+
+    /// <summary>
+    /// This game, a client, has put its own mail (A-05) in place of the host's for the world it has loaded; until then its
+    /// <c>MailManager</c> holds the host's letters, which must never be sent as this player's.
+    /// </summary>
+    public bool OwnMailApplied { get; set; }
 
     /// <summary>
     /// Makes sure the game has its own hobbit, and records it in AllPlayerData when we are in a room.
@@ -345,6 +401,7 @@ public partial class NetworkPlayerSaveDataManager
                 case 1:
                 case 2:
                 case 3:
+                case 4:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -376,8 +433,8 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>
-    /// Versions 1 to 3: the same layout, except that each version 2 record ends with its inventory flag, and each version 3
-    /// record then with its fishing counters (A-07).
+    /// Versions 1 to 4: the same layout, except that each version 2 record ends with its inventory flag, each version 3
+    /// record then with its fishing counters (A-07), and each version 4 record then with its mail (A-05).
     /// </summary>
     private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {

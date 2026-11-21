@@ -184,6 +184,8 @@ internal static partial class ControlTools
                         inventory = data.HasInventory ? data.Inventory.ToString() : null,
                         // A-07: the player's own fishing "times not caught" counters (block version 3)
                         fishingCounters = data.HasFishing ? data.Fishing.ToString() : null,
+                        // A-05: the player's own mail (block version 4); the host's own is the save's MailManager block
+                        mail = data.HasMail ? data.Mail.Describe() : null,
                     });
                 }
             }

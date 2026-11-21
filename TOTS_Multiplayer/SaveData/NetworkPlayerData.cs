@@ -69,9 +69,18 @@ public class NetworkPlayerData
     public bool HasFishing;
 
     /// <summary>
+    /// The player's own mail (A-05), as the host has it from their game. Meaningful only when <see cref="HasMail"/>; a host's
+    /// own record never has it (its mail is the game's own <c>MailManager</c> block).
+    /// </summary>
+    public PlayerMail Mail = new PlayerMail();
+
+    /// <summary>The record holds the player's mail (false: new to this world, or a record written before A-05).</summary>
+    public bool HasMail;
+
+    /// <summary>
     /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
-    /// [has fishing counters: bool][FishingCounters.Write] (block version 3; version 2 had no fishing counters, version 1 no
-    /// inventory flag and never held a real inventory).
+    /// [has fishing counters: bool][FishingCounters.Write][has mail: bool][PlayerMail.Write] (block version 4; version 3 had
+    /// no mail, version 2 no fishing counters, version 1 no inventory flag and never held a real inventory).
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
@@ -115,6 +124,12 @@ public class NetworkPlayerData
         if (HasFishing)
         {
             Fishing.Write(writer);
+        }
+
+        writer.Write(HasMail);
+        if (HasMail)
+        {
+            Mail.Write(writer);
         }
     }
 
@@ -206,5 +221,8 @@ public class NetworkPlayerData
 
         HasFishing = version >= 3 && reader.ReadBoolean();
         Fishing = HasFishing ? FishingCounters.Read(reader) : new FishingCounters();
+
+        HasMail = version >= 4 && reader.ReadBoolean();
+        Mail = HasMail ? PlayerMail.Read(reader) : new PlayerMail();
     }
 }

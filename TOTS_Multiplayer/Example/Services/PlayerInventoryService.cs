@@ -68,6 +68,9 @@ namespace RealtimeService
         // The fishing counters (A-07) as last sent: their signature (0 for none sent since the join)
         private ulong m_SentFishing;
 
+        // The mail (A-05) as last sent: PlayerMail.Changes then (-1 for none sent since the join)
+        private int m_SentMailChanges = -1;
+
         private readonly List<AreaClaimService.Decision> m_Log = new List<AreaClaimService.Decision>();
 
         public override ServiceTypes ServiceType => ServiceTypes.PlayerInventoryService;
@@ -252,6 +255,7 @@ namespace RealtimeService
             m_Counter = 0;
             m_SentGiftsSeen = 0;
             m_SentFishing = 0;
+            m_SentMailChanges = -1;
         }
 
         // ------------------------------------------------------------------ client: send own
@@ -281,7 +285,7 @@ namespace RealtimeService
             {
                 m_NextPoll = now + PollSeconds;
                 bool changed = m_DestroyedPending.Count > 0 || m_SentGiftsSeen != GiftHandler.GiftsSeen || !CurrentState(inventories).SameAs(m_LastSent) ||
-                               (FishingCounters.FromGame()?.Signature() ?? 0) != m_SentFishing;
+                               (FishingCounters.FromGame()?.Signature() ?? 0) != m_SentFishing || MailChanged;
                 if (!changed && now >= m_NextRecordCheck)
                 {
                     m_NextRecordCheck = now + RecordCheckSeconds;
@@ -305,6 +309,15 @@ namespace RealtimeService
                 Send(inventories);
             }
         }
+
+        /// <summary>
+        /// This game's mail is its own player's (A-05): put in place of the host's after the world's read. Until then the
+        /// game's <c>MailManager</c> holds the host's letters, never to be sent as this player's.
+        /// </summary>
+        private static bool OwnMailReady => NetworkPlayerSaveDataManager.Instance != null && NetworkPlayerSaveDataManager.Instance.OwnMailApplied;
+
+        /// <summary>The mail changed since it was last sent (A-05).</summary>
+        private bool MailChanged => OwnMailReady && PlayerMail.Changes != m_SentMailChanges;
 
         /// <summary>
         /// The first frame after a join with the world loaded: this game's inventory is its record's (put in after the save
@@ -459,6 +472,12 @@ namespace RealtimeService
                     update.Fishing = fishing; // A-07: only when they changed
                 }
 
+                int mailChanges = PlayerMail.Changes;
+                if (OwnMailReady && (m_NeedFull || mailChanges != m_SentMailChanges))
+                {
+                    update.Mail = PlayerMail.FromGame(); // A-05: only when it changed
+                }
+
                 HashSet<ulong> ids = new HashSet<ulong>(state.AllIds);
                 Dictionary<ulong, ulong> hashes = new Dictionary<ulong, ulong>();
                 foreach (ulong id in ids)
@@ -502,7 +521,8 @@ namespace RealtimeService
                 LastSentRecords = update.Items.Count;
                 LastSentAt = Time.realtimeSinceStartup;
                 Record($"Sent #{counter}{(m_NeedFull ? " (full)" : "")}: {state}; {update.Items.Count} item record(s), {update.Destroyed.Count} destroyed" +
-                       (update.GiftsSeen > 0 ? $", gifts seen {update.GiftsSeen}" : "") + (update.Fishing != null ? $", fishing counters: {update.Fishing}" : "") + "; " +
+                       (update.GiftsSeen > 0 ? $", gifts seen {update.GiftsSeen}" : "") + (update.Fishing != null ? $", fishing counters: {update.Fishing}" : "") +
+                       (update.Mail != null ? $", mail: {update.Mail}" : "") + "; " +
                        $"{body.Length:N0} bytes{(compressed ? $" ({raw.Length:N0} raw)" : "")}.");
 
                 m_LastSent = state;
@@ -518,6 +538,10 @@ namespace RealtimeService
                 m_NeedFull = false;
                 m_SentGiftsSeen = update.GiftsSeen;
                 m_SentFishing = fishingSignature;
+                if (update.Mail != null)
+                {
+                    m_SentMailChanges = mailChanges;
+                }
             }
             catch (Exception e)
             {
@@ -602,6 +626,12 @@ namespace RealtimeService
                 data.HasFishing = true;
             }
 
+            if (update.Mail != null)
+            {
+                data.Mail = update.Mail; // A-05: the player's own mail
+                data.HasMail = true;
+            }
+
             data.InventoryCounter = message.Counter;
             data.InventoryAt = Time.realtimeSinceStartup;
             data.GiftsSeen = update.GiftsSeen;
@@ -616,7 +646,8 @@ namespace RealtimeService
 
             Record($"{NameOf(sender)}'s inventory #{message.Counter}{(update.Full ? " (full)" : "")}: {update.State}; records: {records}" +
                    (update.Destroyed.Count > 0 ? $"; {destroyed} destroyed here" + (kept > 0 ? $", {kept} kept (held elsewhere here)" : "") : "") +
-                   (data.InventoryMissing > 0 ? $"; {data.InventoryMissing} item(s) unknown here" : "") + ".");
+                   (data.InventoryMissing > 0 ? $"; {data.InventoryMissing} item(s) unknown here" : "") +
+                   (update.Mail != null ? $"; mail: {update.Mail}" : "") + ".");
         }
 
         /// <summary>

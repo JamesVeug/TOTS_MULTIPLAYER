@@ -86,6 +86,6 @@ Limits of the rule:
 ## Known issues
 
 - Nothing recovers a packet that never arrived (`BACKLOG.md` 4.2). With reliable, ordered transports that should only happen when the host leaves, which ends the room anyway (host migration is 4.3).
-- A snapshot whose first piece never comes (the host left, or never answered) has no time limit of its own: the join's wait for the host's world (`FrontEndMainMenuPagePatches.WaitForHostWorld`) leaves the room after 120 s if no world load has started. Once a piece has come, the next must come within 15 s. `WaitForHostWorld` stops waiting as soon as the room is left, so a failed join can be retried at once.
+- A snapshot whose first piece never comes (the host left, or never answered) has no time limit of its own: the join's wait for the host's world (`FrontEndMainMenuPagePatches.WaitForHostWorld`) leaves the room after 120 s if the handshake has not reached its world-loading phase (BUG-69). Once a piece has come, the next must come within 15 s. `WaitForHostWorld` stops waiting as soon as the room is left, so a failed join can be retried at once.
 
 Open TODOs at the top of `ANetworkService` (above `m_NextSequenceID`): per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.

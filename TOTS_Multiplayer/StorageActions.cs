@@ -36,6 +36,12 @@ public sealed class StorageMove
 
         /// <summary>Thrown away from a household inventory (the storage screen's trash).</summary>
         Trash = 2,
+
+        /// <summary>
+        /// New items put into a household inventory by a reward (A-05: a letter's attachment, a giver's reward): made on the
+        /// requester's game (its ID range), which has put them there already. <see cref="From"/> is empty.
+        /// </summary>
+        Add = 3,
     }
 
     public Op Kind = Op.Move;
@@ -148,7 +154,8 @@ public sealed class StorageMove
     }
 
     public override string ToString() =>
-        Kind == Op.Trash ? $"{Ids.Count} {Name} thrown away from the {From}" : $"{Ids.Count} {Name} from the {From} to the {To}";
+        Kind == Op.Trash ? $"{Ids.Count} {Name} thrown away from the {From}" :
+        Kind == Op.Add ? $"{Ids.Count} new {Name} (a reward) into the {To}" : $"{Ids.Count} {Name} from the {From} to the {To}";
 }
 
 /// <summary>
@@ -465,6 +472,84 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         Announce(done);
     }
 
+    // ------------------------------------------------------------------ a reward's items (A-05)
+
+    /// <summary>What every household inventory held when a reward started giving its items.</summary>
+    public sealed class RewardSnapshot
+    {
+        public readonly Dictionary<string, HashSet<ulong>> Before = new Dictionary<string, HashSet<ulong>>();
+    }
+
+    // Nesting of the reward methods patched (one award calls another): only the outermost looks
+    private static int s_RewardDepth;
+
+    // ---- counts for the status
+    public static int RewardItemsAnnounced { get; private set; }
+    public static int RewardItemsAsked { get; private set; }
+
+    /// <summary>
+    /// Prefix half of a reward giving its items (<c>RewardsDatabase.RewardsLevel.AwardItems</c>, <c>AwardVariations</c>:
+    /// a letter's attachment, a giver's reward) in a shared world: notes what every household inventory holds, so the
+    /// postfix finds the items the reward put there. Null when there is nothing to watch (not in a shared world, or nested).
+    /// </summary>
+    public static RewardSnapshot BeforeReward()
+    {
+        if (s_RewardDepth++ > 0 || !WorldActionService.InSharedWorld || !TryGetManager(out GameInventoryManager manager))
+        {
+            return null;
+        }
+
+        RewardSnapshot snapshot = new RewardSnapshot();
+        foreach (KeyValuePair<string, GameInventory> pair in manager.m_Inventories)
+        {
+            if (pair.Value != null && !PlayerInventory.IsPersonal(pair.Key))
+            {
+                snapshot.Before[pair.Key] = new HashSet<ulong>(pair.Value.Items.Where(i => i != null).Select(i => (ulong)i.ID));
+            }
+        }
+
+        return snapshot;
+    }
+
+    /// <summary>
+    /// Finalizer half (runs whatever happened): the items the reward put into a household inventory are the household's.
+    /// The host's own are announced; a client's are told to the host (<see cref="StorageMove.Op.Add"/>), which puts them
+    /// into its inventory, and every game into its copy. The reward's items in the player's own inventories are G-14's.
+    /// </summary>
+    public static void AfterReward(RewardSnapshot snapshot)
+    {
+        s_RewardDepth = Math.Max(0, s_RewardDepth - 1);
+        if (snapshot == null || !TryGetManager(out GameInventoryManager manager))
+        {
+            return;
+        }
+
+        bool host = WorldActionService.IsAuthorityFor("");
+        foreach (KeyValuePair<string, HashSet<ulong>> pair in snapshot.Before)
+        {
+            GameInventory inventory = Find(manager, pair.Key);
+            List<Item> added = inventory?.Items.Where(i => i != null && !pair.Value.Contains(i.ID)).ToList() ?? new List<Item>();
+            if (added.Count == 0)
+            {
+                continue;
+            }
+
+            StorageMove move = new StorageMove { Kind = StorageMove.Op.Add, To = inventory.ID, Name = NameOf(added[0]) };
+            move.Ids.AddRange(added.Select(i => (ulong)i.ID));
+            AddRecords(move);
+            if (host)
+            {
+                RewardItemsAnnounced += move.Ids.Count;
+                Announce(move);
+            }
+            else
+            {
+                RewardItemsAsked += move.Ids.Count;
+                Ask(move);
+            }
+        }
+    }
+
     private static void AddRecords(StorageMove move)
     {
         foreach (ulong id in move.Ids)
@@ -516,6 +601,11 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             refusal = "no world loaded on the host";
             code = WorldAction.Reasons.NoAuthority;
             return items;
+        }
+
+        if (move.Kind == StorageMove.Op.Add)
+        {
+            return ResolveAdd(move, manager, out refusal, out code);
         }
 
         GameInventory from = Find(manager, move.From);
@@ -594,6 +684,55 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         return items;
     }
 
+    /// <summary>
+    /// A reward's new items for a household inventory (<see cref="StorageMove.Op.Add"/>): those the host does not have in an
+    /// inventory yet and no player's record holds; they must fit.
+    /// </summary>
+    private static List<Item> ResolveAdd(StorageMove move, GameInventoryManager manager, out string refusal, out string code)
+    {
+        refusal = null;
+        code = null;
+        List<Item> items = new List<Item>();
+        GameInventory to = Find(manager, move.To);
+        if (to == null || !IsHousehold(manager, to))
+        {
+            refusal = $"no household inventory {move.To} here";
+            code = WorldAction.Reasons.Unknown;
+            return items;
+        }
+
+        AreaState.ApplyItemRecords(move.Records);
+        NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
+        foreach (ulong id in move.Ids)
+        {
+            Item item = FindItem(id);
+            if (item == null || manager.TryGetInventory(item, out _))
+            {
+                continue; // unknown, or in an inventory here already (a repeat)
+            }
+
+            if (players != null && players.AllPlayerData.Any(p => p != null && p.HasInventory && p.Inventory.AllIds.Contains(id)))
+            {
+                continue;
+            }
+
+            items.Add(item);
+        }
+
+        if (items.Count == 0)
+        {
+            refusal = "the household has them already (or someone's inventory does)";
+            code = WorldAction.Reasons.Gone;
+        }
+        else if (!to.CanAdd(items))
+        {
+            refusal = $"the {to.ID} is full";
+            code = WorldAction.Reasons.NoRoom;
+        }
+
+        return items;
+    }
+
     public string Validate(WorldAction action, out string reasonCode)
     {
         StorageMove move = StorageMove.Deserialize(action.Data);
@@ -609,7 +748,18 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         GameInventory from = Find(manager, move.From);
         List<ulong> ids = items.Select(i => (ulong)i.ID).ToList();
         StorageMove done;
-        if (move.Kind == StorageMove.Op.Trash)
+        if (move.Kind == StorageMove.Op.Add)
+        {
+            GameInventory into = Find(manager, move.To);
+            foreach (Item item in items)
+            {
+                into.AddFromTransfer(item);
+            }
+
+            done = move.Done(ids, withRecords: true);
+            RefreshOpenScreen();
+        }
+        else if (move.Kind == StorageMove.Op.Trash)
         {
             done = move.Done(ids, withRecords: false);
             from.Remove(items, destroyItem: true);
@@ -696,6 +846,12 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             return;
         }
 
+        if (move.Kind == StorageMove.Op.Add)
+        {
+            ApplyAdd(result, move, manager);
+            return;
+        }
+
         GameInventory from = Find(manager, move.From);
         if (from == null)
         {
@@ -767,6 +923,48 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
     }
 
+    /// <summary>A reward's new items into a household inventory (A-05): every game puts them into its copy (the requester has them).</summary>
+    private static void ApplyAdd(WorldAction result, StorageMove move, GameInventoryManager manager)
+    {
+        GameInventory to = Find(manager, move.To);
+        if (to == null || !IsHousehold(manager, to))
+        {
+            return;
+        }
+
+        AreaState.ApplyItemRecords(move.Records);
+        int changed = 0;
+        foreach (ulong id in move.Ids)
+        {
+            Item item = FindItem(id);
+            if (item == null || Contains(to, item))
+            {
+                continue;
+            }
+
+            if (manager.TryGetInventory(item, out GameInventory other))
+            {
+                Debug.LogWarning($"[StorageMove] {result}: item {id} is in the {other.ID} here; not put into the {to.ID} as well.");
+                continue;
+            }
+
+            to.AddFromTransfer(item);
+            changed++;
+        }
+
+        if (changed > 0)
+        {
+            RefreshOpenScreen();
+        }
+
+        if (changed > 0 && result.DoneByActor != LocalActor && result.RequesterActor != LocalActor)
+        {
+            AppliedFromOthers++;
+            LastMove = $"applied ({(result.IsAuthorityOwn ? result.DoneByName : result.RequesterName)}): {move}";
+            Debug.Log($"[StorageMove] Applied here: {move} ({(result.IsAuthorityOwn ? "by " + result.DoneByName : "from " + result.RequesterName)}).");
+        }
+    }
+
     private static int LocalActor => WorldActionService.LocalActorNumber;
 
     public void Grant(WorldAction result, object requestContext)
@@ -774,6 +972,15 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         StorageMove move = StorageMove.Deserialize(result.Data);
         if (!TryGetManager(out GameInventoryManager manager))
         {
+            return;
+        }
+
+        if (move.Kind == StorageMove.Op.Add)
+        {
+            // The reward put them there already: the host has them now too
+            ApplyAdd(result, move, manager);
+            GrantedHere++;
+            LastMove = $"the host has them too: {move}";
             return;
         }
 
@@ -879,6 +1086,12 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         RefusedHere++;
         LastRefusal = $"{(move != null ? move.ToString() : $"item {refusal.Target}")}: {refusal.ReasonCode} ({refusal.Reason}" +
                       (string.IsNullOrEmpty(refusal.DoneByName) ? ")" : $", refused by {refusal.DoneByName})");
+        if (move != null && move.Kind == StorageMove.Op.Add)
+        {
+            RefusedAdd(move, refusal);
+            return;
+        }
+
         PlayFailedSound();
         if (refusal.ReasonCode == WorldAction.Reasons.NoRoom)
         {
@@ -886,6 +1099,40 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
 
         Debug.Log($"[StorageMove] This player's move was refused: {LastRefusal}.");
+    }
+
+    /// <summary>
+    /// The host did not take a reward's items into its household inventory (A-05). Already there: nothing to do. No room:
+    /// they go into this player's backpack if they fit (the player's own, G-14), else they stay where the reward put them,
+    /// in this game's copy only.
+    /// </summary>
+    private static void RefusedAdd(StorageMove move, WorldAction refusal)
+    {
+        Debug.Log($"[StorageMove] The host did not take this player's reward items: {LastRefusal}.");
+        if (refusal.ReasonCode != WorldAction.Reasons.NoRoom || !TryGetManager(out GameInventoryManager manager))
+        {
+            return;
+        }
+
+        GameInventory to = Find(manager, move.To);
+        List<Item> items = move.Ids.Select(FindItem).Where(i => Contains(to, i)).ToList();
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        GameInventory backpack = manager.Backpack;
+        if (backpack != null && backpack.CanAdd(items))
+        {
+            to.Remove(items);
+            backpack.AddRange(items, showGainedItemPrompt: true);
+            Debug.LogWarning($"[StorageMove] The host's {to.ID} is full: {items.Count} {NameOf(items[0])} from this player's reward went into the backpack instead.");
+        }
+        else
+        {
+            Debug.LogWarning($"[StorageMove] The host's {to.ID} is full and so is this player's backpack: {items.Count} {NameOf(items[0])} " +
+                             "from this player's reward stay in this game's copy only.");
+        }
     }
 
     private static StorageUIScreen OpenScreen() =>
