@@ -38,6 +38,7 @@ Currently registered in `Plugin.cs`:
 | `AreaStateRequest` | Everyone | None (a client about to load an area asks the host for its copy; sent by `AreaStateService` itself, G-12) |
 | `AreaStateChunk` | Everyone | None (a piece of an area's copy, compressed: host to a loading client, or an owner's snapshot to the host; `AreaStateService`, G-12) |
 | `AreaSnapshotRequest` | OnlyHost | None (the host asks an area's owner for a fresh snapshot; `AreaStateService`, G-12) |
+| `NpcState` | Everyone | None (the villagers as their driver runs them, several to a packet, unreliable; sent by `NpcService` itself, A-02) |
 
 ## Send path
 
@@ -70,7 +71,7 @@ PhotonService.OnEventReceived
 
 `HobbitMove` goes 10 times a second per player, so it does not use the send path above: `HobbitMovementService` serializes it and calls `IRealtimeLayer.SendUnreliablePacket` itself (`02-transport-layer.md`), and the host relays a client's packet the same way. Its pre-send callback exists only because the dispatcher drops a packet nobody pre-sends; a `HobbitMove` broadcast through the dispatcher is sent the same way and not processed locally. It arrives through the normal receive path.
 
-`FrequentPackets` (`RealtimeService/.../Service/FrequentPackets.cs`) lists such codes (`Plugin.Awake` adds `HobbitMove`). The transports, the dispatcher and `ANetworkService` leave out their per-packet log lines for them ("Received custom event …", "Received packet … for service", "Processing packet …") unless `FrequentPackets.Verbose` says so, which the plugin ties to `Debug` / `Trace Logging`. Warnings and errors are always logged.
+`FrequentPackets` (`RealtimeService/.../Service/FrequentPackets.cs`) lists such codes (`Plugin.Awake` adds `HobbitMove`, `Clock`, `ClockVote` and, since A-02, `NpcState`). The transports, the dispatcher and `ANetworkService` leave out their per-packet log lines for them ("Received custom event …", "Received packet … for service", "Processing packet …") unless `FrequentPackets.Verbose` says so, which the plugin ties to `Debug` / `Trace Logging`. Warnings and errors are always logged.
 
 ## Fan-out to app code
 

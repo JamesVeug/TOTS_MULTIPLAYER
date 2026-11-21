@@ -61,13 +61,17 @@ All four send methods build this with one helper, `PhotonService.Pack`; the payl
 
 ### Unreliable packets
 
-`IRealtimeLayer.SendUnreliablePacket(code, data, actorIDs, originallyFromActorID)` (since G-05) sends a packet that may be lost, for state a newer packet replaces: hobbit movement (`HobbitMove`). `actorIDs` null means everyone else in the room; it carries no sequence ID, never goes to the local player, and logs nothing per packet (a failure only with trace logging, see `FrequentPackets` in `05-packet-pipeline.md`).
+`IRealtimeLayer.SendUnreliablePacket(code, data, actorIDs, originallyFromActorID)` (since G-05) sends a packet that may be lost, for state a newer packet replaces: hobbit movement (`HobbitMove`), the villagers (`NpcState`, A-02). `actorIDs` null means everyone else in the room; it carries no sequence ID, never goes to the local player, and logs nothing per packet (a failure only with trace logging, see `FrequentPackets` in `05-packet-pipeline.md`).
 
 - **Photon:** `DeliveryMode.Unreliable` on channel 1. Reliable packets use channel 0, so movement never waits behind a reliable packet being resent (a snapshot piece). Photon keeps unreliable packets in order on their channel and drops one that arrives after a newer one. Seen working 2026-11-19 (G-05).
 - **Steam:** the frame goes straight to `Connection.SendMessage` with `SendType.Unreliable | NoNagle`, past the reliable outbox; if Steam does not take it now it is dropped. A frame too large for one message goes reliably instead. A client sends a `Route` frame to the host; if the host must pass it on to others it does so reliably (movement is sent to the host alone, which relays it itself). Compiled only.
 - **Mock:** sent like any other packet.
 
 On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenceID, originalSender)` and calls every `IRealtimePacketListener`. `sender` is the actor number Photon's server stamped on the event. `originalSender` is the header field only when the packet came from the host; otherwise it is the sender. An event from an actor that is not in the player list is dropped.
+
+### Traffic counter
+
+`TrafficCounter` (`RealtimeService/.../Service/TrafficCounter.cs`, A-02) counts the bytes and packets each transport hands to the network per packet code (once per send call, the wire format with its 9-byte header; Photon's and Steam's own framing, acks and the relay's copies are not counted) and every game packet it receives. `multiplayer_perf` reports the rate per code over its sampling window (`traffic`).
 
 ### Ping
 

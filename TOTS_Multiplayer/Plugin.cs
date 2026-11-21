@@ -62,6 +62,8 @@ internal class Plugin : BaseUnityPlugin
         FrequentPackets.Add(PacketCodes.Clock);
         // A client repeats its vote every 10 s; the clock service logs when it changes
         FrequentPackets.Add(PacketCodes.ClockVote);
+        // The villagers go about 5 times a second while they move (A-02): per-packet log lines only with trace logging
+        FrequentPackets.Add(PacketCodes.NpcState);
         FrequentPackets.Verbose = () => Configs.Debug_TraceLogging;
 
         // The game halves of the world actions (G-13): every game registers the same ones
@@ -84,6 +86,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new FishingHandler());
         WorldActionService.RegisterHandler(new UnlockHandler());
         WorldActionService.RegisterHandler(new VillagePointsHandler());
+        WorldActionService.RegisterHandler(new NpcTalkHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += CookingSync.Tick;
         WorldActionService.EveryFrame += FishingSync.Tick;
@@ -251,6 +254,9 @@ internal class Plugin : BaseUnityPlugin
             // sent it. Both sent by PlayerInventoryService itself
             new (PacketCodes.SaveCollect, Authority.OnlyHost, SequencedType.None),
             new (PacketCodes.SaveCollected, Authority.Everyone, SequencedType.None),
+            // The villagers as their driver runs them (A-02): the host's to everyone, a talking client's to the host, which
+            // passes them on. Unreliable, unsequenced, several villagers to a packet; sent by NpcService itself
+            new (PacketCodes.NpcState, Authority.Everyone, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -266,5 +272,6 @@ internal class Plugin : BaseUnityPlugin
         AreaStateService areaStateService = realtimeManager.AddComponent<AreaStateService>();
         WorldActionService worldActionService = realtimeManager.AddComponent<WorldActionService>();
         PlayerInventoryService playerInventoryService = realtimeManager.AddComponent<PlayerInventoryService>();
+        NpcService npcService = realtimeManager.AddComponent<NpcService>();
     }
 }

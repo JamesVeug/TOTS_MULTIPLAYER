@@ -345,6 +345,7 @@ namespace RealtimeService.Scripts.PhotonService {
                     // See Pack for the layout
                     BinaryReader reader = new BinaryReader(new MemoryStream(data));
                     PacketCodes packetCode = (PacketCodes)reader.ReadByte();
+                    TrafficCounter.CountReceived(packetCode, data.Length);
                     int sequenceID = reader.ReadInt32();
                     int middleManActorID = reader.ReadInt32();
 
@@ -518,6 +519,7 @@ namespace RealtimeService.Scripts.PhotonService {
             };
             
             byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
+            TrafficCounter.CountSent(code, packed.Length);
 
             if (FrequentPackets.ShouldLog(code))
             {
@@ -546,6 +548,8 @@ namespace RealtimeService.Scripts.PhotonService {
             };
 
             byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
+
+            TrafficCounter.CountSent(code, packed.Length);
 
             m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
         }
@@ -577,6 +581,7 @@ namespace RealtimeService.Scripts.PhotonService {
                 : new RaiseEventOptions { TargetActors = actorIDs };
 
             byte[] packed = Pack(code, 0, originallyFromActorID, data);
+            TrafficCounter.CountSent(code, packed.Length);
             if (!m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, s_SendUnreliable) &&
                 FrequentPackets.ShouldLog(code))
             {
@@ -630,6 +635,8 @@ namespace RealtimeService.Scripts.PhotonService {
             };
 
             byte[] packed = Pack(code, sequenceID, originallyFromActorID, data);
+
+            TrafficCounter.CountSent(code, packed.Length);
 
             bool sent = m_LoadBalancingClient.OpRaiseEvent((byte)PhotonEventCode.CUSTOM, packed, options, SendOptions.SendReliable);
             if (!sent)

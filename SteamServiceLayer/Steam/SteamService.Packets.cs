@@ -254,6 +254,8 @@ namespace RealtimeService.Scripts.SteamLayer
                 Buffer.BlockCopy(data, 0, packed, PacketHeaderSize, dataLength);
             }
 
+            // Pack runs once per send call: what this game hands to the network for that code
+            TrafficCounter.CountSent(code, packed.Length);
             return packed;
         }
 
@@ -293,6 +295,10 @@ namespace RealtimeService.Scripts.SteamLayer
             PacketCodes packetCode = (PacketCodes)reader.ReadByte();
             int sequenceID = reader.ReadInt32();
             int middleManActorID = reader.ReadInt32();
+            if (m_LocalPlayer == null || senderActorID != m_LocalPlayer.ActorID)
+            {
+                TrafficCounter.CountReceived(packetCode, packetBytes.Length);
+            }
 
             IPlayer sender = GetPlayerByActorID(senderActorID);
             if (sender == null)

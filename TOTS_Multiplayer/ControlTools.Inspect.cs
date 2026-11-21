@@ -49,7 +49,7 @@ internal static partial class ControlTools
             "Reserved, Mono heap), its memory counters (ProfilerRecorder: total, GC, graphics, system), GC.GetTotalMemory, and the process's " +
             "private bytes and working set (which Windows trims when memory is short; private bytes it does not). Frame timing over the " +
             "last 'seconds': frames, fps, frame times, and GPU / CPU frame times from FrameTimingManager where this build provides them. " +
-            "Also the loaded world tiles and the hobbits, to say what was measured. The frame sampler starts at the first call.",
+            "Also the loaded world tiles and the hobbits, to say what was measured, and (A-02) the bytes and packets each packet code sent and received over the sampled seconds (traffic). The frame sampler starts at the first call.",
             (Func<string, Task<string>>)Perf,
             "{\"type\": \"object\", \"properties\": {" +
             "\"seconds\": {\"type\": \"number\", \"description\": \"Sample frames for this long before answering (0-20, default 3).\"}}}",
@@ -281,6 +281,7 @@ internal static partial class ControlTools
         float seconds = Mathf.Clamp((float)(Number(args, "seconds") ?? 3.0), 0f, 20f);
         PerfSampler sampler = PerfSampler.Ensure();
         double from = Time.realtimeSinceStartupAsDouble;
+        Dictionary<RealtimeService.Scenes.PacketCodes, RealtimeService.Scripts.TrafficCounter.Totals> trafficBefore = RealtimeService.Scripts.TrafficCounter.Snapshot();
         if (seconds > 0f)
         {
             await UniTask.Delay(TimeSpan.FromSeconds(seconds), ignoreTimeScale: true);
@@ -309,9 +310,13 @@ internal static partial class ControlTools
         }
 
         tiles.Sort(StringComparer.Ordinal);
+        double trafficSeconds = Time.realtimeSinceStartupAsDouble - from;
+        object traffic = seconds > 0f ? TrafficReport(trafficBefore, RealtimeService.Scripts.TrafficCounter.Snapshot(), trafficSeconds) : null;
         return Json(new
         {
             frames = sampler.Report(from),
+            // A-02: the bytes each packet code sent and received over the sampled seconds (none when seconds is 0)
+            traffic,
             memory = new
             {
                 // Unity's own allocator: what the engine has allocated and reserved from the system (release builds report these)

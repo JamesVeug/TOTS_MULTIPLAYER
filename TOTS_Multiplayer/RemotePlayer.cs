@@ -8,11 +8,21 @@ using UnityEngine.AI;
 
 public class RemotePlayer : MonoBehaviour
 {
+    private static readonly System.Collections.Generic.HashSet<RemotePlayer> s_All = new System.Collections.Generic.HashSet<RemotePlayer>();
+
     private Player totsPlayer;
     private RealtimeService.Player networkPlayer;
     private string userID;
 
-    
+    /// <summary>Every remote hobbit in this game now (A-02: the host animates villagers near any of them).</summary>
+    public static System.Collections.Generic.IReadOnlyCollection<RemotePlayer> All
+    {
+        get
+        {
+            s_All.RemoveWhere(r => r == null);
+            return s_All;
+        }
+    }
 
     private void OnDisable()
     {
@@ -21,6 +31,7 @@ public class RemotePlayer : MonoBehaviour
     
     private void OnDestroy()
     {
+        s_All.Remove(this);
         Log("OnDestroy", true);
     }
 
@@ -28,6 +39,7 @@ public class RemotePlayer : MonoBehaviour
     {
         this.totsPlayer = totsPlayer;
         this.userID = userID;
+        s_All.Add(this);
 
         // No network player given: look them up by user ID (and use what the lookup found)
         if (networkPlayer == null && RealtimeService.PlayerManager.Instance != null)

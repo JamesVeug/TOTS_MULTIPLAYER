@@ -121,6 +121,12 @@ public enum WorldActionKind : byte
     /// not asked: the earning game has added them, the host adds a client's and announces its total, every game takes it.
     /// </summary>
     VillagePoints = 19,
+
+    /// <summary>
+    /// A player starts or ends talking to a villager (A-02, <see cref="NpcTalkHandler"/>): one talker per villager, and the
+    /// talker's game drives the villager for the dialogue. A global action: the host decides.
+    /// </summary>
+    NpcTalk = 20,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

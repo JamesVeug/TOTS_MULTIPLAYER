@@ -259,6 +259,22 @@ Seen (`TEST-RUNS.md`, A-11): B unlocked the clubs (`Feature_Clubs`) and the fish
 
 **Not seen:** a refusal (only `noAnswer` is possible: a client's unlock then holds on its own game until its next join), an unlock whose listener is not loaded on the repeating game (the game keeps it unprocessed, as it would), a home room or garden area unlocked by a quest step, a third player, Steam.
 
+## Talking to villagers (A-02)
+
+**What:** one talker per villager. The game's own dialogue needs its villager to run its dialogue scenario, so the talking player's game drives the villager for the dialogue (`17-npcs.md`); two players talking to one villager would mean two drivers.
+
+**Who decides:** the host (a global action, `NpcTalk`, `NpcTalkHandler`, data `NpcTalkAction`: op Start or End, the villager's ID and name, the talker, told or asked, and for an End where the talker's game left the villager):
+
+- **A villager another player talks to** is refused at once (`BeforeTalk`, a prefix on `NPCDialogue`'s `QuickInteractEnd`, the failed sound) and its Talk prompt shows greyed.
+- **The host's own Use** runs and holds the villager from that moment (announced); a dialogue that does not start within 8 s lets it go.
+- **A client's Use** asks; the host refuses it when another player talks to the villager (`notReady`), else holds it for the client and announces it; the client's `Grant` runs the game's own Use. Every game applies the result to its talkers table, which decides who drives the villager.
+- **A dialogue a game starts by itself** (its story) is told: the game takes the villager at once (a postfix on `NPCManager.TryRegisterScenario` for a `DialogueScenario`) and asks the host, which refuses if another player talks to it; the game then shows its own dialogue regardless.
+- **End:** a client's dialogue deregistering its scenario tells the host, with where it left the villager; the host puts it there and drives it again. The host's own end is announced. The host frees a leaver's villagers.
+
+Seen (`TEST-RUNS.md`, A-02): B's talk granted in about 0.4 s (its dialogue 1.4 s after Use); simultaneous talks decided once, the host's own Use winning within a round trip, B a second first winning; refusals at once with the prompt greyed; every race ending with the villager the same on both games.
+
+**Not seen:** a told Start, a talker leaving mid-dialogue, a third player.
+
 ## Village points (A-03)
 
 **What the game has:** `RelationshipManager.m_VillagePoints`, the fellowship meter ("Become a Local"): the Lorebook's act progress, each act's gate a number of points plus its gate quest (`Act1Complete`...). Every change goes through `AddVillagePoints(points, activity)` (a reward's points, `RewardsDatabase.RewardsLevel.AwardPoints`: quest rewards, a giver's dialogue rewards, letters, each friendship level's reward 1 point; Articy's `SetVillagePoints`, which adds; the debug panel), which shows the points toast, logs the activity (the Lorebook's points log, not saved) and raises `VillagePointsChanged` (the widget, quests waiting for points), or `SetVillagePoints` (the debug panel). They are saved in the `RelationshipManager` block with each player's friendship (`09-world-sync-and-save-data.md` section 4, Relationships).
