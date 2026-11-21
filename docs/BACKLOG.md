@@ -44,7 +44,7 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 | — | A-01 to A-12: quests, NPCs (A-02 done 2026-11-21), relationships (A-03 done 2026-11-21), shops (A-04 done 2026-11-21), mail (A-05 done 2026-11-21), cooking (A-06 done 2026-11-21), fishing (A-07 done 2026-11-21), shared meals (A-08 done 2026-11-21), cutscenes (A-09 done 2026-11-21), weather and festivals, unlocks and clubs (A-11 done 2026-11-21), home styling (A-12 done 2026-11-21) | After the goal |
 | — | A-13 Everyone goes to bed to end the day (added 2026-11-21; after the core, G-23) | After the core |
 
-**Next, at the user's request (2026-11-21, after their manual run):** make the main experience enjoyable before expanding into new areas. In order: BUG-72 (a client's black screen at a villager), BUG-71 (looks reset to the default hobbit), then the rest of what the run found: A-17 (the name over a hobbit; the user's decision first), A-15 (emotes), A-16 (other players on the map), 4.3 and 5.8 (a client left alone when the host quits; hosting a world already being played; saying when a player is offline). The other after-goal tasks (A-10, A-01, A-14, A-13) and the later milestones wait until then.
+**Next, at the user's request (2026-11-21, after their manual run):** make the main experience enjoyable before expanding into new areas. In order: BUG-72 (a client's black screen at a villager), BUG-71 (looks reset to the default hobbit), then the rest of what the run found: A-17 (the name over a hobbit; the user's decision first), A-15 (emotes), A-16 (other players on the map), 4.3 and 5.8 (a client left alone when the host quits; hosting a world already being played; saying when a player is offline); then 5.9 (a multiplayer menu with the join and host options, added by the user the same day). The other after-goal tasks (A-10, A-01, A-14, A-13) and the later milestones wait until then.
 
 ## M0 — Hygiene
 
@@ -560,6 +560,23 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | 5.6 | Connection status and error messages in the game's own UI style | F-55 |
 | 5.8 | Open a world already being played to others (host from the pause menu), so a player left alone by 4.3, or one who loaded offline, can be joined without going back to the main menu; and tell a player who is in no room that they are offline (the network metre's "Connected" reads as hosting) | the user's manual run, 2026-11-21 |
 | 5.7 | Confirm the plugin's settings show up in the ModdingTools "Mods" tab; tidy labels and descriptions | F-56; `reference/MODDINGTOOLS.md` |
+| 5.9 | A multiplayer menu with every option to join and to host a game (detailed below; added by the user, 2026-11-21) | 5.1, 5.2, 5.6, 5.8; F-50, F-51, F-55 |
+
+#### 5.9 — Multiplayer menu: join and host options
+- **Added 2026-11-21 at the user's request, after their list (BUG-72, BUG-71, A-17, A-15, A-16, 4.3, 5.8).** Today the main menu's cloned "Multiplayer" button joins the room named in the config at once, hosting happens silently on Continue / Load Game, and every option lives only in the ModdingTools Mods tab; a failed join only logs (the user's run: 32758 "Game does not exist", nothing on screen).
+- **Join (the Multiplayer button opens the menu):**
+  - the player's name: the same `Player Name` setting the Mods tab shows, edited here and saved to it (since A-17 the tag over a hobbit shows its in-game name; say what this name is for: the room's player list, the host's messages);
+  - the room name, for Photon (on Steam decide: the same name, or joining through Steam friends and invites);
+  - a password field when the room asks for one;
+  - a Join button that shows the failure on screen in the game's own style, with the reason in words (no such room, wrong password, room full, versions differ (4.9), not connected).
+- **Host** (from the main menu before Continue / Load Game, or from the pause menu in game: pick whichever the code supports best; 5.8 makes in-game hosting possible):
+  - the Photon region, with the measured ping for each region (the vendored Photon SDK's `RegionHandler` pings every region; `PhotonPingServer` only measures players), only when the transport is Photon;
+  - the room name;
+  - a password (5.2);
+  - public or private: private is today's unlisted room joined by name; public is listed, so the join side needs a list of open rooms to pick from (5.3's lobby, or a simple list in this menu).
+- **Game:** the front end's main menu and its pages (`FrontEndMainMenuPage`, the cloned button in `Patches/FrontEndMainMenuPage_Patches.cs`), the pause menu (Lorebook) pages, the game's own text fields, dropdowns and modal prompts; ModdingTools' settings UI for reference (`reference/MODDINGTOOLS.md`).
+- **Authority:** each player's own settings; the host sets the room's (password, listed or not, region).
+- **Done means:** B opens the menu, types a name and A's room name, presses Join: B joins, and its name shows in A's player list. A wrong room name and a wrong password each show their reason on B's screen, and B can try again without restarting. A hosts from the menu (or the pause menu) choosing a region by its ping, a room name, a password and public: B finds the room in the list and joins with the password; with private, B joins by name only. The choices are kept for the next start (the same config entries the Mods tab edits).
 
 ### M6 — Release
 
