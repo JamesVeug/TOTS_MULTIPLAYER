@@ -2,6 +2,14 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — the user's manual trial (after BUG-71, BUG-72, A-17), Photon, one machine
+
+The user played both copies by hand on build `22656f3`: A ("Player") hosted by Continue (Auto Continue, the user's save), B ("Player2") joined with the Multiplayer button. Saves backed up first (`20261122-091800-before-manual-trial-2`).
+
+| Note | Finding |
+|---|---|
+| A noticeable lag spike every few seconds | **BUG-73** (High). Measured while both ran: `multiplayer_perf` cannot show it (every frame read as 16.65 ms at 44 and 52 fps); the host broadcast a steady stream of world-action results (about 1 a second, each logged on both games); traffic about 1.3 KB/s. Evidence in `%LOCALAPPDATA%\TOTS_MCP\manual-test-20261122\`. |
+
 ## 2026-11-22 — the name over a hobbit (A-17), Photon, one machine
 
 A-17: the tag over a remote hobbit shows the hobbit's own name (the user's decision), a rename shows on the other games at once, and the `Player Name` setting is the player's name in the room. Two instances as in BUG-71's run (A hosts by Continue, B joins from the main menu), saves backed up first (`20261121-230748-before-bug71`) and put back at the end (17/17). Three game starts of each: the first build, then one with the rejoin fix below. Renames through `multiplayer_test_look {firstName, lastName}` (the name screen's own call, `PlayerManager.SetPlayerName`, with the wardrobe open), timed by polling the other game's `multiplayer_look` every 0.1 s.
