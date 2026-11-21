@@ -15,6 +15,7 @@ The user played both copies by hand on the build of A-08 (`1f2218a`): A ("Player
 | Can't see the other players on the map | Not built. Backlog **A-16**. |
 | Player2 talked to a villager; the screen went black and never came back | **BUG-72** (High). B's game was in the world and its player could move, but the frame stayed black (screenshot). When the user quit A to the main menu, B left the room, its screen came back and the dialogue started; B had sent no talk request to the host (its log). |
 | The settings' player name appears above the hobbit, the in-game name nowhere | As built (G-08); part of **A-17**'s decision. |
+| With A at the main menu and both "Connected", A's Multiplayer button would not join B's game | As built, and confusing: when the host left, B left the room too (BUG-65's rule) and carried on alone in its copy of the world, in no room; "Connected" means connected to Photon, not hosting. A's two joins failed with 32758 ("Game does not exist", A's log). Rooms are only made by Continue / Load Game. Backlog **4.3** (what a client left alone should do) and **5.8** (host a world already being played; say when a player is offline). |
 
 ## 2026-11-21 — shared meals (A-08), Photon, one machine
 

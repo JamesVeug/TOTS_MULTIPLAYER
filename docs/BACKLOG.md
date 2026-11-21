@@ -539,7 +539,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | # | Item | Refs |
 |---|---|---|
 | 4.2 | Missing-packet recovery ("light sync" / "full sync"), or drop custom sequencing in favour of the transport's ordering (the replay of parked packets was done in G-02; a gap in the host's IDs is now logged and applied anyway) | `ALTERNATIVES.md` §3; TODOs in `ANetworkService.cs` |
-| 4.3 | Host migration: hand over sequence state, world authority and area buffers, or end the session cleanly. Since G-22 (BUG-65) the room ends for everyone when the host leaves, on Photon as on Steam: each client leaves and carries on offline in its copy of the host's world, which it can then save as its own; whether it should (or go back to the main menu) is still to decide | F-40 |
+| 4.3 | Host migration: hand over sequence state, world authority and area buffers, or end the session cleanly. Since G-22 (BUG-65) the room ends for everyone when the host leaves, on Photon as on Steam: each client leaves and carries on offline in its copy of the host's world, which it can then save as its own; whether it should (or go back to the main menu) is still to decide. Seen in the user's manual run (2026-11-21): after the host quit to the menu, the client carried on alone, out of any room though "connected" to Photon, and the old host's Multiplayer button could not join it (32758, the room no longer exists): nothing told either player | F-40 |
 | 4.4 | Reconnect to the same room and resync; decide what happens when the room has gone (rejoin itself is G-21) | F-41 |
 | 4.7 | Replace reflection dispatch with cached typed delegates | `05-packet-pipeline.md` |
 | 4.9 | Mod and game version check on join | F-42 |
@@ -556,6 +556,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | 5.4 | Chat UI | F-53 |
 | 5.5 | Kick from UI or chat command (the packet itself is routable now) | F-54 |
 | 5.6 | Connection status and error messages in the game's own UI style | F-55 |
+| 5.8 | Open a world already being played to others (host from the pause menu), so a player left alone by 4.3, or one who loaded offline, can be joined without going back to the main menu; and tell a player who is in no room that they are offline (the network metre's "Connected" reads as hosting) | the user's manual run, 2026-11-21 |
 | 5.7 | Confirm the plugin's settings show up in the ModdingTools "Mods" tab; tidy labels and descriptions | F-56; `reference/MODDINGTOOLS.md` |
 
 ### M6 — Release
