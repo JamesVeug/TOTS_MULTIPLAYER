@@ -87,9 +87,11 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new UnlockHandler());
         WorldActionService.RegisterHandler(new VillagePointsHandler());
         WorldActionService.RegisterHandler(new NpcTalkHandler());
+        WorldActionService.RegisterHandler(new SharedMealHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += CookingSync.Tick;
         WorldActionService.EveryFrame += FishingSync.Tick;
+        WorldActionService.EveryFrame += SharedMealSync.Tick;
 
         CreateRealtimeManager();
         

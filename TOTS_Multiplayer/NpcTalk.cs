@@ -167,6 +167,15 @@ public sealed class NpcTalkHandler : IWorldActionHandler
             return false;
         }
 
+        if (NpcSync.AtOthersMeal(villager.Id, out NpcSync.Talker host))
+        {
+            RefusedOwn++;
+            LastRefusal = $"{npcName}: a guest at {host.Name}'s shared meal";
+            NpcSync.Note($"{LastRefusal}; this player's Use is refused.");
+            CookingSync.PlayFailedSound();
+            return false;
+        }
+
         NpcTalkAction start = new NpcTalkAction { Kind = NpcTalkAction.Op.Start, Npc = villager.Id, NpcName = npcName, Actor = LocalActor, ActorName = LocalName };
         if (WorldActionService.LocalIsHost)
         {
@@ -292,6 +301,13 @@ public sealed class NpcTalkHandler : IWorldActionHandler
             {
                 reasonCode = WorldAction.Reasons.NotReady;
                 return $"{talker.Name} is talking to {talk.NpcName}";
+            }
+
+            NpcSync.Talker meal = NpcSync.MealHolderOf(talk.Npc);
+            if (meal != null && meal.Actor != action.RequesterActor)
+            {
+                reasonCode = WorldAction.Reasons.NotReady;
+                return $"{talk.NpcName} is a guest at {meal.Name}'s shared meal";
             }
 
             if (!NpcSync.TryGetVillager(talk.Npc, out _))

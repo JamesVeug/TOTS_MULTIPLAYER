@@ -127,6 +127,13 @@ public enum WorldActionKind : byte
     /// talker's game drives the villager for the dialogue. A global action: the host decides.
     /// </summary>
     NpcTalk = 20,
+
+    /// <summary>
+    /// A shared meal (A-08, <see cref="SharedMealHandler"/>): the household's one queued meal, who runs it (their game drives the
+    /// guests), the runner's table shown on the other games, the household's dishes it eats, its end. A global action: the host
+    /// decides the meal and who runs it; the runner's game plays the meal.
+    /// </summary>
+    SharedMeal = 21,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

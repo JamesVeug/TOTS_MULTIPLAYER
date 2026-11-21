@@ -145,6 +145,9 @@ internal static partial class ControlTools
             villagers,
             talkers = NpcSync.Talkers.Select(t => new { npc = t.Key, t.Value.NpcName, t.Value.Name, t.Value.Actor, seconds = R(nowF - t.Value.Since) }).ToList(),
             localDialogue = NpcSync.LocalDialogue.ToList(),
+            // Guests at a shared meal (A-08): whose meal holds them, and those this game's meal drives
+            mealGuests = NpcSync.MealGuests.Select(t => new { npc = t.Key, t.Value.NpcName, mealOf = t.Value.Name, t.Value.Actor, seconds = R(nowF - t.Value.Since) }).ToList(),
+            localMeal = NpcSync.LocalMeal.ToList(),
             animatedForRemoteHobbits = NpcSync.AnimatedForRemote,
             reachAnimatorUpdates = NpcSync.ReachUpdates,
             // The NPC code's own time per frame: the service's update and every puppet's playback (ms; average, max over the last 10 s)

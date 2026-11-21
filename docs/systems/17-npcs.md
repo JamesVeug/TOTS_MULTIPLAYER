@@ -55,6 +55,10 @@ A global world action the host decides (`WorldActionKind.NpcTalk`, `NpcTalkHandl
 
 Simultaneous presses: the host's own Use always wins a race within a network round trip (a client's request has to reach the host first); a client a second ahead wins and the host's Use is refused.
 
+### Shared meals (A-08)
+
+A shared meal's guests are a third driver: **the game of the player running the meal drives its guests** for the meal, as a talker's game drives the villager it talks to. The host records the runner when it grants the meal's start (`16-world-actions.md`, Shared meals) and every game marks the guests as held by that player's meal (`NpcSync.MealGuests`; `DrivesHere` and `DriverActor` look at it before the talkers). The runner's game takes a guest when the game's meal registers its `SharedMealsScenario` on it (an `NPCManager.TryRegisterScenario` postfix for the `NPCConfig` overload; a frozen copy unfreezes so the scenario's warp to the chair runs) and gives it back when the scenario is taken off (`ReleaseNPCs`; a client freezes it again at once). Every other game shows the guests as puppets: walking to the table, seated in the venue's idle, standing up. While a meal holds a villager, its Talk prompt is greyed on the other games and a talk is refused (at once, and by the host). At the meal's end the host places the guests at their chairs' post-meal spots and drives them again; a runner who leaves gives them back to the host the same way. Seen (`TEST-RUNS.md`, A-08): B's guests at their chairs on A within the meal's fade, the seated idle playing on A's puppets, back on the host's calendar scenario at the end.
+
 ### The game's freezes in a shared world
 
 The villagers are everyone's, so no player's dialogue or menu freezes them: a prefix on `NPCMovement.UpdateMovementRequestState` treats the `Frozen` behaviour as free movement, and a prefix on `NPC.DialogueEntered` pauses only the villagers in this game's dialogue. The villagers in a dialogue are the dialogue's (its scenario holds them). Nor does a cutscene suppress them (A-09, `18-cutscenes.md`): the game's suppression of every villager for a cutscene manager scene (`Disabled`) is skipped in a shared world, and the watcher's game only hides them (its own visibility request, their animators kept animating) for the scene's length.
@@ -75,7 +79,7 @@ With `Host Streams For Remote Hobbits` on (the default since G-06) the host has 
 
 ## Not shared, or not seen
 
-- **Left to other tasks:** quest-driven villager behaviour (A-01: a client's own story still registers quest scenarios, warps villagers and switches versions on its copy, none of which shows on a puppet; a client's quest step waiting on a villager may not complete), shared meals (A-08), festivals (A-10), background villagers and animals (A-14). Cutscenes are A-09's (`18-cutscenes.md`): no cutscene suppresses the villagers in a shared world.
+- **Left to other tasks:** quest-driven villager behaviour (A-01: a client's own story still registers quest scenarios, warps villagers and switches versions on its copy, none of which shows on a puppet; a client's quest step waiting on a villager may not complete), festivals (A-10), background villagers and animals (A-14). Cutscenes are A-09's (`18-cutscenes.md`): no cutscene suppresses the villagers in a shared world.
 - **Not mirrored:** emotes (a dialogue's gestures, a bark's emote), where the head looks, fidgets (each game's own), rig poses.
 - **Version mismatch:** each game's story switches villager versions until A-01; a puppet is shown with its own game's version (logged once per villager).
 - **Not seen:** a villager's props on a puppet (no prop was in play during the run), a villager sitting (art offset), a story-started dialogue on a client (told), two clients, a talker leaving mid-dialogue, the Steam transport, an area a client decides.

@@ -100,6 +100,12 @@ public static class NpcSync
     // Villagers in a dialogue on this game (a dialogue scenario of this game's DialogueManager is registered on them)
     private static readonly HashSet<string> s_LocalDialogue = new HashSet<string>();
 
+    // Villager ID → the player whose shared meal holds it as a guest (A-08; the host's table, every other game follows the results)
+    private static readonly Dictionary<string, Talker> s_MealGuests = new Dictionary<string, Talker>();
+
+    // Villagers in this game's shared meal (its meal scenario is registered on them): this game drives them for the meal
+    private static readonly HashSet<string> s_LocalMeal = new HashSet<string>();
+
     // Villagers this game was granted (or told the host of) and has not started its dialogue with yet, since when
     private static readonly Dictionary<string, float> s_GrantedAt = new Dictionary<string, float>();
 
@@ -124,6 +130,8 @@ public static class NpcSync
 
     public static IReadOnlyDictionary<string, Talker> Talkers => s_Talkers;
     public static IReadOnlyCollection<string> LocalDialogue => s_LocalDialogue;
+    public static IReadOnlyDictionary<string, Talker> MealGuests => s_MealGuests;
+    public static IReadOnlyCollection<string> LocalMeal => s_LocalMeal;
     public static IReadOnlyDictionary<string, Villager> Villagers => s_Villagers;
     public static int AnimatedForRemote => s_AnimatedForRemote.Count;
 
@@ -261,9 +269,19 @@ public static class NpcSync
         return Shared && talker != null && talker.Actor != LocalActor;
     }
 
+    /// <summary>The player whose shared meal holds the villager as a guest (A-08), or null.</summary>
+    public static Talker MealHolderOf(string id) => id != null && s_MealGuests.TryGetValue(id, out Talker holder) ? holder : null;
+
+    /// <summary>The villager is a guest at another player's shared meal.</summary>
+    public static bool AtOthersMeal(string id, out Talker holder)
+    {
+        holder = MealHolderOf(id);
+        return Shared && holder != null && holder.Actor != LocalActor;
+    }
+
     /// <summary>
-    /// Whether this game runs the villager now: always outside a shared world; in one, while it is in a dialogue here, else
-    /// unless another player talks to it, if this game is the host.
+    /// Whether this game runs the villager now: always outside a shared world; in one, while it is in a dialogue or a shared
+    /// meal here, else unless another player talks to it or holds it at their meal, if this game is the host.
     /// </summary>
     public static bool DrivesHere(string id)
     {
@@ -272,9 +290,15 @@ public static class NpcSync
             return true;
         }
 
-        if (s_LocalDialogue.Contains(id))
+        if (s_LocalDialogue.Contains(id) || s_LocalMeal.Contains(id))
         {
             return true;
+        }
+
+        Talker meal = MealHolderOf(id);
+        if (meal != null && meal.Actor != LocalActor)
+        {
+            return false;
         }
 
         Talker talker = TalkerOf(id);
@@ -293,6 +317,12 @@ public static class NpcSync
         if (DrivesHere(id))
         {
             return 0;
+        }
+
+        Talker meal = MealHolderOf(id);
+        if (meal != null && meal.Actor != LocalActor)
+        {
+            return meal.Actor;
         }
 
         Talker talker = TalkerOf(id);
@@ -339,6 +369,7 @@ public static class NpcSync
         {
             // Left the room: everything is this game's own again
             s_Talkers.Clear();
+            s_MealGuests.Clear();
             s_GrantedAt.Clear();
             StopAnimationReach();
         }
@@ -408,6 +439,12 @@ public static class NpcSync
 
     private static string DriverName(string id)
     {
+        Talker meal = MealHolderOf(id);
+        if (meal != null && meal.Actor != LocalActor)
+        {
+            return meal.Name + "'s shared meal";
+        }
+
         Talker talker = TalkerOf(id);
         if (talker != null && talker.Actor != LocalActor)
         {
@@ -536,6 +573,71 @@ public static class NpcSync
         NpcTalkHandler.EndTalk(id, final);
     }
 
+    /// <summary>
+    /// This game's shared meal registered its meal scenario on a guest (or took it off, A-08): this game drives the guest for
+    /// the meal (to its chair, seated, eating) and every other game shows it; after the meal a client's copy is a puppet again.
+    /// </summary>
+    public static void OnLocalMealScenario(string id, bool registered)
+    {
+        if (id == null || !TryGetVillager(id, out Villager villager))
+        {
+            return;
+        }
+
+        if (registered)
+        {
+            if (!s_LocalMeal.Add(id))
+            {
+                return;
+            }
+
+            if (villager.Frozen)
+            {
+                // The meal's scenario warps the guest to its chair: its agent must be on before it runs
+                Unfreeze(villager);
+            }
+
+            Note($"{id}: a guest at this game's shared meal.");
+            return;
+        }
+
+        if (!s_LocalMeal.Remove(id))
+        {
+            return;
+        }
+
+        Note($"{id}: this game's shared meal let them go.");
+        if (Shared && !WorldActionService.LocalIsHost)
+        {
+            Freeze(villager, "its shared meal here is over");
+        }
+    }
+
+    /// <summary>The host's decision (or its own meal): the player whose shared meal holds a villager as a guest.</summary>
+    public static void SetMealHolder(string id, string npcName, int actor, string name)
+    {
+        Talker old = MealHolderOf(id);
+        if (old != null && old.Actor == actor)
+        {
+            return;
+        }
+
+        s_MealGuests[id] = new Talker { Actor = actor, Name = name, NpcName = npcName, Since = Time.realtimeSinceStartup };
+        Note($"{npcName}: a guest at {name}'s shared meal.");
+        RefreshPrompts();
+    }
+
+    public static void ClearMealHolder(string id, int actor)
+    {
+        Talker holder = MealHolderOf(id);
+        if (holder != null && (actor == 0 || holder.Actor == actor))
+        {
+            s_MealGuests.Remove(id);
+            Note($"{holder.NpcName}: {holder.Name}'s shared meal let them go.");
+            RefreshPrompts();
+        }
+    }
+
     /// <summary>The host's answer (or its own talk): who talks to a villager now.</summary>
     public static void SetTalker(string id, string npcName, int actor, string name)
     {
@@ -644,7 +746,7 @@ public static class NpcSync
             }
 
             Villager villager = VillagerOf(dialogue.m_Hub);
-            bool busy = villager != null && TalkedToByOther(villager.Id, out _);
+            bool busy = villager != null && (TalkedToByOther(villager.Id, out _) || AtOthersMeal(villager.Id, out _));
             tips.Tips[0].Enabled = !busy;
         }
         catch (Exception e)
