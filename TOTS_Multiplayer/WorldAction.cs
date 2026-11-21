@@ -83,6 +83,13 @@ public enum WorldActionKind : byte
     /// announced; every other game skips its own restock and takes the host's.
     /// </summary>
     ShopStock = 13,
+
+    /// <summary>
+    /// A styling screen's commit: a style category's shape and colour saved on some of the home's surfaces, maybe everywhere,
+    /// and the category's universal style (A-12, <see cref="StylingHandler"/>). A global action: the host orders the changes;
+    /// the player's own game has made it already.
+    /// </summary>
+    Styling = 14,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

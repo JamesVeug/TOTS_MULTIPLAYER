@@ -2,6 +2,29 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-21 — home styling (A-12), Photon, one machine
+
+Backlog A-12: a styling screen's commit is a world action the host orders; every game repeats it with the game's calls. Two instances: A hosts (Continue: 4th Summer 1390), B joins from the main menu; both walked into the home (`HouseInterior`, 173 styled surfaces in 16 categories, unlock area 1 of 5 unlocked). The build that was committed.
+
+| Step | Seen |
+|---|---|
+| **The join** | `multiplayer_styling` fingerprint `abbbb6d49708` on both, no universal styles. |
+| **B restyles a room's walls** (`multiplayer_test_style {category: WallStyling, style: WallPinstripeRed, room: 01}`, Apply here) | 9 surfaces saved on B; the host decided it, B's answer in **0.48 s**; A styled the same 9; fingerprints equal (`05bbd0b75846`). |
+| **B a floor** (FlooringTile02) | 1 surface: the game's "room" for Apply here was a passage (`Passage03`, its own `DecorationAreaContents`); equal on both. |
+| **A puts the walls back** (FlowersLight02 on the same surface) | Announced by A, applied by B (9 surfaces); equal. |
+| **Both at once**, one surface, different colours (`test_style {at}` on both) | Fired 8 ms apart: A's own decided first, B's request after: **both ended on B's BrickRed**. B 0.3 s first: B's request took 0.65 s, A's still decided first: both on B's GrungeOlive. B 1 s first: B's decided first, A's last: **both on A's PinstripePurple**. Fingerprints equal each time; B applied A's change and then its own again, in the host's order. |
+| **Apply everywhere** (B, floors, FlooringStone01) | Every floor of the unlocked rooms Stone01 on both, the universal style `FloorStyling = FlooringBaseStyle / FlooringStone01Style` on both; A's screenshot shows B's stone floor (`a12_A_sees_B_stone_floor.jpg` in the session notes). |
+| **The styling screen on B** (decorate mode, aim at Room02's wall, Style; StylingUI PrevStyle twice, ApplyStyle) | The game's Home Styling page (Wall Colours); Apply Here sent the change (5 surfaces, FlowersDark02), applied on A; equal (`80e1cfe874f5`). |
+| **A restyles the wall B's open page is on** | B's page refreshed and showed A's Sunny Sky Pinstripe as applied (`stylingPagesRefreshed` 1); closing B's screen changed nothing (`abf0ee7b9c7e` on both, no previews left). Opening the screen re-saved nothing (no set-up change sent). |
+| **A saves, B leaves and rejoins** (`save_checkpoint` on A; B quit, joined from the main menu) | `abf0ee7b9c7e` on both, the universal style kept. |
+| **Reload** (both quit; A continued from that save and hosted; B joined) | `abf0ee7b9c7e` on both again. |
+| **A window's shape** (B: WindowStyling WindowBrickSemiCircle on one window, an item-by-item category) | 1 surface; the linked categories in that surface and the linked exterior wall (`HouseInterior#349`) took the brick shape on both; the brick window's prefab made on both games; equal (`a859f69c80f2`). |
+| Errors | None from styling on either game. |
+
+**Not seen:** a refusal and its putting back, a set-up re-save, a client-owned home scene, more than one client, Steam.
+
+**After the run:** `save_discard_new` deleted A's checkpoint; both games quit; `save_restore {20261121-154541-before-a12-styling}`: 17/17 identical; `game_transport {restore: true}`: the config byte-identical.
+
 ## 2026-11-21 — shops (A-04, BUG-63), Photon, one machine
 
 Backlog A-04: the shops' stock is the host's, a purchase is a world action the host decides, the coins are each player's, and only the host restocks (BUG-63). Two instances: A hosts (Continue: 4th Summer 1390 at the Ivy Bush, "Player", 220 coins), B joins from the main menu ("Player2", 200 coins, its record in A's save). Saves backed up first (`20261121-151701-before-a04-shops`). Run 1 on the first build; run 2, after a fix found in run 1, on the build that was committed.

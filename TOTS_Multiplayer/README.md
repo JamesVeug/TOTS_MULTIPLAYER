@@ -49,8 +49,8 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 
 ## Known limitations
 
-- Shared so far: the other players' hobbits (movement, looks, name tags), the host's clock and weather, foraging, the pantry and the other household stores, gifts between backpacks, the garden, decorating, sleeping through the night together, and saving (only the host's game saves, with every player's things in it). A player who leaves and joins the same world again comes back where they were with what they had.
-- Not shared yet: shops, quests and the story, villagers, cooking, fishing, mail, shared meals, the home's walls and floors. Each player's game does these on its own.
+- Shared so far: the other players' hobbits (movement, looks, name tags), the host's clock and weather, foraging, the pantry and the other household stores, gifts between backpacks, the garden, decorating, the home's styling (walls, floors and the other parts), the shops, sleeping through the night together, and saving (only the host's game saves, with every player's things in it). A player who leaves and joins the same world again comes back where they were with what they had.
+- Not shared yet: quests and the story, villagers, cooking, fishing, mail, shared meals. Each player's game does these on its own.
 - If the host quits, everyone else is left playing on their own in the world they had; join again once the host has loaded their save.
 - Tested with two players over Photon only. The Steam transport has not been tested.
 - Errors are only written to `BepInEx/LogOutput.log`; nothing is shown in the game.

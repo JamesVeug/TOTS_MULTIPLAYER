@@ -78,6 +78,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new ForageRefreshHandler());
         WorldActionService.RegisterHandler(new ShopBuyHandler());
         WorldActionService.RegisterHandler(new ShopRestockHandler());
+        WorldActionService.RegisterHandler(new StylingHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
 
         CreateRealtimeManager();
