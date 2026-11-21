@@ -42,8 +42,16 @@ internal static partial class ControlTools
         DateTimeManager clock = Singleton<DateTimeManager>.TryGetInstance(out DateTimeManager c) ? c : null;
         DayTransitionController controller = clock != null ? clock.m_ActiveDayTransitionController : null;
         NightPlan night = ClockService.Night ?? ClockService.LastNight;
+        TotS.Player me = Singleton<TotS.PlayerManager>.TryGetInstance(out TotS.PlayerManager players) && players != null ? players.ActivePlayer : null;
         return new
         {
+            // G-23: the host's bed ends the day for everyone; G-19 (A-13): the night starts when everyone waits in bed
+            rule = ClockService.EveryoneToBed ? "everyone in bed (G-19)" : "the host's bed ends the day (G-23)",
+            // A client's bed page says that the host ends the day (G-23); how often its player went to bed and was told
+            bedPageRefusing = ClockService.BedPageRefusing,
+            bedsRefused = ClockService.BedsRefused,
+            playerAt = me != null ? Vec(me.transform.position) : null,
+            nowUtc = Utc(DateTime.UtcNow),
             // This player confirmed the bed and waits for the others
             waiting = ClockService.Waiting,
             waitingSeconds = ClockService.Waiting && ClockService.WaitingSince >= 0f ? now - ClockService.WaitingSince : (float?)null,
@@ -65,6 +73,15 @@ internal static partial class ControlTools
                 dateChangedHere = night.DateChangedHere,
                 startedMsAfterPlan = night.StartedAt >= 0f ? (night.StartedAt - night.ReceivedAt) * 1000f : (float?)null,
                 secondsSincePlan = now - night.ReceivedAt,
+                // Wall-clock times (UTC) to compare between two games on one machine
+                planAtUtc = Utc(night.ReceivedAtUtc),
+                startedAtUtc = night.StartedHere ? Utc(night.StartedAtUtc) : null,
+                // G-23: every other player's spot beside the host's bed; this game's warp to its own
+                spots = night.Spots.Select(s => new { actorId = s.Actor, at = Vec(s.Position), yaw = Math.Round(s.Yaw, 1) }).ToList(),
+                warpedHere = night.WarpedHere,
+                warpedTo = night.WarpedHere ? Vec(night.WarpedTo) : null,
+                warpedAtUtc = night.WarpedHere ? Utc(night.WarpedAtUtc) : null,
+                subStates = night.SubStates.Select(s => new { subState = s.Key, atUtc = Utc(s.Value) }).ToList(),
             },
             // The host: each client's last word on whether it waits in bed
             ready = service == null || service.Role != ClockService.ClockRole.Host
@@ -76,6 +93,10 @@ internal static partial class ControlTools
             last = ClockService.LastNightEvent,
         };
     }
+
+    private static object Vec(Vector3 v) => new { x = Math.Round(v.x, 2), y = Math.Round(v.y, 2), z = Math.Round(v.z, 2) };
+
+    private static string Utc(DateTime at) => at == default ? null : at.ToString("HH:mm:ss.fff");
 
     private sealed class SpawnerRow
     {

@@ -67,7 +67,7 @@ Grouped to match `BACKLOG.md` milestones.
 
 | ID | Feature |
 |---|---|
-| F-30 | Shared clock, calendar and weather; rule for sleeping/ending the day |
+| F-30 | Shared clock, calendar and weather; rule for sleeping/ending the day (done: the clock G-10, the shared night G-19, both seen 2026-11-19; the host's bed ends the day for everyone and everyone passes out together at midnight G-23, seen 2026-11-21; everyone-in-bed as a room option is A-13) |
 | F-31 | Shared storage and pantry; per-player backpack (done: per-player backpack G-14, the storage screen's moves and trash decided by the host G-15, both seen 2026-11-19; decorating's take and stash decided by the host G-18; purchases decided by the host A-04, seen 2026-11-21; cooking and rewards still change a client's copy only; the pantry's own screen opened on both games after an orchard walk and three shared nights, a client storing and taking out through it, seen 2026-11-21: G-22's BUG-66 was the test harness's) |
 | F-32 | Shared garden, foraging and fishing state (done: foraging G-13, forage refreshes G-19, gardening G-17, all seen 2026-11-19; fishing A-07, seen 2026-11-21: each location's fish shadows run by the area's authority and mirrored, a shadow claimed by the first fisher whose lure it notices, the catch in the fisher's backpack, each player's "times not caught" counters in their record, the fisher's poses shown) |
 | F-33 | Shared home decoration and placeables (done: furniture and decorations taken, placed, moved and put away, G-18, seen 2026-11-19; home styling: walls, floors, colours and shapes, each change ordered by the host, A-12, seen 2026-11-21) |

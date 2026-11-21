@@ -13,16 +13,28 @@ using UnityEngine.UI;
 namespace Multiplayer;
 
 /// <summary>
-/// One shared night (backlog G-19, <see cref="RealtimeService.ClockService"/>): what the host decided and sends to everyone
-/// (<c>NightStart</c>). Every game ends its own night on <see cref="Target"/>, so all wake on the same date at the same time.
+/// One shared night (backlog G-19, G-23, <see cref="RealtimeService.ClockService"/>): what the host decided and sends to
+/// everyone (<c>NightStart</c>). Every game ends its own night on <see cref="Target"/>, so all wake on the same date at the
+/// same time. A night the host's bed started (G-23) names where each other player lies down: a spot beside that bed.
 /// <code>
-/// [layout: byte = 1][number: int32][year: int64][month: int32][day: int32][hour: byte][minute: byte]
+/// [layout: byte = 2][number: int32][year: int64][month: int32][day: int32][hour: byte][minute: byte]
 /// [sequence: string][reason: string][host override count: int32]
+/// [spots: int32] × ([actor: int32][x, y, z: float][yaw: float])
 /// </code>
 /// </summary>
 public sealed class NightPlan
 {
-    private const byte LayoutVersion = 1;
+    private const byte LayoutVersion = 2;
+
+    /// <summary>Where one player lies down for a night the host's bed started (G-23).</summary>
+    public sealed class BedSpot
+    {
+        public int Actor;
+        public Vector3 Position;
+        public float Yaw;
+
+        public Location Location => new Location(Position, Quaternion.Euler(0f, Yaw, 0f));
+    }
 
     /// <summary>The host's count of its nights in this room, for logs.</summary>
     public int Number;
@@ -49,10 +61,28 @@ public sealed class NightPlan
     /// </summary>
     public int HostOverrideCount;
 
+    /// <summary>
+    /// A night the host's bed started under G-23's rule: every other player's spot beside the bed, by actor. Empty for any
+    /// other night (passing out, the debug "next day", G-19's everyone-in-bed).
+    /// </summary>
+    public List<BedSpot> Spots = new List<BedSpot>();
+
     // ------------------------------------------------------------------ this game's progress through the night (not sent)
 
     /// <summary>This game has started its own night (the bed's continued, or passing out).</summary>
     public bool StartedHere;
+
+    /// <summary>This game's hobbit was warped to its spot beside the host's bed (G-23), and where.</summary>
+    public bool WarpedHere;
+    public Vector3 WarpedTo;
+    public DateTime WarpedAtUtc;
+
+    /// <summary>Wall-clock times (UTC, to compare between games on one machine): the plan here, this game's night starting.</summary>
+    public DateTime ReceivedAtUtc;
+    public DateTime StartedAtUtc;
+
+    /// <summary>The night's sub-states as this game entered them (wall clock, UTC), for logs and the status.</summary>
+    public readonly List<KeyValuePair<string, DateTime>> SubStates = new List<KeyValuePair<string, DateTime>>();
 
     /// <summary>This game's night changed its date (<c>DayTransitionController.DoDateChange</c>).</summary>
     public bool DateChangedHere;
@@ -82,11 +112,17 @@ public sealed class NightPlan
         };
     }
 
-    /// <summary>The bed's sequence: everyone confirmed the bed.</summary>
+    /// <summary>The bed's sequence: the host went to bed (G-23), or everyone confirmed the bed (G-19).</summary>
     public bool IsBed => Sequence == DayTransitionGameState.sDayTransitionTriggerSequenceIdentifier;
+
+    /// <summary>The host's bed ends the day for everyone (G-23): every other player goes to a spot beside it and sleeps there.</summary>
+    public bool EveryoneToTheBed => IsBed && Spots.Count > 0;
 
     /// <summary>The sequence a game that is not in bed plays: the host's, or passing out when the host's is the bed's.</summary>
     public string SequenceOutOfBed => IsBed || string.IsNullOrEmpty(Sequence) ? DayTransitionGameState.sPassOutSequenceIdentifier : Sequence;
+
+    /// <summary>This player's spot beside the host's bed, if the plan names one.</summary>
+    public BedSpot SpotFor(int actor) => Spots.FirstOrDefault(s => s.Actor == actor);
 
     public byte[] Serialize()
     {
@@ -103,6 +139,15 @@ public sealed class NightPlan
             writer.Write(Sequence ?? "");
             writer.Write(Reason ?? "");
             writer.Write(HostOverrideCount);
+            writer.Write(Spots.Count);
+            foreach (BedSpot spot in Spots)
+            {
+                writer.Write(spot.Actor);
+                writer.Write(spot.Position.x);
+                writer.Write(spot.Position.y);
+                writer.Write(spot.Position.z);
+                writer.Write(spot.Yaw);
+            }
         }
 
         return stream.ToArray();
@@ -117,7 +162,7 @@ public sealed class NightPlan
             throw new InvalidDataException($"night plan layout {layout}, this version reads {LayoutVersion}");
         }
 
-        return new NightPlan
+        NightPlan plan = new NightPlan
         {
             Number = reader.ReadInt32(),
             Year = reader.ReadInt64(),
@@ -129,15 +174,37 @@ public sealed class NightPlan
             Reason = reader.ReadString(),
             HostOverrideCount = reader.ReadInt32(),
         };
+
+        int spots = reader.ReadInt32();
+        if (spots < 0 || spots > 64)
+        {
+            throw new InvalidDataException($"night plan with {spots} bed spots");
+        }
+
+        for (int i = 0; i < spots; i++)
+        {
+            plan.Spots.Add(new BedSpot
+            {
+                Actor = reader.ReadInt32(),
+                Position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
+                Yaw = reader.ReadSingle(),
+            });
+        }
+
+        return plan;
     }
 
     public override string ToString() =>
-        $"night {Number}: wake {RealtimeService.ClockService.Text(Target)} ({Sequence}, {Reason})";
+        $"night {Number}: wake {RealtimeService.ClockService.Text(Target)} ({Sequence}, {Reason}" +
+        (Spots.Count > 0 ? ", spots " + string.Join("; ", Spots.Select(s => $"actor {s.Actor} at {Fmt(s.Position)}")) : "") + ")";
+
+    public static string Fmt(Vector3 v) => $"({v.x:0.00}, {v.y:0.00}, {v.z:0.00})";
 }
 
 /// <summary>
-/// The bed's "sleep until morning?" page while its player waits for the others (G-19): the question says so, and the
-/// Sleep button is switched off; the page's own cancel still gets the player up. Put back as it was when the wait ends.
+/// The bed's "sleep until morning?" page while its player waits for the others (G-19), or on a client, where the host ends
+/// the day (G-23): the question says so, and the Sleep button is switched off; the page's own cancel still gets the player
+/// up. Put back as it was when the wait ends or the page closes.
 /// </summary>
 public static class NightWaitPage
 {

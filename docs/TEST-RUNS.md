@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-21 — the host's bed ends the day (G-23), Photon, one machine
+
+Backlog G-23: the host's bed ends the day for everyone (every other player warped beside it), a client's bed only says so, at midnight everyone passes out where they stand. Two instances: A hosts (Continue: 4th Summer 1390 at the Ivy Bush), B joins from the main menu. Saves backed up first (`20261121-181500-before-g23`). One game start of each, on the build that was committed. Times are each game's wall clock (UTC, one machine), from `multiplayer_status` `night` and the logs' `[Night]` lines.
+
+| Step | Seen |
+|---|---|
+| **B's `debug_time`** (20:00) | Refused: "Not setting the clock to 04/01/1390 20:00: the host owns the clock ... (G-10)"; B's clock unchanged. |
+| **Night 1: B at the orchard, A goes to bed** (`sleep` on A at 8:07 PM; B 174 m away at (-142.5, 11.3, 35.6)) | A's plan (wake 05/01 06:00, B's spot (2.50, 9.46, -61.11) beside the bed, the bedside spot farthest from A) at 05:17:25.970; **B warped there at 26.242** (272 ms; 174.3 m), its bed night set up 4 ms later, its question skipped as it showed (26.260). Night cutscene: A 27.125, **B 27.350** (225 ms apart). Both woke **05th Summer 6:00 AM**, A where it stood at the bed, B at its spot; A shows B's hobbit there. A autosaved; B: "Not autosaving". |
+| After night 1 | `multiplayer_forage` 4 areas on both, all equal; `multiplayer_shops` 7 shops equal; the garden equal (empty). |
+| **B uses the bed** (8:31 PM; the harness's `sleep`, from 3 m away: next to the bed the `LE_Intro_Bed1` prompt takes the highlight, as in G-19) | The page: "In multiplayer the host ends the day: you will sleep when the host goes to bed.", **Confirm greyed out** (screenshot); the harness closed it with Cancel (`phase: refused`). Opened again with Use: the same; **a forced confirm (`modal_answer confirm`) refused**, the page kept. Clocks: 9:07 PM on both, running; 9:26 PM on both while B's page was up. |
+| **Night 2: A goes to bed while B's page is up** | A's plan at 05:20:39.688; B went on from its page into the host's night at 39.926 (238 ms; "the host's bed (from its own bed's page)"). Night cutscene 40.820 / 41.100 (280 ms). Both woke **06th Summer 6:00 AM**. Forage, shops, garden equal. A planted two lettuces after it (equal on both). |
+| **Night 3: nobody in bed, A at home and B at the orchard** (`debug_time 23:56` on A) | At midnight: A's plan 05:22:28.733, B's 29.117; both "passing out" where they stood (A at (2.56, 9.52, -58.42), **B at (-142.49, 11.29, 35.61), not warped**: A's view of B unchanged). Passing-out cutscene A 30.479, B 30.238 (**241 ms**). Both woke **07th Summer 9:00 AM** at the home: A at the bedside, B at (0.25, 9.46, -65.95), the game's pass-out spawn by the home. Forage, shops, garden (the lettuces' stage and progress) equal. |
+| **Night 4: B at the orchard again, A goes to bed** (A's view of B sampled at 4 Hz) | A's plan 05:23:40.015; B warped at 40.239 (224 ms); **A showed B at the bedside by 40.779** (≤ 0.76 s after the plan; the sample before was at the orchard). Night cutscene 41.258 / 41.579 (321 ms). Both woke **08th Summer 6:00 AM**. Shops and garden equal; **forage differed** (BUG-70, below). |
+| **A's autosaves** (4) | Each held both records (`multiplayer_save_contents`: B at its bedside spot (2.50, 9.46, -61.11), its inventory, fishing counters and mail). B wrote no file; it refused four autosaves. The save folder had only A's `[AutoSave]MrPlayer Tunnelly ...` files. |
+| Errors | None from this mod (the harness's usual `Start() can not take parameters` at launch). |
+
+**Found BUG-70:** after night 4, two `Forageable_Butterfly_Cups` items (World_3_1 and World_3_2, one each) were shown on A and in the Null context on B, the same item IDs; every other spawner equal. B warped away and back by day, reloading both areas from A's copy: still different, so a client's area reload, not the night.
+
+**Not seen:** a client busy in a menu, dialogue or cutscene when the host goes to bed; more than one client; a bed with no free bedside spot; the host's debug "next day" with a client; G-19's waiting (off); Steam.
+
+**After the run:** `save_discard_new` deleted A's four autosaves; both games quit; `save_restore {20261121-181500-before-g23}`: 17/17 identical (checked against its manifest); `game_transport {restore: true}`: the config byte-identical.
+
 ## 2026-11-21 — mail (A-05, BUG-69), Photon, one machine
 
 Backlog A-05: each game's mail is its own player's, a client's is kept in its record on the host, and a reward's items for a household inventory are the household's (`StorageMove` op `Add`). Two instances: A hosts (Continue: 4th Summer 1390 at the Ivy Bush; A's mailbox: two unread letters from Orlo, one archived), B joins from the main menu, new to the world. Saves backed up first (`20261121-174202-before-a05-mail`). Four game starts of each; the last on the build that was committed (the third lacked only the save check's `mail`). Letters were sent with the harness's `debug_mail` (a letter by ID, as the game's debug panel; or a reward in the giver's instant overflow letter, as "please have the goods delivered" does) and read and claimed through the game's own mailbox screen (`mail_open`, `mail_read`, `mail_check`).

@@ -297,7 +297,8 @@ namespace RealtimeService
                 return Decide(false, $"the shared night ({s_Night.Reason})");
             }
 
-            if (clock.m_ActiveDayTransitionController != null && !s_Waiting)
+            // The bed's question (and G-19's wait in bed) is not the night yet: the host is only busy there
+            if (clock.m_ActiveDayTransitionController != null && !s_Waiting && !InConfirmation(clock.m_ActiveDayTransitionController))
             {
                 return Decide(false, "the host's night");
             }
