@@ -140,6 +140,17 @@ public static class PlayerManager_Patches
         }
     }
 
+    /// <summary>
+    /// A-17: the hobbit was renamed (the wardrobe's name screen; also at each load, which the look service ignores while
+    /// nobody has this player's look or the name is the one they have). The name over it on the other games follows.
+    /// </summary>
+    [HarmonyPatch(typeof(PlayerManager), nameof(PlayerManager.SetPlayerName))]
+    [HarmonyPostfix]
+    public static void PlayerManager_SetPlayerName_Postfix(PlayerName playerName)
+    {
+        RealtimeService.PlayerLookService.OnLocalNameChanged(playerName);
+    }
+
     // The hobbit's avatar whose builds the post-read holds off (BUG-71)
     private static UMA.CharacterSystem.DynamicCharacterAvatar s_HeldAvatar;
 
@@ -210,7 +221,8 @@ public static class PlayerManager_Patches
             // BUG-71: a player coming back to this world wears the look its record here holds (the one it last had here,
             // G-21); the host's records are read after the game's own Player block, so this is asked again once they are
             PlayerLook recordLook = PlayerLook.FromPlayerData(NetworkPlayerSaveDataManager.Instance?.OwnRecordPlayerData(), "this world's record of this player");
-            bool takeRecord = recordLook != null && (JoinerLook == null || record != s_SwappedRecord || !JoinerLook.SameRecipes(recordLook));
+            bool takeRecord = recordLook != null && (JoinerLook == null || record != s_SwappedRecord || !JoinerLook.SameRecipes(recordLook) ||
+                                                     recordLook.HobbitName != null && !recordLook.HobbitName.Equals(JoinerLook.HobbitName));
             if (record != s_SwappedRecord || takeRecord)
             {
                 PlayerLook look = recordLook;

@@ -60,7 +60,7 @@ Grouped to match `BACKLOG.md` milestones.
 |---|---|
 | F-21 | Animation sync (locomotion, tools, sitting, eating): locomotion, tools and generic animations done (G-07, seen 2026-11-19); emotes, sitting and eating not yet |
 | F-22 | Appearance and clothing sync: done (G-08, seen 2026-11-19); a joiner new to a world takes its look from one of their own saves (`Multiplayer` / `Appearance Save`), one coming back wears the look its record there holds; a change at the wardrobe shows on the other games (BUG-71, seen 2026-11-21: weight, hair, clothes, colours, skin, personality; the host's own hobbit wears its save's look) |
-| F-23 | Name tags; optional player colour: name tags done (G-08, seen 2026-11-19); no player colour |
+| F-23 | Name tags; optional player colour: name tags done (G-08, seen 2026-11-19); since A-17 the tag shows the hobbit's own name, and a rename shows on the other games within about 0.6 s (seen 2026-11-22); no player colour |
 | F-24 | Map markers for other players |
 
 ### Shared world (M3)

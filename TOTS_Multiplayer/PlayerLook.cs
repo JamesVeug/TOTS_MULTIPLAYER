@@ -43,6 +43,17 @@ public sealed class PlayerLook
 
     public string HobbitNameText => HobbitName == null ? null : (HobbitName.FirstName?.Value + " " + HobbitName.LastName?.Value).Trim();
 
+    /// <summary>This look with another hobbit name (A-17: a rename).</summary>
+    public PlayerLook WithName(PlayerName name) => new PlayerLook
+    {
+        Source = Source,
+        HobbitName = name == null ? null : new PlayerName(name),
+        DNA = DNA,
+        Wardrobe = Wardrobe,
+        Color = Color,
+        Personality = Personality,
+    };
+
     /// <summary>The same three recipes and personality (where the look came from and the name aside).</summary>
     public bool SameRecipes(PlayerLook other) =>
         other != null && DNA == other.DNA && Wardrobe == other.Wardrobe && Color == other.Color && Personality == other.Personality;

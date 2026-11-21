@@ -76,7 +76,7 @@ public class RemoteHobbitNameTag : MonoBehaviour
             return;
         }
 
-        string name = m_Owner != null ? m_Owner.PlayerName : gameObject.name;
+        string name = m_Owner != null ? m_Owner.TagName : gameObject.name; // A-17: the hobbit's own name
         string watching = m_Owner != null ? CutsceneSync.TagLine(m_Owner.UserID) : null;
         if (watching != null)
         {

@@ -115,7 +115,8 @@ public class NetworkPlayerData
         try
         {
             playerManager.m_ActivePlayer = Player;
-            playerManager.m_PlayerName = PlayerName ?? activePlayerName;
+            // This game's own hobbit keeps the game's own name, which a rename changes (A-17); another's, its record's
+            playerManager.m_PlayerName = Player == activePlayer ? activePlayerName : PlayerName ?? activePlayerName;
 
             ISaveGameSystem playerManagerSaveSystem = playerManager;
             writer.Write(playerManagerSaveSystem.GetSystemVersion);

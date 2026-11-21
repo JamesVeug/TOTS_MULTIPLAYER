@@ -141,7 +141,10 @@ public class RemotePlayer : MonoBehaviour
         }
     }
 
-    /// <summary>The player's name in the room (what their name tag shows), or their user ID before it is known.</summary>
+    /// <summary>
+    /// The player's name in the room (the <c>Photon</c> / <c>Player Name</c> setting: logs, the room's player list), or
+    /// their user ID before it is known.
+    /// </summary>
     public string PlayerName
     {
         get
@@ -149,6 +152,48 @@ public class RemotePlayer : MonoBehaviour
             string name = networkPlayer?.Name;
             return string.IsNullOrEmpty(name) ? (userID ?? gameObject.name) : name;
         }
+    }
+
+    // The look whose hobbit name m_TagName holds
+    private Multiplayer.PlayerLook m_TagLook;
+    private string m_TagName;
+
+    /// <summary>
+    /// A-17: the name over this hobbit, its hobbit's own name as the game shows it (first and last; a name picked from the
+    /// game's lists localised, a typed one as typed, wrapped so that TextMesh Pro shows it as text), from the look its owner
+    /// sent last; the player's name in the room until a look with a name has arrived (a test bot sends none).
+    /// </summary>
+    public string TagName
+    {
+        get
+        {
+            if (!ReferenceEquals(Look, m_TagLook))
+            {
+                m_TagLook = Look;
+                m_TagName = Look?.HobbitName != null ? Multiplayer.PlayerLook.DisplayName(Look.HobbitName, sanitise: true) : null;
+            }
+
+            return string.IsNullOrEmpty(m_TagName) ? PlayerName : m_TagName;
+        }
+    }
+
+    /// <summary>The remote hobbit of the player with this user ID, or null.</summary>
+    public static RemotePlayer Find(string userID)
+    {
+        if (string.IsNullOrEmpty(userID))
+        {
+            return null;
+        }
+
+        foreach (RemotePlayer remote in All)
+        {
+            if (remote != null && string.Equals(remote.userID, userID, System.StringComparison.OrdinalIgnoreCase))
+            {
+                return remote;
+            }
+        }
+
+        return null;
     }
 
     public string UserID => userID;
@@ -162,12 +207,22 @@ public class RemotePlayer : MonoBehaviour
     /// <summary>The player's name over this hobbit (G-08).</summary>
     public Multiplayer.RemoteHobbitNameTag NameTag { get; private set; }
 
-    /// <summary>Dresses this hobbit in its owner's look (G-08).</summary>
-    public bool Dress(Multiplayer.PlayerLook look)
+    /// <summary>
+    /// Dresses this hobbit in its owner's look (G-08). A look with the recipes it already wears (a rename, A-17) only
+    /// changes the name over it, unless <paramref name="force"/>.
+    /// </summary>
+    public bool Dress(Multiplayer.PlayerLook look, bool force = false)
     {
         if (look == null || totsPlayer == null)
         {
             return false;
+        }
+
+        if (!force && Look != null && look.SameRecipes(Look))
+        {
+            Log($"renamed '{Look.HobbitNameText}' -> '{look.HobbitNameText}' (the same look: not dressed again)");
+            Look = look;
+            return true;
         }
 
         bool applied = look.ApplyTo(totsPlayer);

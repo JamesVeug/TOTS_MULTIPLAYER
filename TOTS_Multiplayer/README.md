@@ -40,7 +40,7 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 | Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
 | Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
 | Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one |
-| Photon / Player Name | Your name as other players see it |
+| Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name |
 | Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with |
 | Photon / Max Players | Player limit of the room you host |
 | Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one |

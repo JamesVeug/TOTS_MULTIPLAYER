@@ -28,6 +28,9 @@ namespace RealtimeService
         /// <summary>After a change of clothes, the look is sent this long after the wardrobe closes.</summary>
         private const float SendAfterChangeSeconds = 1f;
 
+        /// <summary>After a rename, the name is sent this long after it (A-17).</summary>
+        private const float SendAfterRenameSeconds = 0.25f;
+
         private static PlayerLookService s_Local;
 
         // Every other player's look by user ID, as their owner last sent it
@@ -36,6 +39,7 @@ namespace RealtimeService
         // Whether this game's look has gone out since it last synced
         private bool m_SentSinceSync;
         private float m_ChangedAt = -1f;
+        private float m_RenamedAt = -1f;
 
         public override ServiceTypes ServiceType => ServiceTypes.PlayerLookService;
 
@@ -57,6 +61,15 @@ namespace RealtimeService
 
         /// <summary>Every other player's look, by user ID.</summary>
         public IReadOnlyDictionary<string, PlayerLook> Looks => m_Looks;
+
+        /// <summary>
+        /// This game's look as the others last had it: sent, or (on the host) in a join snapshot. Null until then. A
+        /// rename sends it again with the new name (A-17).
+        /// </summary>
+        public PlayerLook LastShared { get; private set; }
+
+        /// <summary>Renames sent since this game started (A-17).</summary>
+        public int RenamesSent { get; private set; }
 
         protected override void Awake()
         {
@@ -96,6 +109,21 @@ namespace RealtimeService
             }
         }
 
+        /// <summary>
+        /// A-17: this game's hobbit was renamed (the wardrobe's name screen: <c>PlayerManager.SetPlayerName</c>). When the
+        /// others have a look of it with another name, the name goes out at once, without waiting for the wardrobe to close.
+        /// </summary>
+        public static void OnLocalNameChanged(TotS.PlayerName name)
+        {
+            PlayerLook shared = s_Local?.LastShared;
+            if (shared == null || name == null || (shared.HobbitName != null && shared.HobbitName.Equals(name)))
+            {
+                return; // nobody has a look of this player yet (the name goes with it), or the same name
+            }
+
+            s_Local.m_RenamedAt = Time.realtimeSinceStartup;
+        }
+
         private void LateUpdate()
         {
             if (!IsGame)
@@ -107,6 +135,26 @@ namespace RealtimeService
             {
                 m_SentSinceSync = false;
                 return;
+            }
+
+            // A-17: a rename goes out at once. While the wardrobe is still open what the hobbit wears is not settled (the
+            // player may yet discard it), so the look the others have goes again with the new name only; once it is closed,
+            // the whole look goes as after any visit.
+            if (m_RenamedAt >= 0f && Time.realtimeSinceStartup - m_RenamedAt >= SendAfterRenameSeconds)
+            {
+                m_RenamedAt = -1f;
+                TotS.PlayerName name = TotSPlayerManager.Instance != null ? TotSPlayerManager.Instance.PlayerName : null;
+                bool wardrobeOpen = global::Singleton<TotS.Customisation.CharacterCustomisationManager>.TryGetInstance(out var customisation) &&
+                                    customisation.IsCustomisingCharacter;
+                if (wardrobeOpen && LastShared != null && name != null)
+                {
+                    SendLook(LastShared.WithName(name), "renamed");
+                    RenamesSent++;
+                }
+                else if (m_ChangedAt < 0f)
+                {
+                    m_ChangedAt = Time.realtimeSinceStartup - SendAfterChangeSeconds;
+                }
             }
 
             // A joiner sends its look once its world has loaded (the host's is in every join snapshot), and anyone sends it
@@ -133,11 +181,23 @@ namespace RealtimeService
         {
             try
             {
-                PlayerLook look = PlayerLook.FromHobbit(hobbit, TotSPlayerManager.Instance.PlayerName, LocalLookSource());
+                SendLook(PlayerLook.FromHobbit(hobbit, TotSPlayerManager.Instance.PlayerName, LocalLookSource()), why);
+            }
+            catch (Exception e)
+            {
+                LogError("Could not send this player's look: " + e);
+            }
+        }
+
+        private void SendLook(PlayerLook look, string why)
+        {
+            try
+            {
                 byte[] data = look.Serialize();
                 Log($"Sending this player's look ({why}): {look}, {data.Length} bytes.");
                 PlayerLookNetworkEvent.Broadcast(data);
                 LastSent = look;
+                LastShared = look;
                 LastSentAt = Time.realtimeSinceStartup;
                 Sent++;
             }
@@ -214,6 +274,7 @@ namespace RealtimeService
                 {
                     PlayerLook own = PlayerLook.FromHobbit(hobbit, TotSPlayerManager.Instance.PlayerName, LocalLookSource());
                     entries.Add(new KeyValuePair<string, byte[]>(local.UserID, own.Serialize()));
+                    LastShared = own;
                 }
                 catch (Exception e)
                 {
@@ -278,6 +339,8 @@ namespace RealtimeService
             // A new room (or none) starts with no looks: a joiner's come with the snapshot, which arrives after this
             m_Looks.Clear();
             m_SentSinceSync = false;
+            LastShared = null;
+            m_RenamedAt = -1f;
         }
     }
 }

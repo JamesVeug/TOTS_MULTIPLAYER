@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — the name over a hobbit (A-17), Photon, one machine
+
+A-17: the tag over a remote hobbit shows the hobbit's own name (the user's decision), a rename shows on the other games at once, and the `Player Name` setting is the player's name in the room. Two instances as in BUG-71's run (A hosts by Continue, B joins from the main menu), saves backed up first (`20261121-230748-before-bug71`) and put back at the end (17/17). Three game starts of each: the first build, then one with the rejoin fix below. Renames through `multiplayer_test_look {firstName, lastName}` (the name screen's own call, `PlayerManager.SetPlayerName`, with the wardrobe open), timed by polling the other game's `multiplayer_look` every 0.1 s.
+
+| Step | Seen |
+|---|---|
+| **After a join** | A's tag over B: "Balbo Smallburrow" (B's hobbit's localised name, from its look); B's over A: "MrPlayer Tunnelly" (a typed first name, shown as typed). Not "Player2" / "Player", the room names. |
+| **B renames its hobbit "Bilbo"** (the wardrobe open) | A's tag over B "Bilbo Smallburrow" 0.57 s after the rename (through the host), the wardrobe still open on B; B's `renamesSent` 1; after B closed the wardrobe the whole look came and A did not dress B's hobbit again (the same recipes). On A's screen the tag reads "Bilbo Smallburrow", no markup showing (`a17_A_sees_B_renamed_Bilbo.jpg`, notes folder). |
+| **A renames its hobbit "Rosie Cotton"** | B's tag over A "Rosie Cotton" 0.60 s after the rename (`a17_B_sees_A_renamed_Rosie.jpg`). |
+| **The host's save and a rejoin** (A's autosave after its rename; both quit; A Continued it; B joined) | A wore "Rosie Cotton" (its save) and B's tag over A said so. **Found:** B came back as "Balbo Smallburrow": its record in the save was named "Bilbo", but B had changed only its name that session, so its record's recipes equalled its own save's and the rejoin's swap (BUG-71) compared recipes only. Fixed: the swap also takes the record when its name differs. On the next start B came back as "Bilbo Smallburrow" on both games, logged "wears its own look … this world's record of this player (hobbit 'Bilbo …')". |
+| **Checks** | Meshes equal on both games (BUG-71's check) after each step; no exception on either game. |
+
+### Found and fixed
+- A returning player who had changed only its name came back with its own save's name (row above).
+- The host's own record in its world kept the name it was loaded with ("MrPlayer Tunnelly" after the rename, `multiplayer_save_contents`); the host's hobbit always comes from the game's `Player` block, so nothing showed it, but it is now written with the game's current name.
+
+### Not exercised
+- The real name screen by mouse or pad (the tool makes its call), a name picked from the game's lists after the join (both renames were typed), the backpack's "Give to" hint with a hobbit's name (compiled), a test bot's tag (it has no look, so it shows its room name, by the code), more than one client, Steam.
+
 ## 2026-11-21 — looks that turned into the default hobbit (BUG-71), Photon, one machine
 
 Two instances: A hosts (Continue: the user's `MrPlayer Tunnelly 04th Summer 1390, 09_30 AM`), B joins from the main menu (its look from `[AutoSave]Balbo Smallburrow 01st Summer 1390, 10_30 AM`). Saves backed up first (`20261121-230748-before-bug71`) and put back after every restart (A's wardrobe autosaves rotate older autosaves away, B's appearance save among them). Seven game starts of each, one build per step of the cause. New tools: `multiplayer_look` (every hobbit's wardrobe slots, colours, override DNA and the mesh UMA built, against the look it was dressed in) and `multiplayer_test_look` (one look field changed through the game's own wardrobe: `OpenWardrobe`, the screens' `EquipRecipe` / `EquipColor` / `ApplyPersonality`, the Back's save and close; or remote hobbits dressed again in their look, either way).
@@ -62,7 +81,7 @@ The user played both copies by hand on the build of A-08 (`1f2218a`): A ("Player
 | Changing Player2's weight to the highest made its hobbit the default hobbit (white hair) at the highest weight, and turned Player on Player2's screen back into the default hobbit; changing Player's weight did the same to Player | **BUG-71** (High). Fixed the same day (section above): the host's hobbit had never worn its save's look, and a dress could leave the game's default hobbit showing. |
 | Can't see the other players on the map | Not built. Backlog **A-16**. |
 | Player2 talked to a villager; the screen went black and never came back | **BUG-72** (High). B's game was in the world and its player could move, but the frame stayed black (screenshot). When the user quit A to the main menu, B left the room, its screen came back and the dialogue started; B had sent no talk request to the host (its log). B had rung Young Tom Cotton's service bell while A talked to him; fixed the same day (section above). |
-| The settings' player name appears above the hobbit, the in-game name nowhere | As built (G-08); part of **A-17**'s decision. |
+| The settings' player name appears above the hobbit, the in-game name nowhere | As built (G-08); part of **A-17**'s decision. Done 2026-11-22: the tag shows the hobbit's name (section above). |
 | With A at the main menu and both "Connected", A's Multiplayer button would not join B's game | As built, and confusing: when the host left, B left the room too (BUG-65's rule) and carried on alone in its copy of the world, in no room; "Connected" means connected to Photon, not hosting. A's two joins failed with 32758 ("Game does not exist", A's log). Rooms are only made by Continue / Load Game. Backlog **4.3** (what a client left alone should do) and **5.8** (host a world already being played; say when a player is offline). |
 
 ## 2026-11-21 — shared meals (A-08), Photon, one machine

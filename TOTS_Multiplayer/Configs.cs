@@ -185,7 +185,7 @@ internal static class Configs
             regions.Select(a=>a.DisplayName).ToArray());
 
         m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
-            "Your name when joining a game, on Photon and on Steam. Otherwise your name from the save will be used. Requires rejoining the game.");
+            "Your name in the room, on Photon and on Steam: the room's player list and the logs. The name over your hobbit on the other players' screens is your hobbit's own name (change it at the wardrobe); this one shows there only until your hobbit's look has reached them.");
 
         m_Photon_RoomName = Bind("Photon", "Room Name", "",
             "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: loading a save hosts a room with this name, and the Multiplayer button joins the room with this name. Everyone who wants to play together must use the same name (and, on Photon, the same region). Leave it empty to have a random name generated.");

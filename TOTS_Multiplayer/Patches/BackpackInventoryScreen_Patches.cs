@@ -45,7 +45,9 @@ public static class BackpackInventoryScreen_Patches
         return item?.ItemType != null && item.GetAspect<SeedAspect>() == null && Singleton<ItemManager>.Instance.CanTrash(item.ItemType);
     }
 
-    private static string PlayerName(IPlayer player) => string.IsNullOrEmpty(player?.Name) ? "actor " + player?.ActorID : player.Name;
+    // A-17: the name over their hobbit (its hobbit name), else their name in the room
+    private static string PlayerName(IPlayer player) =>
+        RemotePlayer.Find(player?.UserID)?.TagName ?? (string.IsNullOrEmpty(player?.Name) ? "actor " + player?.ActorID : player.Name);
 
     [HarmonyPatch(typeof(BackpackInventoryScreen), nameof(BackpackInventoryScreen.OnGridSelectionChanged))]
     [HarmonyPostfix]

@@ -107,6 +107,8 @@ internal static partial class ControlTools
             },
             remotes,
             // BUG-71: one UMA build per dress, and the settle build once UMA is idle after one (test switches)
+            // A-17: renames sent with the look the others have (the wardrobe still open)
+            renamesSent = service?.RenamesSent ?? 0,
             oneBuild = PlayerLook.OneBuild,
             settle = PlayerLook.Settle,
             settleBuilds = PlayerLook.SettleBuilds,
@@ -396,7 +398,7 @@ internal static partial class ControlTools
         {
             foreach (RemotePlayer remote in remotes)
             {
-                remote.Dress(remote.Look);
+                remote.Dress(remote.Look, force: true);
             }
 
             // In the same frame: this game's own hobbit dressed again in what it wears (two avatars building at once)
