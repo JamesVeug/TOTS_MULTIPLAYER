@@ -46,6 +46,27 @@ Task IDs: `G-nn` toward the goal, `H-nn` harness work (TOTS_MCP, or test aids in
 
 **Next, at the user's request (2026-11-21, after their manual run):** make the main experience enjoyable before expanding into new areas. In order: BUG-72 (a client's black screen at a villager), BUG-71 (looks reset to the default hobbit; fixed 2026-11-21), then the rest of what the run found: A-17 (the name over a hobbit; done 2026-11-22), BUG-73 (a lag spike every few seconds, found in the user's trial on 2026-11-22), A-15 (emotes), A-16 (other players on the map), 4.3 and 5.8 (a client left alone when the host quits; hosting a world already being played; saying when a player is offline); then 5.9 (a multiplayer menu with the join and host options, added by the user the same day). The other after-goal tasks (A-10, A-01, A-14, A-13) and the later milestones wait until then.
 
+### Priority order (triage, 2026-11-22)
+
+The scheduled triage re-ordered the open work toward the wider goal: **two players play through every mechanic and finish the story together without errors, disconnects or network trouble.** Crashes, disconnects and desyncs first, then what blocks the story, then the remaining mechanics, then polish. Work from the top. This moves A-01 ahead of the user's 2026-11-21 polish list (A-15, A-16, 5.8, 5.9), which stays in the order the user gave; **decided by Claude, review** — put the user's list back on top if the polish should come first.
+
+| # | Task | Why here |
+|---|---|---|
+| 1 | BUG-73 A lag spike every 2 s (high) | Seen by the user in both windows; first fix the perf tool's frame time, then find the periodic work (forage refreshes, fishing state requests, GC, logging) |
+| 2 | 4.3 The host quitting: end the session for the client clearly (and say so on screen); 5.8's "you are offline" part with it | A disconnect nobody is told about (the user's run, 2026-11-21) |
+| 3 | 4.4 Reconnect after a drop and resync | Disconnects |
+| 4 | BUG-70 A forageable hidden on a client after an area reload | Desync |
+| 5 | BUG-74 The host refuses a client's fishing request at an unloaded location | Desync (fish shadows) |
+| 6 | 4.2 Missing-packet recovery | Desyncs from a lost or skipped sequenced packet |
+| 7 | 4.9 Mod and game version check on join | Two builds in one room desync silently |
+| 8 | A-01 Quests and the story | Blocks finishing the story together |
+| 9 | A-10 Weather and festivals | A mechanic the story's festivals need |
+| 10 | A-14 Background villagers and animals | Remaining mechanic |
+| 11 | A-13 Everyone goes to bed (room option) | Remaining mechanic |
+| 12 | BUG-50 The game's guide-bird errors after a load | Errors in the log; may be the game's |
+| 13 | A-15 Emotes, A-16 Other players on the map, 5.8 Host a world already being played, 5.9 The multiplayer menu | The user's polish list, in their order |
+| 14 | The rest of M5, BUG-45, BUG-49, M0 0.4, 0.5, then M6 | Polish and release |
+
 ## M0 — Hygiene
 
 Exit test: a clean clone builds, and a build does not surprise anyone.
