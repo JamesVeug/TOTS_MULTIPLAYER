@@ -90,6 +90,13 @@ public enum WorldActionKind : byte
     /// the player's own game has made it already.
     /// </summary>
     Styling = 14,
+
+    /// <summary>
+    /// Cooking (A-06, <see cref="CookingHandler"/>): a player starts or ends cooking at a kitchen (one cook at a time), takes a
+    /// meal's ingredients or a seasoning out of the pantry, or stores a meal there. A global action: the host decides the
+    /// kitchen and the household; the meal and its minigames are the cook's game's.
+    /// </summary>
+    Cooking = 15,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

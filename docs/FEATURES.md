@@ -75,7 +75,7 @@ Grouped to match `BACKLOG.md` milestones.
 | F-35 | Quests, relationships, clubs and shared meals (shared or per player, to decide) |
 | F-36 | NPC movement and schedules driven by the host |
 | F-37 | Host-owned world save; clients keep only their own character slice |
-| F-38 | Co-op cooking and shared meals with several hobbits |
+| F-38 | Co-op cooking and shared meals with several hobbits (cooking done: one cook per kitchen, the pantry's ingredients and meals decided by the host, the cook's poses shown, A-06, seen 2026-11-21; shared meals are A-08) |
 | F-39 | Trading / giving items between players (giving done: G-16, seen 2026-11-19: the backpack screen next to another player's hobbit, or `multiplayer_give`; the host decides; no coins, no two-sided trade) |
 
 ### Robustness (M4)

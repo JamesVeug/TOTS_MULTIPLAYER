@@ -22,6 +22,9 @@ namespace Multiplayer;
 /// <see cref="Tool"/> sets, <c>ToolActive</c>); whether a watering can pours.</item>
 /// <item>The first generic animation playing (<c>CharacterAnimator.m_GenericAnimations</c>: gathering, a failed use, and
 /// the like), with a number that changes when a new one starts.</item>
+/// <item>While cooking (A-06): the animator parameters the game's cooking sets on the hobbit (<c>CookingState</c>,
+/// <c>Cooking_AssemblyType</c>, the station triggers...): each integer and bool's value, and a count per trigger
+/// (<see cref="AnimatorParameterLog"/>), so the cook's poses under the generic animation "Cooking Action" follow.</item>
 /// </list>
 /// Not sent: emotes, fidgets (each game picks its own), where the head looks, the barrow lean.
 /// <code>
@@ -29,6 +32,7 @@ namespace Multiplayer;
 /// [hold animation: int][use animation: int][tool item type: uint, FNV-1a of its SerialisedID, 0 = none]
 /// [tool blend parameter: int][tool blend: byte, 0..255]
 /// flags &amp; Generic: [number: byte][logical state: int][start state: int][layer: byte][blend: ushort, ms]
+/// flags &amp; Parameters: [count: byte]([kind: byte, 0 int, 1 bool, 2 trigger][name hash: int][value or trigger count: int])...
 /// </code>
 /// </summary>
 public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
@@ -41,6 +45,7 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
         Generic = 1,
         GenericCanMove = 2,
         Pouring = 4,
+        Parameters = 8,
     }
 
     public CharacterMovement.Move MoveMode;
@@ -71,12 +76,18 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
 
     public bool HasGeneric => GenericNumber != 0;
 
+    /// <summary>The cooking animator parameters (A-06), or null.</summary>
+    public AnimatorParameterLog.Entry[] Parameters;
+
+    public bool HasParameters => Parameters != null && Parameters.Length > 0;
+
     public byte[] Serialize()
     {
         using MemoryStream stream = new MemoryStream(40);
         using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
-            Flags flags = (HasGeneric ? Flags.Generic : 0) | (HasGeneric && GenericCanMove ? Flags.GenericCanMove : 0) | (Pouring ? Flags.Pouring : 0);
+            Flags flags = (HasGeneric ? Flags.Generic : 0) | (HasGeneric && GenericCanMove ? Flags.GenericCanMove : 0) | (Pouring ? Flags.Pouring : 0) |
+                          (HasParameters ? Flags.Parameters : 0);
             writer.Write(Version);
             writer.Write((byte)flags);
             writer.Write((byte)MoveMode);
@@ -94,6 +105,18 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
                 writer.Write(GenericStartState);
                 writer.Write((byte)Mathf.Clamp(GenericLayer, 0, 255));
                 writer.Write((ushort)Mathf.Clamp(Mathf.RoundToInt(GenericBlend * 1000f), 0, ushort.MaxValue));
+            }
+
+            if (HasParameters)
+            {
+                int count = Math.Min(Parameters.Length, byte.MaxValue);
+                writer.Write((byte)count);
+                for (int i = 0; i < count; i++)
+                {
+                    writer.Write((byte)Parameters[i].Kind);
+                    writer.Write(Parameters[i].Hash);
+                    writer.Write(Parameters[i].Value);
+                }
             }
         }
 
@@ -133,6 +156,16 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
                 state.GenericCanMove = (flags & Flags.GenericCanMove) != 0;
             }
 
+            if ((flags & Flags.Parameters) != 0)
+            {
+                int count = reader.ReadByte();
+                state.Parameters = new AnimatorParameterLog.Entry[count];
+                for (int i = 0; i < count; i++)
+                {
+                    state.Parameters[i] = new AnimatorParameterLog.Entry((AnimatorParameterLog.Kind)reader.ReadByte(), reader.ReadInt32(), reader.ReadInt32());
+                }
+            }
+
             return true;
         }
         catch (EndOfStreamException)
@@ -151,6 +184,7 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
     {
         return MoveMode == other.MoveMode && HoldAnim == other.HoldAnim && UseAnim == other.UseAnim && Tool == other.Tool &&
                ToolBlendParameter == other.ToolBlendParameter && Pouring == other.Pouring && GenericNumber == other.GenericNumber &&
+               AnimatorParameterLog.Same(Parameters, other.Parameters) &&
                // what the packet keeps of them: centimetres a second, 1/255
                CentimetresPerSecond(DesiredVelocity.x) == CentimetresPerSecond(other.DesiredVelocity.x) &&
                CentimetresPerSecond(DesiredVelocity.y) == CentimetresPerSecond(other.DesiredVelocity.y) &&
@@ -290,6 +324,143 @@ public sealed class HobbitAnimationRecorder
             state.Pouring = tool is ToolWateringCan can && can.m_Watering;
         }
 
+        state.Parameters = AnimatorParameterLog.Current();
         return state;
+    }
+}
+
+/// <summary>
+/// The animator parameters the game's cooking sets on the local hobbit (A-06), for the animation block (G-07): the game
+/// drives the cook's poses under its generic animation "Cooking Action" with integers, bools and triggers
+/// (<c>CookingManager.SetAnimationCookingState</c>, <c>CharacterAnimationParameterDriver</c>, the seasoning grid), which
+/// a remote hobbit's animator would never get otherwise. Recorded by postfixes on <c>CharacterAnimator.SetInteger</c>,
+/// <c>SetBool</c> and <c>SetTrigger</c> (<c>CharacterAnimator_Patches</c>) for the local hobbit while the game state
+/// "Cooking" is on, and forgotten a few seconds after it ends.
+/// </summary>
+public static class AnimatorParameterLog
+{
+    public enum Kind : byte
+    {
+        Int = 0,
+        Bool = 1,
+        Trigger = 2,
+    }
+
+    public readonly struct Entry : IEquatable<Entry>
+    {
+        public readonly Kind Kind;
+        public readonly int Hash;
+
+        /// <summary>The integer, the bool (0 or 1), or how many times the trigger was set.</summary>
+        public readonly int Value;
+
+        public Entry(Kind kind, int hash, int value)
+        {
+            Kind = kind;
+            Hash = hash;
+            Value = value;
+        }
+
+        public bool Equals(Entry other) => Kind == other.Kind && Hash == other.Hash && Value == other.Value;
+
+        public override bool Equals(object obj) => obj is Entry other && Equals(other);
+
+        public override int GetHashCode() => Hash ^ Value ^ (int)Kind;
+    }
+
+    private const int MaxEntries = 24;
+    private const float ForgetAfterSeconds = 3f;
+
+    private static readonly List<Entry> s_Entries = new List<Entry>();
+    private static Entry[] s_Snapshot;
+    private static float s_LastActiveAt = -100f;
+
+    /// <summary>True while the local hobbit's parameters are recorded: the game state "Cooking" is on.</summary>
+    public static bool Recording
+    {
+        get
+        {
+            if (TotS.Cooking.CookingManager.Exists && TotS.Cooking.CookingManager.Instance.m_CookingGameState is { } state && state.Enabled)
+            {
+                s_LastActiveAt = Time.realtimeSinceStartup;
+                return true;
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>A postfix saw the local hobbit's animator get a parameter.</summary>
+    public static void Record(CharacterAnimator animator, Kind kind, int hash, int value)
+    {
+        if (animator == null || Player.Instance == null || animator != Player.Instance.Animator || !Recording)
+        {
+            return;
+        }
+
+        int index = s_Entries.FindIndex(e => e.Hash == hash && e.Kind == kind);
+        if (kind == Kind.Trigger)
+        {
+            value = index >= 0 ? s_Entries[index].Value + 1 : 1;
+        }
+
+        if (index >= 0)
+        {
+            if (s_Entries[index].Value == value)
+            {
+                return;
+            }
+
+            s_Entries[index] = new Entry(kind, hash, value);
+        }
+        else if (s_Entries.Count < MaxEntries)
+        {
+            s_Entries.Add(new Entry(kind, hash, value));
+        }
+
+        s_Snapshot = null;
+    }
+
+    /// <summary>What to send now, or null (nothing recorded, or cooking ended a while ago).</summary>
+    public static Entry[] Current()
+    {
+        if (s_Entries.Count == 0)
+        {
+            return null;
+        }
+
+        if (!Recording && Time.realtimeSinceStartup - s_LastActiveAt > ForgetAfterSeconds)
+        {
+            s_Entries.Clear();
+            s_Snapshot = null;
+            return null;
+        }
+
+        return s_Snapshot ??= s_Entries.ToArray();
+    }
+
+    public static bool Same(Entry[] a, Entry[] b)
+    {
+        if (ReferenceEquals(a, b))
+        {
+            return true;
+        }
+
+        int lengthA = a?.Length ?? 0;
+        int lengthB = b?.Length ?? 0;
+        if (lengthA != lengthB)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < lengthA; i++)
+        {
+            if (!a[i].Equals(b[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

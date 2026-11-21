@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-21 — cooking (A-06), Photon, one machine
+
+Backlog A-06: the kitchen is one cook's at a time, and a meal's pantry ingredients and a meal stored in the pantry are world actions the host decides; the cook plays the meal on their own game. Two instances: A hosts (Continue: 4th Summer 1390, at the Ivy Bush; warped into the home), B joins from the main menu (new to the world: Oats, Milk, 2 Rhubarb of 2 stars in its backpack) and warps into the home. Before each run A put better ingredients into the pantry with `debug_give` (Oats, Milk, Rhubarb, 4 stars; shown as 3) so the cook job's "best quality offered" takes the pantry's. One kitchen (`CookingController`, in no streamed scene). Run 1 on the first build, run 2 with the cook's animation, run 3 (the committed build) after a fix found in run 2. Saves backed up first (`20261121-161646-before-a06-cooking`).
+
+| Step | Seen |
+|---|---|
+| **B cooks into the pantry** (run 1; `cook {recipe: Silky Porridge with Tangy Rhubarb, store: pantry}` on B) | The kitchen granted in **0.56 s**, the four pantry ingredients (Rhubarb 1977, 1978, Oats 1973, Milk 1975) in **0.51 s**, the meal stored in **0.48 s**; 33 s in all. Both pantries: the four IDs gone, the meal **4294967439** (B's range) in both; B's backpack untouched (its own Oats, Milk, Rhubarb, also in A's mirror). |
+| **A uses the kitchen while B cooks** (`multiplayer_test_cook {op: start}` on A) | Refused at once on A: "Player2 is cooking there". |
+| **B closes; A cooks; B tries** | The kitchen free on both games; A cooking at once (the host); B's Use refused at once ("Player is cooking there"). |
+| `multiplayer_item_ids` | `ok` on both (2117 items). |
+| **What A saw of B's hobbit** (run 1) | At the counter's animation origin, the generic animation started, but standing idle: the "Cooking Action" layer in an empty state (B's own played `GenericHobbit_Cooking_Recipe_Idle_01a`). The cook's poses are animator integers and triggers the game sets; G-07 did not carry them. **Added:** the animation block carries them while cooking. |
+| **B cooks into the backpack** (run 2) | Four pantry ingredients again; the meal 4294967439 in B's backpack and in A's mirror of B under that ID; the pantry equal on both. **A showed B's poses**, sampled every 1.7 s for 45 s: recipe idle, chop select / action / deactivate, assembly at the chopping board, powder, liquid, the same clips as B's own, at most a step behind. |
+| **The last Milk, at once** (B's slots holding four pantry items; `multiplayer_test_cook {op: confirm, at}` on B, `multiplayer_test_storage_move {item: Milk, to: backpack, at}` on A, the same millisecond) | A (the host) took Milk 1976; B refused `gone` ("1 of the 4 items are no longer in the Pantry"), back on the recipe screen, its Rhubarb ×2 and Oats back in the pantry on both games, the Milk not (`slotItemsNotPutBack` 1); no ID in two places (2118 items, `ok` on both). |
+| **B 0.3 s first** (A put the Milk back; B's slots filled again) | **Found:** B refused its own confirmation at once ("Milk 1976 was taken by another player meanwhile"): it still remembered the Milk from the race, although the Milk had come back to the pantry and B had picked it again. **Fixed:** a pick into a slot forgets that mark. Run 3: **B got all four** (0.50 s), A's take found no Milk; B finished the meal and stored it in the pantry (0.48 s): the meal in both pantries, the pantries equal, `ok` on both. |
+| **The kitchen, at once** (`multiplayer_test_cook {op: start, at}` on both) | The same millisecond: the host cooked, B refused `notReady` by the host in 0.46 s. B 0.3 s first: B cooked (granted in 0.58 s), A refused at once. |
+| **B leaves the room while cooking** (`multiplayer_leave`) | A's table emptied (A alone in the room), and A could cook. |
+| Errors | None from cooking on either game. |
+
+**Not seen:** a seasoning from the pantry (Hedge Mustard put in the pantry, but the porridge, the one recipe B could cook, has no seasoning step; with it in the pantry the harness's cook job took about 10 s per preparation step, not looked into), a full pantry when storing (the meal then goes to the backpack), late answers, the host announcing a leaver's kitchen to a third player, more than one client, Steam.
+
+**After the run:** no save was written (`save_discard_new`: nothing new); both games quit; `save_restore {20261121-161646-before-a06-cooking}`: 17/17 identical; `game_transport {restore: true}`: the config byte-identical.
+
 ## 2026-11-21 — home styling (A-12), Photon, one machine
 
 Backlog A-12: a styling screen's commit is a world action the host orders; every game repeats it with the game's calls. Two instances: A hosts (Continue: 4th Summer 1390), B joins from the main menu; both walked into the home (`HouseInterior`, 173 styled surfaces in 16 categories, unlock area 1 of 5 unlocked). The build that was committed.

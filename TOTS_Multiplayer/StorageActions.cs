@@ -728,6 +728,10 @@ public sealed class StorageMoveHandler : IWorldActionHandler
                     from.Remove(item);
                     changed++;
                 }
+                else if (IsHousehold(manager, from) && result.RequesterActor != LocalActor && !manager.TryGetInventory(item, out _))
+                {
+                    CookingSync.NoteTakenElsewhere(id); // out of this game's copy already: maybe in its cooking slot (A-06)
+                }
 
                 if (to == null || !IsHousehold(manager, to) || Contains(to, item))
                 {

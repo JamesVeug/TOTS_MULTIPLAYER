@@ -35,6 +35,12 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
     private int m_ToolBlendParameter;
     private RemoteHeldTool m_Tool;
     private uint m_ToolType;
+    private readonly Dictionary<int, int> m_TriggerCounts = new Dictionary<int, int>();
+    private bool m_ParametersSeen;
+
+    /// <summary>Animator parameters set from the owner's (A-06: cooking), and triggers fired.</summary>
+    public int ParametersApplied { get; private set; }
+    public int TriggersFired { get; private set; }
 
     /// <summary>The owner's state shown last.</summary>
     public HobbitAnimationState State { get; private set; }
@@ -163,6 +169,12 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
             m_ToolBlendParameter = 0;
         }
 
+        // The owner's cooking parameters first: the generic animation's state machine reads them as it starts (A-06)
+        if (!m_HasApplied || !AnimatorParameterLog.Same(state.Parameters, m_Applied.Parameters))
+        {
+            ApplyParameters(state);
+        }
+
         if (state.GenericNumber != m_GenericNumber)
         {
             StopGeneric();
@@ -174,6 +186,49 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
                 GenericsStarted++;
             }
         }
+    }
+
+    /// <summary>
+    /// The animator parameters the owner's cooking set (A-06, <see cref="AnimatorParameterLog"/>): integers and bools as
+    /// they are there, and each trigger the owner set since the last block (its count went up).
+    /// </summary>
+    private void ApplyParameters(HobbitAnimationState state)
+    {
+        if (!state.HasParameters)
+        {
+            m_TriggerCounts.Clear();
+            m_ParametersSeen = false;
+            return;
+        }
+
+        foreach (AnimatorParameterLog.Entry entry in state.Parameters)
+        {
+            switch (entry.Kind)
+            {
+                case AnimatorParameterLog.Kind.Int:
+                    m_Animator.SetInteger(entry.Hash, entry.Value);
+                    ParametersApplied++;
+                    break;
+
+                case AnimatorParameterLog.Kind.Bool:
+                    m_Animator.SetBool(entry.Hash, entry.Value != 0);
+                    ParametersApplied++;
+                    break;
+
+                case AnimatorParameterLog.Kind.Trigger:
+                    bool known = m_TriggerCounts.TryGetValue(entry.Hash, out int seen);
+                    if (known ? entry.Value > seen : m_ParametersSeen)
+                    {
+                        m_Animator.SetTrigger(entry.Hash);
+                        TriggersFired++;
+                    }
+
+                    m_TriggerCounts[entry.Hash] = entry.Value;
+                    break;
+            }
+        }
+
+        m_ParametersSeen = true;
     }
 
     private void StopGeneric()

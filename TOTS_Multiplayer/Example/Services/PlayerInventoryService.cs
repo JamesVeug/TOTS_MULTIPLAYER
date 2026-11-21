@@ -230,6 +230,7 @@ namespace RealtimeService
                 }
 
                 ShopBuyHandler.OnRoomChanged(); // coins held for purchases asked for in the last room are free again
+                Multiplayer.CookingHandler.OnRoomChanged(); // a meal waiting for the last room's host waits no more
             }
 
             ResetClient();
@@ -407,7 +408,8 @@ namespace RealtimeService
         /// This game's own inventories as it sends them: the game's, plus the items held out of the backpack for a gift the
         /// host has not answered yet (G-16): they are still this player's.
         /// </summary>
-        private static PlayerInventory CurrentState(GameInventoryManager inventories) => GiftHandler.WithEscrow(PlayerInventory.FromGame(inventories));
+        private static PlayerInventory CurrentState(GameInventoryManager inventories) =>
+            Multiplayer.CookingSync.WithSlots(GiftHandler.WithEscrow(PlayerInventory.FromGame(inventories)));
 
         /// <summary>
         /// A client sends its inventory now, whatever the poll would wait for (G-16: before a gift request, so the host checks

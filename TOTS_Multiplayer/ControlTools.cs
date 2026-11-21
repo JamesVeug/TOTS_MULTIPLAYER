@@ -534,6 +534,9 @@ internal static partial class ControlTools
             speed = Math.Round(animation.Speed, 2),
             toolShown = animation.ToolShown,
             genericsStarted = animation.GenericsStarted,
+            // A-06: the owner's cooking animator parameters set here, and triggers fired
+            parametersApplied = animation.ParametersApplied,
+            triggersFired = animation.TriggersFired,
             animator = AnimatorReport(hobbit, false),
         };
     }
@@ -556,6 +559,7 @@ internal static partial class ControlTools
                 layer = state.GenericLayer,
                 canMove = state.GenericCanMove,
             },
+            parameters = state.HasParameters ? state.Parameters.Select(p => $"{p.Kind} {AnimationName(p.Hash)}={p.Value}").ToList() : null,
         };
     }
 
