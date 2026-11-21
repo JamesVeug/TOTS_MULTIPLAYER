@@ -52,7 +52,7 @@ Not tied to any scene, so never owned by a client:
 - the clock and calendar (`DateTimeManager`); weather is a function of the date (`WeatherController.GetWeatherConditionForDate`, a pattern table) unless overridden (festivals, the debug panel);
 - the item table (`ItemManager`: every item instance, IDs from a plain counter `m_NextItemId`);
 - the household inventories in `InventoryManager` (`Storage`, `Pantry`, `Tools`, `Recipes`, `Mailbox`, `Quest`, `ChickenTrough`);
-- quests and every Articy global (`QuestManager`), unlocks (`UnlockManager`), relationships, mail, shops, clubs, shared meals, home styling (`StylingManager`);
+- quests and every Articy global (`QuestManager`), unlocks (`UnlockManager`), relationships, mail, shops (the stock and every purchase since A-04, `16-world-actions.md`, Shops), clubs, shared meals, home styling (`StylingManager`);
 - NPCs: `NPCManager` spawns and schedules every villager itself; they are not scene objects.
 
 Per-player state (each player's backpack, wardrobe, seed bag, currency, hobbit) belongs to that player and is kept by the host for saving (`09-world-sync-and-save-data.md`, `ALTERNATIVES.md` §6).

@@ -228,6 +228,8 @@ namespace RealtimeService
                 {
                     GiftHandler.OnJoined();
                 }
+
+                ShopBuyHandler.OnRoomChanged(); // coins held for purchases asked for in the last room are free again
             }
 
             ResetClient();

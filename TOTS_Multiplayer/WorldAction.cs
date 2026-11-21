@@ -71,6 +71,18 @@ public enum WorldActionKind : byte
     /// forageables as the area's authority drew them. Only announced; every other game skips its own refresh.
     /// </summary>
     ForageRefresh = 11,
+
+    /// <summary>
+    /// Buy stock items from a shop (A-04, <see cref="ShopBuyHandler"/>). A global action: the shops' stock is the host's, so
+    /// the host decides; the coins are the buyer's own.
+    /// </summary>
+    ShopBuy = 12,
+
+    /// <summary>
+    /// A shop's stock after the host's date change or restock (A-04, BUG-63, <see cref="ShopRestockHandler"/>). Only
+    /// announced; every other game skips its own restock and takes the host's.
+    /// </summary>
+    ShopStock = 13,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

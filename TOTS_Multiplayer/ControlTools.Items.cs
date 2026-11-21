@@ -184,6 +184,15 @@ internal static partial class ControlTools
             }
         }
 
+        // A shop's stock (A-04): the stock items are the host's, and every game's copy of its stock
+        foreach (TotS.BuySell.ShopStockHandler.ShopStock stock in ShopSync.Stocks)
+        {
+            foreach (Item item in stock.ShopInventory.Where(i => i != null))
+            {
+                Add(item.ID, "shop " + stock.ShopsDatabaseEntry.ShopID);
+            }
+        }
+
         foreach (DynamicStreamedItem streamed in Object.FindObjectsOfType<DynamicStreamedItem>())
         {
             if (streamed != null && streamed.IsAttachedToItem)

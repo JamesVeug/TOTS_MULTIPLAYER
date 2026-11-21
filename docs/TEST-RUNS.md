@@ -2,6 +2,29 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-21 — shops (A-04, BUG-63), Photon, one machine
+
+Backlog A-04: the shops' stock is the host's, a purchase is a world action the host decides, the coins are each player's, and only the host restocks (BUG-63). Two instances: A hosts (Continue: 4th Summer 1390 at the Ivy Bush, "Player", 220 coins), B joins from the main menu ("Player2", 200 coins, its record in A's save). Saves backed up first (`20261121-151701-before-a04-shops`). Run 1 on the first build; run 2, after a fix found in run 1, on the build that was committed.
+
+| Step | Seen |
+|---|---|
+| **The join** | 7 shops (251 items) with the same fingerprint on both games (`multiplayer_shops`); items by slot equal (slot 0 1966, slot 1 143). |
+| **B buys through the shop screen** (`shop_buy {item: Egg, npc: Young Tom Cotton}`) | The confirm ran; the coins moved **545 ms later** (the harness's new `pending` wait): B 200 → 179, an Egg in B's backpack. On A: Young Tom Cotton's stock 36 → 35, B's mirror 179 coins with the Egg under the host's ID (1732), A's own 220 unchanged; B's stock the same (fingerprint equal). |
+| **Furniture** (B: `shop_buy {item: Washing Brush, npc: Fosco Burrows}`) | 527 ms; B 179 → 169. The brush (1876) in the Storage on both games, Rollo's stock 95 → 94 on both, A's mirror 169. |
+| **The last one, at once** (`multiplayer_test_buy {item: Coney, at}` on both) | Fired 8 ms apart. A (the host) got Coney 1721 (220 → 181); B refused `gone`, its 169 coins kept, none held back. The Coney only in A's backpack; stock 34 on both. |
+| **B first** (B at T, A at T + 0.6 s, the last Chicken) | B got it (169 → 119, mirror 119, Chicken 1716 in B's record on A); A's fired with none left. |
+| **A's own screen with a transaction open** (A: 2 Beef, max; B: `multiplayer_test_buy` 1 Beef) | **Found:** B was refused `gone`, and A's confirm bought 1 of 2 (paid 78). The host's screen previews its selected stack's first item (a shown context), and the host counted a shown item as held. A's purchase still reached B (stock 32 on both). **Fixed:** a shop preview no longer counts as held (it still stops the item from being destroyed). |
+| **B sells** (`shop_sell {item: Egg}`) | B 119 → 135, on A's mirror 135; the Egg destroyed on A (G-14's message); the stock unchanged on both (32). |
+| **Night 1** (A's clock to 23:58; both pass out together) | Before: slot 0 1965, slot 1 143 on both; stock 246. After: **every shop's fingerprint equal on both games**; B skipped its own date change (5 times: the event fires more than once in a night) and took the host's stock: 7 restocks, 241 items made under A's IDs, 246 of its copies of the old stock destroyed; **slot 1 stayed 143**; A destroyed the 246 unsold old items as it restocked, **slot 0 stayed 1965** (G-19's run: about 240 more a night on each game). A announced 21 times (3 date events × 7 shops): the host now leaves out shops unchanged since it last told them. |
+| **Run 2: the join after a restock** (both quit, the build with the fixes deployed, A continues from night 1's autosave, B joins) | Stock equal on both; B's 135 coins from its record. |
+| **A previewing, B buying it** (Willow Took; A's screen in a 2-chair transaction; B's `multiplayer_test_buy` 1 chair) | B got chair 2189, the one A's screen previewed (135 → 95, mirror 95), into the Storage on both games. A's confirm then: "1 of 2 were bought by another player first; buying the 1 left": A paid 40 (103 → 63), chair 2190 into the Storage. Both chairs in the Storage on both games, no ID in two places, Willow's stock 29 on both. |
+| **Night 2** | Every fingerprint equal again; B made 244 items, destroyed 239; slot 1 still 143; A replaced 239 unsold items with 244 (net +5; night 1: −5). A's second date event that night: "0 shop(s), 7 unchanged since last told". |
+| Errors | None from the shops. BUG-67 twice on A (the game's own). |
+
+**Not seen:** a client buying through its own shop screen on run 2's build (run 1 did; run 2's client purchase went through `multiplayer_test_buy`, which runs the same grant without the screen), purchases into the wardrobe or seed bag, a full backpack or storage (`noRoom`), a request timing out and its late answer, the debug restock, a client in a shop when the host's restock arrives, more than one client, Steam.
+
+**After the run:** `save_discard_new` deleted A's two night autosaves; both games quit; `save_restore {20261121-151701-before-a04-shops}`: 17/17 identical (the two autosaves the nights had rotated out back). `game_transport {restore: true}`: the config byte-identical (Steam, test bot on).
+
 ## 2026-11-21 — "Multiple detector entries attempted" (BUG-67), multiplayer off, one game
 
 Why the games log `InvalidOperationException: Multiple detector entries attempted` from `TriggerAreaDetector.OnTriggerEnter`, in pairs. **It is the game's own, not this mod's.** A trigger area detector in the home's interior (`HouseInterior/Areas/LocationArea/Colliders/room/sphere`) has two trigger boxes on its object, one inside the other. Unity sends `OnTriggerEnter` once per box, and the game's `AreaDetectorAggregator` counts a visitor's entry per detector and throws when the same detector is entered again. The object carries the detectors of two areas (`LocationMusic` and `AudioOcclusion`, the home's music and audio occlusion), hence the pair. The visitor was the game's own hobbit; nothing of this mod is on the path (a remote hobbit's visitors are never found, G-07). No change to this mod. TOTS_MCP's `TOTS_Control` has a watch for it (`AreaWatch`, `GET /areas/detector-watch`), which only observes.

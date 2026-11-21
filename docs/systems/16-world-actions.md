@@ -1,6 +1,6 @@
 # World actions: request, apply, broadcast
 
-**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. G-18 (2026-11-19, seen the same way) added decorating: taking a placeable out of storage, placing or moving it, and putting it away. G-19 (2026-11-19, seen the same way) added forage spawners' refreshes at a date change, announced by the area's authority (BUG-61). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
+**Status:** built in G-13 (2026-11-19) and seen in game with two instances on Photon (`TEST-RUNS.md`, G-13): picking forageables, the first world action. G-15 (2026-11-19, seen the same way) added global actions, which have no area and which the host decides: moves into, out of and within the household's inventories. G-16 (2026-11-19, seen the same way) added gifts between players, a second global action. G-17 (2026-11-19, seen the same way) added gardening: planting, watering, harvesting and a bed's day. G-18 (2026-11-19, seen the same way) added decorating: taking a placeable out of storage, placing or moving it, and putting it away. G-19 (2026-11-19, seen the same way) added forage spawners' refreshes at a date change, announced by the area's authority (BUG-61). A-04 (2026-11-21, seen the same way) added the shops: purchases, a global action the host decides, and the stock after the host's restock, announced (BUG-63). This page is how to use it; the rule it follows is `14-authority-and-areas.md` ("How a player acts on an area it does not own").
 
 ## Key files
 
@@ -13,6 +13,7 @@
 - `TOTS_Multiplayer/GardenActions.cs` (`GardenSync`, `GardenPlantHandler`, `GardenWaterHandler`, `GardenHarvestHandler`, `GardenDayHandler`) and `Patches/Garden_Patches.cs` — gardening (G-17).
 - `TOTS_Multiplayer/DecorActions.cs` (`DecorSync`, `DecorTakeHandler`, `DecorPlaceHandler`, `DecorStashHandler`) and `Patches/Decorate_Patches.cs` — decorating (G-18).
 - `TOTS_Multiplayer/ForageRefresh.cs` (`ForageRefreshHandler`) and `Patches/ItemSpawner_Patches.cs` — forage spawners' refreshes (G-19); `ControlTools.Night.cs` — `multiplayer_forage`.
+- `TOTS_Multiplayer/ShopActions.cs` (`ShopBuy`, `ShopStockState`, `ShopSync`, `ShopBuyHandler`, `ShopRestockHandler`) and `Patches/BuySell_Patches.cs` — the shops (A-04); `ControlTools.Shops.cs` — `multiplayer_shops`, `multiplayer_test_buy` and the status's `worldActions.shops`.
 - `TOTS_Multiplayer/ControlTools.WorldActions.cs` — the status's `worldActions` (`worldActions.garden` since G-17) and `multiplayer_test_pick`; `ControlTools.Storage.cs` — `worldActions.storage` and `multiplayer_test_storage_move`; `ControlTools.Gifts.cs` — `worldActions.gifts`, `multiplayer_give` and `multiplayer_test_send_inventory`; `ControlTools.Decor.cs` — `worldActions.decor` and `multiplayer_test_decor_take`.
 
 ## The round
@@ -161,6 +162,29 @@ Seen (`TEST-RUNS.md`, G-18): B placed a chair from storage (take 0.55 s, place 0
 
 **Not done / not seen:** the placement's validity is not checked again on the authority (two different items placed at the same spot at once both stand); items standing on others (a lantern on a table) and wall decorations were not tried; a refused placement; a client-owned decorated area; the home's styling (`StylingManager`, global; A-12); shared meals' dishes (A-08); the Steam transport. Another player's item in hand is not shown while they hold it (it appears where they put it down).
 
+## Shops (A-04, BUG-63)
+
+**Whose:** the shops' stock is the host's (global state: `ShopStockHandler`, a save system the join snapshot carries): its items under the host's IDs, their prices, each shop's refresh date and days. The coins are each player's (G-14). Bought items go where the game puts them, the item's `StorageAspect.DefaultInventory`: food into the backpack, clothes into the wardrobe, seeds into the seed bag (each player's own), furniture and decorations into the Storage (the household's, G-15). Seven shops on the test save, about 250 items.
+
+**Purchases** (`ShopBuy`, a global action, `ShopBuyHandler`; the patch on `BuyUIPanel.CompletePurchase`, what the buy page's confirm runs):
+- **The host's own purchase** runs the game's code for the items of the stack still in its stock and held by nobody, and is announced. A transaction opened before another player bought part of the stack (the game's open transaction keeps the items it was opened with) buys the part left (the game's purchase for that part) or nothing (the failed sound). The shop screen's preview of the selected stack's first item does not count as held.
+- **A client's purchase** is asked of the host with the stock items it picked; nothing changes until the answer (seen: about 0.5 s). Its game holds the price back from its coins meanwhile (a second purchase it cannot afford with what is left shows the game's "can't afford" warning), and does not ask twice for the same items.
+- **The host decides** (`Validate`, `Apply`): each item still in that shop's stock and in no inventory or player's record here (the first request wins; a part still there is sold), at the price asked, and room in a household inventory it goes into (`noRoom`). It takes them out of its stock and puts them in: into its own household inventory, or, for the buyer's own inventory, into the buyer's mirror (G-14) with the price off its coins. The result carries the items sold and their records.
+- **The buyer** (`Grant`) runs the game's own `CompletePurchase` for exactly those items on its open shop screen (the coins, the items into their inventory with the "item gained" prompt, the game's records of what it bought, the stock); without the screen (closed meanwhile, or the test aid) it does the same with the game's calls. A refusal costs nothing and plays the storage screen's failed sound (the shops have none), with the "backpack full" warning for `noRoom`. A late answer, after the request timed out, is still carried out.
+- **Every other game** takes the items out of its copy of the stock and repeats a household inventory's half.
+- **Selling** stays each player's: the game destroys the sold items and adds the coins, G-14's message tells the host; the stock never changes.
+
+**The stock** (`ShopStock`, `ShopRestockHandler`, announced only; patches on `ShopStockHandler.OnNewDay`, `ShopStock.RefreshStock`, `ResetAllShopStockDebug`):
+- A client in a shared world skips the game's `ShopStockHandler.OnNewDay` (and its debug restock): it never rolls a stock.
+- The host restocks with the game's code and, at the end of its date change, announces every shop whose stock, days or refresh date changed since it last told everyone (`ShopStockState`: date, days, the items in order with their records, the prices). A night raises the date change more than once; the repeats change nothing and send nothing.
+- Every other game makes its copy of the shop match: makes the items it lacks with the host's IDs, sets the store (in the host's order, so an open screen follows), prices, days and date, and the game's "new goods" badges after a restock.
+- **The old stock:** the game clears a restocked shop's items from its store but never destroys them (about 240 items a night, in every save, single player too). In a shared world the host and every copy destroy the old items nothing holds (no inventory, no record, not shown, in no shop), so restocks no longer grow the save and the join snapshot.
+- The game's removal of bought stock (at once, or after the sold-out animation) skips an item no longer in the store instead of throwing.
+
+Seen (`TEST-RUNS.md`, A-04): B's screen purchase (545 ms), furniture into the Storage on both games, the last item bought by both at once (the host won, B refused and kept its coins), B first, a stale transaction on the host buying the part left, B's sale; after two shared nights every shop's stock equal on both games, B's own-range items not growing and the host's restocks replacing the old stock.
+
+**Not seen:** purchases into the wardrobe or seed bag, `noRoom`, a timed-out purchase answered late, the debug restock, a client in a shop when the host's restock arrives, more than one client, Steam. **Not done:** NPC trades (`TradingHandler`) stay each player's (G-14's mirror follows); each player's "new goods" badges and records of what they bought are their own.
+
 ## Forage refresh (G-19, BUG-61)
 
 **What:** a forage spawner (`ItemSpawnerLocation` with its `ItemSpawner`, a static item of a world tile) refreshes at a date or season change when its days are up, and as its scene loads if they were up meanwhile: new forageables (items made in that game's range), their spawn points and counts, and the next interval, all drawn at random. Two games doing it would disagree (BUG-61).
@@ -188,9 +212,8 @@ Seen (`TEST-RUNS.md`, G-19): after each of four shared nights, every area both g
 - **Gardening** (G-17): see its section; quests are each player's for planting, watering and harvesting (the game's events are raised on the game of the player who did it), whose quests count is A-01's.
 - **Gifts** (G-16): only the backpack's items; no coins, no wardrobe or seed bag items, no two-sided trade (a gift each way does it). A gift between two clients (it needs a third player), a timed-out request with its late result, and leaving with a gift unanswered were not seen.
 
-- **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), furniture bought into storage (A-04), rewards and mail into household inventories (A-01, A-05), a shared meal's dishes (A-08). A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
+- **Other household changes on a client** stay local: cooking with pantry ingredients (A-06), rewards and mail into household inventories (A-01, A-05), a shared meal's dishes (A-08). Furniture bought into storage is shared since A-04. A client's moves do not raise the game's `TransferredItem` event on the host (quests that count it are the host's, A-01).
 
 - **Pick-ups** (`CollectibleInteractionHandler.Interact`: an item lying in the world put into an inventory) are not world actions yet: on a replica they stay local, as picks did before G-13.
-- **The shops' stock** is rolled by every game at a date change, in its own ID range (BUG-63, A-04).
 - **A request held during the host's own load** was not seen: in the take-over run the host's load had finished before B's request arrived (0.4 s after the freeze).
 - **A request passed on to an owner** was not seen: with two players the owner's own picks are its own (announced), and the host's player stands only in areas the host decides. It needs a third player, as does an owner that is not the requester. Not run on the Steam transport either.
