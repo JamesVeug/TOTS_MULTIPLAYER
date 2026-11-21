@@ -8,14 +8,16 @@ using RealtimeService.Scenes;
 using RealtimeService.Scripts;
 using TotS;
 using TotS.Character.NPCCharacter;
+using TotS.Character.NPCCharacter.Scheduling;
 using UnityEngine;
 using WW;
 
 namespace Multiplayer;
 
 /// <summary>
-/// The named villagers (A-02): every villager's driver, place and puppet state on this game (<c>npcs</c>), a talk started at a
-/// set moment (<c>test_talk</c>), the status's <c>worldActions.npcTalk</c>, and the bytes per packet code for <c>perf</c>.
+/// The named villagers (A-02): every villager's driver, place and puppet state on this game (<c>npcs</c>, with the shops' service
+/// bells and shopkeepers since BUG-72), a talk or a ring of a bell started at a set moment (<c>test_talk</c>, <c>test_bell</c>),
+/// the status's <c>worldActions.npcTalk</c>, and the bytes per packet code for <c>perf</c>.
 /// </summary>
 internal static partial class ControlTools
 {
@@ -25,9 +27,11 @@ internal static partial class ControlTools
         public long FiresAtMs;
         public long FiredAtMs;
         public string Outcome = "scheduled";
+        public bool NoShopkeeper;
     }
 
     private static readonly List<TestTalk> s_TestTalks = new List<TestTalk>();
+    private static readonly List<TestTalk> s_TestBells = new List<TestTalk>();
 
     private static void RegisterNpcs(Action<IDictionary<string, object>> addTool)
     {
@@ -49,6 +53,20 @@ internal static partial class ControlTools
             (Func<string, string>)TestTalkTool,
             "{\"type\": \"object\", \"properties\": {" +
             "\"npc\": {\"type\": \"string\", \"description\": \"Part of the villager's id or name (e.g. Farmer_Cotton, Lily).\"}, " +
+            "\"at\": {\"type\": \"number\", \"description\": \"When: Unix time in milliseconds (UTC). Default: now (or after delay).\"}, " +
+            "\"delay\": {\"type\": \"number\", \"description\": \"Seconds from now (when at is not given).\"}}, \"required\": [\"npc\"]}");
+
+        Add(addTool, "test_bell",
+            "TEST AID (BUG-72): ring a villager's shop service bell at a set wall-clock moment, as the bell's Use does (ServiceBell's " +
+            "QuickInteractEnd, Used; the prompt's own check is skipped), wherever this game's hobbit is. In a shared world a ring is a " +
+            "talk the host decides: on the host it rings; a client asks the host and rings only when granted, then drives the " +
+            "villager to the counter and into the dialogue (multiplayer_npcs bells and ringing show it). With noShopkeeper the villager " +
+            "never takes the counter on this game, so the bell's fade-in and dialogue never come and the ring is given up after " +
+            NpcBells.NoDialogueSeconds + " s (screen shown, bell reset, villager back to the host). Answers at once.",
+            (Func<string, string>)TestBellTool,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"npc\": {\"type\": \"string\", \"description\": \"Part of the bell's villager's id or name (e.g. Young_Tom_Cotton).\"}, " +
+            "\"noShopkeeper\": {\"type\": \"boolean\", \"description\": \"Fault: the villager never takes the counter for this ring (default false).\"}, " +
             "\"at\": {\"type\": \"number\", \"description\": \"When: Unix time in milliseconds (UTC). Default: now (or after delay).\"}, " +
             "\"delay\": {\"type\": \"number\", \"description\": \"Seconds from now (when at is not given).\"}}, \"required\": [\"npc\"]}");
     }
@@ -134,6 +152,9 @@ internal static partial class ControlTools
                 },
                 spawnsForDriver = villager.Spawns,
                 releasesForDriver = villager.Releases,
+                // The shop it keeps on this game, and whether that is its driver's, registered here (BUG-72)
+                shop = hub != null && hub.Dialogue != null && hub.Dialogue.ShopController != null ? hub.Dialogue.ShopController.name : null,
+                shopFromDriver = villager.MirroredShop != null ? villager.MirroredShop.name : null,
             });
         }
 
@@ -173,7 +194,58 @@ internal static partial class ControlTools
                 service.Unreadable,
             },
             talk = NpcTalkReport(),
+            bells = BellsReport(filter),
+            ringing = NpcBells.Holds.Select(h => new { npc = h.Key, h.Value.NpcName, seconds = R(nowF - h.Value.Since), h.Value.DialogueStarted }).ToList(),
+            shopkeepersFromDrivers = new { registered = NpcShops.Registered, deregistered = NpcShops.Deregistered },
         });
+    }
+
+    /// <summary>Every loaded shop service bell (BUG-72): its villager, whether it calls the villager or is the villager's Talk, its ring and fade.</summary>
+    private static List<object> BellsReport(string filter)
+    {
+        List<object> bells = new List<object>();
+        foreach (ServiceBell bell in UnityEngine.Object.FindObjectsOfType<ServiceBell>())
+        {
+            string npc = bell.m_NPCConfig != null ? bell.m_NPCConfig.ID : null;
+            if (!string.IsNullOrEmpty(filter) && (npc == null || npc.IndexOf(filter, StringComparison.OrdinalIgnoreCase) < 0))
+            {
+                continue;
+            }
+
+            ServiceBellShopKeeperSequence sequence = bell.GetComponent<ServiceBellShopKeeperSequence>();
+            bool? canRing = null;
+            try
+            {
+                canRing = bell.CanInteractWithServiceBell();
+            }
+            catch (Exception)
+            {
+                // the game's own check threw (before BUG-72's fix, a puppet's missing scenario)
+            }
+
+            bells.Add(new
+            {
+                npc,
+                position = Vector(bell.transform.position),
+                mode = bell.m_InteractionMode.ToString(),
+                shopkeeperRegistered = bell.m_IsNPCRegistered,
+                rung = bell.m_ServiceBellRung,
+                activityIndex = bell.m_CurrentActivityIndex,
+                canRing,
+                promptShown = bell.m_InteractionTips != null && bell.m_InteractionTips.Active,
+                promptEnabled = bell.m_InteractionTip != null && bell.m_InteractionTip.Enabled,
+                sequence = sequence == null ? null : new
+                {
+                    fadeOutAtActivity = sequence.m_FadeInAtActivityIndex,
+                    fadeOutSeconds = sequence.m_FadeInDuration,
+                    minBlackoutSeconds = sequence.m_MinBlackoutDuration,
+                    fadeInAtActivity = sequence.m_FadeOutAtActivityIndex,
+                    fadeInSeconds = sequence.m_FadeOutDuration,
+                },
+            });
+        }
+
+        return bells;
     }
 
     private static string PlayerName(int actor)
@@ -196,7 +268,81 @@ internal static partial class ControlTools
         lastAction = NpcTalkHandler.LastAction,
         lastRefusal = NpcTalkHandler.LastRefusal,
         tests = s_TestTalks.Select(t => new { npc = t.Npc, firesAtMs = t.FiresAtMs, firedAtMs = t.FiredAtMs, outcome = t.Outcome }).ToList(),
+        // Rings of shop service bells (BUG-72)
+        bells = new
+        {
+            rung = NpcBells.Rung,
+            requested = NpcBells.Requested,
+            granted = NpcBells.Granted,
+            refused = NpcBells.Refused,
+            refusedOwn = NpcBells.RefusedOwn,
+            givenUp = NpcBells.GivenUp,
+            lateDialoguesSkipped = NpcBells.DialoguesSkipped,
+            ringing = NpcBells.Holds.Keys.ToList(),
+            lastEvent = NpcBells.LastEvent,
+            screen = NpcBells.ScreenState(),
+            tests = s_TestBells.Select(t => new { npc = t.Npc, firesAtMs = t.FiresAtMs, firedAtMs = t.FiredAtMs, outcome = t.Outcome }).ToList(),
+        },
     };
+
+    private static string TestBellTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string npc = Str(args, "npc") ?? throw new ArgumentException("give 'npc': part of the bell's villager's id or name");
+        if (!Singleton<NPCManager>.Exists)
+        {
+            throw new InvalidOperationException("no world loaded");
+        }
+
+        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long firesAt = args["at"] != null ? (long)args["at"] : nowMs + (long)((args["delay"] != null ? (double)args["delay"] : 0.0) * 1000.0);
+        TestTalk test = new TestTalk { Npc = npc, FiresAtMs = firesAt, NoShopkeeper = args["noShopkeeper"] != null && (bool)args["noShopkeeper"] };
+        s_TestBells.Add(test);
+        if (s_TestBells.Count > 10)
+        {
+            s_TestBells.RemoveAt(0);
+        }
+
+        RunTestBell(test).Forget();
+        return Json(new { scheduled = npc, firesAtMs = firesAt, inMs = firesAt - nowMs });
+    }
+
+    private static async UniTaskVoid RunTestBell(TestTalk test)
+    {
+        await UniTask.WaitUntil(() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() >= test.FiresAtMs);
+        test.FiredAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        try
+        {
+            ServiceBell bell = UnityEngine.Object.FindObjectsOfType<ServiceBell>().FirstOrDefault(b =>
+                b.m_NPCConfig != null && (b.m_NPCConfig.ID.IndexOf(test.Npc, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                          b.m_NPCConfig.name.IndexOf(test.Npc, StringComparison.OrdinalIgnoreCase) >= 0));
+            if (bell == null)
+            {
+                test.Outcome = "no loaded bell for that villager";
+                return;
+            }
+
+            if (test.NoShopkeeper)
+            {
+                NpcBells.TestNoShopkeeper = bell.m_NPCConfig.ID;
+            }
+
+            int refusedBefore = NpcBells.RefusedOwn;
+            int rungBefore = NpcBells.Rung;
+            ((Interactable.IVerbQuickInteract)bell).QuickInteractEnd(bell.m_Interactable, Holdable.QuickUsingEndReason.Used, null);
+            test.Outcome = NpcBells.RefusedOwn > refusedBefore
+                ? $"refused here: {NpcBells.LastEvent}"
+                : NpcBells.Rung > rungBefore
+                    ? $"rang {bell.m_NPCConfig.ID}'s bell (this game's ring)"
+                    : WorldActionService.HasPending(WorldActionKind.NpcTalk, NpcSync.TargetOf(bell.m_NPCConfig.ID, NpcTalkAction.Op.Start))
+                        ? $"asked the host to ring {bell.m_NPCConfig.ID}'s bell (see worldActions.npcTalk.bells)"
+                        : $"the game's ring ran for {bell.m_NPCConfig.ID}";
+        }
+        catch (Exception e)
+        {
+            test.Outcome = "threw: " + e.Message;
+        }
+    }
 
     private static string TestTalkTool(string argsJson)
     {

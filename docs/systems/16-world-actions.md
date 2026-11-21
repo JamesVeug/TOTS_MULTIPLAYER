@@ -264,17 +264,20 @@ Seen (`TEST-RUNS.md`, A-11): B unlocked the clubs (`Feature_Clubs`) and the fish
 
 **What:** one talker per villager. The game's own dialogue needs its villager to run its dialogue scenario, so the talking player's game drives the villager for the dialogue (`17-npcs.md`); two players talking to one villager would mean two drivers.
 
-**Who decides:** the host (a global action, `NpcTalk`, `NpcTalkHandler`, data `NpcTalkAction`: op Start or End, the villager's ID and name, the talker, told or asked, and for an End where the talker's game left the villager):
+**Who decides:** the host (a global action, `NpcTalk`, `NpcTalkHandler`, data `NpcTalkAction`: op Start or End, the villager's ID and name, the talker, told or asked, the route (Use or a shop's service bell, format 2, BUG-72), and for an End where the talker's game left the villager):
 
 - **A villager another player talks to** is refused at once (`BeforeTalk`, a prefix on `NPCDialogue`'s `QuickInteractEnd`, the failed sound) and its Talk prompt shows greyed.
 - **The host's own Use** runs and holds the villager from that moment (announced); a dialogue that does not start within 8 s lets it go.
 - **A client's Use** asks; the host refuses it when another player talks to the villager (`notReady`), else holds it for the client and announces it; the client's `Grant` runs the game's own Use. Every game applies the result to its talkers table, which decides who drives the villager.
 - **A dialogue a game starts by itself** (its story) is told: the game takes the villager at once (a postfix on `NPCManager.TryRegisterScenario` for a `DialogueScenario`) and asks the host, which refuses if another player talks to it; the game then shows its own dialogue regardless.
-- **End:** a client's dialogue deregistering its scenario tells the host, with where it left the villager; the host puts it there and drives it again. The host's own end is announced. The host frees a leaver's villagers.
+- **A ring of a shop counter's service bell** (BUG-72, `NpcBells`, `17-npcs.md`, Shop counters and service bells) is a Start by the route Bell: refused at once like a Use; the host's ring runs and holds the villager; a client's is asked (the host also refuses while its own villager's scenario is above a calendar one, `notReady`) and its `Grant` runs the game's own ring. The ringing game drives the villager from the ring to the end of the bell's dialogue; a ring with no dialogue 20 s later is given up (the bell reset, the screen shown, an End).
+- **End:** a client's dialogue deregistering its scenario tells the host, with where it left the villager; the host puts it there and drives it again. The host's own end is announced. The host frees a leaver's villagers. A client's next dialogue that takes the villager before its End has come back (a quest's chained dialogue) tells the host again (BUG-72).
 
 Seen (`TEST-RUNS.md`, A-02): B's talk granted in about 0.4 s (its dialogue 1.4 s after Use); simultaneous talks decided once, the host's own Use winning within a round trip, B a second first winning; refusals at once with the prompt greyed; every race ending with the villager the same on both games.
 
-**Not seen:** a told Start, a talker leaving mid-dialogue, a third player.
+Seen since (`TEST-RUNS.md`, BUG-72): a client's ring granted and refused, the host's ring against a client's talk, a ring given up by the watchdog, a quest's chained dialogue told again.
+
+**Not seen:** a told Start without a Use before it, a ring refused for the host's busy villager, a talker leaving mid-dialogue or mid-ring, a third player.
 
 ## Shared meals (A-08)
 

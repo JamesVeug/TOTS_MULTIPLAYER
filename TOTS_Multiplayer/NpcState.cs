@@ -95,22 +95,26 @@ public struct NpcEntry
     public float Yaw;
     public Vector3 Velocity;
     public NpcAnimationState Animation;
+
+    /// <summary>The shop the villager keeps on the driver's game (<see cref="NpcShops.KeyOf"/>; 0: none, BUG-72).</summary>
+    public uint Shop;
 }
 
 /// <summary>
 /// The payload of <c>NpcStateNetworkEvent</c> (backlog A-02): several villagers at one moment of the driver's clock.
 /// <code>
-/// [layout: byte = 1][driver's clock: double, seconds][count: byte]
+/// [layout: byte = 2][driver's clock: double, seconds][count: byte]
 /// per villager: [key: uint][flags: byte][version: byte][warp count: byte]
 ///   flags &amp; Out: [position: 3 x float][yaw: ushort, 1/65536 turn][velocity: 3 x short, cm/s]
 ///     flags &amp; Generic: [number: byte][logical state: int][start state: int][layer: byte][blend: ushort, ms][props: byte]([prop: uint])...
 ///     flags &amp; ArtOffset: [art position: 3 x short, mm][art rotation: 3 x short, hundredths of a degree]
+///     flags &amp; Shop: [the shop it keeps: uint, <see cref="NpcShops.KeyOf"/>] (layout 2, BUG-72)
 /// </code>
 /// About 30 bytes for a walking villager, 45 with a generic animation.
 /// </summary>
 public static class NpcStatePacket
 {
-    public const byte Layout = 1;
+    public const byte Layout = 2;
 
     /// <summary>Packets are kept under this many bytes (Photon's unreliable datagram); more villagers go in another packet.</summary>
     public const int MaxBytes = 1000;
@@ -122,6 +126,7 @@ public static class NpcStatePacket
         Generic = 2,
         GenericCanMove = 4,
         ArtOffset = 8,
+        Shop = 16,
     }
 
     public static void WriteHeader(BinaryWriter writer, double time, int count)
@@ -150,6 +155,11 @@ public static class NpcStatePacket
             if (animation.HasArtOffset)
             {
                 flags |= Flags.ArtOffset;
+            }
+
+            if (entry.Shop != 0)
+            {
+                flags |= Flags.Shop;
             }
         }
 
@@ -193,6 +203,11 @@ public static class NpcStatePacket
             writer.Write(ToShort(Mathf.DeltaAngle(0f, animation.ArtEuler.x) * 100f));
             writer.Write(ToShort(Mathf.DeltaAngle(0f, animation.ArtEuler.y) * 100f));
             writer.Write(ToShort(Mathf.DeltaAngle(0f, animation.ArtEuler.z) * 100f));
+        }
+
+        if ((flags & Flags.Shop) != 0)
+        {
+            writer.Write(entry.Shop);
         }
     }
 
@@ -250,6 +265,10 @@ public static class NpcStatePacket
                     }
 
                     entry.Animation = animation;
+                    if ((flags & Flags.Shop) != 0)
+                    {
+                        entry.Shop = reader.ReadUInt32();
+                    }
                 }
 
                 entries.Add(entry);

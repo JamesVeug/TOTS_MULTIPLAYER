@@ -87,6 +87,12 @@ public static class NpcSync
         public int Spawns;
         public int Releases;
         public bool VersionMismatchLogged;
+
+        // As a puppet: the shop its driver keeps it at, registered here too (BUG-72, NpcShops)
+        public TotS.BuySell.BuySellController MirroredShop;
+        public uint MirroredShopKey;
+        public TotS.Character.NPCCharacter.Scheduling.ServiceBell MirroredBell;
+        public NPCHub MirroredHub;
     }
 
     private static readonly Dictionary<string, Villager> s_Villagers = new Dictionary<string, Villager>();
@@ -281,7 +287,8 @@ public static class NpcSync
 
     /// <summary>
     /// Whether this game runs the villager now: always outside a shared world; in one, while it is in a dialogue or a shared
-    /// meal here, else unless another player talks to it or holds it at their meal, if this game is the host.
+    /// meal here or this game's ring of its bell holds it (BUG-72), else unless another player talks to it or holds it at their
+    /// meal, if this game is the host.
     /// </summary>
     public static bool DrivesHere(string id)
     {
@@ -290,7 +297,7 @@ public static class NpcSync
             return true;
         }
 
-        if (s_LocalDialogue.Contains(id) || s_LocalMeal.Contains(id))
+        if (DrivesHereFor(id))
         {
             return true;
         }
@@ -371,6 +378,7 @@ public static class NpcSync
             s_Talkers.Clear();
             s_MealGuests.Clear();
             s_GrantedAt.Clear();
+            NpcBells.Clear();
             StopAnimationReach();
         }
 
@@ -416,6 +424,9 @@ public static class NpcSync
 
             UpdateReachedAnimators();
         }
+
+        // A ring whose dialogue never started here: given up, its fade undone (BUG-72)
+        NpcBells.Tick(now);
 
         // A talk granted (or told) whose dialogue never started here: let it go
         foreach (KeyValuePair<string, float> pair in s_GrantedAt.ToList())
@@ -504,6 +515,9 @@ public static class NpcSync
             puppet?.Deactivate();
         }
 
+        // Its own activities decide its shop now (a dialogue's scenario has already noted the shop it keeps and registers it again)
+        NpcShops.Drop(villager, "this game drives it again");
+
         try
         {
             villager.Lookup.Data.m_ScenarioEvaluator?.SetDirty();
@@ -543,6 +557,7 @@ public static class NpcSync
             }
 
             Note($"{id}: in a dialogue on this game.");
+            NpcBells.OnDialogueStarted(id);
             if (Shared)
             {
                 NpcTalkHandler.BeginTalk(villager);
@@ -557,21 +572,46 @@ public static class NpcSync
         }
 
         Note($"{id}: its dialogue on this game is over.");
-        if (!Shared)
+        NpcBells.OnDialogueEnded(id);
+        GiveBack(id, "its dialogue here is over");
+    }
+
+    /// <summary>
+    /// A ring of this game's holds the villager for its bell (BUG-72, <see cref="NpcBells"/>): this game drives it from now, so the
+    /// bell's activities (to the counter) run here and the others show them.
+    /// </summary>
+    public static void TakeForBell(Villager villager)
+    {
+        if (villager != null && villager.Frozen)
+        {
+            Unfreeze(villager);
+        }
+    }
+
+    /// <summary>
+    /// This game is done with a villager it took (its dialogue is over, or its ring was given up): a client freezes it at once (no
+    /// calendar scenario starts here) and tells the host where it left it; the host goes on with it.
+    /// </summary>
+    public static void GiveBack(string id, string why)
+    {
+        if (!Shared || DrivesHereFor(id) || !TryGetVillager(id, out Villager villager))
         {
             return;
         }
 
         NPCHub hub = HubOf(villager);
         NpcEntry? final = hub != null ? Sample(villager, hub) : (NpcEntry?)null;
-        if (!WorldActionService.LocalIsHost)
+        if (!WorldActionService.LocalIsHost && !villager.Frozen)
         {
             // Back to the host at once: the villager stops here (no calendar scenario starts) and shows the host's again
-            Freeze(villager, "its dialogue here is over");
+            Freeze(villager, why);
         }
 
         NpcTalkHandler.EndTalk(id, final);
     }
+
+    // Something of this game's holds the villager: a dialogue, its shared meal, a ring of its bell
+    private static bool DrivesHereFor(string id) => s_LocalDialogue.Contains(id) || s_LocalMeal.Contains(id) || NpcBells.IsHeld(id);
 
     /// <summary>
     /// This game's shared meal registered its meal scenario on a guest (or took it off, A-08): this game drives the guest for
@@ -733,6 +773,8 @@ public static class NpcSync
                 RefreshPrompt(hub.Dialogue);
             }
         }
+
+        NpcBells.RefreshTips();
     }
 
     public static void RefreshPrompt(NPCDialogue dialogue)
@@ -838,7 +880,7 @@ public static class NpcSync
             entry.WarpCount = villager.WarpCount;
 
             NpcEntry sent = villager.Sent;
-            bool changed = !villager.HasSent || warped || entry.Out != sent.Out || entry.Version != sent.Version ||
+            bool changed = !villager.HasSent || warped || entry.Out != sent.Out || entry.Version != sent.Version || entry.Shop != sent.Shop ||
                            (entry.Out && ((entry.Position - sent.Position).sqrMagnitude > MinMove * MinMove ||
                                           Mathf.Abs(Mathf.DeltaAngle(entry.Yaw, sent.Yaw)) > MinTurnDegrees ||
                                           (entry.Velocity - sent.Velocity).sqrMagnitude > MinVelocityChange * MinVelocityChange ||
@@ -848,8 +890,8 @@ public static class NpcSync
                 villager.LastChangeAt = now;
             }
 
-            // At once: the first, a warp, out of or back to the pool, a new generic animation
-            bool urgent = !villager.HasSent || warped || entry.Out != sent.Out || entry.Animation.GenericNumber != sent.Animation.GenericNumber;
+            // At once: the first, a warp, out of or back to the pool, a shop kept or left, a new generic animation
+            bool urgent = !villager.HasSent || warped || entry.Out != sent.Out || entry.Shop != sent.Shop || entry.Animation.GenericNumber != sent.Animation.GenericNumber;
             double interval = now - villager.LastChangeAt < SettleSeconds ? SendInterval : IdleSendInterval;
             if (!urgent && now < villager.LastSentAt + interval)
             {
@@ -899,6 +941,7 @@ public static class NpcSync
             Yaw = root.eulerAngles.y,
             Velocity = velocity,
             Animation = villager.Recorder.Capture(hub),
+            Shop = NpcShops.ShopOf(hub),
         };
     }
 
@@ -943,6 +986,7 @@ public static class NpcSync
         NPCManager.NPCData data = villager.Lookup.Data;
         if (!entry.Out)
         {
+            NpcShops.Drop(villager, "back in the pool on its driver's game");
             if (data.IsActive)
             {
                 villager.Releases++;
@@ -967,6 +1011,7 @@ public static class NpcSync
         NpcPuppet puppet = NpcPuppet.For(hub);
         puppet.Activate();
         puppet.Receive(fromActor, time, entry);
+        NpcShops.Mirror(villager, hub, entry.Shop);
     }
 
     /// <summary>The villager is out on its driver's game: out of the pool here too, where the driver has it (the game's own spawn, at a saved place).</summary>

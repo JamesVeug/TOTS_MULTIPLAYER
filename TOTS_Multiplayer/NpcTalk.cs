@@ -12,7 +12,7 @@ namespace Multiplayer;
 /// <summary>A player starts or ends talking to a villager (backlog A-02, <see cref="NpcTalkHandler"/>), as world action data.</summary>
 public sealed class NpcTalkAction
 {
-    private const byte Format = 1;
+    private const byte Format = 2;
 
     public enum Op : byte
     {
@@ -23,6 +23,16 @@ public sealed class NpcTalkAction
         End = 2,
     }
 
+    /// <summary>How the player came to the villager (format 2, BUG-72).</summary>
+    public enum Route : byte
+    {
+        /// <summary>Use on the villager (its Talk), or a dialogue the game started by itself.</summary>
+        Use = 0,
+
+        /// <summary>A shop counter's service bell (<see cref="NpcBells"/>): the ringing game drives the villager from the ring.</summary>
+        Bell = 1,
+    }
+
     public Op Kind;
     public string Npc = "";
     public string NpcName = "";
@@ -31,6 +41,8 @@ public sealed class NpcTalkAction
 
     /// <summary>A Start the talker's game made by itself (its story's dialogue, not its player's Use): told, not asked.</summary>
     public bool Told;
+
+    public Route Via;
 
     /// <summary>End: where the talker's game left the villager, so the host goes on from there.</summary>
     public bool HasFinal;
@@ -49,6 +61,7 @@ public sealed class NpcTalkAction
             writer.Write(Actor);
             writer.Write(ActorName ?? "");
             writer.Write(Told);
+            writer.Write((byte)Via);
             writer.Write(HasFinal);
             if (HasFinal)
             {
@@ -79,6 +92,7 @@ public sealed class NpcTalkAction
             Actor = reader.ReadInt32(),
             ActorName = reader.ReadString(),
             Told = reader.ReadBoolean(),
+            Via = (Route)reader.ReadByte(),
             HasFinal = reader.ReadBoolean(),
         };
         if (action.HasFinal)
@@ -91,7 +105,7 @@ public sealed class NpcTalkAction
     }
 
     public override string ToString() => Kind == Op.Start
-        ? $"{(string.IsNullOrEmpty(ActorName) ? "a player" : ActorName)} talks to {NpcName}{(Told ? " (told)" : "")}"
+        ? $"{(string.IsNullOrEmpty(ActorName) ? "a player" : ActorName)} {(Via == Route.Bell ? "rings for" : "talks to")} {NpcName}{(Told ? " (told)" : "")}"
         : $"{(string.IsNullOrEmpty(ActorName) ? "a player" : ActorName)} stops talking to {NpcName}";
 }
 
@@ -121,6 +135,11 @@ public sealed class NpcTalkHandler : IWorldActionHandler
 
     // The game's own Use runs for a granted talk (its prefix lets it through)
     [ThreadStatic] private static bool s_Granting;
+
+    // A client: villagers it told the host it let go of, whose End has not come back yet (since when). A dialogue that starts on
+    // one meanwhile (the next of a quest's chain, BUG-72) is told again, as the host clears this player's talk at the End.
+    private static readonly System.Collections.Generic.Dictionary<string, float> s_EndsInFlight = new System.Collections.Generic.Dictionary<string, float>();
+    private const float EndInFlightSeconds = 10f;
 
     public WorldActionKind Kind => WorldActionKind.NpcTalk;
 
@@ -206,12 +225,18 @@ public sealed class NpcTalkHandler : IWorldActionHandler
     {
         string npcName = NpcSync.NameOf(villager);
         NpcSync.Talker talker = NpcSync.TalkerOf(villager.Id);
-        if (talker != null && talker.Actor == LocalActor)
+        bool endInFlight = s_EndsInFlight.TryGetValue(villager.Id, out float endSentAt) && Time.realtimeSinceStartup - endSentAt < EndInFlightSeconds;
+        if (talker != null && talker.Actor == LocalActor && !endInFlight)
         {
             return; // granted (or already told)
         }
 
-        if (talker != null)
+        if (endInFlight)
+        {
+            NpcSync.Note($"{npcName}: this game's next dialogue took them before the host had its last one's end; telling the host again.");
+        }
+
+        if (talker != null && talker.Actor != LocalActor)
         {
             NpcSync.Note($"{npcName}: this game's dialogue took them while {talker.Name} talks to them (a dialogue the game started by itself); this game shows its own dialogue.");
         }
@@ -261,7 +286,14 @@ public sealed class NpcTalkHandler : IWorldActionHandler
         {
             Requested++;
             LastAction = $"told the host: {end}";
+            s_EndsInFlight[npc] = Time.realtimeSinceStartup;
         }
+    }
+
+    /// <summary>The host: its own player takes a villager (its ring of a bell, <see cref="NpcBells"/>).</summary>
+    public static void AnnounceStart(NpcTalkAction start)
+    {
+        Announce(start, NpcSync.TargetOf(start.Npc, NpcTalkAction.Op.Start));
     }
 
     /// <summary>The host: a villager is its own again (its own dialogue ended, or the talker left the room).</summary>
@@ -314,6 +346,14 @@ public sealed class NpcTalkHandler : IWorldActionHandler
             {
                 reasonCode = WorldAction.Reasons.Gone;
                 return $"no villager {talk.Npc} in this world";
+            }
+
+            // A ring (BUG-72): the host's own villager must be free for the bell, as the game checks before a ring
+            string busy = talk.Via == NpcTalkAction.Route.Bell && !talk.Told ? NpcBells.BusyOnHost(talk.Npc) : null;
+            if (busy != null)
+            {
+                reasonCode = WorldAction.Reasons.NotReady;
+                return busy;
             }
         }
 
@@ -368,6 +408,11 @@ public sealed class NpcTalkHandler : IWorldActionHandler
         }
         else
         {
+            if (talk.Actor == LocalActor)
+            {
+                s_EndsInFlight.Remove(talk.Npc);
+            }
+
             NpcSync.ClearTalker(talk.Npc, talk.Actor);
         }
     }
@@ -380,8 +425,14 @@ public sealed class NpcTalkHandler : IWorldActionHandler
             return;
         }
 
-        Granted++;
         NpcSync.SetTalker(talk.Npc, talk.NpcName, LocalActor, LocalName);
+        if (requestContext is NpcBells.RingContext ring)
+        {
+            NpcBells.RunGranted(ring, talk);
+            return;
+        }
+
+        Granted++;
         if (!(requestContext is StartContext start) || start.Dialogue == null)
         {
             return; // told: the dialogue is already under way
@@ -421,7 +472,11 @@ public sealed class NpcTalkHandler : IWorldActionHandler
         LastRefusal = why;
         if (talk != null && talk.Kind == NpcTalkAction.Op.Start)
         {
-            if (requestContext is StartContext)
+            if (requestContext is NpcBells.RingContext)
+            {
+                NpcBells.OnRefused(talk, why);
+            }
+            else if (requestContext is StartContext)
             {
                 NpcSync.Note($"This player's talk to {talk.NpcName} was refused: {why}.");
                 CookingSync.PlayFailedSound();
