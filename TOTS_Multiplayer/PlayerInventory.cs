@@ -207,13 +207,14 @@ public sealed class PlayerInventory
     /// [format: byte = 2][full: bool][gifts seen: int32][backpack capacity: int32][state: PlayerInventory.Write]
     /// [record count: int32]([item ID: uint64][item type: string][length: int32][Item.WriteSaveGame bytes])...
     /// [destroyed count: int32]([item ID: uint64])...[has fishing counters: bool][FishingCounters.Write]
-    /// [has mail: bool][PlayerMail.Write]
+    /// [has mail: bool][PlayerMail.Write][has progress: bool][PlayerProgress.Write]
     /// </code>
-    /// Format 1 (G-14) had no gifts seen nor capacity; format 2 (G-16) no fishing counters (A-07); format 3 no mail (A-05).
+    /// Format 1 (G-14) had no gifts seen nor capacity; format 2 (G-16) no fishing counters (A-07); format 3 no mail (A-05);
+    /// format 4 no clubs, missions and tutorials (A-11).
     /// </summary>
     public sealed class Update
     {
-        private const byte Format = 4;
+        private const byte Format = 5;
 
         public bool Full;
 
@@ -232,6 +233,9 @@ public sealed class PlayerInventory
 
         /// <summary>The player's mail (A-05), when it changed since the last message (or in a full one); else null.</summary>
         public PlayerMail Mail;
+
+        /// <summary>The player's clubs, club missions and tutorials (A-11), when they changed (or in a full one); else null.</summary>
+        public PlayerProgress Progress;
 
         public byte[] Serialize()
         {
@@ -262,6 +266,8 @@ public sealed class PlayerInventory
                 Fishing?.Write(writer);
                 writer.Write(Mail != null);
                 Mail?.Write(writer);
+                writer.Write(Progress != null);
+                Progress?.Write(writer);
             }
 
             return stream.ToArray();
@@ -322,6 +328,11 @@ public sealed class PlayerInventory
             if (format >= 4 && reader.ReadBoolean())
             {
                 update.Mail = PlayerMail.Read(reader);
+            }
+
+            if (format >= 5 && reader.ReadBoolean())
+            {
+                update.Progress = PlayerProgress.Read(reader);
             }
 
             if (reader.BaseStream.Position != bytes.Length)

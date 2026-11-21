@@ -109,6 +109,12 @@ public enum WorldActionKind : byte
     /// (A-07, <see cref="FishingHandler"/>), decided by the area's authority: a shadow is one fisher's at a time.
     /// </summary>
     Fishing = 17,
+
+    /// <summary>
+    /// An unlock (A-11, <see cref="UnlockHandler"/>): a key the game's <c>UnlockManager</c> was asked to unlock on some game.
+    /// A global action told, not asked: the unlocking game has done it, the host repeats a client's, every game repeats it.
+    /// </summary>
+    Unlock = 18,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

@@ -78,9 +78,19 @@ public class NetworkPlayerData
     public bool HasMail;
 
     /// <summary>
+    /// The player's own clubs, club missions and tutorials (A-11), the game's own blocks as the host has them from their game.
+    /// Meaningful only when <see cref="HasProgress"/>; a host's own record never has them (its are the game's own blocks).
+    /// </summary>
+    public PlayerProgress Progress = new PlayerProgress();
+
+    /// <summary>The record holds the player's progress (false: new to this world, or a record written before A-11).</summary>
+    public bool HasProgress;
+
+    /// <summary>
     /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
-    /// [has fishing counters: bool][FishingCounters.Write][has mail: bool][PlayerMail.Write] (block version 4; version 3 had
-    /// no mail, version 2 no fishing counters, version 1 no inventory flag and never held a real inventory).
+    /// [has fishing counters: bool][FishingCounters.Write][has mail: bool][PlayerMail.Write][has progress: bool]
+    /// [PlayerProgress.Write] (block version 5; version 4 had no progress, version 3 no mail, version 2 no fishing counters,
+    /// version 1 no inventory flag and never held a real inventory).
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
     {
@@ -130,6 +140,12 @@ public class NetworkPlayerData
         if (HasMail)
         {
             Mail.Write(writer);
+        }
+
+        writer.Write(HasProgress);
+        if (HasProgress)
+        {
+            Progress.Write(writer);
         }
     }
 
@@ -224,5 +240,8 @@ public class NetworkPlayerData
 
         HasMail = version >= 4 && reader.ReadBoolean();
         Mail = HasMail ? PlayerMail.Read(reader) : new PlayerMail();
+
+        HasProgress = version >= 5 && reader.ReadBoolean();
+        Progress = HasProgress ? PlayerProgress.Read(reader) : new PlayerProgress();
     }
 }

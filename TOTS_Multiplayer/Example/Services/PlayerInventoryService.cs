@@ -71,6 +71,12 @@ namespace RealtimeService
         // The mail (A-05) as last sent: PlayerMail.Changes then (-1 for none sent since the join)
         private int m_SentMailChanges = -1;
 
+        // The clubs, missions and tutorials (A-11) as last sent: their fingerprint (null for none since the join), the
+        // game's change count when last compared, and when they are next compared whatever the game reported
+        private string m_SentProgress;
+        private int m_ProgressChangesSeen = -1;
+        private float m_NextProgressCheck;
+
         private readonly List<AreaClaimService.Decision> m_Log = new List<AreaClaimService.Decision>();
 
         public override ServiceTypes ServiceType => ServiceTypes.PlayerInventoryService;
@@ -256,6 +262,9 @@ namespace RealtimeService
             m_SentGiftsSeen = 0;
             m_SentFishing = 0;
             m_SentMailChanges = -1;
+            m_SentProgress = null;
+            m_ProgressChangesSeen = -1;
+            m_NextProgressCheck = 0f;
         }
 
         // ------------------------------------------------------------------ client: send own
@@ -285,7 +294,7 @@ namespace RealtimeService
             {
                 m_NextPoll = now + PollSeconds;
                 bool changed = m_DestroyedPending.Count > 0 || m_SentGiftsSeen != GiftHandler.GiftsSeen || !CurrentState(inventories).SameAs(m_LastSent) ||
-                               (FishingCounters.FromGame()?.Signature() ?? 0) != m_SentFishing || MailChanged;
+                               (FishingCounters.FromGame()?.Signature() ?? 0) != m_SentFishing || MailChanged || ProgressChanged(now);
                 if (!changed && now >= m_NextRecordCheck)
                 {
                     m_NextRecordCheck = now + RecordCheckSeconds;
@@ -318,6 +327,27 @@ namespace RealtimeService
 
         /// <summary>The mail changed since it was last sent (A-05).</summary>
         private bool MailChanged => OwnMailReady && PlayerMail.Changes != m_SentMailChanges;
+
+        /// <summary>How often this game's progress is compared with what was sent when the game reported no change (A-11).</summary>
+        private const float ProgressCheckSeconds = 5f;
+
+        /// <summary>
+        /// The clubs, missions or tutorials (A-11) differ from what was last sent: compared when the game reported a change
+        /// (<see cref="Multiplayer.PlayerProgress.Changes"/>) and every few seconds. Only once this game's own are in place of
+        /// the host's (until then its systems hold the host's, never to be sent as this player's).
+        /// </summary>
+        private bool ProgressChanged(float now)
+        {
+            if (!Multiplayer.PlayerProgress.AllApplied || (Multiplayer.PlayerProgress.Changes == m_ProgressChangesSeen && now < m_NextProgressCheck))
+            {
+                return false;
+            }
+
+            m_ProgressChangesSeen = Multiplayer.PlayerProgress.Changes;
+            m_NextProgressCheck = now + ProgressCheckSeconds;
+            string current = Multiplayer.PlayerProgress.FromGame()?.Fingerprint();
+            return current != null && current != m_SentProgress;
+        }
 
         /// <summary>
         /// The first frame after a join with the world loaded: this game's inventory is its record's (put in after the save
@@ -478,6 +508,13 @@ namespace RealtimeService
                     update.Mail = PlayerMail.FromGame(); // A-05: only when it changed
                 }
 
+                Multiplayer.PlayerProgress progress = Multiplayer.PlayerProgress.AllApplied ? Multiplayer.PlayerProgress.FromGame() : null;
+                string progressPrint = progress?.Fingerprint();
+                if (progress != null && (m_NeedFull || progressPrint != m_SentProgress))
+                {
+                    update.Progress = progress; // A-11: only when they changed
+                }
+
                 HashSet<ulong> ids = new HashSet<ulong>(state.AllIds);
                 Dictionary<ulong, ulong> hashes = new Dictionary<ulong, ulong>();
                 foreach (ulong id in ids)
@@ -522,7 +559,7 @@ namespace RealtimeService
                 LastSentAt = Time.realtimeSinceStartup;
                 Record($"Sent #{counter}{(m_NeedFull ? " (full)" : "")}: {state}; {update.Items.Count} item record(s), {update.Destroyed.Count} destroyed" +
                        (update.GiftsSeen > 0 ? $", gifts seen {update.GiftsSeen}" : "") + (update.Fishing != null ? $", fishing counters: {update.Fishing}" : "") +
-                       (update.Mail != null ? $", mail: {update.Mail}" : "") + "; " +
+                       (update.Mail != null ? $", mail: {update.Mail}" : "") + (update.Progress != null ? $", progress: {update.Progress}" : "") + "; " +
                        $"{body.Length:N0} bytes{(compressed ? $" ({raw.Length:N0} raw)" : "")}.");
 
                 m_LastSent = state;
@@ -541,6 +578,11 @@ namespace RealtimeService
                 if (update.Mail != null)
                 {
                     m_SentMailChanges = mailChanges;
+                }
+
+                if (update.Progress != null)
+                {
+                    m_SentProgress = progressPrint;
                 }
             }
             catch (Exception e)
@@ -632,6 +674,12 @@ namespace RealtimeService
                 data.HasMail = true;
             }
 
+            if (update.Progress != null)
+            {
+                data.Progress = update.Progress; // A-11: the player's own clubs, missions and tutorials
+                data.HasProgress = true;
+            }
+
             data.InventoryCounter = message.Counter;
             data.InventoryAt = Time.realtimeSinceStartup;
             data.GiftsSeen = update.GiftsSeen;
@@ -647,7 +695,7 @@ namespace RealtimeService
             Record($"{NameOf(sender)}'s inventory #{message.Counter}{(update.Full ? " (full)" : "")}: {update.State}; records: {records}" +
                    (update.Destroyed.Count > 0 ? $"; {destroyed} destroyed here" + (kept > 0 ? $", {kept} kept (held elsewhere here)" : "") : "") +
                    (data.InventoryMissing > 0 ? $"; {data.InventoryMissing} item(s) unknown here" : "") +
-                   (update.Mail != null ? $"; mail: {update.Mail}" : "") + ".");
+                   (update.Mail != null ? $"; mail: {update.Mail}" : "") + (update.Progress != null ? $"; progress: {update.Progress}" : "") + ".");
         }
 
         /// <summary>

@@ -82,6 +82,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new CookingHandler());
         WorldActionService.RegisterHandler(new FishingSpotsHandler());
         WorldActionService.RegisterHandler(new FishingHandler());
+        WorldActionService.RegisterHandler(new UnlockHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += CookingSync.Tick;
         WorldActionService.EveryFrame += FishingSync.Tick;
@@ -98,6 +99,7 @@ internal class Plugin : BaseUnityPlugin
         TotS.PlayerManager.PlayerChanged += PlayerManagerOnPlayerChanged;
         
         GameEvents<LoadingWorldCompletedEvent>.Listen(OnWorldLoaded);
+        GameEvents<TotS.Events.TutorialViewedEvent>.Listen(PlayerProgress.OnTutorialViewed); // A-11: tutorials are each player's
         
         Logger.LogInfo("Loaded TOTS Multiplayer!");
     }

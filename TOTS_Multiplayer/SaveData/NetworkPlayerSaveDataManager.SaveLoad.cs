@@ -144,7 +144,52 @@ public partial class NetworkPlayerSaveDataManager
 
         // The mail (A-05), once the game's MailManager and RewardsManager have read the save too (they may register later)
         TryApplyOwnMail(when);
+
+        // The clubs, club missions and tutorials (A-11), each once its game system has read the save
+        foreach (string key in PlayerProgress.Keys)
+        {
+            TryApplyOwnProgress(key, when);
+        }
     }
+
+    /// <summary>
+    /// A client's world was read from the host's save, so the game's clubs, club missions and tutorials are the host's (A-11).
+    /// Each is replaced with this player's own, from their record (the game's own block, read with the game's own reader),
+    /// or for a player new to this world the new-game clubs and no claimed mission (<see cref="PlayerProgress.Apply"/>). Runs
+    /// once the records (<see cref="OwnInventoryApplied"/>) and that game system have both read this world's save, whichever
+    /// is last (<c>Progress_Patches</c> calls this after each system's read).
+    /// </summary>
+    public void TryApplyOwnProgress(string key, string when)
+    {
+        if (PlayerProgress.IsApplied(key) || !OwnInventoryApplied || !PlayerProgress.HasRead(key))
+        {
+            return;
+        }
+
+        string localUserID = LocalUserID;
+        if (localUserID == null || LocalIsHost)
+        {
+            return;
+        }
+
+        NetworkPlayerData data = GetPlayerData(localUserID);
+        PlayerProgress.Block block = data != null && data.HasProgress ? data.Progress.Get(key) : null;
+        try
+        {
+            string applied = PlayerProgress.Apply(key, block);
+            PlayerProgress.MarkApplied(key);
+            Debug.Log(block != null
+                ? $"[NetworkPlayerSaveDataManager] This player's {key} from the host's record ({when}): {applied}."
+                : $"[NetworkPlayerSaveDataManager] This player has no {key} in this world ({when}): {applied}.");
+        }
+        catch (Exception e)
+        {
+            Debug.LogError($"[NetworkPlayerSaveDataManager] Could not put this player's {key} in place of the host's ({when}): {e}. " +
+                           "Its progress is not sent to the host this session, so its record keeps what it had.");
+        }
+    }
+
+
 
     /// <summary>
     /// A client's world was read from the host's save, so the game's mail is the host's (A-05). It is replaced with this
@@ -402,6 +447,7 @@ public partial class NetworkPlayerSaveDataManager
                 case 2:
                 case 3:
                 case 4:
+                case 5:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -433,8 +479,9 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>
-    /// Versions 1 to 4: the same layout, except that each version 2 record ends with its inventory flag, each version 3
-    /// record then with its fishing counters (A-07), and each version 4 record then with its mail (A-05).
+    /// Versions 1 to 5: the same layout, except that each version 2 record ends with its inventory flag, each version 3
+    /// record then with its fishing counters (A-07), each version 4 record then with its mail (A-05), and each version 5
+    /// record then with its clubs, missions and tutorials (A-11).
     /// </summary>
     private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {

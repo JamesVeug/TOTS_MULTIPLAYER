@@ -2,6 +2,35 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-21 — unlocks, clubs, tutorials (A-11), Photon, one machine
+
+Backlog A-11: unlocks are the household's (a global world action told, not asked); each player's clubs, club missions and tutorials are their own, a client's kept in its record on the host. Two instances: A hosts (Continue: 4th Summer 1390 at the Ivy Bush; the clubs not yet joined on this save, 19 unlock keys), B joins from the main menu, new to the world. Saves backed up first (`20261121-184528-a11-start`). Three game starts of A and four of B; the last two of each on the build that was committed (the first had the bug below; the second lacked `multiplayer_test_club_mission` and `save_contents`'s `progress`). Fingerprints are `multiplayer_progress`'s.
+
+| Step | Seen |
+|---|---|
+| **B joins, new to the world** | B's clubs started afresh (all level 1, 0 XP: the save's, A's, were the same), no claimed mission, the world's board (20 missions, 04/01) and tutorials (9 of 64 done) kept. Run 1: B's `TutorialManager` never counted as read, so B never sent its progress (fixed, below). |
+| **B unlocks the clubs** (`debug_unlock Feature_Clubs`) | Told to the host, repeated on A ("Player2 unlocked Feature_Clubs: unlocked here"): `clubsFeatureUnlocked` true on both, unlock fingerprints equal. |
+| **A unlocks the fishing rod** (run 1) | On B 0.3 s later, its tool **made under A's item ID 1973** ("its 1 item(s) made here under the same IDs"); each game showed its own "Fishing Rod Unlocked!" card and B recorded the fishing overview tutorial as its own. `multiplayer_item_ids` clean on B. |
+| **B unlocks the rod** (run 2, a fresh world) | The tool made on B as 4294967441 (slot 1 #145) and **on A under the same ID** in the Tools inventory; both games 21 keys, fingerprint `775d3694d0e3`; each showed its own rod tutorial. |
+| **B earns club XP** | `debug_club cooking addXp 40`, then two Blackberries picked (`gather`: Foraging +2) and a Honeyed Chub caught at Ruby's Pond with the game's minigame (`fish_catch`: Fishing +2): **on B and in B's record on A** (Cooking 40, Foraging 2, Fishing 2; fingerprints equal, `e5a6b01332a4`), **A's own clubs all 0**. The catch showed B the game's "Fishing has two parts" tutorial step: **B's only** (A's `TUTORIALS_FISHING_CATCHING` still not seen). One more key was unlocked on the way (22 on both, equal fingerprints; which one was not looked up: likely the map place B walked into). |
+| **A saves, both restart, B rejoins** | A's checkpoint wrote B's record (`multiplayer_progress` on A, `save_contents`). After A's Continue and B's join: B's clubs back (fingerprint `90e6e8bfe437`, as before), its missions' fingerprint as before, its seen tutorial step still seen and still unseen on A (the only difference in the two games' tutorial lists); the clubs feature and the rod held on both (22 keys, `85e9cd78f9af`). The loading tips' tutorial moves a step at every load, so the tutorials' whole fingerprint is not compared across loads. |
+| **Club missions** | B claimed two foraging missions (`multiplayer_test_club_mission`: Penny Bun and Hedge Mustard, 8 each); picking three Hedge Mustard counted 3/8 on B and in A's record (fingerprints equal), Foraging 5 XP; A has no missions. B quit and joined again with no save in between: both missions back from its record at 3/8, and a fourth pick counted 4/8. |
+| **A unlocks the chickens** (`debug_unlock Unlock_Chickens`) | On B at once; 24 keys on both (`1d91dc406bf9`); each game showed its own "Chicken Coop Unlocked" slideshow. |
+| **A shared night** (`sleep` on A, B brought beside the bed) | Each game drew its own board for 05/01 (A's missions `dfed0fe38b5f`, B's `74f5e6ee32eb`); B's claimed missions kept; A's night autosave held B's record with the new board (`save_contents` `progress` fingerprint `c4bedbab33ad`, B's own). |
+| **Checks** | `multiplayer_item_ids` clean on both games at the end; no errors from this mod on either (A: BUG-67's detector error twice and one NavMesh warning from A's walk to bed). |
+
+### Found and fixed
+- The game's `TutorialManager` is one of its persistent systems and reads a world's save before the first world has made this mod's records' manager, so the joiner's read went unnoticed and its progress was never put in place nor sent (run 1). The reads are noted statically now (`Progress_Patches`).
+
+### Harness (TOTS_MCP, not this mod)
+- `modal_advance` stops with a `NullReferenceException` after the rod tutorial's "Open the Tool Wheel" action prompt, leaving the tool wheel open; `ToolWheel/CloseMenu` does not close it while that prompt runs. A fishing job (`fish_catch`, which closes the wheel through the game's `EquipTool`) got both games out.
+
+### Not exercised
+- A club level up (its toast, its reward with the club's leader) and a mission handed in: no XP source on the test save reached 150 XP, and the hand-in is the leader's dialogue.
+- A cooked meal's XP (the fishing catch stood for "cooks or fishes").
+- An unlock from a quest step or a letter's reward, a home room or garden area, an unlock whose listener is not loaded on the repeating game, a refusal (`noAnswer`).
+- A player new to the world whose own save had other tutorials (they start from the world's), the skip-tutorials setting per player, more than one client, Steam.
+
 ## 2026-11-21 — the host's bed ends the day (G-23), Photon, one machine
 
 Backlog G-23: the host's bed ends the day for everyone (every other player warped beside it), a client's bed only says so, at midnight everyone passes out where they stand. Two instances: A hosts (Continue: 4th Summer 1390 at the Ivy Bush), B joins from the main menu. Saves backed up first (`20261121-181500-before-g23`). One game start of each, on the build that was committed. Times are each game's wall clock (UTC, one machine), from `multiplayer_status` `night` and the logs' `[Night]` lines.
