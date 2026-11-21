@@ -8,7 +8,7 @@ The user played both copies by hand on build `22656f3`: A ("Player") hosted by C
 
 | Note | Finding |
 |---|---|
-| A noticeable lag spike every few seconds: in both windows, about every 3 s | **BUG-73** (High). No mod timer runs at 3 s; garbage collection (A's Mono heap 373 MB in use) and memory pressure (A: 11.4 GB private, 2.3 million page faults) fit. Measured while both ran: `multiplayer_perf` cannot show it (every frame read as 16.65 ms at 44 and 52 fps); the host broadcast a steady stream of world-action results (about 1 a second, each logged on both games); traffic about 1.3 KB/s. Evidence in `%LOCALAPPDATA%\TOTS_MCP\manual-test-20261122\`. |
+| A noticeable lag spike every few seconds: in both windows, about every 2 s (the user's estimate, first 3 s) | **BUG-73** (High). The clock's heartbeat is this mod's one 2 s timer (B received a clock every 2 s, but corrected its clock only twice in 20 s); garbage collection (A's Mono heap 373 MB in use) and memory pressure (A: 11.4 GB private, 2.3 million page faults) also fit. Measured while both ran: `multiplayer_perf` cannot show it (every frame read as 16.65 ms at 44 and 52 fps); the host broadcast a steady stream of world-action results (about 1 a second, each logged on both games); traffic about 1.3 KB/s. Evidence in `%LOCALAPPDATA%\TOTS_MCP\manual-test-20261122\`. |
 
 ## 2026-11-22 — the name over a hobbit (A-17), Photon, one machine
 
