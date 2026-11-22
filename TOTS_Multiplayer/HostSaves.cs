@@ -78,13 +78,21 @@ public static class HostSaves
 
     private static IRealtimeLayer Layer => RealtimeManager.Instance != null ? RealtimeManager.Instance.Layer : null;
 
-    /// <summary>This game is in a room someone else hosts: it never writes a world save.</summary>
+    /// <summary>
+    /// This game is in a room someone else hosts (or was, and is trying to get back after a drop, 4.4): it never writes a world
+    /// save.
+    /// </summary>
     public static bool ClientInRoom
     {
         get
         {
             IRealtimeLayer layer = Layer;
-            return layer != null && layer.HasJoinedRoom && !layer.LocalPlayerIsHost;
+            if (layer != null && layer.HasJoinedRoom && !layer.LocalPlayerIsHost)
+            {
+                return true;
+            }
+
+            return RealtimeManager.Instance != null && RealtimeManager.Instance.Connection != null && RealtimeManager.Instance.Connection.RejoiningAsClient;
         }
     }
 

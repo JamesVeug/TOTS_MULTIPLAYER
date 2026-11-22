@@ -72,13 +72,24 @@ internal static partial class ControlTools
             "\"at\": {\"type\": \"number\", \"description\": \"Test aid: leave at this Unix time in milliseconds (UTC), at most 15 s ahead, e.g. right after a gift was asked for (G-21).\"}, " +
             "\"delay\": {\"type\": \"number\", \"description\": \"Test aid: seconds from now to leave (when at is not given).\"}}}");
 
-        Add(addTool, "test_host_left_notice",
-            "TEST AID (4.3a): the notice a client shows when the host leaves. queue: as if the host had just left (it shows once the " +
-            "player is free in the world, as the real one does); dismiss: close it as its OK button does. Answers the notice's state " +
-            "(also in multiplayer_status hostLeft).",
-            (Func<string, string>)TestHostLeftNotice,
+        Add(addTool, "test_notice",
+            "TEST AID (4.3a, 4.4): the messages a player is shown when the session changes. queue: as if it had happened (kind: " +
+            "hostLeft, gaveUp, hostGaveUp, roomOpenAgain; it shows once the player is free in the world, as the real one does); dismiss: " +
+            "close the one showing as its OK button does; banner / hideBanner: the 'Connection lost. Reconnecting...' banner. Answers the " +
+            "notices' state (also in multiplayer_status notices).",
+            (Func<string, string>)TestNotice,
             "{\"type\": \"object\", \"properties\": {" +
-            "\"action\": {\"type\": \"string\", \"enum\": [\"queue\", \"dismiss\"], \"description\": \"What to do (default: only report).\"}}}");
+            "\"action\": {\"type\": \"string\", \"enum\": [\"queue\", \"dismiss\", \"banner\", \"hideBanner\"], \"description\": \"What to do (default: only report).\"}, " +
+            "\"kind\": {\"type\": \"string\", \"enum\": [\"hostLeft\", \"gaveUp\", \"hostGaveUp\", \"roomOpenAgain\"], \"description\": \"For queue (default hostLeft).\"}}}");
+
+        Add(addTool, "test_drop",
+            "TEST AID (4.4, Photon only): drop this game's connection as a network failure would. Every packet of the connection is lost " +
+            "(Photon's SimulateConnectionLoss), so Photon times the client out (about 10 s) and the automatic recovery starts; every " +
+            "connect fails until 'seconds' have passed from now, as with no network. The status's 'recovery' shows how it goes.",
+            (Func<string, string>)TestDrop,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"seconds\": {\"type\": \"number\", \"description\": \"How long the network stays away, from now (0-300; the drop itself takes about 10 s to be noticed).\"}}, " +
+            "\"required\": [\"seconds\"]}");
 
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
@@ -278,8 +289,10 @@ internal static partial class ControlTools
             night = Safe(NightReport),
             // Saving in a room (G-20): a client's refused saves; the host's collection before it writes, items from hands written
             saves = Safe(SavesReport),
-            // The host leaving (4.3a): rooms that ended under this client, the notice pending / shown, its log
-            hostLeft = Safe(HostLeftNotice.Report),
+            // The host leaving (4.3a) and drops (4.4): rooms that ended under this client, the message pending / shown, the banner, the log
+            notices = Safe(SessionNotice.Report),
+            // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left
+            recovery = Safe(RecoveryReport),
             // Who decides each area (G-11): the host's table of areas the host or a client has loaded, owners, replicas, the decision log
             areas = Safe(AreaReport),
             // World actions (G-13): requests to an area's authority, results, refusals, freezes; foraging's counts and the round's log
@@ -300,18 +313,81 @@ internal static partial class ControlTools
         };
     }
 
-    private static string TestHostLeftNotice(string argsJson)
+    private static string TestNotice(string argsJson)
     {
         JObject args = Args(argsJson);
         string action = Str(args, "action");
+        string kindName = Str(args, "kind") ?? "hostLeft";
+        if (!Enum.TryParse(kindName, true, out SessionNotice.Kind kind))
+        {
+            throw new ArgumentException("kind: hostLeft, gaveUp, hostGaveUp or roomOpenAgain");
+        }
+
         bool done = action switch
         {
             null => true,
-            "queue" => HostLeftNotice.TestQueue(),
-            "dismiss" => HostLeftNotice.Dismiss(),
-            _ => throw new ArgumentException("action: 'queue' or 'dismiss'"),
+            "queue" => SessionNotice.TestQueue(kind),
+            "dismiss" => SessionNotice.Dismiss(),
+            "banner" => SessionNotice.TestBanner(true),
+            "hideBanner" => SessionNotice.TestBanner(false),
+            _ => throw new ArgumentException("action: queue, dismiss, banner or hideBanner"),
         };
-        return Json(new { action, done, notice = HostLeftNotice.Report() });
+        return Json(new { action, kind = action == "queue" ? kind.ToString() : null, done, notices = SessionNotice.Report() });
+    }
+
+    private static string TestDrop(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        double seconds = Number(args, "seconds") ?? throw new ArgumentException("give 'seconds' (0-300)");
+        if (seconds < 0 || seconds > 300)
+        {
+            throw new ArgumentException("'seconds' must be 0-300");
+        }
+
+        RealtimeManager manager = RealtimeManager.Instance ?? throw new InvalidOperationException("no RealtimeManager");
+        RealtimeService.Scripts.PhotonService.PhotonService photon = manager.GetComponentInChildren<RealtimeService.Scripts.PhotonService.PhotonService>();
+        if (photon == null)
+        {
+            throw new InvalidOperationException($"the drop test aid needs the Photon transport (this session runs on {Plugin.ActiveTransport})");
+        }
+
+        bool dropped = photon.SimulateDrop((float)seconds);
+        return Json(new
+        {
+            dropped,
+            note = dropped ? "every packet is lost now; Photon notices in about 10 s and the recovery starts (status recovery)" : "not connected: only the outage is set (connects fail until it ends)",
+            outageSecondsLeft = Math.Round(photon.SimulatedOutageSecondsLeft, 1),
+            recovery = RecoveryReport(),
+        });
+    }
+
+    private static object RecoveryReport()
+    {
+        RealtimeConnectionController connection = RealtimeManager.Instance != null ? RealtimeManager.Instance.Connection : null;
+        if (connection == null)
+        {
+            return null;
+        }
+
+        RealtimeService.Scripts.PhotonService.PhotonService photon = RealtimeManager.Instance.GetComponentInChildren<RealtimeService.Scripts.PhotonService.PhotonService>();
+        return new
+        {
+            recovering = connection.IsRecovering,
+            last = connection.LastRecovery.ToString(),
+            inRoom = connection.RecoveryInRoom,
+            hosted = connection.RecoveryHosted,
+            tries = connection.RecoveryTries,
+            lastError = connection.RecoveryLastError,
+            startedUtc = connection.RecoveryStartedUtc == default ? null : connection.RecoveryStartedUtc.ToString("HH:mm:ss.fff"),
+            endedUtc = connection.RecoveryEndedUtc == default ? null : connection.RecoveryEndedUtc.ToString("HH:mm:ss.fff"),
+            seconds = connection.RecoveryStartedUtc == default ? 0 :
+                Math.Round(((connection.IsRecovering ? DateTime.UtcNow : connection.RecoveryEndedUtc) - connection.RecoveryStartedUtc).TotalSeconds, 1),
+            windowSeconds = RealtimeConnectionController.RecoveryWindowSeconds,
+            rejoiningAsClient = connection.RejoiningAsClient,
+            roomName = connection.RoomName,
+            previousRoomName = connection.PreviousRoomName,
+            simulatedOutageSecondsLeft = photon != null ? Math.Round(photon.SimulatedOutageSecondsLeft, 1) : 0,
+        };
     }
 
     /// <summary>The join handshake (SyncPacketService) and each service's state.</summary>

@@ -53,6 +53,14 @@ namespace RealtimeService.Scripts.PhotonService {
         // Set when the host left the room this player is in; the room is over for it and it is on its way out.
         private bool m_HostLeft = false;
 
+        // Photon calls OnLeftRoom before OnDisconnected when the connection is lost in a room. The room's Left is then raised
+        // after the connection listeners have heard of the drop (BACKLOG 4.4), so a drop is never taken for a leave: the
+        // connection controller would otherwise take it for the host ending the room (4.3a) and forget the room it must rejoin.
+        private bool m_LeftRoomByDrop;
+
+        // Test aid (BACKLOG 4.4, multiplayer_test_drop): until then every connect fails at once, as with no network
+        private DateTime m_SimulatedOutageUntilUtc = DateTime.MinValue;
+
         private MyLoadBalancingClient m_LoadBalancingClient = null;
         private ConnectionHandler m_ConnectionHandler = null;
         private IRealtimePlayerProperties m_LocalPlayerProperties = null;
@@ -232,8 +240,37 @@ namespace RealtimeService.Scripts.PhotonService {
             return Result.Failure(-1, $"Timed out after {OperationTimeoutSeconds} seconds waiting for Photon to answer: {operation}");
         }
 
+        /// <summary>
+        /// Test aid (BACKLOG 4.4): loses every packet of the current connection (Photon's own <c>SimulateConnectionLoss</c>), so
+        /// the client times out as with a real drop (Photon's disconnect timeout, about 10 s), and fails every connect until
+        /// <paramref name="seconds"/> have passed from now, as with no network. Returns false when not connected.
+        /// </summary>
+        public bool SimulateDrop(float seconds)
+        {
+            m_SimulatedOutageUntilUtc = DateTime.UtcNow.AddSeconds(Math.Max(0f, seconds));
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnected)
+            {
+                return false;
+            }
+
+            LogWarning($"Test aid: simulating a lost connection (every packet lost; connects fail for {seconds:0.#} s).");
+            m_LoadBalancingClient.SimulateConnectionLoss(true);
+            return true;
+        }
+
+        /// <summary>Seconds left of a simulated outage (multiplayer_test_drop), 0 when none.</summary>
+        public double SimulatedOutageSecondsLeft => Math.Max(0, (m_SimulatedOutageUntilUtc - DateTime.UtcNow).TotalSeconds);
+
         public async UniTask<Result> ConnectToServer()
         {
+            if (SimulatedOutageSecondsLeft > 0)
+            {
+                await UniTask.Delay(500, ignoreTimeScale: true);
+                LogWarning($"Test aid: connect failed, simulated network loss for {SimulatedOutageSecondsLeft:0.0} s more.");
+                return Result.Failure(-1, "Simulated network loss (test aid)");
+            }
+
+            m_LeftRoomByDrop = false;
             m_LoadBalancingClient = new MyLoadBalancingClient(m_instanceID);
             m_LoadBalancingClient.AddCallbackTarget(this);
             SetLocalPlayerDetails(m_LocalPlayerProperties);
@@ -1021,6 +1058,13 @@ namespace RealtimeService.Scripts.PhotonService {
             {
                 listener.OnConnectionChanged(connectionResult);
             }
+
+            if (m_LeftRoomByDrop)
+            {
+                // The room went with the connection (OnLeftRoom came first): its Left goes out now, after the drop
+                m_LeftRoomByDrop = false;
+                FinishLeftRoom();
+            }
         }
 
         private ConnectionResult.Reason ConvertDisconnectToReason(DisconnectCause cause)
@@ -1302,6 +1346,21 @@ namespace RealtimeService.Scripts.PhotonService {
         }
 
         public void OnLeftRoom()
+        {
+            // A leave asked for (OpLeaveRoom) goes through DisconnectingFromGameServer; anything else here is the connection
+            // lost while in the room (a timeout sets Disconnecting), and OnDisconnected follows at once
+            if (m_LoadBalancingClient != null && m_LoadBalancingClient.State != ClientState.DisconnectingFromGameServer &&
+                m_LoadBalancingClient.State != ClientState.Leaving)
+            {
+                Log($"Left the room: the connection was lost (client state {m_LoadBalancingClient.State}, cause {m_LoadBalancingClient.DisconnectedCause}).");
+                m_LeftRoomByDrop = true;
+                return;
+            }
+
+            FinishLeftRoom();
+        }
+
+        private void FinishLeftRoom()
         {
             Log("Left room successfully.");
             // Notify listeners that the player has left the room
