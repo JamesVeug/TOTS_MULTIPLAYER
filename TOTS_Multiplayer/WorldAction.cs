@@ -134,6 +134,14 @@ public enum WorldActionKind : byte
     /// decides the meal and who runs it; the runner's game plays the meal.
     /// </summary>
     SharedMeal = 21,
+
+    /// <summary>
+    /// Quests and the story (A-01, <see cref="QuestHandler"/>): the host's story is everyone's. A client asks the host to start,
+    /// complete, reset or cancel a quest, tells it a global its dialogue set, or asks for its whole story; the host does it with
+    /// the game's own code and tells everyone the quest changes and globals it made, in order, with the player who caused them.
+    /// The host also tells its own changes as they happen. A global action: the host decides.
+    /// </summary>
+    Quest = 22,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

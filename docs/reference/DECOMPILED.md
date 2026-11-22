@@ -11,6 +11,7 @@
 | `ModdingTools/` | `BepInEx\plugins\ModdingTools\ModdingTools.dll` | 123 | The ModdingTools mod this plugin depends on: `ModdedSaveManager`, the in-game Mods settings tab, hotkeys, helpers. See [MODDINGTOOLS.md](MODDINGTOOLS.md). |
 | `WW.Core.Runtime/` | `Managed\WW.Core.Runtime.dll` | 18 | Studio utility attributes (`AutoPopulate…`) and error reporting used throughout game code. |
 | `WDebugCore/` | `Managed\WDebugCore.dll` | 8 | `WDebug<T>` logging base class. The game declares a nested `WDebug` in most managers; the plugin's `Example/Util/WDebug.cs` is a stand-in for it. |
+| `ArticyRuntime/` | `Managed\ArticyRuntime.dll` | 166 | The Articy dialogue runtime: the global variables' storage and change notification (`Articy/Unity/BaseGlobalVariables.cs`, `ArticyNotificationManager.cs`), forecasts (shadow states), the flow player. Decompiled for A-01. |
 | `Facepunch.Steamworks.Win64/` | `Managed\Facepunch.Steamworks.Win64.dll` | 542 | The Steam wrapper the game ships and initialises. Shows exactly which Steam APIs are available for a Steam transport (`ALTERNATIVES.md` §1). |
 
 Each folder is an ILSpy "project" export: one file per type, directories by namespace, plus a generated `.csproj` that is not part of the solution.
@@ -22,7 +23,6 @@ Each folder is an ILSpy "project" export: one file per type, directories by name
 | `Photon3Unity3D.dll` | Closed-source part of the Photon SDK. Use Photon's public documentation; the open part is already in `Photon/PhotonRealtime/`. |
 | `UniTask*.dll`, `DOTween.dll`, `protobuf-net.dll`, `Newtonsoft.Json.dll` | Public libraries with public source and docs. |
 | `UMA_Core.dll`, `UMA_Content.dll` | Open-source avatar system (UMA). Worth decompiling when working on appearance sync (`DynamicCharacterArt` wraps it), not before. |
-| `ArticyRuntime.dll` | Dialogue runtime; relevant only when dialogue or quests get synced. |
 | `Unity*.dll`, `System*.dll`, `Mono*.dll` | Engine and framework. |
 | `BepInEx\core\*.dll` | BepInEx and Harmony have public docs. |
 | `ModdingTools\Editor\TOTS_Editor.dll` | Companion editor tool, not loaded by this plugin. |
@@ -39,6 +39,7 @@ ilspycmd -p --nested-directories -r $m -o Decompiled\Assembly-CSharp-firstpass  
 ilspycmd -p --nested-directories -r $m -o Decompiled\WW.Core.Runtime            "$m\WW.Core.Runtime.dll"
 ilspycmd -p --nested-directories -r $m -o Decompiled\WDebugCore                 "$m\WDebugCore.dll"
 ilspycmd -p --nested-directories -r $m -o Decompiled\Facepunch.Steamworks.Win64 "$m\Facepunch.Steamworks.Win64.dll"
+ilspycmd -p --nested-directories -r $m -o Decompiled\ArticyRuntime              "$m\ArticyRuntime.dll"
 ilspycmd -p --nested-directories -r $m -r "$g\BepInEx\core" -o Decompiled\ModdingTools "$g\BepInEx\plugins\ModdingTools\ModdingTools.dll"
 ```
 

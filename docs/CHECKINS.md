@@ -2,6 +2,10 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 18:40–19:20 NZST — A-01 started (the user: "Start now")
+
+On `fix/bugs`. **A-01 first slice** (`QuestSync.cs`, `Patches/Quest_Patches.cs`, `ControlTools.Quests.cs`; **decided by Claude, review**): the host runs one story; a client's steps are asked of the host, every game takes the host's changes (fingerprints, whole-story transfer when they differ); what a quest does to "the player" happens on the acting player's game (forced dialogues, story rewards passed on, teleports, cutscenes, letters). Seen with two instances on Photon: B's Noakes dialogue and its forced follow-up moved the main tale on both games with B's rewards on B; the host's step shown on B; a rejoin equal. Fixed in the run: spurious whole-story transfers while a client's own changes were on their way. Left for review: story cutscenes for everyone (A-09's question), host-side conditions on a client's player, barks, time-driven steps, the cookbook's counts. `Decompiled/ArticyRuntime/` added (git-ignored).
+
 ## 2026-11-22 16:45–17:30 NZST — backlog continued (the user: "Continue")
 
 On `fix/bugs`, each item deployed and checked in game with two instances on Photon (saves backed up and restored each time, the transport config put back).

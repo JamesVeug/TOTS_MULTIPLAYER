@@ -2,6 +2,20 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — quests and the story (A-01), Photon, one machine
+
+Build of `65525e3` plus A-01 (deployed 18:53, again at 19:01 with the fingerprint fix), A hosting "Continue" (05th Summer 1390, the main tale at "Find and ask Old Noakes about the missing Book of Rules"), B joining. Saves backed up as `20261122-185347-quests-a01` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed). The transport config put back byte-identical.
+
+| Check | Result |
+|---|---|
+| The join | Both stories equal: fingerprint `99EA94C0E0370E10`, 1,066 known quests, 89 active, 59 complete, 12 cancelled. |
+| B asks Old Noakes (the main tale's prompt dialogue, played through on B) | B: `Complete Dlg_2F520AA1 (pin ...5856): asked the host`. A: `Dlg_3890147A: forced dialogue left to the player who did the step`, `Complete Dlg_2F520AA1 for Player2: done here, 2 change(s)`. B then played the forced follow-up at the pond (screenshot: "Catch three fish..."); A stayed in the world (game state Default). |
+| The follow-up's end on B | A: three `Reward Award "Reward_MTV_Completion_Fishing..." given by the story for actor 2: passed on to their game`, `Complete Dlg_3890147A for Player2: done here, 12 change(s)`. B: the three given there. Their household parts on A: `1 new Very Good Fish Cakes (a reward) into the Recipes`, `2 new Old Noakes' Barrel Foot Rest (a reward) into the Storage` (A-05), `Player2 unlocked "Unlock_Fishing_Rod_Level_1" (1 item(s)...): its 1 item(s) made here under the same IDs`, `Unlock_Loot_Table_Fish` (A-11). Both: the Farmer Cotton step active, fingerprint `CA0EDEC74B01A02B`. |
+| A completes the Farmer Cotton step (`multiplayer_test_quest`: the harness could not reach Farmer Cotton at his stall) | A: `Told everyone 2 quest change(s) (Dlg_C814787B Complete, DFr_92DDD569 Active), 6 global(s)`. B: applied, `DFr_92DDD569: reward left to the player who did the step`; fingerprints equal (`880553EA7C7A061A`). |
+| Fingerprint checks, first build | 4 mismatches on B, each while its own global changes were on their way; each whole story (1.5 KB packed, 165 quests, 78 globals) changed no quest. Fixed (no check while a client's requests are out); the second build's same run: 0 mismatches, 5 checks deferred. |
+| B leaves and joins again | Synced 15.8 s after joining; fingerprints equal at once. B's log: only BUG-50's guide-bird errors of the in-place reload. |
+| Not seen | A quest behaviour step by a client (a catch, a pick, a planting), a look-at step (the harness's Use does not enter the game's look mode; the Stone Bridge's interactable was not usable on the host either), a client's dialogue left early, two players at one step, a story cutscene in play, the credits, Steam. |
+
 ## 2026-11-22 — the build check on join (4.9), Photon, one machine
 
 Build of `57a632c` plus 4.9 (deployed 17:25), A hosting "Continue", B joining. Saves backed up as `20261122-172454-build-check-4-9` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed).
