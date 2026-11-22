@@ -2,6 +2,21 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — the host leaving (4.3a), drops (4.4 cases 1-3), BUG-74, Photon, one machine
+
+Builds of `65ceb36` (first round) and then with the notice fixes below (deployed 16:01 and 16:07), A hosting "Continue", B joined with the Multiplayer button. Saves backed up as `20261122-155715-test-4-3a-4-4` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed).
+
+| Check | Result |
+|---|---|
+| The notice's popup (`multiplayer_test_notice` on B) | First round: never shown, for two reasons, both fixed: walking about the current state is `InGame > Interaction > Default`, not `InGame` (the "free" check only took `InGame`), and a notice queued in a room was dropped as "in a room again". Then shown in the game's DLC popup with one OK (the Quit button hidden), but blank: the message went into the popup's heading text, which is off. Now in its `PromptText`: "The host has left. / You are now playing offline in a copy of their world." (screenshot). OK closes it (`ui_click OK`). |
+| 4.3a: A leaves the room (`multiplayer_leave`) | B, in the same second: `HostLeft queued (the host of 'E9E4B322' left)` and shown; B out of the room, `saves.role` offline, `canManualSave` true; the metre says "Offline: in no room" (screenshot). |
+| 4.4 case 1: B drops (`multiplayer_test_drop {seconds: 5}`) | Photon timed B out (`Left the room: the connection was lost (client state Disconnecting, cause ClientTimeout)`, then the disconnect), the banner "Connection lost. Reconnecting…" (screenshot), `Recovery ended: Rejoined after 1 try and 4.6 s`, "Reconnected. Loading the host's world…", the host's snapshot (5 pieces, 79,512 bytes), `Synced with the host, 12.846 s after joining`, banner hidden. A: B inactive, left (hobbit removed, record kept at (0.82, 9.46, -62.77)), joined, dressed from its record. Afterwards one B hobbit on A at its record's place, B's coins 200 on both, `multiplayer_item_ids` ok on B. B logged 1,331 `NullReferenceException`s from game code while its old world unloaded (NPC tracker, fish shadows, NPC activities: BUG-50's pattern for a reload from inside a world), none after the sync. A second drop later: rejoined after 1 try and 5.1 s, banner hidden once synced. |
+| 4.4 case 3: B drops for 40 s, A leaves while B is cut off | B's tries failed while the outage lasted (1, 2, 3, 5 s apart), then `Recovery ended: RoomGone after 5 tries and 29.6 s (last: [32758] ... Game does not exist)` at the first refusal; the host-left message shown. |
+| 4.4 case 2: B drops for 90 s | `Recovery ended: GaveUp after 7 tries and 53.8 s`; "Could not reconnect to the host. You are now playing offline in a copy of their world." shown; B out of the room and may save again. |
+| B's own leave (`multiplayer_leave` on B) | Nothing shown (`roomsEnded` and `shown` unchanged). |
+| BUG-74 | On each of B's joins A logged `River_Forest_1 (World_3_2) was loaded but off here: switched on for actor 2's request, kept on for 15 s (BUG-74)` (B's game asks for a location's state as its locations wake at the load, before its own distance check switches them off); before the fix this was the "not loaded here" refusal. No refusal in the run. Not done: B fishing at a lake far from A. |
+| Not seen | Case 4 (now host migration, not built), Steam, a drop in the middle of a world action, A's own drop. |
+
 ## 2026-11-22 — BUG-73's perf tool and BUG-75, Photon, one machine
 
 Build of `efd4cc4` plus the BUG-75 fix, deployed 13:39. Saves backed up as `20261122-133457-bug73` and restored at the end (**restore succeeded**, identical, 18 files; no save was written).

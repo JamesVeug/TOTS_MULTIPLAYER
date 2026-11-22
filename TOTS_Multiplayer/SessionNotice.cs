@@ -65,6 +65,7 @@ public class SessionNotice : MonoBehaviour
     private Kind m_PendingKind;
     private string m_PendingWhy;
     private float m_PendingSince;
+    private bool m_PendingInRoom; // in a room when it was queued (the host back in its room, a test): a room then is not news
     private ModalUIInstance m_Modal;
     private GameObject m_Content;
     private Kind m_ShowingKind;
@@ -273,6 +274,7 @@ public class SessionNotice : MonoBehaviour
         m_PendingKind = kind;
         m_PendingWhy = why;
         m_PendingSince = Time.realtimeSinceStartup;
+        m_PendingInRoom = RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom;
         Event($"{kind} queued ({why}): it shows once the player is free in the world");
     }
 
@@ -298,9 +300,9 @@ public class SessionNotice : MonoBehaviour
         }
 
         bool inRoom = RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom;
-        if (inRoom && m_PendingKind != Kind.RoomOpenAgain)
+        if (inRoom && !m_PendingInRoom)
         {
-            // In a room again (joined or hosting): old news
+            // In a room again since it was queued (joined or hosting): old news
             Drop("this game is in a room again");
             return;
         }
@@ -341,12 +343,16 @@ public class SessionNotice : MonoBehaviour
             : TotsSystemGameStates.RunningState.Undefined;
     }
 
-    /// <summary>The player walks the world with nothing on top: the game's <c>InGameState</c> is the current state.</summary>
+    /// <summary>
+    /// The player walks the world with nothing on top: the current state is the game's <c>InGame</c> or, as when walking about,
+    /// its <c>Interaction</c> state's <c>Default</c> (not the backpack, map, tool wheel, a dialogue, a cutscene or the night).
+    /// </summary>
     private static bool PlayerIsFree()
     {
         return Singleton<GameStateManager>.TryGetInstance(out GameStateManager states) && states != null &&
                Singleton<TotsGameStates>.TryGetInstance(out TotsGameStates game) && game != null &&
-               states.CurrentState != null && states.CurrentState == game.InGameState;
+               states.CurrentState != null &&
+               (states.CurrentState == game.InGameState || states.CurrentState == game.InteractionGameState.DefaultState);
     }
 
     // ------------------------------------------------------------------ the banner (a drop)
@@ -513,20 +519,24 @@ public class SessionNotice : MonoBehaviour
         {
             popup.Init(_ => Close("OK"));
 
-            // The message: the texts outside the buttons; the first one says it, the others are emptied
+            // The message: the texts outside the buttons. The one shown (on under the popup's root) with the largest box says it,
+            // the others are emptied (the popup's heading text is off: the first text found said nothing, seen 2026-11-22)
             List<TMP_Text> texts = root.GetComponentsInChildren<TMP_Text>(true)
                 .Where(t => t.GetComponentInParent<Button>(true) == null && !string.IsNullOrWhiteSpace(t.text))
                 .ToList();
-            if (texts.Count == 0)
+            TMP_Text body = texts.Where(t => OnUnder(t.transform, root.transform))
+                .OrderByDescending(t => t.rectTransform.rect.width * t.rectTransform.rect.height)
+                .FirstOrDefault();
+            if (body == null)
             {
-                Event("the game's popup has no message text: using this mod's own panel");
+                Event($"the game's popup has no message text shown (texts: {string.Join(", ", texts.Select(t => t.name))}): using this mod's own panel");
                 Destroy(root);
                 return null;
             }
 
-            for (int i = 0; i < texts.Count; i++)
+            foreach (TMP_Text text in texts)
             {
-                SetText(texts[i], i == 0 ? message : "");
+                SetText(text, text == body ? message : "");
             }
 
             // The buttons: Resume (its onClick runs DLCPurchasedModal.Resume) becomes OK, Quit is hidden
@@ -556,7 +566,7 @@ public class SessionNotice : MonoBehaviour
                 SetText(label, "OK");
             }
 
-            Event($"the game's popup: message in '{texts[0].name}', {texts.Count - 1} other text(s) emptied, OK is '{ok.name}', {buttons.Length - 1} button(s) hidden");
+            Event($"the game's popup: message in '{body.name}' ({body.rectTransform.rect.width:0}x{body.rectTransform.rect.height:0}), {texts.Count - 1} other text(s) emptied ({string.Join(", ", texts.Where(t => t != body).Select(t => t.name + (OnUnder(t.transform, root.transform) ? "" : " (off)")))}), OK is '{ok.name}', {buttons.Length - 1} button(s) hidden");
             return root;
         }
         catch (Exception e)
@@ -565,6 +575,20 @@ public class SessionNotice : MonoBehaviour
             Destroy(root);
             return null;
         }
+    }
+
+    /// <summary>Whether the object and its parents up to (not including) the root are on: shown once the root is.</summary>
+    private static bool OnUnder(Transform transform, Transform root)
+    {
+        for (Transform t = transform; t != null && t != root; t = t.parent)
+        {
+            if (!t.gameObject.activeSelf)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static IEnumerable<string> PersistentMethods(Button button)
