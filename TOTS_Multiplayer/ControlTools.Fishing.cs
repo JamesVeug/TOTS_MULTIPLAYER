@@ -114,6 +114,9 @@ internal static partial class ControlTools
         fishChanged = FishingSync.FishChanged,
         spawnsSkipped = FishingSync.SpawnsSkipped,
         approachesBlocked = FishingSync.ApproachesBlocked,
+        // BUG-74: locations this game had loaded but off, switched on for a request; the last request it could not place
+        switchedOnForRequests = FishingSync.SwitchedOnForRequests,
+        lastNotLoaded = FishingSync.LastNotLoaded,
         lastAction = FishingSync.LastAction,
         lastRefusal = FishingSync.LastRefusal,
         tests = s_TestFish.Select(t => new { op = t.Op, key = t.Key, firesAtMs = t.FiresAtMs, firedAtMs = t.FiredAtMs, outcome = t.Outcome }).ToList(),

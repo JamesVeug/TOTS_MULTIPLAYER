@@ -16,7 +16,7 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 | BUG-45 | Low | Config | `Multiplayer / Active = false` leaves the save patches on |
 | BUG-49 | Low (latent) | Bots | A bot acting as host would send a save with its file header |
 | BUG-50 | Unknown | Game / world load | The game's guide-bird code throws after a second save load; cause not established |
-| BUG-74 | Low | Fishing | The host now and then refuses a client's fishing request at a location it has not loaded |
+| BUG-74 | Low | Fishing | The host now and then refuses a client's fishing request at a location it has not loaded (fix coded 2026-11-22, not yet seen in game) |
 | BUG-70 | Low | Areas / forage | A client that reloads an area from the host's copy can leave a forageable hidden that the host shows |
 
 ---
@@ -70,6 +70,8 @@ Of 35 fishing requests B (the client) sent the host, 3 for the same location ite
 Seen again in the soak (2026-11-22): after the shared night B ran from the home towards the orchard and 4 requests in a row were refused, World_2_2, World_3_2 (twice) and World_3_3, while the host had World_3_2 loaded. `FishingSync.Locations` lists only locations that are `isActiveAndEnabled`, so a location the host has loaded but switched off (no hobbit near it on the host's side, or the game's own culling) counts as not loaded: the lead above is likely.
 
 **To settle it:** log on the host, at each refusal, whether the scene is loaded, the location's `activeInHierarchy` and the nearest hobbit's distance; reproduce with B fishing at the World_2_2 lake while A stays far away.
+
+**Fix coded 2026-11-22 (compiled, not yet seen in game),** on the lead above: a location the authority has loaded but switched off is switched on when a request names it, and kept on for 15 s (`FishingSync.FindLocationForRequest`, `KeptOn`); and a remote hobbit keeps a location on from 65 m instead of the game's 50 m (`RemoteMarginMetres`), so the authority's copy is on before the owner's game (which sees its own hobbit 0.4 s earlier) switches its own on. A request it still cannot place logs every location of that kind with its area, `activeSelf`, `activeInHierarchy`, whether its scene is loaded and the nearest hobbit (`[Fishing] Not loaded here (BUG-74)`, the status's `worldActions.fishing.lastNotLoaded`); `switchedOnForRequests` counts the switch-ons. **To check:** B runs from the home to the World_2_2 lake and fishes while A stays at the home: no `not loaded here` refusals in A's log, and `switchedOnForRequests` says whether the margin alone was enough.
 
 ### BUG-70 — A client that reloads an area from the host's copy can leave a forageable hidden that the host shows
 `TOTS_Multiplayer/AreaState.cs` (`ApplyItemRecords`), `Example/Services/AreaStateService.cs` · Observed in game on 2026-11-21 (G-23, `TEST-RUNS.md`); cause not established

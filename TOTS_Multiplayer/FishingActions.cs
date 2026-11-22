@@ -257,6 +257,7 @@ public static class FishingSync
         public int StatesSent;
         public int DecidesFrame = -1;
         public bool DecidesValue;
+        public float KeptOnUntil = -100f; // switched on for a request (BUG-74): stays on until then whoever is near
     }
 
     /// <summary>A shadow the local fisher held came to an end this frame: told to the authority at the end of the frame.</summary>
@@ -310,6 +311,8 @@ public static class FishingSync
     public static int FishChanged { get; private set; }
     public static int SpawnsSkipped { get; private set; }
     public static int ApproachesBlocked { get; private set; }
+    public static int SwitchedOnForRequests { get; private set; }
+    public static string LastNotLoaded { get; private set; } = "";
     public static int DecidedForOthers { get; internal set; }
     public static int CatchesCounted { get; internal set; }
     public static string LastRefusal { get; private set; } = "";
@@ -438,6 +441,68 @@ public static class FishingSync
         }
 
         return info.DecidesValue;
+    }
+
+    /// <summary>
+    /// BUG-74: how much further from a remote hobbit than from its own the game keeps a location on. A remote hobbit is shown
+    /// about 0.4 s behind its owner (and the game checks the distance now and then), so the owner's game switched a location
+    /// on, and asked the authority for its state or claimed a shadow, before the authority's game had it on: refused as
+    /// "not loaded here".
+    /// </summary>
+    public const float RemoteMarginMetres = 15f;
+
+    /// <summary>How long a location switched on for a request stays on whoever is near (BUG-74).</summary>
+    public const float KeepOnSeconds = 15f;
+
+    /// <summary>Whether a request switched the location on and the time it stays on has not run out (BUG-74).</summary>
+    public static bool KeptOn(FishingLocation location) =>
+        location != null && s_Locations.TryGetValue(location, out LocationInfo info) && info.KeptOnUntil > Now;
+
+    /// <summary>
+    /// The location a request names, switched on first when this game has it loaded but off (BUG-74): a request means a
+    /// player is at it, whatever the distance check here says yet. It then stays on for <see cref="KeepOnSeconds"/>.
+    /// </summary>
+    public static FishingLocation FindLocationForRequest(byte location, string areaKey, string requester)
+    {
+        FishingLocation found = FindLocation(location, areaKey);
+        if (found != null)
+        {
+            return found;
+        }
+
+        foreach (FishingLocation each in s_Locations.Keys.ToList())
+        {
+            if (each == null || each.isActiveAndEnabled || !each.gameObject.scene.isLoaded || (byte)each.FishableLocation != location ||
+                !string.Equals(Info(each).AreaKey, areaKey ?? "", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            each.SetEnabled(true);
+            if (!each.isActiveAndEnabled)
+            {
+                continue; // its parent is off too: not this game's to switch on
+            }
+
+            Info(each).KeptOnUntil = Now + KeepOnSeconds;
+            SwitchedOnForRequests++;
+            Log($"{each.FishingLocationID} ({Info(each).AreaName}) was loaded but off here: switched on for {requester}'s request, " +
+                $"kept on for {KeepOnSeconds:0} s (BUG-74).");
+            return each;
+        }
+
+        // Not found: say what this game has of that kind, to tell an unloaded area from a mismatch (BUG-74)
+        TotS.Player local = Singleton<TotS.PlayerManager>.Instance != null ? Singleton<TotS.PlayerManager>.Instance.ActivePlayer : null;
+        List<Vector3> hobbits = local != null ? HobbitPositions(local) : new List<Vector3>();
+        string known = string.Join("; ", s_Locations.Keys.Where(l => l != null && (byte)l.FishableLocation == location).Select(l =>
+        {
+            float nearest = hobbits.Count == 0 ? -1f : hobbits.Min(h => Vector3.Distance(h, l.WorldPosition));
+            return $"{l.FishingLocationID} area '{Info(l).AreaKey}' activeSelf {l.gameObject.activeSelf} inHierarchy {l.gameObject.activeInHierarchy} " +
+                   $"sceneLoaded {l.gameObject.scene.isLoaded} nearest hobbit {nearest:0.0} m";
+        }));
+        LastNotLoaded = $"location {location} in '{areaKey}' for {requester}: {(known.Length == 0 ? "none of that kind here" : known)}";
+        Log("Not loaded here (BUG-74): " + LastNotLoaded);
+        return null;
     }
 
     public static FishingLocation FindLocation(byte location, string areaKey)
@@ -1117,7 +1182,7 @@ public static class FishingSync
 
     internal static string ValidateRequest(WorldAction action, FishAction request, out string reasonCode)
     {
-        FishingLocation location = FindLocation(request.Location, action.AreaKey);
+        FishingLocation location = FindLocationForRequest(request.Location, action.AreaKey, $"actor {action.RequesterActor}");
         reasonCode = WorldAction.Reasons.Gone;
         if (location == null)
         {

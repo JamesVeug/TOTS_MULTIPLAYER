@@ -47,7 +47,8 @@ public static class Fishing_Patches
     /// The game switches a fishing location off while the local player is further than its performance distance (50 m) from it
     /// (<c>Lab42.Platforms.FishPerformanceManager</c>). In a shared world a location stays on while any hobbit in this world is
     /// that close, the remote ones included: the area's authority (the host, loading the world around every player) must run the
-    /// shadows a remote player fishes for, and a game that mirrors them must show them.
+    /// shadows a remote player fishes for, and a game that mirrors them must show them. A remote hobbit counts from
+    /// <see cref="FishingSync.RemoteMarginMetres"/> further, and a location a request switched on stays on a while (BUG-74).
     /// </summary>
     [HarmonyPatch(typeof(Lab42.Platforms.FishPerformanceManager), nameof(Lab42.Platforms.FishPerformanceManager.ManualUpdate))]
     [HarmonyPrefix]
@@ -64,18 +65,17 @@ public static class Fishing_Patches
             return true;
         }
 
+        // The first is the local hobbit; a remote one counts from further away (BUG-74: it is shown behind its owner, so the
+        // owner's game must not have the location on before this one)
         List<Vector3> hobbits = FishingSync.HobbitPositions(local);
         float limit = __instance.m_PerformanceSettings.DistanceFromPlayerToDisableSq;
+        float remoteLimit = Mathf.Pow(Mathf.Sqrt(limit) + FishingSync.RemoteMarginMetres, 2f);
         foreach (FishingLocation location in __instance.m_FishingLocations)
         {
-            bool near = false;
-            foreach (Vector3 hobbit in hobbits)
+            bool near = FishingSync.KeptOn(location);
+            for (int i = 0; i < hobbits.Count && !near; i++)
             {
-                if ((location.WorldPosition - hobbit).sqrMagnitude < limit)
-                {
-                    near = true;
-                    break;
-                }
+                near = (location.WorldPosition - hobbits[i]).sqrMagnitude < (i == 0 ? limit : remoteLimit);
             }
 
             location.SetEnabled(near);
