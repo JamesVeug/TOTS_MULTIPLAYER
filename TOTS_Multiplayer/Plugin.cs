@@ -263,6 +263,8 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.NpcState, Authority.Everyone, SequencedType.None),
             // What a player's game plays (A-09): each player sends their own as a cutscene starts and ends; the host passes it on
             new (PacketCodes.CutsceneState, Authority.Everyone, SequencedType.Host),
+            // The host refuses a joiner whose mod or game build differs (4.9); sent by SyncPacketService itself
+            new (PacketCodes.JoinRefused, Authority.OnlyHost, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         

@@ -84,7 +84,7 @@ Grouped to match `BACKLOG.md` milestones.
 |---|---|
 | F-40 | Host migration, or a clean "host left" ending (the clean ending is partly done: since G-22, BUG-65, every client leaves the room when the host leaves, on Photon as on Steam, and carries on offline; no migration) |
 | F-41 | Rejoin after a drop without losing progress (a player who leaves or drops and joins again from the main menu keeps their record: G-21; an automatic in-world rejoin after a drop is `BACKLOG.md` 4.4) |
-| F-42 | Version handshake: mod version, game version, and content-mod list |
+| F-42 | Version handshake: mod version, game version, and content-mod list (done 2026-11-22 as 4.9: mod and game builds must match, other plugins logged) |
 | F-43 | Packet rate limiting and size guards |
 | F-44 | Host-side validation of client actions |
 

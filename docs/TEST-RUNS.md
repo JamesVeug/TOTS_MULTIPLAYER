@@ -2,6 +2,18 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — the build check on join (4.9), Photon, one machine
+
+Build of `57a632c` plus 4.9 (deployed 17:25), A hosting "Continue", B joining. Saves backed up as `20261122-172454-build-check-4-9` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed).
+
+| Check | Result |
+|---|---|
+| Same build: B joins with the Multiplayer button | Synced as before. Both: mod build `f809e60a`, game 1.0.2.1 build `1aea1207`, 1 other plugin (ModdingTools; TOTS_Control left out); B's `hostBuild` the same; no plugin difference. |
+| B claims another mod build (`multiplayer_test_build {modBuild: deadbeef}`), leaves and joins again | A: `Refusing Player2's join: the Multiplayer mod differs (host 0.1.0 build f809e60a, joiner 0.1.0 build deadbeef)`, `joinsRefused` 1, no snapshot made. B, within a second: `The join failed: the host refused the join: …`, out of the room, its world untouched. |
+| A's check off (`hostCheck: false`), B joins again | A: `Not refusing Player2's join (test aid …)`, sent the snapshot. B: `The join failed: this game cannot join this host: the Multiplayer mod differs …` before applying anything; out of the room, no world load, no remote hobbit. |
+| Both reset, B joins again | Synced; a remote hobbit on each. |
+| Not seen | A real older build on either side, a game version difference, a plugin difference, Steam. Nothing is shown on screen when a join fails (5.9). |
+
 ## 2026-11-22 — a gap in the host's packets (4.2), Photon, one machine
 
 Build of `79f882e` plus 4.2 (deployed 17:16), A hosting "Continue", B joined with the Multiplayer button. Saves backed up as `20261122-171648-resync-4-2` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed).

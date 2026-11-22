@@ -94,6 +94,8 @@ namespace RealtimeService
             OnReceivedPacket<RequestSyncNetworkEvent>(OnRequestSyncPacket);
             OnPreSendPacket<SnapshotChunkNetworkEvent>(OnPreSendSnapshotChunk);
             OnReceivedPacket<SnapshotChunkNetworkEvent>(OnSnapshotChunk);
+            OnPreSendPacket<JoinRefusedNetworkEvent>(_ => true);
+            OnReceivedPacket<JoinRefusedNetworkEvent>(OnJoinRefused);
 
             // Only a host running a version before G-03 sends these
             OnPreSendPacket<ServiceSyncNetworkEvent>(OnPreSendSyncNetworkEvent);
@@ -115,14 +117,70 @@ namespace RealtimeService
             return true;
         }
 
+        // ---- BACKLOG 4.9: the build check ----
+
+        /// <summary>The host's build identity from its snapshot (a joiner), or null.</summary>
+        public Multiplayer.BuildIdentity HostBuild { get; private set; }
+
+        /// <summary>The other plugins the host and this game do not share (logged, never refused).</summary>
+        public List<string> PluginDifferences { get; private set; } = new List<string>();
+
+        /// <summary>Joins this host refused, and the last refusal (either side).</summary>
+        public int JoinsRefused { get; private set; }
+        public string LastRefusal { get; private set; } = "";
+
         public override void GetSyncPacketData(System.IO.BinaryWriter writer)
         {
-            // No state of its own
+            // The host's build identity: the joiner checks it before applying anything (an older host writes nothing here)
+            Multiplayer.BuildIdentity.Local.Write(writer);
         }
 
         public override bool SyncUsingPacketDataFromHost(System.IO.BinaryReader reader)
         {
+            // Checked before anything was applied (ApplySnapshot); kept for the status
+            Multiplayer.BuildIdentity.TryRead(reader, out Multiplayer.BuildIdentity host);
+            HostBuild = host;
             return true;
+        }
+
+        /// <summary>The host's build identity in its snapshot part for this service, or null (an older host).</summary>
+        private static Multiplayer.BuildIdentity ReadHostBuild(byte[] part)
+        {
+            try
+            {
+                using (BinaryReader reader = new BinaryReader(new MemoryStream(part)))
+                {
+                    if ((ServiceTypes)reader.ReadByte() != ServiceTypes.SyncPacketService)
+                    {
+                        return null;
+                    }
+
+                    int count = reader.ReadInt32();
+                    for (int i = 0; i < count; i++)
+                    {
+                        reader.ReadInt32();
+                        reader.ReadInt32();
+                    }
+
+                    return Multiplayer.BuildIdentity.TryRead(reader, out Multiplayer.BuildIdentity host) ? host : null;
+                }
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private void OnJoinRefused(JoinRefusedNetworkEvent refused)
+        {
+            if (Phase != JoinPhase.WaitingForSnapshot && Phase != JoinPhase.Joined)
+            {
+                LogWarning($"The host refused a join this game is not making ({Phase}): {refused.Reason}");
+                return;
+            }
+
+            LastRefusal = refused.Reason;
+            Fail("the host refused the join: " + refused.Reason);
         }
 
         public override void OnRoomStatusChanged(IRoom Room, RoomChangeType roomChangeType)
@@ -191,7 +249,8 @@ namespace RealtimeService
             RequestedAt = Time.realtimeSinceStartup;
             Log($"Asking the host ({host.Name}) for the snapshot, {RequestedAt - JoinedAt:0.000} s after joining the room. " +
                 "Incoming packets stay parked until the world has loaded.");
-            m_RealtimeLayer.SendCustomPacket(PacketCodes.RequestSyncServices, Array.Empty<byte>(), host.ActorID);
+            // 4.9: with this game's build identity, which the host checks against its own
+            m_RealtimeLayer.SendCustomPacket(PacketCodes.RequestSyncServices, Multiplayer.BuildIdentity.Local.ToBytes(), host.ActorID);
         }
 
         private void OnServiceSyncPacket(ServiceSyncNetworkEvent obj)
@@ -282,6 +341,22 @@ namespace RealtimeService
         /// </summary>
         private void ApplySnapshot(Packet packet, List<byte[]> parts)
         {
+            // 4.9: the host's build first, before any part is read as this version's layout
+            Multiplayer.BuildIdentity hostBuild = parts.Select(ReadHostBuild).FirstOrDefault(b => b != null);
+            string mismatch = Multiplayer.BuildIdentity.Mismatch(hostBuild, Multiplayer.BuildIdentity.Local);
+            if (mismatch != null)
+            {
+                LastRefusal = mismatch;
+                Fail("this game cannot join this host: " + mismatch);
+                return;
+            }
+
+            PluginDifferences = Multiplayer.BuildIdentity.Local.PluginDifferences(hostBuild);
+            if (PluginDifferences.Count > 0)
+            {
+                LogWarning($"The host's other plugins differ from this game's (- only here, + only the host's): {string.Join(", ", PluginDifferences)}. Joining anyway.");
+            }
+
             List<(ANetworkService service, ServiceSyncNetworkEvent part)> applies = new List<(ANetworkService, ServiceSyncNetworkEvent)>();
             foreach (byte[] bytes in parts)
             {
@@ -382,6 +457,29 @@ namespace RealtimeService
             if (obj.Packet.Receiver.IsHost)
             {
                 Log($"I am the host and received a sync request from {obj.Packet.OriginalSender.Name}");
+
+                // 4.9: a joiner whose mod or game build differs is refused (an older mod sends no identity)
+                Multiplayer.BuildIdentity.TryRead(obj.Data, out Multiplayer.BuildIdentity joiner);
+                string mismatch = Multiplayer.BuildIdentity.Mismatch(Multiplayer.BuildIdentity.Local, joiner);
+                if (mismatch != null && !Multiplayer.BuildIdentity.HostCheckEnabled)
+                {
+                    LogWarning($"Not refusing {obj.Packet.OriginalSender.Name}'s join (test aid: the host's check is off): {mismatch}.");
+                }
+                else if (mismatch != null)
+                {
+                    JoinsRefused++;
+                    LastRefusal = $"{obj.Packet.OriginalSender.Name}: {mismatch}";
+                    LogError($"Refusing {obj.Packet.OriginalSender.Name}'s join: {mismatch}. This game: {Multiplayer.BuildIdentity.Local}.");
+                    m_RealtimeLayer.SendCustomPacket(PacketCodes.JoinRefused, new JoinRefusedNetworkEvent(obj.Packet, mismatch).Serialize(), obj.Packet.OriginalSender.ActorID);
+                    return;
+                }
+
+                List<string> differences = Multiplayer.BuildIdentity.Local.PluginDifferences(joiner);
+                if (differences.Count > 0)
+                {
+                    LogWarning($"{obj.Packet.OriginalSender.Name}'s other plugins differ from the host's (- only the host's, + only theirs): {string.Join(", ", differences)}. Letting them join.");
+                }
+
                 SendSnapshotTo(obj.Packet.OriginalSender, m_RoomGeneration).Forget();
             }
             else

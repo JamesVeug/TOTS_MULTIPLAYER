@@ -91,6 +91,17 @@ internal static partial class ControlTools
             "\"seconds\": {\"type\": \"number\", \"description\": \"How long the network stays away, from now (0-300; the drop itself takes about 10 s to be noticed).\"}}, " +
             "\"required\": [\"seconds\"]}");
 
+        Add(addTool, "test_build",
+            "TEST AID (4.9): this game claims another build of the mod (modBuild: any text) for the join check, so a join between two " +
+            "copies of one install is refused as one between different builds would be; hostCheck false makes this game, as host, let " +
+            "any joiner through (the joiner's own check of the host's snapshot then runs). reset: the real build and the check on. Answers " +
+            "this game's identity; the status's sync shows build, hostBuild, joinsRefused and lastRefusal.",
+            (Func<string, string>)TestBuild,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"modBuild\": {\"type\": \"string\", \"description\": \"The mod build to claim.\"}, " +
+            "\"hostCheck\": {\"type\": \"boolean\", \"description\": \"As host, refuse a joiner of another build (default true).\"}, " +
+            "\"reset\": {\"type\": \"boolean\", \"description\": \"The real build again and the host's check on.\"}}}");
+
         Add(addTool, "test_resync",
             "TEST AID (4.2): a client's reload of the host's world after a gap in the host's packets. mode 'gap' (default): the next " +
             "Host-sequenced packet from the host for 'service' (default WorldActionService) is taken as one after a lost packet, which " +
@@ -347,6 +358,31 @@ internal static partial class ControlTools
         return Json(new { action, kind = action == "queue" ? kind.ToString() : null, done, notices = SessionNotice.Report() });
     }
 
+    private static string TestBuild(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        if (Bool(args, "reset"))
+        {
+            Multiplayer.BuildIdentity.TestSetModBuild(null);
+            Multiplayer.BuildIdentity.HostCheckEnabled = true;
+        }
+        else
+        {
+            if (Str(args, "modBuild") is string build)
+            {
+                Multiplayer.BuildIdentity.TestSetModBuild(build);
+            }
+
+            if (args["hostCheck"]?.Type == JTokenType.Boolean)
+            {
+                Multiplayer.BuildIdentity.HostCheckEnabled = (bool)args["hostCheck"];
+            }
+        }
+
+        Debug.Log($"[BuildIdentity] Test aid (4.9): this game is now {Multiplayer.BuildIdentity.Local}; host check {(Multiplayer.BuildIdentity.HostCheckEnabled ? "on" : "off")}.");
+        return Json(new { build = Multiplayer.BuildIdentity.Local.Report(), hostCheck = Multiplayer.BuildIdentity.HostCheckEnabled });
+    }
+
     private static string TestResync(string argsJson)
     {
         JObject args = Args(argsJson);
@@ -442,6 +478,12 @@ internal static partial class ControlTools
         {
             phase = sync.Phase.ToString(),
             failReason = sync.FailReason,
+            // 4.9: this game's build, the host's (a joiner, from the snapshot), joins refused, other plugins not shared
+            build = Multiplayer.BuildIdentity.Local.Report(),
+            hostBuild = sync.HostBuild?.Report(),
+            joinsRefused = sync.JoinsRefused,
+            lastRefusal = sync.LastRefusal,
+            pluginDifferences = sync.PluginDifferences,
             // The snapshot's pieces as they arrive (a joiner; null before the first piece)
             transfer = transfer == null || !transfer.Started ? null : new
             {
