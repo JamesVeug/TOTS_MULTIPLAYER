@@ -66,7 +66,8 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 11 | A-13 Everyone goes to bed (room option) | Remaining mechanic |
 | 12 | BUG-50 The game's guide-bird errors after a load | Errors in the log; may be the game's |
 | 13 | A-15 Emotes, A-16 Other players on the map, 5.8 Host a world already being played, 5.9 The multiplayer menu | The user's polish list, in their order |
-| 14 | The rest of M5, BUG-45, BUG-49, M0 0.4, 0.5, then M6 | Polish and release |
+| 14 | The rest of M5, BUG-45, BUG-49, M0 0.4, 0.5, then M6 (but 6.5) | Polish and release |
+| 15 | 6.5 A peer-to-peer realtime layer (low priority, the user, 2026-11-22) | A third transport; neither of the two needs it to ship |
 
 ## M0 — Hygiene
 
@@ -636,6 +637,21 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | 6.2 | Player-facing install and troubleshooting guide |
 | 6.3 | Nexus package contents and dependency declaration on ModdingTools |
 | 6.4 | Licence check for redistributing the Photon SDK source and DLLs |
+| 6.5 | A peer-to-peer realtime layer: players connect to the host directly, no relay service (detailed below; added by the user, 2026-11-22, **low priority**) |
+
+#### 6.5 — A peer-to-peer realtime layer
+- **Added 2026-11-22 at the user's request, as a low-priority task:** last in the priority order (row 15). Today both transports go through someone else's relay: Photon's server (a client's packets reach the host by way of it, so a client's delay to the host is about its trip plus the host's; the shared app's user cap and limits, 6.1) or Steam's relay network (Steam copies only, never run, 1.13). A third `IRealtimeLayer` would connect the players' games directly: no service, no account, no quota, LAN play with LAN latency. `ALTERNATIVES.md` §1, Direct UDP library.
+- **Shape (to decide in the session):**
+  - **Topology:** the host listens, each client connects to the host, the host relays, as on Steam (`systems/02-transport-layer.md`, Steam: `Hello` / `Welcome` / `Refuse`, actor IDs handed out by the host, `Route` / `Deliver`, property changes through the host, frames split above a size). Everything above the layer already goes through the host (Host-sequenced packets, the join snapshot), so a full mesh of clients buys little. Reuse the Steam layer's host/client protocol rather than writing a second (factor it out of `SteamService` if that is cleaner).
+  - **Library:** LiteNetLib (MIT, managed, UDP with reliable-ordered and unreliable channels, round-trip time built in, a NAT punch module), ENet (a native DLL to ship), or plain .NET sockets. A new project like `SteamServiceLayer` (C# 7.3, `net48`); licence checked as 6.4 does for Photon.
+  - **Finding the host:** no lobby service, so the joiner enters the host's address and port (5.9's menu; the config until then), and on a LAN the host can be found by a broadcast. Over the internet the host forwards a port or the layer asks the router (UPnP); punching through NAT needs a rendezvous server someone runs, which brings a service back: decide whether that is in scope (LAN and a forwarded port first).
+  - **Identity:** `UserID` is the install's `Multiplayer` / `Player Id` as on Photon, but taken from what the client says (nothing authenticates it); a room password (5.2) is the guard.
+  - **An open port:** refuse a wrong protocol version (4.9), a wrong password, a silent connection (Steam's 15 s), an oversized frame (Steam's 64 MB rule); the host's address is shown only to the host.
+  - **Ping:** the client's round trip to the host, from the library, published like Steam's and shown by 5.10's metre; the host's own decided with 5.10.
+  - **Test bot:** works, unlike Steam: a second in-process client connects to the local host (`127.0.0.1`).
+- **Needs:** nothing hard. Better after 1.13 (the Steam layer seen working, so the shared host/client protocol is proven), 5.9 (the address entry), 5.2 (the password).
+- **Authority:** unchanged: the host decides (`systems/14-authority-and-areas.md`); the layer only carries packets.
+- **Done means:** with `Multiplayer` / `Transport` set to the new layer, A hosts and B on the same machine joins by `127.0.0.1` and the port; then two machines on one LAN; G-22's goal run passes on it (the join snapshot, walking, foraging, gifts, the night, the host's save, a rejoin); a test bot joins; the metre shows B's ping to A; a wrong address or a closed port shows its reason and B can try again; A quitting ends the room for B as on the other layers (4.3).
 
 ## Done before this plan
 

@@ -10,7 +10,7 @@ Design choices in the current code, what else could be done, and a recommendatio
 |---|---|---|
 | **Photon Realtime (keep)** | Already working; relay handles NAT; rooms and matchmaking built in | One AppId shared by every install; the free plan has a small concurrent-user cap, so public release needs a paid plan or per-user AppIds; message-size and rate limits constrain world transfer; SDK redistribution terms |
 | **Steam networking via Facepunch.Steamworks** | The game ships `Facepunch.Steamworks.Win64.dll` and initialises it itself (`TotS/PublishingPlatforms/Steam/SteamManager.cs` calls `SteamClient.Init`); the bundled build includes `SteamMatchmaking` (lobbies), `SteamNetworkingSockets` (relayed connections) and `SteamFriends` (invites, overlay) — see `Decompiled/Facepunch.Steamworks.Win64/Steamworks/`; free relay; no shared quota | Steam copies only; new `IRealtimeLayer` to write; needs a Steam ID ↔ player mapping in place of Photon `UserID` |
-| **Direct UDP library (LiteNetLib, ENet)** | No third-party service or limits; small, fast | Host must port-forward or you run a relay/punch server; no matchmaking |
+| **Direct UDP library (LiteNetLib, ENet)** (a third transport, `BACKLOG.md` 6.5, low priority) | No third-party service or limits; small, fast | Host must port-forward or you run a relay/punch server; no matchmaking |
 | **Epic Online Services P2P** | Free relay and lobbies, store-agnostic | Extra SDK and account setup inside a mod; more integration work than Steam |
 | **Full netcode framework (Mirror, FishNet, Netcode for GameObjects)** | Mature replication, RPCs, ownership | Built around prefabs and `NetworkBehaviour`s authored in the editor; a poor fit for patching an existing game from a plugin |
 
