@@ -80,7 +80,7 @@ Exit test: a clean clone builds, and a build does not surprise anyone.
 | 0.2 | ~~Replace the copied README, CHANGELOG, manifest and csproj description with ones for this mod; single source for the version number~~ (done; manifest and changelog still carry the version by hand) | — |
 | 0.3 | ~~Fix the `Photon3Unity3D` HintPaths; derive `BepInExPath` from `TOTSPath`~~ (done) | — |
 | 0.4 | Make deploy opt-in (for example `-p:Deploy=true`) or a separate target | — |
-| 0.5 | Add a debug config section (done); gate ~~trace patches and breadcrumb logs~~ (done) and `NetworkMetre` (still always on) behind it | — |
+| 0.5 | Add a debug config section (done); gate ~~trace patches and breadcrumb logs~~ (done) and `NetworkMetre` (still always on) behind it; the metre's part is now 5.10's setting | — |
 | 0.6 | ~~Honour `Multiplayer.Active`; never block a single-player load on Photon~~ (done, untested in game) | — |
 | 0.7 | ~~Fix the default region~~ (done) | — |
 
@@ -596,6 +596,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | 5.8 | Open a world already being played to others (host from the pause menu), so a player left alone by 4.3, or one who loaded offline, can be joined without going back to the main menu; and tell a player who is in no room that they are offline (the network metre's "Connected" reads as hosting) | the user's manual run, 2026-11-21 |
 | 5.7 | Confirm the plugin's settings show up in the ModdingTools "Mods" tab; tidy labels and descriptions | F-56; `reference/MODDINGTOOLS.md` |
 | 5.9 | A multiplayer menu with every option to join and to host a game (detailed below; added by the user, 2026-11-21) | 5.1, 5.2, 5.6, 5.8; F-50, F-51, F-55 |
+| 5.10 | The network metre's setting: Off / On / Full, every mode showing the local player's ping (detailed below; added by the user, 2026-11-22) | 0.5; F-10; `systems/12-config-and-diagnostics.md` |
 
 #### 5.9 — Multiplayer menu: join and host options
 - **Added 2026-11-21 at the user's request, after their list (BUG-72, BUG-71, A-17, A-15, A-16, 4.3, 5.8).** Today the main menu's cloned "Multiplayer" button joins the room named in the config at once, hosting happens silently on Continue / Load Game, and every option lives only in the ModdingTools Mods tab; a failed join only logs (the user's run: 32758 "Game does not exist", nothing on screen).
@@ -612,6 +613,19 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 - **Game:** the front end's main menu and its pages (`FrontEndMainMenuPage`, the cloned button in `Patches/FrontEndMainMenuPage_Patches.cs`), the pause menu (Lorebook) pages, the game's own text fields, dropdowns and modal prompts; ModdingTools' settings UI for reference (`reference/MODDINGTOOLS.md`).
 - **Authority:** each player's own settings; the host sets the room's (password, listed or not, region).
 - **Done means:** B opens the menu, types a name and A's room name, presses Join: B joins, and its name shows in A's player list. A wrong room name and a wrong password each show their reason on B's screen, and B can try again without restarting. A hosts from the menu (or the pause menu) choosing a region by its ping, a room name, a password and public: B finds the room in the list and joins with the password; with private, B joins by name only. The choices are kept for the next start (the same config entries the Mods tab edits).
+
+#### 5.10 — The network metre: Off / On / Full, with the ping
+- **Added 2026-11-22 at the user's request** (no place in the priority order given: it is part of row 14, the rest of M5). Today `NetworkMetre` (`TOTS_Multiplayer/NetworkMetre.cs`) is always drawn, full-screen, in the top-left corner over the game's quest tracker: the connection state, Connected, the room with its player count, every player's name and each test bot's state; it shows no ping (`systems/12-config-and-diagnostics.md`, Diagnostics and Known issues; 0.5).
+- **The setting:** one config entry (for example `Multiplayer` / `Network Metre`, an enum, so ModdingTools' Mods tab shows it as a dropdown, 5.7) with three values. **Every mode shows the local player's ping** (the user's words). What else each mode shows (proposed by Claude, **kept by the user, 2026-11-22**):
+  - **Off** — the ping and nothing else, one small line;
+  - **On** (the default for players) — the ping, whether the player is in a room (the room's name and player count; "offline" when in none, which also covers 5.8's "you are offline"), the host's name;
+  - **Full** — everything the metre shows today (state, Connected, every player, the bots), each player's ping beside their name (the room already has them: `RealtimeService.Player.Ping`, from each player's published property).
+  - The setting takes effect at once (the entry's `SettingChanged`), no restart; it moves 0.5's metre gate here (the `Debug` section keeps the trace switches).
+- **The ping:** what the transport measures for this game. **Photon:** the round trip to the Photon server (`LoadBalancingPeer.RoundTripTime`, read every 1 s by `PhotonPingServer`, only in a room today; read it out of a room too while connected). A client's packets to the host go through that server, so its delay to the host is about its own trip plus the host's: decide whether Full shows that sum. **Steam:** a client's round trip to the host (`QuickStatus().Ping` on its host connection, `SteamService.Client.PublishPing`); the host has no peer of its own, so decide what it shows (none, or each client's). Out of a room and not connected: no number ("offline" / "not connected"). The published room property stays as it is (republished only on a change of 10 ms or more); the metre reads the local value each update.
+- **Also fix:** its place (a corner that does not cover the quest tracker, the compass or the game's prompts, in a size that reads at 1080p and 4K: the canvas scaler is at its defaults); its font (taken from `TMP_Settings.defaultFontAsset.sourceFontFile`, which can be null in a player build, leaving the metre blank: a TextMesh Pro text with the game's font asset instead); its text rebuilt every frame (only when something changed, or a few times a second: BUG-73 looks for periodic work); hidden in the game's own cutscenes and the night, like the name tags (A-09).
+- **Game:** the HUD it sits beside (`Decompiled/Assembly-CSharp/TotS/`: the quest tracker and compass canvases, their sort orders), the game's TextMesh Pro font assets; ModdingTools' settings UI for the dropdown (`reference/MODDINGTOOLS.md`).
+- **Authority:** each player's own setting, nothing sent.
+- **Done means:** on A and B (`TESTING.md`), the Mods tab's dropdown switches the metre between Off, On and Full while in a room, with no restart; each mode shows the local ping in ms, close to the transport's (`perf` or the status's ping, if the control tools have it; add it if not); Off shows only that; On shows the room and the host and, after leaving, "offline"; Full shows every player with their ping. A screenshot of each mode shows the quest tracker uncovered. The choice is kept for the next start.
 
 ### M6 — Release
 
