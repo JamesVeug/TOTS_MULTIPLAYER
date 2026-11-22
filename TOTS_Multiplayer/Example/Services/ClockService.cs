@@ -39,8 +39,11 @@ namespace RealtimeService
     /// </summary>
     public partial class ClockService : ANetworkService
     {
-        /// <summary>The host sends its clock at least this often.</summary>
-        private const float HeartbeatSeconds = 2f;
+        /// <summary>The host sends its clock at least this often (a field so that BUG-73's test aid, the control tool
+        /// <c>test_clock_heartbeat</c>, can change it for a session).</summary>
+        internal static float HeartbeatSeconds = DefaultHeartbeatSeconds;
+
+        internal const float DefaultHeartbeatSeconds = 2f;
 
         /// <summary>A client repeats its vote this often, in case the host missed a change.</summary>
         private const float VoteRepeatSeconds = 10f;

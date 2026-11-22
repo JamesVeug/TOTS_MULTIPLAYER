@@ -55,6 +55,14 @@ internal static partial class ControlTools
             "\"seconds\": {\"type\": \"number\", \"description\": \"Sample frames for this long before answering (0-20, default 3).\"}}}",
             readOnly: true);
 
+        Add(addTool, "test_clock_heartbeat",
+            "TEST AID (BUG-73, this session only): how often the host sends its clock when nothing changed (default 2 s), to see " +
+            "whether a periodic lag spike follows it. On the host; 0.5-60 seconds, or 'reset'. Answers the old and new values.",
+            (Func<string, Task<string>>)TestClockHeartbeat,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"seconds\": {\"type\": \"number\", \"description\": \"The new heartbeat in seconds (0.5-60).\"}, " +
+            "\"reset\": {\"type\": \"boolean\", \"description\": \"Back to the default.\"}}}");
+
         Add(addTool, "test_npc_walk",
             "TEST AID: send an NPC walking with its own movement (the game's pathfinding and the navigation crowd's avoidance), and watch " +
             "how close it comes to each hobbit (G-07: NPCs should step round a remote hobbit). through = 'remote' (the nearest remote " +
@@ -393,7 +401,12 @@ internal static partial class ControlTools
         private struct Frame
         {
             public double At;
+            // Unity's unscaledDeltaTime: the game reports a fixed 16.65 ms here whatever the real frame took (BUG-73)
             public float Seconds;
+            // The real time since the previous frame's Update (0 for the first one)
+            public double IntervalMs;
+            // A garbage collection ran since the previous frame
+            public bool Gc;
             public double CpuFrameMs;
             public double CpuMainMs;
             public double CpuRenderMs;
@@ -444,9 +457,22 @@ internal static partial class ControlTools
             m_MainThreadRecorder.Dispose();
         }
 
+        private double m_PreviousAt;
+        private int m_PreviousGcCount = -1;
+
         private void Update()
         {
-            Frame frame = new Frame { At = Time.realtimeSinceStartupAsDouble, Seconds = Time.unscaledDeltaTime };
+            double now = Time.realtimeSinceStartupAsDouble;
+            int gcCount = GC.CollectionCount(0);
+            Frame frame = new Frame
+            {
+                At = now,
+                Seconds = Time.unscaledDeltaTime,
+                IntervalMs = m_PreviousAt > 0 ? (now - m_PreviousAt) * 1000.0 : 0,
+                Gc = m_PreviousGcCount >= 0 && gcCount != m_PreviousGcCount,
+            };
+            m_PreviousAt = now;
+            m_PreviousGcCount = gcCount;
             try
             {
                 FrameTimingManager.CaptureFrameTimings();
@@ -499,7 +525,20 @@ internal static partial class ControlTools
             }
 
             double span = frames[0].At - frames[frames.Count - 1].At;
-            List<double> ms = frames.Select(f => f.Seconds * 1000.0).OrderBy(v => v).ToList();
+            double start = frames[frames.Count - 1].At;
+            // Real frame intervals (wall clock between Updates); Unity's deltaTime is fixed by the game (BUG-73)
+            List<double> ms = frames.Where(f => f.IntervalMs > 0).Select(f => f.IntervalMs).OrderBy(v => v).ToList();
+            if (ms.Count == 0)
+            {
+                ms.Add(0);
+            }
+
+            double median = ms[ms.Count / 2];
+            double longAt = Math.Max(33.4, median * 2.0);
+            List<Frame> longFrames = frames.Where(f => f.IntervalMs >= longAt).OrderBy(f => f.At).ToList();
+            List<double> gaps = longFrames.Zip(longFrames.Skip(1), (a, b) => b.At - a.At).OrderBy(v => v).ToList();
+            List<Frame> gcFrames = frames.Where(f => f.Gc).OrderBy(f => f.At).ToList();
+            List<double> gcGaps = gcFrames.Zip(gcFrames.Skip(1), (a, b) => b.At - a.At).OrderBy(v => v).ToList();
             List<double> gpu = frames.Where(f => f.GpuMs > 0).Select(f => f.GpuMs).OrderBy(v => v).ToList();
             List<double> cpuMain = frames.Where(f => f.CpuMainMs > 0).Select(f => f.CpuMainMs).ToList();
             List<double> cpuRender = frames.Where(f => f.CpuRenderMs > 0).Select(f => f.CpuRenderMs).ToList();
@@ -511,7 +550,24 @@ internal static partial class ControlTools
                 frames = frames.Count,
                 seconds = Math.Round(span, 2),
                 fps = Math.Round((frames.Count - 1) / span, 1),
-                frameMs = new { mean = Math.Round(ms.Average(), 2), p50 = Math.Round(Pct(ms, 0.5), 2), p95 = Math.Round(Pct(ms, 0.95), 2), max = Math.Round(ms[ms.Count - 1], 2) },
+                frameMs = new { mean = Math.Round(ms.Average(), 2), p50 = Math.Round(Pct(ms, 0.5), 2), p95 = Math.Round(Pct(ms, 0.95), 2), p99 = Math.Round(Pct(ms, 0.99), 2), max = Math.Round(ms[ms.Count - 1], 2) },
+                unityDeltaMs = Math.Round(frames.Average(f => f.Seconds * 1000.0), 2),
+                longFrames = new
+                {
+                    thresholdMs = Math.Round(longAt, 1),
+                    count = longFrames.Count,
+                    withGc = longFrames.Count(f => f.Gc),
+                    medianGapSeconds = gaps.Count == 0 ? (double?)null : Math.Round(gaps[gaps.Count / 2], 2),
+                    // the longest, in time order: seconds into the sample, length, whether a GC ran in that frame
+                    longest = longFrames.OrderByDescending(f => f.IntervalMs).Take(15).OrderBy(f => f.At)
+                        .Select(f => new { at = Math.Round(f.At - start, 2), ms = Math.Round(f.IntervalMs, 1), gc = f.Gc }).ToList(),
+                },
+                gc = new
+                {
+                    collections = gcFrames.Count,
+                    medianGapSeconds = gcGaps.Count == 0 ? (double?)null : Math.Round(gcGaps[gcGaps.Count / 2], 2),
+                    frameMsWithGc = gcFrames.Count == 0 ? (double?)null : Math.Round(gcFrames.Average(f => f.IntervalMs), 1),
+                },
                 gpuMs = gpu.Count == 0 ? null : new { frames = gpu.Count, mean = Math.Round(gpu.Average(), 2), p50 = Math.Round(Pct(gpu, 0.5), 2), p95 = Math.Round(Pct(gpu, 0.95), 2), max = Math.Round(gpu[gpu.Count - 1], 2) },
                 cpuMainMs = cpuMain.Count == 0 ? (double?)null : Math.Round(cpuMain.Average(), 2),
                 cpuRenderMs = cpuRender.Count == 0 ? (double?)null : Math.Round(cpuRender.Average(), 2),
@@ -521,6 +577,31 @@ internal static partial class ControlTools
                 mainThreadRecorderMs = m_MainThreadRecorder.Valid && m_MainThreadRecorder.LastValue > 0 ? Math.Round(m_MainThreadRecorder.LastValue / 1e6, 2) : (double?)null,
             };
         }
+    }
+
+    // ---- test_clock_heartbeat ----
+
+    private static Task<string> TestClockHeartbeat(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        float old = RealtimeService.ClockService.HeartbeatSeconds;
+        if (args["reset"]?.Type == JTokenType.Boolean && (bool)args["reset"])
+        {
+            RealtimeService.ClockService.HeartbeatSeconds = RealtimeService.ClockService.DefaultHeartbeatSeconds;
+        }
+        else
+        {
+            double seconds = Number(args, "seconds") ?? throw new ArgumentException("give 'seconds' (0.5-60) or 'reset': true");
+            if (seconds < 0.5 || seconds > 60)
+            {
+                throw new ArgumentException("'seconds' must be 0.5-60");
+            }
+
+            RealtimeService.ClockService.HeartbeatSeconds = (float)seconds;
+        }
+
+        Debug.Log($"[ClockService] Test aid (BUG-73): the clock's heartbeat is now {RealtimeService.ClockService.HeartbeatSeconds} s (was {old} s).");
+        return Task.FromResult(Json(new { was = old, now = RealtimeService.ClockService.HeartbeatSeconds, defaultSeconds = RealtimeService.ClockService.DefaultHeartbeatSeconds }));
     }
 
     // ---- test_npc_walk ----
