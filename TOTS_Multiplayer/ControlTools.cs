@@ -216,6 +216,8 @@ internal static partial class ControlTools
         RegisterSaves(addTool);
         RegisterCutscenes(addTool);
         RegisterLooks(addTool);
+        RegisterEmotes(addTool);
+        RegisterMap(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)
@@ -723,6 +725,9 @@ internal static partial class ControlTools
             speed = Math.Round(animation.Speed, 2),
             toolShown = animation.ToolShown,
             genericsStarted = animation.GenericsStarted,
+            // A-15: emotes started here, and what the animator plays now
+            emotesStarted = animation.EmotesStarted,
+            emotePlaying = animation.EmotePlaying,
             // A-06: the owner's cooking animator parameters set here, and triggers fired
             parametersApplied = animation.ParametersApplied,
             triggersFired = animation.TriggersFired,
@@ -753,6 +758,12 @@ internal static partial class ControlTools
                 canMove = state.GenericCanMove,
             },
             parameters = state.HasParameters ? state.Parameters.Select(p => $"{p.Kind} {AnimationName(p.Hash)}={p.Value}").ToList() : null,
+            emote = !state.HasEmote ? null : new
+            {
+                number = state.EmoteNumber,
+                name = HobbitAnimationState.FindEmote(state.Emote, null)?.name ?? state.Emote.ToString("x8"),
+                canMove = state.EmoteCanMove,
+            },
         };
     }
 

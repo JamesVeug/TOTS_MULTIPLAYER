@@ -15,7 +15,8 @@ namespace Multiplayer;
 /// there. Its speed and move mode come from the hobbit's <see cref="PlayerMovement"/>, which is switched off on a remote
 /// hobbit (<c>RemotePlayer</c>) and so would say "standing" for ever: its fields are set here every frame from what
 /// <see cref="RemoteHobbitMotion"/> shows. The hold, use and generic animations are handed to the animator as the
-/// game's own code would. The tool in hand is a copy of the tool's model with nothing but its renderers
+/// game's own code would, and so is the emote (A-15: <c>PlayEmoteItem</c>, as the emote wheel plays it; its sounds come
+/// from the emote's animation events, which the hobbit's animator fires as on the owner's game). The tool in hand is a copy of the tool's model with nothing but its renderers
 /// (<see cref="RemoteHeldTool"/>), placed in the hobbit's hand each frame as the game places a held tool.
 ///
 /// <see cref="RemoteHobbitMotion"/> calls <see cref="Show"/> from its <c>LateUpdate</c>, after it placed the hobbit, with
@@ -32,6 +33,8 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
     private HobbitAnimationState m_Applied; // what the animator was given last
     private CharacterAnimator.GenericAnimationHandle m_Generic;
     private byte m_GenericNumber;
+    private CharacterAnimator.EmoteAnimationHandle m_Emote;
+    private byte m_EmoteNumber;
     private int m_ToolBlendParameter;
     private RemoteHeldTool m_Tool;
     private uint m_ToolType;
@@ -76,6 +79,13 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
 
     /// <summary>Generic animations started on this hobbit.</summary>
     public int GenericsStarted { get; private set; }
+
+    /// <summary>Emotes started on this hobbit (A-15), and the last one's item type name.</summary>
+    public int EmotesStarted { get; private set; }
+    public string LastEmote { get; private set; }
+
+    /// <summary>The emote this hobbit's animator plays now (its item type's name), or null.</summary>
+    public string EmotePlaying => m_Animator != null && m_Animator.m_ActiveEmote != null && m_Animator.m_Emote != null ? m_Animator.m_ActiveEmote.name : null;
 
     // Every remote hobbit's animator ever made (instance IDs), for telling whose a stray one was (BUG-54)
     private static readonly HashSet<int> s_RemoteAnimators = new HashSet<int>();
@@ -209,6 +219,35 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
                 GenericsStarted++;
             }
         }
+
+        if (state.EmoteNumber != m_EmoteNumber)
+        {
+            StopEmote();
+            m_EmoteNumber = state.EmoteNumber;
+            if (state.HasEmote)
+            {
+                EmoteItemType emote = HobbitAnimationState.FindEmote(state.Emote, m_Animator);
+                if (emote != null)
+                {
+                    m_Emote = m_Animator.PlayEmoteItem(emote, state.EmoteCanMove);
+                    EmotesStarted++;
+                    LastEmote = emote.name;
+                    Debug.Log($"Remote hobbit {name}: emote {emote.name} (#{state.EmoteNumber})"); // a player's choice: rare
+                }
+            }
+        }
+    }
+
+    // The owner's emote ended (or another started): end ours if the animator still plays it (it may have ended by itself, or as
+    // the hobbit moved off)
+    private void StopEmote()
+    {
+        if (m_Emote != null && m_Animator != null && m_Animator.m_Emote == m_Emote)
+        {
+            m_Animator.PlayEmoteItem(null, true); // the game's own stop (ResetEmote), as the emote wheel's
+        }
+
+        m_Emote = null;
     }
 
     /// <summary>
@@ -332,6 +371,7 @@ public sealed class RemoteHobbitAnimation : MonoBehaviour
     private void OnDestroy()
     {
         StopGeneric();
+        StopEmote();
         if (m_Tool != null)
         {
             m_Tool.Destroy();

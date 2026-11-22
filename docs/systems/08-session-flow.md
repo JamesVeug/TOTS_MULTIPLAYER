@@ -8,6 +8,7 @@
 - `TOTS_Multiplayer/NetworkManager.cs`
 - `TOTS_Multiplayer/Patches/FrontEndMainMenuPage_Patches.cs`
 - `TOTS_Multiplayer/Patches/LorebookOptionsQuit_Patches.cs`
+- `TOTS_Multiplayer/LorebookHostButton.cs` — the pause menu's Host Multiplayer (5.8), and `LorebookOptions_Patches` that adds it.
 - `TOTS_Multiplayer/Patches/LoadingWorldGameState_Patches.cs`, `GameManager_Patches.cs` — logging only.
 
 ## How the game moves between menu and world (from the game source)
@@ -44,6 +45,14 @@ Both ways of loading a save are intercepted with Harmony prefixes:
 Each prefix returns `false` the first time, tries `Connection.CreateRoom(Configs.Photon_RoomName)`, then re-runs the original load (a static `loading` flag lets the second call through). If the room is created the loader is its host.
 
 Loading never depends on Photon. `HostRoomOrContinueOffline` waits at most 10 seconds for the room: if creation fails, the save loads offline with a warning in the log; if it is merely slow, the save loads and the attempt continues in the background, so the player becomes host whenever it succeeds. ModdingTools' `AutoContinueSave` option calls `OnContinue()` as soon as the main menu starts, so hosting can start before `NetworkManager`'s first connection has finished; the room creation then waits for that connect instead of starting a second one (`03-connection-and-rooms.md`; BUG-46, fixed 2026-11-19). With `Multiplayer` / `Active` set to `false` the prefixes pass straight through, no Multiplayer button is added and `NetworkManager` does not connect.
+
+### Hosting from inside a world (BACKLOG 5.8)
+
+The pause menu's options page (the Lorebook's Game Options tab, `LorebookOptions`) gets a **Host Multiplayer** button after Save Game (`LorebookHostButton`, added by a postfix on `LorebookOptions.OnEnable`): a copy of the page's Settings button with its option script taken off (its persistent events then call nothing) and its label replaced. It is shown only while this game can host (`LorebookHostButton.CanHost`: multiplayer on, in a world, in no room, not creating one, not joining, not reconnecting), looked at as the page opens and twice a second while it is open (on unscaled time: an offline pause stops time), so it comes up while the page is open when the host leaves. With explicit gamepad navigation on the page's buttons it is wired between Save Game and Exit to Menu while shown.
+
+Pressing it closes the pause menu, as Resume does, and creates the room named in the config (`Connection.CreateRoom(Configs.Photon_RoomName, allowRetrying: false)`), as `multiplayer_host` does from inside a world: every service starts as the host's, and the item counter moves into slot 0 above every slot-0 ID in the world (`ItemIdRanges.OnHosting`, `09-world-sync-and-save-data.md` section 3). The player is told the outcome once free in the world (`SessionNotice.Tell`, the game's popup with OK): "You are hosting this world. Other players can join it with the room name "…"." or "Could not open this world to other players:" with the reason (Photon's 32766: a room of that name is open already, change the room name in the Mods settings; the service full; not connected; else the transport's message).
+
+For whom: a player left alone by the host (4.3a, in the host's copy of the world) and one whose load went offline (the room could not be made at the load, or the network came back later). A host's copy of the world keeps the old host's record (G-21: its place and look), so the old host joining it stands where it left; its personal inventories are a new player's there, since a client keeps no mirror of the host's.
 
 ### Joining
 

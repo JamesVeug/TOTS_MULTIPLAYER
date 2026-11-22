@@ -26,6 +26,8 @@ namespace Multiplayer;
 /// world, until its join handshake is synced. A recovery that gives up: "Could not reconnect to the host. You are now
 /// playing offline in a copy of their world." (the host's: "Could not reconnect. You are now playing offline."). A host
 /// back in its room: "Reconnected. Your room is open again; the others need to join again."</item>
+/// <item><b>Hosting from inside a world</b> (5.8, the pause menu's Host Multiplayer, <see cref="LorebookHostButton"/>): that this
+/// world is open to others and the room name they join with, or why it could not be opened (<see cref="Tell"/>).</item>
 /// </list>
 /// A message with an OK button waits until the player is free in the world (the game's <c>InGameState</c> is the current
 /// state: no dialogue, menu, cutscene or night) and shows in the game's own modal (<c>ModalUI</c>, with a copy of the game's
@@ -42,6 +44,12 @@ public class SessionNotice : MonoBehaviour
         HostGaveUp,
         RoomOpenAgain,
         ResyncFailed,
+
+        /// <summary>5.8: this world is now hosted (the text says the room's name: <see cref="Tell"/>).</summary>
+        Hosting,
+
+        /// <summary>5.8: hosting from inside the world failed (the text says why).</summary>
+        HostFailed,
     }
 
     public static string TextOf(Kind kind) => kind switch
@@ -51,6 +59,8 @@ public class SessionNotice : MonoBehaviour
         Kind.HostGaveUp => "Could not reconnect.\nYou are now playing offline.",
         Kind.RoomOpenAgain => "Reconnected. Your room is open again;\nthe others need to join again.",
         Kind.ResyncFailed => "Could not reload the host's world.\nYou are now playing offline in a copy of their world.",
+        Kind.Hosting => "You are hosting this world.\nOther players can join it with its room name.",
+        Kind.HostFailed => "Could not open this world to other players.",
         _ => "",
     };
 
@@ -66,12 +76,14 @@ public class SessionNotice : MonoBehaviour
     private RealtimeConnectionController m_Connection;
     private bool m_Pending;
     private Kind m_PendingKind;
+    private string m_PendingText; // a message of its own instead of TextOf(kind), or null
     private string m_PendingWhy;
     private float m_PendingSince;
     private bool m_PendingInRoom; // in a room when it was queued (the host back in its room, a test): a room then is not news
     private ModalUIInstance m_Modal;
     private GameObject m_Content;
     private Kind m_ShowingKind;
+    private string m_ShowingText;
 
     private GameObject m_Banner;
     private TextMeshProUGUI m_BannerText;
@@ -97,7 +109,7 @@ public class SessionNotice : MonoBehaviour
             pendingWhy = notice != null && notice.m_Pending ? notice.m_PendingWhy : null,
             pendingSeconds = notice != null && notice.m_Pending ? Math.Round(Time.realtimeSinceStartup - notice.m_PendingSince, 1) : 0,
             showing = notice != null && notice.m_Modal != null ? notice.m_ShowingKind.ToString() : null,
-            showingText = notice != null && notice.m_Modal != null ? TextOf(notice.m_ShowingKind) : null,
+            showingText = notice != null && notice.m_Modal != null ? notice.m_ShowingText : null,
             banner = notice != null && notice.m_Banner != null && notice.m_Banner.activeSelf ? notice.m_BannerText.text : null,
             bannerUntilSynced = notice != null && notice.m_BannerUntilSynced,
             roomsEnded = s_RoomsEnded,
@@ -281,7 +293,22 @@ public class SessionNotice : MonoBehaviour
         }
     }
 
-    private void QueueInWorld(Kind kind, string why)
+    /// <summary>
+    /// Shows a message of this kind with its own text once the player is free in the world (5.8: hosting from the pause menu).
+    /// Queued after the room was created, so a room this game is in now does not drop it.
+    /// </summary>
+    internal static void Tell(Kind kind, string text, string why)
+    {
+        if (s_Instance == null)
+        {
+            Debug.LogWarning($"[SessionNotice] {kind} not shown (no notice component): {text}");
+            return;
+        }
+
+        s_Instance.QueueInWorld(kind, why, text);
+    }
+
+    private void QueueInWorld(Kind kind, string why, string text = null)
     {
         if (!InWorldOrLoading(out TotsSystemGameStates.RunningState running))
         {
@@ -290,10 +317,10 @@ public class SessionNotice : MonoBehaviour
             return;
         }
 
-        Queue(kind, why);
+        Queue(kind, why, text);
     }
 
-    private void Queue(Kind kind, string why)
+    private void Queue(Kind kind, string why, string text = null)
     {
         if (m_Pending)
         {
@@ -303,6 +330,7 @@ public class SessionNotice : MonoBehaviour
 
         m_Pending = true;
         m_PendingKind = kind;
+        m_PendingText = text;
         m_PendingWhy = why;
         m_PendingSince = Time.realtimeSinceStartup;
         m_PendingInRoom = RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom;
@@ -351,7 +379,7 @@ public class SessionNotice : MonoBehaviour
         }
 
         m_Pending = false;
-        Show(m_PendingKind);
+        Show(m_PendingKind, m_PendingText);
     }
 
     private void Drop(string why)
@@ -472,14 +500,15 @@ public class SessionNotice : MonoBehaviour
 
     // ------------------------------------------------------------------ the modal (a message with OK)
 
-    private void Show(Kind kind)
+    private void Show(Kind kind, string text = null)
     {
         if (m_Modal != null)
         {
             return; // one is already up
         }
 
-        string message = TextOf(kind);
+        string message = text ?? TextOf(kind);
+        m_ShowingText = message;
         GameStateManager.GameState parent = Singleton<GameStateManager>.Instance.CurrentState;
         m_Content = MakeFromGamePopup(message, out Button ok);
         s_LastStyle = m_Content != null ? "game" : "own";

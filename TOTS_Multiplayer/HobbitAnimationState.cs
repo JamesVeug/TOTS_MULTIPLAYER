@@ -27,8 +27,11 @@ namespace Multiplayer;
 /// (<see cref="AnimatorParameterLog"/>), so the cook's poses under the generic animation "Cooking Action" follow.</item>
 /// <item>While fishing (A-07): the triggers, bools and floats the fishing controller sets on the hobbit's animator and the
 /// rod's, and its last cross-fade between "Fishing Action" states, in the same list.</item>
+/// <item>The emote playing (A-15: <c>CharacterAnimator.m_Emote</c>, from the emote wheel, a dialogue, a gift or a reward), by
+/// <see cref="EmoteHash"/> of its <see cref="EmoteItemType"/>, with a number that changes when a new one starts.</item>
 /// </list>
-/// Not sent: emotes, fidgets (each game picks its own), where the head looks, the barrow lean.
+/// Not sent: bark emotes (the player's barker is off on a remote hobbit, BUG-58), fidgets (each game picks its own),
+/// where the head looks, the barrow lean.
 /// <code>
 /// [version: byte = 1][flags: byte][move mode: byte][desired velocity x, z: 2 x short, cm/s]
 /// [hold animation: int][use animation: int][tool item type: uint, FNV-1a of its SerialisedID, 0 = none]
@@ -36,6 +39,7 @@ namespace Multiplayer;
 /// flags &amp; Generic: [number: byte][logical state: int][start state: int][layer: byte][blend: ushort, ms]
 /// flags &amp; Parameters: [count: byte]([kind: byte, 0 int, 1 bool, 2 trigger, 3 float (thousandths), 4 cross-fade ((count &lt;&lt; 8) |
 /// hundredths of a second), + 0x80 for the rod's animator][name hash: int][value or trigger count: int])...
+/// flags &amp; Emote: [number: byte][emote: uint, FNV-1a of the emote item type's name]
 /// </code>
 /// </summary>
 public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
@@ -49,6 +53,8 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
         GenericCanMove = 2,
         Pouring = 4,
         Parameters = 8,
+        Emote = 16,
+        EmoteCanMove = 32,
     }
 
     public CharacterMovement.Move MoveMode;
@@ -84,13 +90,24 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
 
     public bool HasParameters => Parameters != null && Parameters.Length > 0;
 
+    /// <summary>0: no emote. Otherwise changes each time a new one starts on the owner's hobbit (A-15).</summary>
+    public byte EmoteNumber;
+
+    /// <summary>The emote playing: <see cref="EmoteHash"/> of its item type.</summary>
+    public uint Emote;
+
+    /// <summary>The emote stops when the hobbit moves (the emote wheel's do; a dialogue's and a gift's do not).</summary>
+    public bool EmoteCanMove;
+
+    public bool HasEmote => EmoteNumber != 0 && Emote != 0;
+
     public byte[] Serialize()
     {
         using MemoryStream stream = new MemoryStream(40);
         using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
         {
             Flags flags = (HasGeneric ? Flags.Generic : 0) | (HasGeneric && GenericCanMove ? Flags.GenericCanMove : 0) | (Pouring ? Flags.Pouring : 0) |
-                          (HasParameters ? Flags.Parameters : 0);
+                          (HasParameters ? Flags.Parameters : 0) | (HasEmote ? Flags.Emote : 0) | (HasEmote && EmoteCanMove ? Flags.EmoteCanMove : 0);
             writer.Write(Version);
             writer.Write((byte)flags);
             writer.Write((byte)MoveMode);
@@ -120,6 +137,12 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
                     writer.Write(Parameters[i].Hash);
                     writer.Write(Parameters[i].Value);
                 }
+            }
+
+            if (HasEmote)
+            {
+                writer.Write(EmoteNumber);
+                writer.Write(Emote);
             }
         }
 
@@ -169,6 +192,13 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
                 }
             }
 
+            if ((flags & Flags.Emote) != 0)
+            {
+                state.EmoteNumber = reader.ReadByte();
+                state.Emote = reader.ReadUInt32();
+                state.EmoteCanMove = (flags & Flags.EmoteCanMove) != 0;
+            }
+
             return true;
         }
         catch (EndOfStreamException)
@@ -187,6 +217,7 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
     {
         return MoveMode == other.MoveMode && HoldAnim == other.HoldAnim && UseAnim == other.UseAnim && Tool == other.Tool &&
                ToolBlendParameter == other.ToolBlendParameter && Pouring == other.Pouring && GenericNumber == other.GenericNumber &&
+               EmoteNumber == other.EmoteNumber && Emote == other.Emote &&
                AnimatorParameterLog.Same(Parameters, other.Parameters) &&
                // what the packet keeps of them: centimetres a second, 1/255
                CentimetresPerSecond(DesiredVelocity.x) == CentimetresPerSecond(other.DesiredVelocity.x) &&
@@ -200,7 +231,85 @@ public struct HobbitAnimationState : IEquatable<HobbitAnimationState>
 
     public override string ToString()
     {
-        return $"{MoveMode}, hold {HoldAnim}, use {UseAnim}, tool {Tool:x8}" + (HasGeneric ? $", generic #{GenericNumber} {GenericStartState} on layer {GenericLayer}" : "");
+        return $"{MoveMode}, hold {HoldAnim}, use {UseAnim}, tool {Tool:x8}" + (HasGeneric ? $", generic #{GenericNumber} {GenericStartState} on layer {GenericLayer}" : "") +
+               (HasEmote ? $", emote #{EmoteNumber} {Emote:x8}" : "");
+    }
+
+    // ---- emotes by item type (A-15) ----
+
+    private static readonly Dictionary<uint, EmoteItemType> s_Emotes = new Dictionary<uint, EmoteItemType>();
+    private static readonly HashSet<uint> s_UnknownEmotes = new HashSet<uint>();
+
+    /// <summary>A number for an emote that is the same in every game: FNV-1a of its item type's (asset's) name. 0 for none.</summary>
+    public static uint EmoteHash(EmoteItemType emote)
+    {
+        string name = emote != null ? emote.name : null;
+        if (string.IsNullOrEmpty(name))
+        {
+            return 0;
+        }
+
+        uint hash = 2166136261;
+        foreach (char c in name)
+        {
+            hash = (hash ^ c) * 16777619;
+        }
+
+        return hash == 0 ? 1u : hash;
+    }
+
+    /// <summary>
+    /// The emote with this hash: one the animator can play (its config's emotes, <c>CharacterAnimator.m_Emotes</c>), else one
+    /// of the emote wheel's (<see cref="EmoteManager.AllEmotes"/>). Null if this game has none.
+    /// </summary>
+    public static EmoteItemType FindEmote(uint hash, CharacterAnimator animator)
+    {
+        if (hash == 0)
+        {
+            return null;
+        }
+
+        if (s_Emotes.TryGetValue(hash, out EmoteItemType found) && found != null)
+        {
+            return found;
+        }
+
+        if (animator != null && animator.m_Emotes != null)
+        {
+            foreach (EmoteItemType emote in animator.m_Emotes)
+            {
+                AddEmote(emote);
+            }
+        }
+
+        if (Singleton<EmoteManager>.Exists && Singleton<EmoteManager>.Instance.AllEmotes != null)
+        {
+            foreach (EmoteItemType emote in Singleton<EmoteManager>.Instance.AllEmotes)
+            {
+                AddEmote(emote);
+            }
+        }
+
+        if (s_Emotes.TryGetValue(hash, out found) && found != null)
+        {
+            return found;
+        }
+
+        if (s_UnknownEmotes.Add(hash))
+        {
+            Debug.LogWarning($"Remote hobbits: no emote has the hash {hash:x8}; it is not shown");
+        }
+
+        return null;
+    }
+
+    private static void AddEmote(EmoteItemType emote)
+    {
+        uint each = EmoteHash(emote);
+        if (each != 0)
+        {
+            s_Emotes[each] = emote;
+        }
     }
 
     // ---- tools by item type ----
@@ -272,6 +381,8 @@ public sealed class HobbitAnimationRecorder
 {
     private CharacterAnimator.GenericAnimationHandle m_LastGeneric;
     private byte m_GenericNumber;
+    private CharacterAnimator.EmoteAnimationHandle m_LastEmote;
+    private byte m_EmoteNumber;
 
     public HobbitAnimationState Capture(Player hobbit)
     {
@@ -311,6 +422,24 @@ public sealed class HobbitAnimationRecorder
             state.GenericLayer = generic.LayerIndex;
             state.GenericBlend = generic.BlendDuration;
             state.GenericCanMove = generic.CanMove;
+        }
+
+        // The emote (A-15): the handle the emote wheel, a dialogue, a gift or a reward started; it ends by itself, or as the hobbit moves
+        CharacterAnimator.EmoteAnimationHandle emote = animator.m_Emote;
+        if (emote != m_LastEmote)
+        {
+            m_LastEmote = emote;
+            if (emote != null)
+            {
+                m_EmoteNumber = (byte)(m_EmoteNumber % 255 + 1); // 1..255, never 0
+            }
+        }
+
+        if (emote != null && emote.EmoteItem != null)
+        {
+            state.EmoteNumber = m_EmoteNumber;
+            state.Emote = HobbitAnimationState.EmoteHash(emote.EmoteItem);
+            state.EmoteCanMove = emote.CanMove;
         }
 
         // The tool in hand: an item in the tool context (PlayerHandManager.EquipTool), held by this hobbit's Holder

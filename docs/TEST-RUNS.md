@@ -2,6 +2,52 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — hosting from the pause menu (5.8), Photon, one machine
+
+Build of `b408425` plus A-15, A-16 and 5.8 (deployed 21:11, again at 21:19 with the refresh while the page is open). The pause menu opened with `InGameCommon/KeyboardPause`, its Game Options tab and buttons clicked with `ui_click`. Saves backed up as `20261122-205138-a15-emotes`; no save was written in the session (`save_discard_new`: none), restored at the end (**restore succeeded**, only `UserPrefs.dat` differed); A's `Transport` put back (byte-identical).
+
+| Check | Result |
+|---|---|
+| A loads a save (it hosts, as a load does): Game Options | No Host Multiplayer (in a room). `Added Host Multiplayer to the pause menu's options`. |
+| B joins: Game Options | No Host Multiplayer on B (in a room). |
+| A quits | B: "The host has left…" (4.3a), OK. |
+| B: Game Options | "Host Multiplayer" after Save Game, in the page's own style (screenshot). |
+| B presses it | The pause menu closed; `Hosting room 'E9E4B322' from inside the world`; B's item counter `slot 0 … next 2213 (was 4294967439)`, above A's highest slot-0 ID (#2212); "You are hosting this world. Other players can join it with the room name "E9E4B322"." (screenshot). |
+| A starts again (Auto Continue) | Its load could not create the room (32766) and went offline. A: Game Options shows Host Multiplayer; pressed: "Could not open this world to other players: a room named "E9E4B322" is open already. Change the room name in the Mods settings." (screenshot). |
+| A exits to the menu and joins B's room | A loaded B's world, standing where its record there says (its place when it left the first room); slot 1 from B; `multiplayer_item_ids` on A: `ok`, no ID in two places (A's 143 new items above B's old slot-1 items). |
+| Second build: B on Game Options, in A's room, when A quits | `Shown while the page is open` (the button came up without reopening the page). |
+| Logs | No error from the mod on either game. |
+| Not seen | The gamepad's navigation through the button, a host whose transport is not connected, Steam, a save written by the new host with the old host in the room. |
+
+## 2026-11-22 — other players on the map (A-16), Photon, one machine
+
+Build of `b408425` plus A-15 and A-16 (deployed 21:00, again at 21:04 and 21:07 for the name label), A hosting "Continue", B joining. The map opened and closed with `multiplayer_map` (the game's `InteractionGameState.OpenMap`). Saves as in the A-15 run.
+
+| Check | Result |
+|---|---|
+| B at the Green Dragon, A opens its map | A: `Map: shows Player2's hobbit`; marker shown at (-243.4, 283.7), the place B's position gives, facing 90 as B; off screen at the map's opening zoom. |
+| B warps 30 m from A's home, A's map still open | The marker moved there without reopening (shown = expected (200, -266.7)), facing as B's hobbit; on screen, tinted blue, "Balbo Smallburrow" under it (screenshot). |
+| B opens its map | A's hobbit at the home ("MrPlayer Tunnelly", green), facing 229 as A. |
+| B leaves while A's map is open | A's marker gone (`markers: []`), A's own marker unaffected. |
+| A opens its map, then B joins | B's marker came on as B's hobbit was made. |
+| Name label | First build: pale (the map panels' font material); switched to TextMesh Pro's default font, dark ink: reads, lightened by the map's paper wash like the villagers' portraits. |
+| Logs | No error from the mod on either game. |
+| Not seen | More than one other player, the map from the Lorebook, zoom and pan by hand, a hobbit indoors or in a cutscene. |
+
+## 2026-11-22 — emotes (A-15), Photon, one machine
+
+Build of `b408425` plus A-15 (deployed 20:55), A hosting "Continue" (Player's Home, morning), B joining. Emotes played with `multiplayer_test_emote` (what the emote wheel's `StartEmote` runs). Saves backed up as `20261122-205138-a15-emotes`; no save was written (`save_discard_new`: none).
+
+| Check | Result |
+|---|---|
+| B: Greet | A: `Remote hobbit Player2: emote GreetEmote (#1)`; the wave on screen in A's bedroom; `multiplayer_emotes` on A: started 1, ended with B's. |
+| B: Sit, both outdoors | A: B's hobbit (Balbo Smallburrow) sitting on the grass in A's window; `playing: SitEmote` on A while B's played. |
+| B walks 1.4 m | The emote ended on B (the animator's own can-move rule) and on A (`playing: null`). |
+| A: Laughter, then Sit mid-way | B: `emote LaughterEmote (#1)`, then Sit (#2) in its place. |
+| A: the wheel's stop | B's copy of A's Sit ended. |
+| Logs | No error or exception from the mod on either game (only TOTS_Control's own `Start() can not take parameters` at startup). |
+| Not seen | The emote wheel's screen itself, a dialogue's or gift's emote on a remote hobbit, the emote's sound remotely, a joiner arriving mid-emote. |
+
 ## 2026-11-22 — festivals (A-10), Photon, one machine
 
 Build of `cb7be9c` plus A-10 (deployed 20:07, again at 20:12 with the leave fix below), A hosting "Continue" (05th Summer 1390, 9:50 AM), B joining. The Bywater festival's quests started on A with `multiplayer_test_quest`, out of story order (its components are in the always-loaded `Tales` scene: `multiplayer_festival` listed the same three on both games). Saves backed up as `20261122-200727-a10-festival` and restored at the end (**restore succeeded**; only `UserPrefs.dat` differed); A's `Transport` put back (byte-identical).
