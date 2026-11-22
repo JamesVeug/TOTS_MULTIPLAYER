@@ -95,7 +95,7 @@ Grouped to match `BACKLOG.md` milestones.
 | F-50 | Room code: host sees it, joiner types it (today the room name lives in the config / Mods tab) |
 | F-51 | Private / password rooms |
 | F-52 | Lobby and player list UI |
-| F-53 | Chat window |
+| F-53 | Chat window: typed messages and speech bubbles over nearby hobbits (`BACKLOG.md` 5.4) |
 | F-54 | Kick / ban from the UI |
 | F-55 | Connection status and error dialogs |
 | F-56 | Settings in the ModdingTools "Mods" tab — ModdingTools already builds this from every plugin's BepInEx config entries, so it may only need confirming in game and tidying of labels |
