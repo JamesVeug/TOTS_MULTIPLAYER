@@ -1,6 +1,6 @@
 # Network services
 
-**Status:** chat and the join handshake work: seen in game with two instances on 2026-11-19 (`TEST-RUNS.md`, G-02), including chat sent across a join; since G-03 the snapshot travels compressed and in pieces, and a lost or late piece was seen failing the join cleanly. `Host` sequencing is the only kind used for world state; `Sender` packets have not been through a join yet, and nothing recovers a packet that never arrived. Hobbit movement (G-05) uses `None` packets, sent unreliably, and is dropped rather than parked during a join.
+**Status:** chat and the join handshake work: seen in game with two instances on 2026-11-19 (`TEST-RUNS.md`, G-02), including chat sent across a join; since G-03 the snapshot travels compressed and in pieces, and a lost or late piece was seen failing the join cleanly. `Host` sequencing is the only kind used for world state; no packet uses `Sender`. A client that misses some of the host's packets reloads the host's world (4.2, seen working 2026-11-22 with a simulated gap). Hobbit movement (G-05) uses `None` packets, sent unreliably, and is dropped rather than parked during a join.
 
 ## Key files
 
@@ -33,14 +33,20 @@ In `Awake` it finds the connection controller, the `IRealtimeLayer` and the disp
 
 | `SequencedType` | Sender is local | Received from network |
 |---|---|---|
-| `Host` | Not host: send to host only, do not process yet. Host: queue a broadcast, process now. | Host: queue a rebroadcast with the original sender attached, process now. Client, from the host: skip an ID below the expected one (already applied: in the snapshot, or a copy); otherwise process and expect the next. A gap (an ID above the expected one) is logged and processed anyway: the transports deliver the host's packets reliably and in order, so it should not happen. |
+| `Host` | Not host: send to host only, do not process yet. Host: queue a broadcast, process now. | Host: queue a rebroadcast with the original sender attached, process now. Client, from the host: skip an ID below the expected one (already applied: in the snapshot, or a copy); otherwise process and expect the next. A gap (an ID above the expected one) is logged and processed, and the client reloads the host's world (4.2, `HostResync`, below): the transports deliver the host's packets reliably and in order, so it should not happen. |
 | `Sender` | Queue a broadcast with own sequence ID, process now. | Process if the sequence ID is the next expected one for that sender; skip it if it is lower (already applied); park it in the out-of-order list if it is higher. |
 | `None` | Process now. | Process now. Without an ID it is always applied, also when replayed after a join. |
 | `Owned` | Not implemented: the dispatcher logs an error and does not send. | Not implemented: the dispatcher refuses the packet. |
 
 Outgoing packets sit in `m_QueuedPacketsForService` and `Update` sends `m_PacketsToSendPerFrame` (default 1) per frame. Out-of-order `Sender` packets are retried in `Update` once the expected sequence ID catches up; each is removed from the list before it is replayed with its own sequence ID, and one whose sender has left is dropped. Packets that arrive before a join is finished are kept apart (below).
 
+No packet code uses `Sender` sequencing now (only `Host` and `None`, `Plugin.cs`); its code is kept.
+
 Sequence IDs are 32-bit, one counter per actor per service, kept in each service's `m_NextSequenceID`, starting at 1. The host's own counter numbers everything it sends in that service, its own packets and those it relays.
+
+## A gap in the host's sequence (BACKLOG 4.2)
+
+A client that receives a Host-sequenced packet from the host with an ID above the next it expected has missed some of the host's packets (which should never happen on the reliable transports). `ANetworkService` applies it, logs the gap and raises `HostSequenceGap`; `HostResync` then reloads the host's world: it leaves the room and joins it again (`FrontEndMainMenuPagePatches.JoinRoom`), so the join handshake brings the host's snapshot and the world loads in place of this one, and the host sees an ordinary leave and rejoin (G-21: the record, place and inventory are kept). A banner says "Out of step with the host. Reloading the host's world…" until the handshake is synced (`SessionNotice`); a rejoin that fails three times leaves the player offline, told so. No reload starts on the host, during a join, during a connection recovery (4.4), during another reload, or within 120 s of the last one (the gap is only logged). A gap in the chat (`MessagingPacketService`, `ResyncOnGap` false) starts none. There is no "light sync": the host keeps no history of what it sent. `multiplayer_test_resync` arms a gap or starts a reload; the status's `resync` shows the counts and the last outcome. The in-place world swap logs the game's own exceptions as BUG-50 records (villagers' dialogue and travel activities of the old world), which stop before the new world has loaded.
 
 ## Join handshake
 
@@ -87,7 +93,7 @@ Limits of the rule:
 
 ## Known issues
 
-- Nothing recovers a packet that never arrived (`BACKLOG.md` 4.2). With reliable, ordered transports that should only happen when the host leaves, which ends the room anyway (host migration is 4.3).
+- A packet that never arrived is not asked for again: the client reloads the host's world instead (4.2, above).
 - A snapshot whose first piece never comes (the host left, or never answered) has no time limit of its own: the join's wait for the host's world (`FrontEndMainMenuPagePatches.WaitForHostWorld`) leaves the room after 120 s if the handshake has not reached its world-loading phase (BUG-69). Once a piece has come, the next must come within 15 s. `WaitForHostWorld` stops waiting as soon as the room is left, so a failed join can be retried at once.
 
-Open TODOs at the top of `ANetworkService` (above `m_NextSequenceID`): per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing.
+Open TODOs at the top of `ANetworkService` (above `m_NextSequenceID`): per-player sequence IDs, sequence verification, and "light sync"/"full sync" recovery when a packet is missing; the last is settled by 4.2 (a full reload, no light sync).

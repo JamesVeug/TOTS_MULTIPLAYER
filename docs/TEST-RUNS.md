@@ -2,6 +2,17 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — a gap in the host's packets (4.2), Photon, one machine
+
+Build of `79f882e` plus 4.2 (deployed 17:16), A hosting "Continue", B joined with the Multiplayer button. Saves backed up as `20261122-171648-resync-4-2` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed).
+
+| Check | Result |
+|---|---|
+| `multiplayer_test_resync {mode: gap}` on B (WorldActionService) | At the host's next world-action result (a forage refresh, within 3 s): `WorldActionResult #32 from the host, but #31 was expected: #31-#31 never arrived. Applying it, and reloading the host's world (4.2)`; B left the room, the banner "Out of step with the host. Reloading the host's world…" up; back in the room within 10 s (`LoadingWorld`), **synced 13.2 s after the rejoin**, banner gone. A: Player2 left and joined, dressed from its record, its inventory taken again. |
+| Exceptions on B during the reload | 1 204 `NullReferenceException`s from the old world's game code as it was replaced (875 `NPCDialogue.IsInDialogue`, 310 `TravelToMapLocationActivity.Run`, a few `MapLocationRequester`, `GrowthMedium`, `NavigationBird`): BUG-50's in-place swap, as after 4.4's recovery reload; none after the old world was gone, long before the sync. |
+| `mode: now` on B right after | Refused: `the last reload was under 120 s ago`. On A: `this game is the host`. |
+| Not seen | A real gap (none has ever been logged), Steam, a rejoin that fails. |
+
 ## 2026-11-22 — BUG-73 found and fixed, BUG-74's lake check, BUG-70, Photon, one machine
 
 Builds of `0d960b2`, then with the perf probe, then with the BUG-73 fix (all deployed before each start), A hosting "Continue", B joined with the Multiplayer button, both at the home, the display on. Saves backed up as `20261122-164735-bug73-74-70`.

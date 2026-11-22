@@ -41,6 +41,7 @@ public class SessionNotice : MonoBehaviour
         GaveUp,
         HostGaveUp,
         RoomOpenAgain,
+        ResyncFailed,
     }
 
     public static string TextOf(Kind kind) => kind switch
@@ -49,11 +50,13 @@ public class SessionNotice : MonoBehaviour
         Kind.GaveUp => "Could not reconnect to the host.\nYou are now playing offline in a copy of their world.",
         Kind.HostGaveUp => "Could not reconnect.\nYou are now playing offline.",
         Kind.RoomOpenAgain => "Reconnected. Your room is open again;\nthe others need to join again.",
+        Kind.ResyncFailed => "Could not reload the host's world.\nYou are now playing offline in a copy of their world.",
         _ => "",
     };
 
     public const string ReconnectingText = "Connection lost. Reconnecting…";
     public const string LoadingHostWorldText = "Reconnected. Loading the host's world…";
+    public const string ResyncText = "Out of step with the host. Reloading the host's world…";
 
     // How long the banner waits for a rejoined client's handshake before going anyway
     private const float BannerSyncWaitSeconds = 150f;
@@ -187,6 +190,34 @@ public class SessionNotice : MonoBehaviour
     }
 
     // ------------------------------------------------------------------ what happened
+
+    /// <summary>4.2: a client reloads the host's world after a gap in the host's packets (<see cref="HostResync"/>).</summary>
+    internal static void OnResyncStarted()
+    {
+        if (s_Instance != null && InWorldOrLoading(out _))
+        {
+            s_Instance.ShowBanner(ResyncText, untilSynced: false);
+        }
+    }
+
+    /// <summary>4.2: back in the room; the banner stays until the join handshake has loaded the host's world.</summary>
+    internal static void OnResyncJoined()
+    {
+        if (s_Instance != null && s_Instance.m_Banner != null && s_Instance.m_Banner.activeSelf)
+        {
+            s_Instance.ShowBanner(ResyncText, untilSynced: true);
+        }
+    }
+
+    /// <summary>4.2: the reload could not get back into the room.</summary>
+    internal static void OnResyncFailed(string why)
+    {
+        if (s_Instance != null)
+        {
+            s_Instance.HideBanner("the resync failed");
+            s_Instance.QueueInWorld(Kind.ResyncFailed, why);
+        }
+    }
 
     private void OnRoomEndedByHost(string roomName)
     {

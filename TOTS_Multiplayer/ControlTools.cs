@@ -91,6 +91,16 @@ internal static partial class ControlTools
             "\"seconds\": {\"type\": \"number\", \"description\": \"How long the network stays away, from now (0-300; the drop itself takes about 10 s to be noticed).\"}}, " +
             "\"required\": [\"seconds\"]}");
 
+        Add(addTool, "test_resync",
+            "TEST AID (4.2): a client's reload of the host's world after a gap in the host's packets. mode 'gap' (default): the next " +
+            "Host-sequenced packet from the host for 'service' (default WorldActionService) is taken as one after a lost packet, which " +
+            "starts the reload as a real gap would (the next world action anyone does, a chat message does not count); 'now': start the " +
+            "reload at once. On a client in a room; the status's 'resync' shows how it goes.",
+            (Func<string, string>)TestResync,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"mode\": {\"type\": \"string\", \"enum\": [\"gap\", \"now\"], \"description\": \"gap (default) or now.\"}, " +
+            "\"service\": {\"type\": \"string\", \"description\": \"For gap: the service whose next packet from the host looks like a gap (default WorldActionService; also PlayerLookService, CutsceneService).\"}}}");
+
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
             "the Multiplayer button use, this player's name (sent to the room at once when connected), the most players a new room takes, " +
@@ -293,6 +303,8 @@ internal static partial class ControlTools
             notices = Safe(SessionNotice.Report),
             // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left
             recovery = Safe(RecoveryReport),
+            // A client's reload of the host's world after a gap in the host's packets (4.2)
+            resync = Safe(HostResync.Status),
             // Who decides each area (G-11): the host's table of areas the host or a client has loaded, owners, replicas, the decision log
             areas = Safe(AreaReport),
             // World actions (G-13): requests to an area's authority, results, refusals, freezes; foraging's counts and the round's log
@@ -333,6 +345,30 @@ internal static partial class ControlTools
             _ => throw new ArgumentException("action: queue, dismiss, banner or hideBanner"),
         };
         return Json(new { action, kind = action == "queue" ? kind.ToString() : null, done, notices = SessionNotice.Report() });
+    }
+
+    private static string TestResync(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string mode = Str(args, "mode") ?? "gap";
+        RealtimeManager manager = RealtimeManager.Instance ?? throw new InvalidOperationException("no RealtimeManager");
+        if (mode == "now")
+        {
+            string refusal = HostResync.Request("the test aid");
+            return Json(new { started = refusal == null, refusal, resync = HostResync.Status() });
+        }
+
+        if (mode != "gap")
+        {
+            throw new ArgumentException("'mode' is 'gap' or 'now'");
+        }
+
+        string name = Str(args, "service") ?? nameof(RealtimeService.WorldActionService);
+        RealtimeService.ANetworkService service = manager.GetComponents<RealtimeService.ANetworkService>()
+            .FirstOrDefault(s => string.Equals(s.GetType().Name, name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new ArgumentException($"no service named '{name}'");
+        service.TestLoseNextFromHost();
+        return Json(new { armed = service.GetType().Name, note = "the next Host-sequenced packet from the host for this service looks like one after a lost packet", resync = HostResync.Status() });
     }
 
     private static string TestDrop(string argsJson)

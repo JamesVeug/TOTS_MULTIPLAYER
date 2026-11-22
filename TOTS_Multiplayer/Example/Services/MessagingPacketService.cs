@@ -25,6 +25,9 @@ namespace RealtimeService
 
         public override ServiceTypes ServiceType => ServiceTypes.MessagingPacketService;
 
+        // A chat message lost on the way is not worth reloading the world for (4.2)
+        public override bool ResyncOnGap => false;
+
         [ShowInInspector, ReadOnly] private List<Message> Messages = new List<Message>();
 
         /// <summary>The chat as this player has it, oldest first.</summary>
