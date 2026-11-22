@@ -82,7 +82,27 @@ public static class Quest_Patches
     [HarmonyPatch(typeof(QuestManager), nameof(QuestManager.CompleteQuestInternal))]
     [HarmonyPrefix]
     private static bool CompleteQuestInternal_Prefix(QuestManager.Quest quest, List<IOutputPin> outputPins) =>
-        QuestSync.AllowLocal(QuestSync.Op.Complete, quest, outputPins);
+        QuestSync.AllowLocal(QuestSync.Op.Complete, quest, outputPins) && StoryCutscenes.AllowComplete(quest, outputPins);
+
+    // ---- the story's quest cutscenes, watched together (StoryCutscenes)
+
+    [HarmonyPatch(typeof(QuestCutscene), nameof(QuestCutscene.DoActivated))]
+    [HarmonyPrefix]
+    private static bool QuestCutsceneDoActivated_Prefix(QuestCutscene __instance, QuestBehaviour sender) => StoryCutscenes.OnActivated(__instance, sender);
+
+    [HarmonyPatch(typeof(QuestCutscene), nameof(QuestCutscene.TeleportPlayer))]
+    [HarmonyPrefix]
+    private static bool QuestCutsceneTeleportPlayer_Prefix(QuestCutscene __instance, ref Cysharp.Threading.Tasks.UniTask __result)
+    {
+        Cysharp.Threading.Tasks.UniTask? beside = StoryCutscenes.WarpBeside(__instance);
+        if (beside == null)
+        {
+            return true;
+        }
+
+        __result = beside.Value;
+        return false;
+    }
 
     [HarmonyPatch(typeof(QuestManager), nameof(QuestManager.ResetQuest), typeof(QuestManager.Quest))]
     [HarmonyPrefix]
@@ -195,7 +215,6 @@ public static class Quest_Patches
         (typeof(QuestAnimatePlayer), "QuestActivated"),
         (typeof(QuestTakeQuestCostsItemsOnActivate), "QuestActivated"),
         (typeof(QuestTriggerCutscene), "QuestActivated"),
-        (typeof(QuestCutscene), "DoActivated"),
         (typeof(QuestTimeline), "DoActivated"),
         (typeof(QuestTriggerCharacterCustomisation), "QuestActivated"),
         (typeof(QuestCheckPlayerWithinArea), "QuestActivated"),

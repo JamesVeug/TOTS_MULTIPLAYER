@@ -197,6 +197,27 @@ public static class QuestSync
 
     public static bool ActsHere(IQuest quest) => quest == null || ActsHere(quest.ID);
 
+    /// <summary>The player whose action the host is doing now, or whose change a client is applying (0: none).</summary>
+    internal static int ScopeActor => s_ScopeActor;
+
+    /// <summary>Who caused a quest's latest start (the host when nobody is known).</summary>
+    internal static int ActorOf(ulong questId) => s_ActingByQuest.TryGetValue(questId, out int actor) ? actor : HostActor;
+
+    /// <summary>Runs <paramref name="action"/> as caused by <paramref name="actor"/> (the host's changes in it are told as theirs).</summary>
+    internal static void RunAs(int actor, Action action)
+    {
+        int previous = s_ScopeActor;
+        s_ScopeActor = actor == WorldActionService.LocalActorNumber ? 0 : actor;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            s_ScopeActor = previous;
+        }
+    }
+
     /// <summary>The player a change happening now is caused by.</summary>
     private static int CurrentActor => s_ScopeActor > 0 ? s_ScopeActor : WorldActionService.LocalIsHost ? WorldActionService.LocalActorNumber : s_HostActor;
 
@@ -280,6 +301,7 @@ public static class QuestSync
     /// <summary>Every frame: the host tells its changes, and its fingerprint every 10 s; outside a shared world nothing is kept.</summary>
     public static void Tick()
     {
+        StoryCutscenes.Tick();
         if (!WorldActionService.InSharedWorld)
         {
             s_Pending.Clear();
@@ -1263,6 +1285,7 @@ public static class QuestSync
         lastHostFingerprint = s_LastHostFingerprint == 0 ? null : s_LastHostFingerprint.ToString("X16"),
         wholeStatesAsked = WholeStatesAsked,
         wholeStatesApplied = WholeStatesApplied,
+        storyCutscenes = StoryCutscenes.Report(),
         log = s_Log.Skip(Math.Max(0, s_Log.Count - 25)).ToList(),
     };
 

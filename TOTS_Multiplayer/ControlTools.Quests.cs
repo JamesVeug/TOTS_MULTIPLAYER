@@ -23,7 +23,8 @@ internal static partial class ControlTools
             (Func<string, string>)QuestsTool,
             "{\"type\": \"object\", \"properties\": {" +
             "\"filter\": {\"type\": \"string\", \"description\": \"List every quest not idle whose technical or display name contains this text.\"}, " +
-            "\"active\": {\"type\": \"boolean\", \"description\": \"Also list every active quest (default false: about 90 in a mid-game save).\"}}}",
+            "\"active\": {\"type\": \"boolean\", \"description\": \"Also list every active quest (default false: about 90 in a mid-game save).\"}, " +
+            "\"cutscenes\": {\"type\": \"boolean\", \"description\": \"Also list the story's quest cutscenes in the loaded scenes (QuestCutscene with a timeline: its quest's technical name and state, the timeline, its length, whether it warps the player and can be skipped).\"}}}",
             readOnly: true);
 
         Add(addTool, "test_quest",
@@ -78,6 +79,20 @@ internal static partial class ControlTools
                     .OrderBy(q => q.ID).Select(Describe).Take(200).ToList(),
             globals = globals?.Variables.Where(v => QuestSync.IsShared(v.Key) && v.Value is bool b ? b : v.Value is int n ? n != 0 : QuestSync.IsShared(v.Key) && v.Value is string s && s.Length > 0)
                 .OrderBy(v => v.Key, StringComparer.Ordinal).ToDictionary(v => v.Key, v => v.Value),
+            cutscenes = Bool(args, "cutscenes")
+                ? UnityEngine.Object.FindObjectsOfType<QuestCutscene>(true).Where(c => c != null && c.m_Director != null && !(c is QuestCutsceneTimelineListener))
+                    .Select(c => new
+                    {
+                        quest = c.m_Quest?.ArticyObject?.TechnicalName,
+                        questName = c.m_Quest?.Quest?.Name,
+                        state = c.m_Quest?.Quest?.State.ToString(),
+                        timeline = c.m_Director.name,
+                        seconds = Math.Round(c.m_Director.duration, 1),
+                        warps = c.m_TeleportPlayerBeforeStartingCutscene && c.m_TeleportDestination != null,
+                        skippable = c.m_AllowCutsceneToBeSkipped,
+                        enabled = c.isActiveAndEnabled,
+                    }).OrderBy(c => c.quest).ToList<object>()
+                : null,
             round = QuestSync.Report(),
         });
     }

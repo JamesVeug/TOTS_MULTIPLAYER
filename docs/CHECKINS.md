@@ -2,6 +2,10 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 19:20–19:40 NZST — A-01: story cutscenes watched together (the user: "Yes")
+
+On `fix/bugs`. Took the user's "Yes" as the first of the two choices offered (shared story cutscenes, before A-10). `StoryCutscenes.cs` (**decided by Claude, review**): every game plays a story quest cutscene at once, the others warped beside its spot, a busy player once free; the host goes on when everyone has finished (at most 60 s after the first), as the player who did the step. Seen with two instances on Photon both ways and with a busy player on each side; fixed in the run: the story went on as the last finisher. Not seen: the 60 s limit, a leaver mid-hold, a cutscene reached in play.
+
 ## 2026-11-22 18:40–19:20 NZST — A-01 started (the user: "Start now")
 
 On `fix/bugs`. **A-01 first slice** (`QuestSync.cs`, `Patches/Quest_Patches.cs`, `ControlTools.Quests.cs`; **decided by Claude, review**): the host runs one story; a client's steps are asked of the host, every game takes the host's changes (fingerprints, whole-story transfer when they differ); what a quest does to "the player" happens on the acting player's game (forced dialogues, story rewards passed on, teleports, cutscenes, letters). Seen with two instances on Photon: B's Noakes dialogue and its forced follow-up moved the main tale on both games with B's rewards on B; the host's step shown on B; a rejoin equal. Fixed in the run: spurious whole-story transfers while a client's own changes were on their way. Left for review: story cutscenes for everyone (A-09's question), host-side conditions on a client's player, barks, time-driven steps, the cookbook's counts. `Decompiled/ArticyRuntime/` added (git-ignored).

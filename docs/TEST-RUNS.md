@@ -2,6 +2,19 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — story cutscenes watched together (A-01), Photon, one machine
+
+Build of `5b4554c` plus `StoryCutscenes` (deployed 19:21, again at 19:25 with the fix below), A hosting "Continue", B joining. Cutscene quests started out of story order with `multiplayer_test_quest` (none is reachable in play from the save in a few minutes). Saves backed up as `20261122-192115-story-cutscenes` and restored after each build's run (**restore succeeded**; only `UserPrefs.dat` had changed); the transport config put back byte-identical.
+
+| Check | Result |
+|---|---|
+| A starts `BVM_Meeting_Cutscene` (12.8 s, warps the player) | Both in game state CutScene with `BVM_EstablishingShot_Cutscene` within 0.3 s; B warped to (20.3, 12.2), A at (19.3, 12.9). A: `actor 1 finished; waiting for actor(s) 2`, 1.1 s later `everyone has finished watching; the story goes on`. Fingerprints equal. |
+| First build: who the story goes on as | The release ran inside B's (the last finisher's) request, so the follow-up forced dialogue went to B. Fixed: it goes on as the player who did the step. Second build: the follow-up dialogue on A, B `left to the player who did the step`. |
+| B busy in a dialogue, A starts `TCR_Boards_Clean_Cutscene` | B: `this player is busy; it starts once they are free`; A: held for B. B's dialogue played out 47 s later: B warped beside and watched it, then the host went on. |
+| B starts `SAM_Rules_Cutscene` (test aid on B: asked the host) while A is in a dialogue | B played it at the spot (it did the step); A deferred it, held the story for itself, watched it once its dialogue ended; the host then went on as B (`Dlg_B4D71185` forced dialogue on B). Fingerprints equal throughout. |
+| Logs | No error on either game but BepInEx's startup line. |
+| Not seen | The 60 s limit, a player leaving mid-hold, a cutscene reached in play, three players, `QuestShowPlayerCharacter` in a shared cutscene, Steam. |
+
 ## 2026-11-22 — quests and the story (A-01), Photon, one machine
 
 Build of `65525e3` plus A-01 (deployed 18:53, again at 19:01 with the fingerprint fix), A hosting "Continue" (05th Summer 1390, the main tale at "Find and ask Old Noakes about the missing Book of Rules"), B joining. Saves backed up as `20261122-185347-quests-a01` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed). The transport config put back byte-identical.

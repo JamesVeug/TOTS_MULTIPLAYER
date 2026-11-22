@@ -378,7 +378,7 @@ public class SessionNotice : MonoBehaviour
     /// The player walks the world with nothing on top: the current state is the game's <c>InGame</c> or, as when walking about,
     /// its <c>Interaction</c> state's <c>Default</c> (not the backpack, map, tool wheel, a dialogue, a cutscene or the night).
     /// </summary>
-    private static bool PlayerIsFree()
+    internal static bool PlayerIsFree()
     {
         return Singleton<GameStateManager>.TryGetInstance(out GameStateManager states) && states != null &&
                Singleton<TotsGameStates>.TryGetInstance(out TotsGameStates game) && game != null &&
