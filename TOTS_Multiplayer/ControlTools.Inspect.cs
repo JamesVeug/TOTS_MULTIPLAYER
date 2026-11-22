@@ -63,6 +63,17 @@ internal static partial class ControlTools
             "\"seconds\": {\"type\": \"number\", \"description\": \"The new heartbeat in seconds (0.5-60).\"}, " +
             "\"reset\": {\"type\": \"boolean\", \"description\": \"Back to the default.\"}}}");
 
+        Add(addTool, "test_perf_probe",
+            "TEST AID (BUG-73, this session only): time every Update, LateUpdate and FixedUpdate of the MonoBehaviours in the chosen " +
+            "assemblies, and the packet receive path per packet code, frame by frame (Harmony patches added now and removed with on: false). " +
+            "multiplayer_perf then reports 'probe': for each long frame the timed work in it, and the costliest work overall. scope: 'mod' " +
+            "(this mod and its transports, default), 'game' (Assembly-CSharp, -firstpass, WW.Core.Runtime: thousands of methods, the game " +
+            "freezes for some seconds while they are patched) or assembly names. Answers what was patched.",
+            (Func<string, Task<string>>)TestPerfProbe,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"on\": {\"type\": \"boolean\", \"description\": \"Switch the probe on (default true) or off.\"}, " +
+            "\"scope\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"description\": \"'mod', 'game' or assembly names (default ['mod']).\"}}}");
+
         Add(addTool, "test_npc_walk",
             "TEST AID: send an NPC walking with its own movement (the game's pathfinding and the navigation crowd's avoidance), and watch " +
             "how close it comes to each hobbit (G-07: NPCs should step round a remote hobbit). through = 'remote' (the nearest remote " +
@@ -412,6 +423,9 @@ internal static partial class ControlTools
             public double CpuRenderMs;
             public double GpuMs;
             public double GpuRecorderMs;
+            // The probe's timed work in this frame (BUG-73, test_perf_probe), and its outermost calls' total
+            public PerfProbe.Entry[] Probe;
+            public float ProbeTopMs;
         }
 
         private const int Capacity = 8192;
@@ -473,6 +487,10 @@ internal static partial class ControlTools
             };
             m_PreviousAt = now;
             m_PreviousGcCount = gcCount;
+            if (PerfProbe.On)
+            {
+                frame.Probe = PerfProbe.EndFrame(out frame.ProbeTopMs);
+            }
             try
             {
                 FrameTimingManager.CaptureFrameTimings();
@@ -575,6 +593,54 @@ internal static partial class ControlTools
                 // The same GPU time as Unity's "GPU Frame Time" counter (ProfilerRecorder), for comparison
                 gpuRecorderMs = frames.Any(f => f.GpuRecorderMs > 0) ? Math.Round(frames.Where(f => f.GpuRecorderMs > 0).Average(f => f.GpuRecorderMs), 2) : (double?)null,
                 mainThreadRecorderMs = m_MainThreadRecorder.Valid && m_MainThreadRecorder.LastValue > 0 ? Math.Round(m_MainThreadRecorder.LastValue / 1e6, 2) : (double?)null,
+                probe = ProbeReport(frames, longFrames),
+            };
+        }
+
+        // BUG-73: what the probe timed in the long frames, and overall
+        private static object ProbeReport(List<Frame> frames, List<Frame> longFrames)
+        {
+            if (!PerfProbe.On && frames.All(f => f.Probe == null && f.ProbeTopMs == 0))
+            {
+                return null;
+            }
+
+            static List<string> Top(Frame f, int count) => f.Probe == null ? new List<string>()
+                : f.Probe.Where(e => e.Ms >= 0.3f).OrderByDescending(e => e.Ms).Take(count)
+                    .Select(e => $"{PerfProbe.Label(e.Label)} {e.Ms:0.0} ms" + (e.Calls > 1 ? $" ({e.Calls} calls)" : "")).ToList();
+
+            HashSet<double> longAt = new HashSet<double>(longFrames.Select(f => f.At));
+            List<Frame> normal = frames.Where(f => !longAt.Contains(f.At) && f.IntervalMs > 0).ToList();
+            double start = frames[frames.Count - 1].At;
+            Dictionary<int, (double total, float max, int frames)> byLabel = new Dictionary<int, (double, float, int)>();
+            foreach (Frame f in frames)
+            {
+                if (f.Probe == null)
+                {
+                    continue;
+                }
+
+                foreach (PerfProbe.Entry e in f.Probe)
+                {
+                    byLabel.TryGetValue(e.Label, out (double total, float max, int frames) v);
+                    byLabel[e.Label] = (v.total + e.Ms, Math.Max(v.max, e.Ms), v.frames + 1);
+                }
+            }
+
+            return new
+            {
+                on = PerfProbe.On,
+                assemblies = PerfProbe.Assemblies.ToList(),
+                methodsTimed = PerfProbe.Patched,
+                // the time spent in outermost probed calls (a packet's receive inside PhotonService.Update counted once)
+                probedMsPerNormalFrame = normal.Count == 0 ? (double?)null : Math.Round(normal.Average(f => f.ProbeTopMs), 2),
+                probedMsPerLongFrame = longFrames.Count == 0 ? (double?)null : Math.Round(longFrames.Average(f => f.ProbeTopMs), 2),
+                // each long frame: its length, the probed time in it, and the longest timed work (inclusive)
+                longFrames = longFrames.OrderByDescending(f => f.IntervalMs).Take(15).OrderBy(f => f.At)
+                    .Select(f => new { at = Math.Round(f.At - start, 2), ms = Math.Round(f.IntervalMs, 1), probedMs = Math.Round(f.ProbeTopMs, 1), top = Top(f, 6) }).ToList(),
+                // the costliest work over the whole sample: mean ms per sampled frame, the most in one frame, frames it ran in
+                overall = byLabel.OrderByDescending(kv => kv.Value.total).Take(20)
+                    .Select(kv => $"{PerfProbe.Label(kv.Key)}: {kv.Value.total / frames.Count:0.000} ms/frame, max {kv.Value.max:0.0} ms, in {kv.Value.frames} frames").ToList(),
             };
         }
     }
@@ -602,6 +668,30 @@ internal static partial class ControlTools
 
         Debug.Log($"[ClockService] Test aid (BUG-73): the clock's heartbeat is now {RealtimeService.ClockService.HeartbeatSeconds} s (was {old} s).");
         return Task.FromResult(Json(new { was = old, now = RealtimeService.ClockService.HeartbeatSeconds, defaultSeconds = RealtimeService.ClockService.DefaultHeartbeatSeconds }));
+    }
+
+    // ---- test_perf_probe ----
+
+    private static Task<string> TestPerfProbe(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        bool on = args["on"]?.Type != JTokenType.Boolean || (bool)args["on"];
+        if (!on)
+        {
+            PerfProbe.Disable();
+            return Task.FromResult(Json(new { on = false }));
+        }
+
+        List<string> scope = args["scope"] is JArray array ? array.Select(t => (string)t).Where(t => !string.IsNullOrEmpty(t)).ToList() : new List<string>();
+        if (scope.Count == 0)
+        {
+            scope.Add("mod");
+        }
+
+        PerfSampler.Ensure();
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        PerfProbe.Enable(scope);
+        return Task.FromResult(Json(new { on = true, assemblies = PerfProbe.Assemblies.ToList(), methodsTimed = PerfProbe.Patched, failed = PerfProbe.Failed, patchSeconds = Math.Round(watch.Elapsed.TotalSeconds, 2) }));
     }
 
     // ---- test_npc_walk ----

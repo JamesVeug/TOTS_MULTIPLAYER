@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — BUG-73 found and fixed, BUG-74's lake check, BUG-70, Photon, one machine
+
+Builds of `0d960b2`, then with the perf probe, then with the BUG-73 fix (all deployed before each start), A hosting "Continue", B joined with the Multiplayer button, both at the home, the display on. Saves backed up as `20261122-164735-bug73-74-70`.
+
+| Check | Result |
+|---|---|
+| BUG-73: `multiplayer_perf {seconds: 20}` on both at once | Both about 55 fps, **a 70-75 ms frame every 1.01 s on both games** (not 2 s), in phase, without a garbage collection (the GCs, every 1.5-3 s, cost about 25 ms frames). Main thread 17 ms a frame. |
+| B leaves the room, measure again | No long frame on either game (A alone in its room: 60 fps, max 24 ms, main thread 10.9 ms; B offline: one 42 ms frame). So the spike is work done for a remote player. |
+| `multiplayer_test_perf_probe` (new), scope mod | The mod's own updates and the packets' receive: 0.2-0.4 ms in each long frame. |
+| Probe, scope mod and game | Every long frame: `TotS.ScriptsUpdater.Update` 53-61 ms, of it `Lab42.Platforms.PlatformManager.ScriptUpdate` 51-55 ms (its performance managers). Cause: the mod's prefix on `FishPerformanceManager.ManualUpdate` (A-07) refreshed its remote hobbit list with `FindObjectsOfType<RemotePlayer>()` once a second. |
+| After the fix (`RemotePlayer.All`), both again, 20 s | **No long frame on either game**: 59 and 58.5 fps, max 31 ms, p99 28 ms, main thread 16.1-16.3 ms. |
+| BUG-74: B runs to Cotton Farm Pond (77 m from the home; A stays home) | `Pond_Farm` (World_3_1): the same fingerprint on both, A decides it from 79 m; a claim from B (`multiplayer_test_fish`, nearest shadow) granted by A ("Ruffe: Claim for Player2"); released. (`fish_catch` could not run: B has no rod in this save.) |
+| BUG-74: B runs on to Noakes' Jetty (the lake, World_3_3) | Lake_Log, Lake_Bench, Lake_End: the same fingerprints, A decides them from 106-122 m; B's claim granted ("Blue-finned Gudgeon"). No `Not loaded here` line in A's log all run; `switchedOnForRequests` 7 (so the 65 m margin alone is not enough). BUG-74 closed. |
+| BUG-70: B, away (World_3_1 and World_2_1 unloaded on B), warped into the home by day | Every loaded area matched before and after (World_2_1, World_2_2, World_3_1, World_3_2), every World_3_1 spawner field by field; spawner 247's Butterfly Cups was hidden on both (a `RemoveAll`). Not reproduced; leads in `BUGS.md`. |
+| Not seen | A night (none in this run), a real catch with a rod, Steam. |
+
 ## 2026-11-22 — the host leaving (4.3a), drops (4.4 cases 1-3), BUG-74, Photon, one machine
 
 Builds of `65ceb36` (first round) and then with the notice fixes below (deployed 16:01 and 16:07), A hosting "Continue", B joined with the Multiplayer button. Saves backed up as `20261122-155715-test-4-3a-4-4` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed).

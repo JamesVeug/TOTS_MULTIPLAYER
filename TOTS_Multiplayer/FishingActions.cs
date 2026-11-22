@@ -526,28 +526,19 @@ public static class FishingSync
         }
     }
 
-    private static readonly List<Transform> s_RemoteHobbits = new List<Transform>();
     private static readonly List<Vector3> s_HobbitPositions = new List<Vector3>();
-    private static float s_RemoteHobbitsAt = -100f;
 
-    /// <summary>Where every hobbit in this world is: the local player's and the remote ones (their list refreshed every second).</summary>
+    /// <summary>
+    /// Where every hobbit in this world is: the local player's, then the remote ones (<see cref="RemotePlayer.All"/>, kept by
+    /// the hobbits themselves: BUG-73, a <c>FindObjectsOfType</c> here took about 55 ms once a second).
+    /// </summary>
     public static List<Vector3> HobbitPositions(TotS.Player local)
     {
-        if (Now - s_RemoteHobbitsAt > 1f)
-        {
-            s_RemoteHobbitsAt = Now;
-            s_RemoteHobbits.Clear();
-            s_RemoteHobbits.AddRange(UnityEngine.Object.FindObjectsOfType<RemotePlayer>().Where(r => r != null).Select(r => r.transform));
-        }
-
         s_HobbitPositions.Clear();
         s_HobbitPositions.Add(local.transform.position);
-        foreach (Transform remote in s_RemoteHobbits)
+        foreach (RemotePlayer remote in RemotePlayer.All)
         {
-            if (remote != null)
-            {
-                s_HobbitPositions.Add(remote.position);
-            }
+            s_HobbitPositions.Add(remote.transform.position);
         }
 
         return s_HobbitPositions;

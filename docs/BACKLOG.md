@@ -52,12 +52,12 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 
 | # | Task | Why here |
 |---|---|---|
-| 1 | BUG-73 A lag spike every 2 s (high) | Seen by the user in both windows. The perf tool's frame time is fixed (2026-11-22, real intervals, long frames, GCs) and the clock heartbeat has a test aid; **needs a run with the display on** (the machine rendered at 4 fps with the user away): then find the periodic work (forage refreshes, fishing state requests, GC, logging) |
+| 1 | ~~BUG-73 A lag spike every 2 s (high)~~ (done 2026-11-22, seen fixed: a 55 ms `FindObjectsOfType` once a second in the fishing locations' distance check) | Seen by the user in both windows |
 | 2 | ~~BUG-75 A kitchen or villager the host used while alone is granted to a joiner~~ (done 2026-11-22) | Desync (two cooks, two talkers), found in the soak; the fix is small |
 | 2b | ~~4.3 (do 4.3a, decided 2026-11-22: tell the client on screen) The host quitting: end the session for the client clearly (and say so on screen); 5.8's "you are offline" part with it~~ (4.3a done 2026-11-22, seen in game) | A disconnect nobody is told about (the user's run, 2026-11-21) |
 | 3 | ~~4.4 Reconnect after a drop and resync, cases 1-3~~ (done 2026-11-22 with the test aid and the messages, seen in game; detailed 2026-11-22: a reconnecting message, a full reload of the host's world, 4.3a's offline state when it cannot get back). Cases 4 and 5 are row 13b | Disconnects |
-| 4 | BUG-70 A forageable hidden on a client after an area reload | Desync |
-| 5 | BUG-74 The host refuses a client's fishing request at an unloaded location | Desync (fish shadows) |
+| 4 | BUG-70 A forageable hidden on a client after an area reload (not reproduced 2026-11-22 by day; next: a night across a season, leads in `BUGS.md`) | Desync |
+| 5 | ~~BUG-74 The host refuses a client's fishing request at an unloaded location~~ (done 2026-11-22, seen fixed at the farm pond and the lake) | Desync (fish shadows) |
 | 6 | 4.2 Missing-packet recovery | Desyncs from a lost or skipped sequenced packet |
 | 7 | 4.9 Mod and game version check on join | Two builds in one room desync silently |
 | 8 | A-01 Quests and the story | Blocks finishing the story together |

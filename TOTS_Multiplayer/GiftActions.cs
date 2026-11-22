@@ -302,7 +302,7 @@ public sealed class GiftHandler : IWorldActionHandler
         }
 
         (IPlayer, float)? best = null;
-        foreach (RemotePlayer remote in UnityEngine.Object.FindObjectsOfType<RemotePlayer>())
+        foreach (RemotePlayer remote in RemotePlayer.All) // not FindObjectsOfType: about 55 ms in the world (BUG-73), at every selection
         {
             IPlayer player = WorldActionService.PlayerByUserId(remote.UserID);
             if (player == null || player.IsLocal || !remote.gameObject.activeInHierarchy)
