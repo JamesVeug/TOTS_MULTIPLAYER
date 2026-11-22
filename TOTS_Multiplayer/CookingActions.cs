@@ -195,6 +195,7 @@ public static class CookingSync
     private static readonly HashSet<ulong> s_TakenElsewhere = new HashSet<ulong>();
 
     private static float s_NextTick;
+    private static bool s_WasShared;
 
     public static IReadOnlyDictionary<string, Holder> Kitchens => s_Kitchens;
 
@@ -323,6 +324,15 @@ public static class CookingSync
     /// </summary>
     public static void Tick()
     {
+        bool shared = Shared;
+        if (shared && !s_WasShared)
+        {
+            // BUG-75: the table was emptied when the world stopped being shared, or this game started cooking while alone in
+            // the room; the host holds the kitchen it cooks at again before a joiner can ask for it
+            CookingHandler.HoldOwnKitchen();
+        }
+
+        s_WasShared = shared;
         if (s_Kitchens.Count == 0 && s_TakenElsewhere.Count == 0)
         {
             return;
@@ -616,6 +626,23 @@ public sealed class CookingHandler : IWorldActionHandler
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The world became shared (a player joined) while this game cooks (BUG-75: started while alone in the room, or the table
+    /// was emptied when the last other player left): the host holds the kitchen again and tells everyone, as at a start.
+    /// </summary>
+    public static void HoldOwnKitchen()
+    {
+        CookingManager cooking = CookingManager.Exists ? CookingManager.Instance : null;
+        CookingController controller = cooking?.CurrentCookingController;
+        if (controller == null || cooking.m_CookingGameState == null || !cooking.m_CookingGameState.Enabled || !WorldActionService.IsAuthorityFor(""))
+        {
+            return;
+        }
+
+        Debug.Log($"[Cooking] The world is shared again while this game cooks at {CookingSync.KitchenKey(controller, out _)}: holding it (BUG-75).");
+        AfterStartCooking(controller);
     }
 
     /// <summary>Cooking started on this game (postfix of <c>CookingManager.StartCooking</c>): the host holds the kitchen and tells everyone.</summary>

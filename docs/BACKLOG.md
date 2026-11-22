@@ -52,8 +52,8 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 
 | # | Task | Why here |
 |---|---|---|
-| 1 | BUG-73 A lag spike every 2 s (high) | Seen by the user in both windows; first fix the perf tool's frame time, then find the periodic work (forage refreshes, fishing state requests, GC, logging) |
-| 2 | BUG-75 A kitchen or villager the host used while alone is granted to a joiner | Desync (two cooks, two talkers), found in the soak; the fix is small |
+| 1 | BUG-73 A lag spike every 2 s (high) | Seen by the user in both windows. The perf tool's frame time is fixed (2026-11-22, real intervals, long frames, GCs) and the clock heartbeat has a test aid; **needs a run with the display on** (the machine rendered at 4 fps with the user away): then find the periodic work (forage refreshes, fishing state requests, GC, logging) |
+| 2 | ~~BUG-75 A kitchen or villager the host used while alone is granted to a joiner~~ (done 2026-11-22) | Desync (two cooks, two talkers), found in the soak; the fix is small |
 | 2b | 4.3 The host quitting: end the session for the client clearly (and say so on screen); 5.8's "you are offline" part with it | A disconnect nobody is told about (the user's run, 2026-11-21) |
 | 3 | 4.4 Reconnect after a drop and resync | Disconnects |
 | 4 | BUG-70 A forageable hidden on a client after an area reload | Desync |

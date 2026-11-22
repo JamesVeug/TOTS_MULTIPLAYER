@@ -2,6 +2,13 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 13:05–13:50 NZST — backlog started in the check-in session
+
+The user said "Start now" to the backlog session; `start_session` is still not available here, so the backlog started in this session, on `fix/bugs` (chip `task_fbcdfb5c` withdrawn).
+- **BUG-73** (top): the perf tool measured a fixed 16.65 ms per frame because the game reports that as Unity's `unscaledDeltaTime`; `multiplayer_perf` now measures real frame intervals, lists the long frames with their spacing and whether a GC ran, and counts GCs; `multiplayer_test_clock_heartbeat` changes the clock's heartbeat for a session (commit `efd4cc4`). The first reading could not see the spikes: the machine rendered at 4 fps with the GPU at 250 ms a frame, in and out of a room alike (display presumably off, the user away). **Left open, needs a run with the display on** (steps in `BUGS.md`); moved on.
+- **BUG-75** fixed and seen fixed in game: when the world becomes shared again, the host holds the kitchen it cooks at and every villager it talks to before a joiner can ask. Saves restored (identical).
+- Next in the order: 4.3 (the host quitting: end the session clearly for the client).
+
 ## 2026-11-22 12:05–13:00 NZST — triage and soak, run in the check-in session
 
 The user answered the check-in with "Begin". Sessions still cannot be started from this session (`start_session` not available), so the triage ran here, on `fix/bugs`, and the chip `task_ef0371f1` was withdrawn.

@@ -382,6 +382,20 @@ public static class NpcSync
             StopAnimationReach();
         }
 
+        if (shared && !s_WasShared && WorldActionService.LocalIsHost)
+        {
+            // BUG-75: a dialogue the host is in (started while alone in the room, or kept while the last other player left and
+            // the table was emptied) holds its villager again before a joiner can ask to talk to it
+            foreach (string id in s_LocalDialogue.ToList())
+            {
+                if (TalkerOf(id) == null && TryGetVillager(id, out Villager talking))
+                {
+                    Note($"{id}: the world is shared again while this game talks to them: holding them (BUG-75).");
+                    NpcTalkHandler.BeginTalk(talking);
+                }
+            }
+        }
+
         s_WasShared = shared;
         foreach (Villager villager in s_Villagers.Values)
         {

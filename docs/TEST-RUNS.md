@@ -2,6 +2,17 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — BUG-73's perf tool and BUG-75, Photon, one machine
+
+Build of `efd4cc4` plus the BUG-75 fix, deployed 13:39. Saves backed up as `20261122-133457-bug73` and restored at the end (**restore succeeded**, identical, 18 files; no save was written).
+
+| Check | Result |
+|---|---|
+| `multiplayer_perf {seconds: 20}` on A alone, hosting and then out of any room | The new fields work: `frameMs` from real intervals (and `unityDeltaMs`, Unity's own, equal here), `longFrames`, `gc`. Both readings: **3.9 fps, frames about 255 ms, the GPU's frame time about 250 ms**, a GC every 1.03 s; the same in and out of a room. The display was presumably off or locked (the user was away), so BUG-73's spikes could not be measured. |
+| BUG-75, kitchen: A (host, alone) starts cooking, B joins and uses the same kitchen | A: `The world is shared again while this game cooks at #CookingController: holding it (BUG-75)` and announced it; B's request refused, `notReady: Player is cooking at the kitchen`. |
+| BUG-75, villager: A (host, alone) talks to Rosie Cotton, B joins and uses her | A: `Rosie_Cotton: the world is shared again while this game talks to them: holding them (BUG-75)`; B, from its join snapshot: `Rosie Cotton: Player is talking to them; this player's Use is refused` (refused at once, no request sent). |
+| `multiplayer_test_clock_heartbeat` | Not used (the spikes could not be measured). |
+
 ## 2026-11-22 — scheduled soak test (triage run), Photon, one machine
 
 Run by the scheduled check-in's triage (in the check-in session itself, `docs/CHECKINS.md` 2026-11-22 12:01), build `22656f3` (deployed 00:03, no code change since). A ("Player", the user's save via Continue) hosted; B ("Player2") joined with the Multiplayer button. 12:16 to 12:56 NZST, about 40 minutes of the hour asked for (the checks ran faster than planned; two idle stretches of 5 and 10 minutes and one of 10 with B walking filled the rest). Saves backed up first as `20261122-121435-soak-20261122`; at the end the four saves the run wrote were discarded (`save_discard_new`), both games quit and the backup restored: **restore succeeded**, the save folder identical to the backup (18 files, `save_backups {verify}`). `game_transport` was set to Photon with no bot, which is what the config already held (left so; its remembered values from an older run, Steam and the bot on, were not restored).
