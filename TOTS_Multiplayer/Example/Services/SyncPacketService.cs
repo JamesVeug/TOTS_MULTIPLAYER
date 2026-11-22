@@ -122,7 +122,7 @@ namespace RealtimeService
         /// <summary>The host's build identity from its snapshot (a joiner), or null.</summary>
         public Multiplayer.BuildIdentity HostBuild { get; private set; }
 
-        /// <summary>The other plugins the host and this game do not share (logged, never refused).</summary>
+        /// <summary>The other plugins the host and this game do not share (since 2026-11-22 a difference refuses the join).</summary>
         public List<string> PluginDifferences { get; private set; } = new List<string>();
 
         /// <summary>Joins this host refused, and the last refusal (either side).</summary>
@@ -458,7 +458,7 @@ namespace RealtimeService
             {
                 Log($"I am the host and received a sync request from {obj.Packet.OriginalSender.Name}");
 
-                // 4.9: a joiner whose mod or game build differs is refused (an older mod sends no identity)
+                // 4.9: a joiner whose mod, game or other mods differ is refused (an older mod sends no identity)
                 Multiplayer.BuildIdentity.TryRead(obj.Data, out Multiplayer.BuildIdentity joiner);
                 string mismatch = Multiplayer.BuildIdentity.Mismatch(Multiplayer.BuildIdentity.Local, joiner);
                 if (mismatch != null && !Multiplayer.BuildIdentity.HostCheckEnabled)

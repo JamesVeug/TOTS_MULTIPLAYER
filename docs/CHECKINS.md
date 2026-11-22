@@ -2,6 +2,10 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 19:45–20:00 NZST — the user's review of decisions 8-12
+
+The user answered the review list: **4.2** (a client that misses the host's packets reloads the host's world) accepted, "no progress should be lost from the host"; **4.9** the same version of the game **and of the mods** is required, so a mod difference now refuses the join too (was only logged; seen in game with the test aid's extra mod, both checks); **4.4 cases 1-3** (reconnect for 60 s, then offline), **Steam's lost connection read as the host leaving**, and **5.4's chat bubble design** accepted. Still open for the user: what comes next (A-10 or more A-01), the priority order (A-01 ahead of the polish list), and A-01's design calls (who gets a step's rewards and letters, time-driven steps, shared "met", story cutscenes).
+
 ## 2026-11-22 19:20–19:40 NZST — A-01: story cutscenes watched together (the user: "Yes")
 
 On `fix/bugs`. Took the user's "Yes" as the first of the two choices offered (shared story cutscenes, before A-10). `StoryCutscenes.cs` (**decided by Claude, review**): every game plays a story quest cutscene at once, the others warped beside its spot, a busy player once free; the host goes on when everyone has finished (at most 60 s after the first), as the player who did the step. Seen with two instances on Photon both ways and with a busy player on each side; fixed in the run: the story went on as the last finisher. Not seen: the 60 s limit, a leaver mid-hold, a cutscene reached in play.

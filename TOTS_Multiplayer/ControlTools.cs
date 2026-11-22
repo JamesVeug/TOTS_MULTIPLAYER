@@ -94,11 +94,14 @@ internal static partial class ControlTools
         Add(addTool, "test_build",
             "TEST AID (4.9): this game claims another build of the mod (modBuild: any text) for the join check, so a join between two " +
             "copies of one install is refused as one between different builds would be; hostCheck false makes this game, as host, let " +
-            "any joiner through (the joiner's own check of the host's snapshot then runs). reset: the real build and the check on. Answers " +
+            "any joiner through (the joiner's own check of the host's snapshot then runs); plugin makes this game claim one more mod " +
+            "(\"GUID@version\"), as a player with another mod installed would (a mod difference refuses the join too, the user, 2026-11-22). " +
+            "reset: the real build, no extra mod and the check on. Answers " +
             "this game's identity; the status's sync shows build, hostBuild, joinsRefused and lastRefusal.",
             (Func<string, string>)TestBuild,
             "{\"type\": \"object\", \"properties\": {" +
             "\"modBuild\": {\"type\": \"string\", \"description\": \"The mod build to claim.\"}, " +
+            "\"plugin\": {\"type\": \"string\", \"description\": \"One more mod to claim, as GUID@version (empty: none).\"}, " +
             "\"hostCheck\": {\"type\": \"boolean\", \"description\": \"As host, refuse a joiner of another build (default true).\"}, " +
             "\"reset\": {\"type\": \"boolean\", \"description\": \"The real build again and the host's check on.\"}}}");
 
@@ -364,6 +367,7 @@ internal static partial class ControlTools
         if (Bool(args, "reset"))
         {
             Multiplayer.BuildIdentity.TestSetModBuild(null);
+            Multiplayer.BuildIdentity.TestSetExtraPlugin(null);
             Multiplayer.BuildIdentity.HostCheckEnabled = true;
         }
         else
@@ -371,6 +375,11 @@ internal static partial class ControlTools
             if (Str(args, "modBuild") is string build)
             {
                 Multiplayer.BuildIdentity.TestSetModBuild(build);
+            }
+
+            if (args["plugin"] != null)
+            {
+                Multiplayer.BuildIdentity.TestSetExtraPlugin(Str(args, "plugin"));
             }
 
             if (args["hostCheck"]?.Type == JTokenType.Boolean)

@@ -11,8 +11,9 @@ namespace Multiplayer;
 
 /// <summary>
 /// BACKLOG 4.9 (F-42): what a game is built from, compared at a join. Two different builds in one room desync silently
-/// (packet layouts, save blocks, world actions), so the host refuses a joiner whose mod or game differs, and a joiner
-/// refuses a host whose snapshot says the same (or says nothing: an older version of the mod).
+/// (packet layouts, save blocks, world actions), so the host refuses a joiner whose mod, game or other mods differ, and a
+/// joiner refuses a host whose snapshot says the same (or says nothing: an older version of the mod). Decided by the user,
+/// 2026-11-22: the same version of the game and of every mod is required.
 /// <list type="bullet">
 /// <item><b>The mod:</b> its version and a build hash of the module version IDs of its assemblies (this plugin, the
 /// RealtimeService contracts, both transports and the Photon SDK). A module version ID changes with any change to an
@@ -21,7 +22,7 @@ namespace Multiplayer;
 /// <item><b>The game:</b> <c>Application.version</c> and the module version ID of <c>Assembly-CSharp</c> (a patch that
 /// keeps the version string).</item>
 /// <item><b>Other plugins</b> (BepInEx's loaded plugins but this one, by GUID and version; the TOTS_Control dev tool left
-/// out): a difference is logged and shown, never refused, since most content mods do not touch what is shared.</item>
+/// out): one a game has that the other lacks, or has in another version, refuses the join too (the user, 2026-11-22).</item>
 /// </list>
 /// </summary>
 public sealed class BuildIdentity
@@ -47,14 +48,21 @@ public sealed class BuildIdentity
     /// <summary>TEST AID (multiplayer_test_build): false makes a host let any joiner through, so the joiner's own check runs.</summary>
     public static bool HostCheckEnabled { get; set; } = true;
 
+    private static string s_TestModBuild;
+    private static string s_TestPlugin;
+
     /// <summary>TEST AID: this game claims another mod build (null: its real one again).</summary>
     public static void TestSetModBuild(string modBuild)
     {
+        s_TestModBuild = string.IsNullOrEmpty(modBuild) ? null : modBuild;
         s_Local = Make();
-        if (!string.IsNullOrEmpty(modBuild))
-        {
-            s_Local.ModBuild = modBuild;
-        }
+    }
+
+    /// <summary>TEST AID: this game claims one more mod ("GUID@version"; null: its real ones again).</summary>
+    public static void TestSetExtraPlugin(string plugin)
+    {
+        s_TestPlugin = string.IsNullOrEmpty(plugin) ? null : plugin;
+        s_Local = Make();
     }
 
     private static BuildIdentity Make()
@@ -82,11 +90,16 @@ public sealed class BuildIdentity
             Debug.LogWarning("[BuildIdentity] Could not list the plugins: " + e.Message);
         }
 
+        if (s_TestPlugin != null)
+        {
+            plugins.Add(s_TestPlugin);
+        }
+
         plugins.Sort(StringComparer.Ordinal);
         return new BuildIdentity
         {
             ModVersion = Plugin.PLUGIN_VERSION,
-            ModBuild = ShortHash(string.Join(";", modIds)),
+            ModBuild = s_TestModBuild ?? ShortHash(string.Join(";", modIds)),
             GameVersion = Application.version ?? "",
             GameBuild = game != null ? game.ManifestModule.ModuleVersionId.ToString("N").Substring(0, 8) : "missing",
             Plugins = plugins,
@@ -170,7 +183,7 @@ public sealed class BuildIdentity
         return TryRead(reader, out identity);
     }
 
-    /// <summary>Why two games cannot play together (the mod or the game differs), or null when they can.</summary>
+    /// <summary>Why two games cannot play together (the mod, the game or another mod differs), or null when they can.</summary>
     public static string Mismatch(BuildIdentity host, BuildIdentity joiner)
     {
         if (host == null || joiner == null)
@@ -187,6 +200,17 @@ public sealed class BuildIdentity
         if (host.GameVersion != joiner.GameVersion || host.GameBuild != joiner.GameBuild)
         {
             reasons.Add($"the game differs (host {host.GameVersion} build {host.GameBuild}, joiner {joiner.GameVersion} build {joiner.GameBuild})");
+        }
+
+        List<string> onlyHost = host.Plugins.Except(joiner.Plugins).ToList();
+        List<string> onlyJoiner = joiner.Plugins.Except(host.Plugins).ToList();
+        if (onlyHost.Count > 0 || onlyJoiner.Count > 0)
+        {
+            reasons.Add("other mods differ (" + string.Join("; ", new[]
+            {
+                onlyHost.Count > 0 ? "only the host has " + string.Join(", ", onlyHost) : null,
+                onlyJoiner.Count > 0 ? "only the joiner has " + string.Join(", ", onlyJoiner) : null,
+            }.Where(r => r != null)) + ")");
         }
 
         return reasons.Count == 0 ? null : string.Join("; ", reasons);

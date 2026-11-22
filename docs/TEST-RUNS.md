@@ -2,6 +2,16 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — other mods must match too (4.9), Photon, one machine
+
+The user's decision the same day: the same version of the game and of every mod is required. Build of `fe06888` plus the change (deployed 19:53), A hosting "Continue", B at the main menu. Saves backed up as `20261122-195333-mods-must-match` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed); the transport config put back byte-identical.
+
+| Check | Result |
+|---|---|
+| B claims one more mod (`multiplayer_test_build {plugin: "com.example.ExtraMod@1.2.3"}`) and joins | A: `Refusing Player2's join: other mods differ (only the joiner has com.example.ExtraMod@1.2.3)`, `joinsRefused` 1. B: `the host refused the join: other mods differ (...)`, out of the room, still at the main menu. |
+| A's check off (`hostCheck: false`), B joins again | A let it through (logged); B: `this game cannot join this host: other mods differ (only the joiner has ...)` before applying anything, still at the main menu. |
+| Both reset, B joins | Synced, a remote hobbit on each. |
+
 ## 2026-11-22 — story cutscenes watched together (A-01), Photon, one machine
 
 Build of `5b4554c` plus `StoryCutscenes` (deployed 19:21, again at 19:25 with the fix below), A hosting "Continue", B joining. Cutscene quests started out of story order with `multiplayer_test_quest` (none is reachable in play from the save in a few minutes). Saves backed up as `20261122-192115-story-cutscenes` and restored after each build's run (**restore succeeded**; only `UserPrefs.dat` had changed); the transport config put back byte-identical.
