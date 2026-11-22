@@ -2,6 +2,16 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 16:45–17:30 NZST — backlog continued (the user: "Continue")
+
+On `fix/bugs`, each item deployed and checked in game with two instances on Photon (saves backed up and restored each time, the transport config put back).
+- **BUG-73 fixed** (`79f882e`): with the display on, `multiplayer_perf` found a 70-75 ms frame every 1.01 s on both games (not 2 s), gone when the client left the room. A new probe (`multiplayer_test_perf_probe`: Harmony timing of every update of the mod and the game) put it in this mod's prefix on the game's `FishPerformanceManager` (A-07), which ran `FindObjectsOfType<RemotePlayer>()` once a second (about 55 ms); it now reads `RemotePlayer.All`. After: no long frame in 20 s on either game.
+- **BUG-74 closed**: B claimed shadows at Cotton Farm Pond and the lake at Noakes' Jetty, 79-122 m from the host, granted, no refusal.
+- **BUG-70** not reproduced by day (B away, then warped home: every area matched); leads recorded in `BUGS.md` (a replica's load-time spawner refresh with its own clock; spawners switched by the game's conditional actions). Next try: a night across a season.
+- **4.2 done** (`57a632c`, **decided by Claude, review**): no light sync; a client that finds a gap in the host's sequence reloads the host's world by leaving and rejoining the room (`HostResync`). Seen with a simulated gap.
+- **4.9 done** (`52d0625`, **decided by Claude, review**): the join checks the mod and game builds both ways (`BuildIdentity`, `JoinRefused`); other plugins only logged. Seen with a faked build.
+- Not started: **A-01** (quests and the story), next in the priority order; it is large and needs its own design pass.
+
 ## 2026-11-22 15:15–16:00 NZST — backlog continued (the user: "continue through the backlog and bugs now")
 
 On `fix/bugs`, compiled each time, **nothing deployed or seen in game**: the deploy build (`dotnet build TOTS_Multiplayer.sln`) was refused by the session's permission classifier, so it waits for the user.
