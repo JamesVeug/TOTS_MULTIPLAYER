@@ -1,0 +1,498 @@
+using System;
+using System.Linq;
+using Cysharp.Threading.Tasks;
+using RealtimeService;
+using RealtimeService.Scripts;
+using TMPro;
+using TotS;
+using TotS.Scripts.DLC;
+using TotS.UI;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace Multiplayer;
+
+/// <summary>
+/// The main menu's Multiplayer screen (BACKLOG 5.9, part 1). The main menu's Multiplayer button opens it instead of joining at
+/// once. It edits the two settings a session needs, the player's name (<c>Photon</c> / <c>Player Name</c>: the room's
+/// player list, chat, the host's messages; since A-17 the tag over a hobbit is its in-game name) and the room name
+/// (<c>Photon</c> / <c>Room Name</c>, how players find each other), saved to the same config entries the Mods tab edits, and
+/// offers:
+/// <list type="bullet">
+/// <item><b>Join</b>: joins the room by name (<see cref="FrontEndMainMenuPagePatches.JoinRoom"/>) and waits for the host's
+/// world; a failure is shown on the screen with the reason in words (no such room, full, closed, refused by the host for a
+/// different build, the world not arriving, not connected) and the player can try again.</item>
+/// <item><b>Host: Continue</b> / <b>Host: Load Game</b>: the game's own Continue and Load Game, which host a room under the
+/// room name as a save loads (as before). Hosting from inside a world is the pause menu's Host Multiplayer (5.8).</item>
+/// </list>
+/// Built in code as an overlay over the main menu: a paper panel in the game's ink and paper colours, with TextMesh Pro's
+/// default font (the game's popup sprites are ornaments, not panels). Keyboard and mouse; a gamepad reaches the buttons but has no way to type.
+/// Not yet (5.9 parts 2 and 3): a room password (5.2), public rooms with a list to pick from, the Photon region with its ping.
+/// </summary>
+public sealed class MultiplayerMenu : MonoBehaviour
+{
+    private static readonly Color Ink = new Color(0.29f, 0.2f, 0.12f);
+    private static readonly Color ErrorInk = new Color(0.62f, 0.16f, 0.1f);
+    private static readonly Color Paper = new Color(0.98f, 0.95f, 0.86f);
+
+    private FrontEndMainMenuPage m_Page;
+    private TMP_InputField m_Name;
+    private TMP_InputField m_Room;
+    private TextMeshProUGUI m_Status;
+    private TextMeshProUGUI m_Note;
+    private Button m_Join;
+    private Button m_HostContinue;
+    private Button m_HostLoad;
+    private Button m_Back;
+    private bool m_Busy;
+    private bool m_StatusIsError;
+
+
+    /// <summary>The open menu, or null.</summary>
+    public static MultiplayerMenu Current { get; private set; }
+
+    public string NameText => m_Name != null ? m_Name.text : null;
+    public string RoomText => m_Room != null ? m_Room.text : null;
+    public string StatusText => m_Status != null ? m_Status.text : null;
+    public bool StatusIsError => m_StatusIsError;
+    public bool Busy => m_Busy;
+
+    // ------------------------------------------------------------------ opening and closing
+
+    /// <summary>Opens the menu over the main menu (the Multiplayer button).</summary>
+    public static MultiplayerMenu Open(FrontEndMainMenuPage page)
+    {
+        if (Current != null)
+        {
+            return Current;
+        }
+
+        GameObject root = new GameObject("MultiplayerMenu");
+        DontDestroyOnLoad(root); // destroyed when it closes, or when the world loads
+        MultiplayerMenu menu = root.AddComponent<MultiplayerMenu>();
+        menu.m_Page = page;
+        menu.Build();
+        Current = menu;
+        Debug.Log("[MultiplayerMenu] Opened");
+        return menu;
+    }
+
+    public void Close(string why)
+    {
+        Debug.Log($"[MultiplayerMenu] Closed ({why})");
+        if (Current == this)
+        {
+            Current = null;
+        }
+
+        Destroy(gameObject);
+    }
+
+    private void Update()
+    {
+        // The front end gone (a world loads, a join's load started): nothing left to show the menu over
+        if (Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates states) && states.Current != TotsSystemGameStates.RunningState.FrontEnd)
+        {
+            Close("the front end is gone");
+            return;
+        }
+
+        // Keyboard: Enter joins from a field, Escape goes back
+        if (!m_Busy && UnityEngine.InputSystem.Keyboard.current != null)
+        {
+            if (UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                Close("Escape");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ actions
+
+    /// <summary>Join, as its button does (also the control tool's press).</summary>
+    public void PressJoin() => JoinAsync().Forget();
+
+    public void PressHostContinue()
+    {
+        if (m_Busy || !SaveFields(out _))
+        {
+            return;
+        }
+
+        Close("Host: Continue");
+        if (m_Page != null)
+        {
+            m_Page.OnContinue(); // the game's Continue, which hosts a room first (FrontEndMainMenuPagePatches)
+        }
+    }
+
+    public void PressHostLoad()
+    {
+        if (m_Busy || !SaveFields(out _))
+        {
+            return;
+        }
+
+        Close("Host: Load Game");
+        if (m_Page != null && m_Page.m_LoadButton != null)
+        {
+            m_Page.m_LoadButton.onClick.Invoke(); // the game's Load Game page; loading a save there hosts a room first
+        }
+    }
+
+    public void PressBack()
+    {
+        if (!m_Busy)
+        {
+            Close("Back");
+        }
+    }
+
+    /// <summary>Puts text into the fields as the player would type it (the control tool).</summary>
+    public void Fill(string name, string room)
+    {
+        if (name != null && m_Name != null) { m_Name.text = name; }
+        if (room != null && m_Room != null) { m_Room.text = room; }
+    }
+
+    // The fields into the config (the same entries the Mods tab edits); false with a message when one is empty
+    private bool SaveFields(out string room)
+    {
+        string name = (m_Name.text ?? "").Trim();
+        room = (m_Room.text ?? "").Trim();
+        if (name.Length == 0)
+        {
+            SetStatus("Type your name.", error: true);
+            return false;
+        }
+
+        if (room.Length == 0)
+        {
+            SetStatus("Type a room name: the host chooses it, and everyone joins with the same name.", error: true);
+            return false;
+        }
+
+        if (name != Configs.Photon_PlayerName)
+        {
+            Configs.Photon_PlayerName = name;
+            if (RealtimeManager.Instance != null && Configs.Multiplayer_Active)
+            {
+                // Connected: the transport sends it now (as multiplayer_configure does), so the room lists this name
+                RealtimeManager.Instance.Connection.SetPlayerDetails(NetworkManager.GetLocalPlayerProperties());
+            }
+        }
+
+        if (room != Configs.Photon_RoomName)
+        {
+            Configs.Photon_RoomName = room;
+        }
+
+        return true;
+    }
+
+    private async UniTaskVoid JoinAsync()
+    {
+        if (m_Busy || !SaveFields(out string room))
+        {
+            return;
+        }
+
+        SetBusy(true);
+        SetStatus($"Joining \"{room}\"…", error: false);
+        try
+        {
+            RealtimeManager manager = RealtimeManager.Instance;
+            if (manager == null || manager.Connection == null)
+            {
+                SetStatus("Multiplayer is not running (is it switched off in the Mods settings?).", error: true);
+                return;
+            }
+
+            Result result = await FrontEndMainMenuPagePatches.JoinRoom(room);
+            if (this == null)
+            {
+                return;
+            }
+
+            if (!result.Successful)
+            {
+                SetStatus(JoinFailure(result, room), error: true);
+                return;
+            }
+
+            // In the room: the join handshake brings the host's world; the front end goes when it starts to load
+            SetStatus("Joined. Waiting for the host's world…", error: false);
+            SyncPacketService sync = manager.GetComponent<SyncPacketService>();
+            while (this != null && manager.HasJoinedRoom)
+            {
+                if (sync != null && sync.Phase is SyncPacketService.JoinPhase.LoadingWorld or SyncPacketService.JoinPhase.Synced)
+                {
+                    SetStatus("Loading the host's world…", error: false);
+                }
+
+                await UniTask.Delay(100, ignoreTimeScale: true);
+            }
+
+            if (this == null)
+            {
+                return;
+            }
+
+            // Left before the world came: the handshake failed or was refused, or the room went
+            string why = sync != null && !string.IsNullOrEmpty(sync.FailReason) ? sync.FailReason
+                : sync != null && !string.IsNullOrEmpty(sync.LastRefusal) ? sync.LastRefusal
+                : "the host's world did not arrive";
+            SetStatus($"Could not join \"{room}\": {why}.", error: true);
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            if (this != null)
+            {
+                SetStatus("Could not join: " + e.Message, error: true);
+            }
+        }
+        finally
+        {
+            if (this != null)
+            {
+                SetBusy(false);
+            }
+        }
+    }
+
+    /// <summary>A failed join in words (Photon's codes for the common ones).</summary>
+    public static string JoinFailure(Result result, string room)
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        bool photon = Plugin.ActiveTransport == Configs.TransportType.Photon;
+        string region = photon ? $" and the same region ({Configs.Photon_FixedRegion.DisplayName})" : "";
+        switch (result.ErrorCode)
+        {
+            case 32758: // GameDoesNotExist
+                return $"No room named \"{room}\" is open. Check the name with the host, that their game has a save loaded{region}.";
+            case 32765: // GameFull
+                return $"The room \"{room}\" is full.";
+            case 32764: // GameClosed
+                return $"The room \"{room}\" is closed.";
+            case 32746: // JoinFailedFoundActiveJoiner
+            case 32750: // JoinFailedWithRejoinerNotFound / user ID clash
+                return "Someone with your player ID is in that room already (two copies of the game sharing one settings file?).";
+        }
+
+        if (manager != null && manager.Layer != null && !manager.Layer.IsConnected)
+        {
+            return photon ? "Not connected to the network. Check your connection and try again." : "Not connected to Steam.";
+        }
+
+        if (result.Message != null && result.Message.IndexOf("already in progress", StringComparison.OrdinalIgnoreCase) >= 0)
+        {
+            return "A join is already under way.";
+        }
+
+        return $"Could not join \"{room}\": {(string.IsNullOrEmpty(result.Message) ? "error " + result.ErrorCode : result.Message)}";
+    }
+
+    private void SetBusy(bool busy)
+    {
+        m_Busy = busy;
+        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Join, m_HostContinue, m_HostLoad, m_Back })
+        {
+            if (control != null)
+            {
+                control.interactable = !busy && (control != m_HostContinue || CanContinue());
+            }
+        }
+    }
+
+    private void SetStatus(string text, bool error)
+    {
+        m_StatusIsError = error;
+        if (m_Status != null)
+        {
+            m_Status.text = text;
+            m_Status.color = error ? ErrorInk : Ink;
+        }
+
+        Debug.Log($"[MultiplayerMenu] {(error ? "Error: " : "")}{text}");
+    }
+
+    private bool CanContinue()
+    {
+        try
+        {
+            return m_Page != null && m_Page.HasSaveGame();
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ building
+
+    private void Build()
+    {
+        Canvas canvas = gameObject.AddComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 30000;
+        CanvasScaler scaler = gameObject.AddComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+        gameObject.AddComponent<GraphicRaycaster>();
+
+        // A dark veil over the main menu, which also takes the clicks meant for it (sized past any screen's edges)
+        Image veil = NewImage("Veil", transform, new Color(0.05f, 0.03f, 0.02f, 0.6f));
+        veil.rectTransform.sizeDelta = new Vector2(8000f, 8000f);
+
+        Image panel = NewImage("Panel", transform, Paper);
+        panel.rectTransform.sizeDelta = new Vector2(980f, 660f);
+        Outline edge = panel.gameObject.AddComponent<Outline>();
+        edge.effectColor = Ink;
+        edge.effectDistance = new Vector2(4f, -4f);
+
+        Text(panel.transform, "Title", "Multiplayer", 46f, new Vector2(0f, 270f), new Vector2(900f, 70f), FontStyles.Bold);
+        Text(panel.transform, "NameLabel", "Your name", 28f, new Vector2(-290f, 180f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Name = Field(panel.transform, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(110f, 180f), 32);
+        Text(panel.transform, "RoomLabel", "Room name", 28f, new Vector2(-290f, 110f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Room = Field(panel.transform, "RoomField", Configs.Photon_RoomName, "The host's room name", new Vector2(110f, 110f), 40);
+        m_Note = Text(panel.transform, "Note", NoteText(), 21f, new Vector2(0f, 45f), new Vector2(860f, 60f), FontStyles.Italic);
+
+        m_Join = NewButton(panel.transform, "Join", new Vector2(0f, -40f), new Vector2(360f, 64f), PressJoin);
+        m_HostContinue = NewButton(panel.transform, "Host: Continue", new Vector2(-200f, -125f), new Vector2(360f, 64f), PressHostContinue);
+        m_HostLoad = NewButton(panel.transform, "Host: Load Game", new Vector2(200f, -125f), new Vector2(360f, 64f), PressHostLoad);
+        m_Status = Text(panel.transform, "Status", "", 24f, new Vector2(0f, -205f), new Vector2(880f, 70f), FontStyles.Normal);
+        m_Back = NewButton(panel.transform, "Back", new Vector2(0f, -275f), new Vector2(240f, 56f), PressBack);
+
+        m_HostContinue.interactable = CanContinue();
+        m_Name.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Room.Select(); } });
+        m_Room.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { PressJoin(); } });
+
+        SetStatus(Configs.Multiplayer_Active ? "" : "Multiplayer is switched off in the Mods settings.", error: !Configs.Multiplayer_Active);
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(string.IsNullOrEmpty(m_Room.text) ? m_Room.gameObject : m_Join.gameObject);
+        }
+    }
+
+    private static string NoteText()
+    {
+        return Plugin.ActiveTransport == Configs.TransportType.Photon
+            ? $"Over Photon, region {Configs.Photon_FixedRegion.DisplayName}: everyone must use the same region (Mods settings, then restart)."
+            : "Over Steam: join with the room name the host chose.";
+    }
+
+    private static Image NewImage(string name, Transform parent, Color color)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(parent, false);
+        Image image = go.GetComponent<Image>();
+        image.color = color;
+        return image;
+    }
+
+    private static void Stretch(RectTransform rect)
+    {
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+    }
+
+    private static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Vector2 position, Vector2 box, FontStyles style,
+        TextAlignmentOptions alignment = TextAlignmentOptions.Center)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)go.transform;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = box;
+        TextMeshProUGUI label = go.AddComponent<TextMeshProUGUI>();
+        if (TMP_Settings.defaultFontAsset != null)
+        {
+            label.font = TMP_Settings.defaultFontAsset;
+        }
+
+        label.text = text;
+        label.fontSize = size;
+        label.fontStyle = style;
+        label.color = Ink;
+        label.alignment = alignment;
+        label.enableWordWrapping = true;
+        label.raycastTarget = false;
+        return label;
+    }
+
+    private static TMP_InputField Field(Transform parent, string name, string value, string placeholder, Vector2 position, int limit)
+    {
+        // Built inactive: TMP_InputField wants its parts in place before it wakes
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.SetActive(false);
+        go.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)go.transform;
+        rect.anchoredPosition = position;
+        rect.sizeDelta = new Vector2(460f, 54f);
+        Image background = go.AddComponent<Image>();
+        background.color = Color.white;
+        Outline fieldEdge = go.AddComponent<Outline>();
+        fieldEdge.effectColor = new Color(Ink.r, Ink.g, Ink.b, 0.6f);
+        fieldEdge.effectDistance = new Vector2(2f, -2f);
+
+        GameObject area = new GameObject("Text Area", typeof(RectTransform), typeof(RectMask2D));
+        area.transform.SetParent(go.transform, false);
+        RectTransform areaRect = (RectTransform)area.transform;
+        Stretch(areaRect);
+        areaRect.offsetMin = new Vector2(14f, 6f);
+        areaRect.offsetMax = new Vector2(-14f, -6f);
+
+        TextMeshProUGUI hint = Text(area.transform, "Placeholder", placeholder, 26f, Vector2.zero, Vector2.zero, FontStyles.Italic, TextAlignmentOptions.Left);
+        Stretch(hint.rectTransform);
+        hint.color = new Color(Ink.r, Ink.g, Ink.b, 0.45f);
+        hint.enableWordWrapping = false;
+        TextMeshProUGUI text = Text(area.transform, "Text", "", 26f, Vector2.zero, Vector2.zero, FontStyles.Normal, TextAlignmentOptions.Left);
+        Stretch(text.rectTransform);
+        text.enableWordWrapping = false;
+        text.richText = false;
+
+        TMP_InputField field = go.AddComponent<TMP_InputField>();
+        field.textViewport = areaRect;
+        field.textComponent = text;
+        field.placeholder = hint;
+        field.targetGraphic = background;
+        field.lineType = TMP_InputField.LineType.SingleLine;
+        field.characterLimit = limit;
+        field.richText = false;
+        if (TMP_Settings.defaultFontAsset != null)
+        {
+            field.fontAsset = TMP_Settings.defaultFontAsset;
+        }
+
+        field.pointSize = 26f;
+        go.SetActive(true);
+        field.text = value ?? "";
+        return field;
+    }
+
+    private static Button NewButton(Transform parent, string label, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction onClick)
+    {
+        Image image = NewImage(label.Replace(" ", "").Replace(":", "") + "Button", parent, new Color(0.93f, 0.85f, 0.62f));
+        Outline buttonEdge = image.gameObject.AddComponent<Outline>();
+        buttonEdge.effectColor = new Color(Ink.r, Ink.g, Ink.b, 0.7f);
+        buttonEdge.effectDistance = new Vector2(2f, -2f);
+        image.rectTransform.anchoredPosition = position;
+        image.rectTransform.sizeDelta = size;
+        Button button = image.gameObject.AddComponent<Button>();
+        button.targetGraphic = image;
+        ColorBlock colors = button.colors;
+        colors.highlightedColor = new Color(1.08f, 1.05f, 0.95f);
+        colors.selectedColor = new Color(1.08f, 1.05f, 0.95f);
+        colors.disabledColor = new Color(0.75f, 0.75f, 0.75f, 0.6f);
+        button.colors = colors;
+        button.onClick.AddListener(onClick);
+        TextMeshProUGUI text = Text(image.transform, "Label", label, 28f, Vector2.zero, size, FontStyles.Bold);
+        Stretch(text.rectTransform);
+        return button;
+    }
+}

@@ -2,6 +2,19 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — the multiplayer menu (5.9 part 1), Photon, one machine
+
+Build of `84b3b2c` plus 5.9 part 1 (deployed 22:16, again at 22:20 with the look and the name fixed), A hosting "Continue", B at the main menu. The menu opened with the Multiplayer button (`ui_click`), filled and pressed with `multiplayer_menu`. Saves backed up as `20261122-221713-59-menu`; no save was written (`save_discard_new`: none), restored (**restore succeeded**, only `UserPrefs.dat` differed); A's `Transport` put back (byte-identical).
+
+| Check | Result |
+|---|---|
+| B: Multiplayer | The menu over the main menu: Your name (Player2), Room name (E9E4B322), the Photon region note, Join, Host: Continue, Host: Load Game, Back (screenshot). First build: the "panel" sprite taken from the game's popup was an ornament and the labels sat under the fields; second build: a plain paper panel with an ink outline, readable. |
+| Join "nosuchroom" | "No room named "nosuchroom" is open. Check the name with the host, that their game has a save loaded and the same region (USA, East)." on screen; the menu stayed open for another try. |
+| Name Bilbo, room E9E4B322, Join | B joined and loaded A's world ("Joined. Waiting for the host's world…", the menu closed with the front end). First build: the room still listed B as Player2 (the config saved, the connected player's name not sent); second build: A's log `received a sync request from Bilbo`, both games' player lists Bilbo. |
+| B exits to the menu: room E9E4B322-B, Host: Continue | The menu closed, the game's Continue ran: `Created and Joined room: E9E4B322-B`, B's save loaded as its host. |
+| Logs | No error from the mod on either game. |
+| Not seen | Typing with the keyboard (the harness fills the fields), Host: Load Game, a refusal by the build check shown in the menu, a gamepad, Steam; the dark veil did not show in the screenshots (the panel did). |
+
 ## 2026-11-22 — hosting from the pause menu (5.8), Photon, one machine
 
 Build of `b408425` plus A-15, A-16 and 5.8 (deployed 21:11, again at 21:19 with the refresh while the page is open). The pause menu opened with `InGameCommon/KeyboardPause`, its Game Options tab and buttons clicked with `ui_click`. Saves backed up as `20261122-205138-a15-emotes`; no save was written in the session (`save_discard_new`: none), restored at the end (**restore succeeded**, only `UserPrefs.dat` differed); A's `Transport` put back (byte-identical).

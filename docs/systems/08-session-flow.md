@@ -9,6 +9,7 @@
 - `TOTS_Multiplayer/Patches/FrontEndMainMenuPage_Patches.cs`
 - `TOTS_Multiplayer/Patches/LorebookOptionsQuit_Patches.cs`
 - `TOTS_Multiplayer/LorebookHostButton.cs` — the pause menu's Host Multiplayer (5.8), and `LorebookOptions_Patches` that adds it.
+- `TOTS_Multiplayer/MultiplayerMenu.cs` — the main menu's multiplayer menu (5.9, part 1), opened by the Multiplayer button.
 - `TOTS_Multiplayer/Patches/LoadingWorldGameState_Patches.cs`, `GameManager_Patches.cs` — logging only.
 
 ## How the game moves between menu and world (from the game source)
@@ -53,6 +54,15 @@ The pause menu's options page (the Lorebook's Game Options tab, `LorebookOptions
 Pressing it closes the pause menu, as Resume does, and creates the room named in the config (`Connection.CreateRoom(Configs.Photon_RoomName, allowRetrying: false)`), as `multiplayer_host` does from inside a world: every service starts as the host's, and the item counter moves into slot 0 above every slot-0 ID in the world (`ItemIdRanges.OnHosting`, `09-world-sync-and-save-data.md` section 3). The player is told the outcome once free in the world (`SessionNotice.Tell`, the game's popup with OK): "You are hosting this world. Other players can join it with the room name "…"." or "Could not open this world to other players:" with the reason (Photon's 32766: a room of that name is open already, change the room name in the Mods settings; the service full; not connected; else the transport's message).
 
 For whom: a player left alone by the host (4.3a, in the host's copy of the world) and one whose load went offline (the room could not be made at the load, or the network came back later). A host's copy of the world keeps the old host's record (G-21: its place and look), so the old host joining it stands where it left; its personal inventories are a new player's there, since a client keeps no mirror of the host's.
+
+### The multiplayer menu (BACKLOG 5.9, part 1)
+
+The main menu's Multiplayer button opens `MultiplayerMenu` (it used to join the configured room at once). An overlay built in code over the main menu (a dark veil that takes the clicks, a paper panel with an ink outline, TextMesh Pro's default font): **Your name** and **Room name** fields (`TMP_InputField`), a line saying the transport and, on Photon, that everyone must use the same region (the Mods settings, then a restart), then **Join**, **Host: Continue**, **Host: Load Game**, a status line and **Back** (or Escape). Each button first saves the fields to the config entries the Mods tab edits (`Photon` / `Player Name`, sent to the server at once when connected, as `multiplayer_configure` does; `Photon` / `Room Name`); an empty field is refused with a message.
+
+- **Join** runs `FrontEndMainMenuPagePatches.JoinRoom` and shows what happens: "Joining…", "Joined. Waiting for the host's world…", "Loading the host's world…" (the menu closes as the front end goes). A failure stays on the screen in words and the player can change a field and try again: no such room (Photon 32758: check the name, that the host has a save loaded, the same region), full (32765), closed (32764), someone with the same player ID in the room (32746, 32750), not connected, or, after a join, the handshake's own reason when the room is left before the world comes (`SyncPacketService.FailReason`, `LastRefusal`: a different build refused by 4.9, the world not arriving).
+- **Host: Continue** runs the game's own `FrontEndMainMenuPage.OnContinue` (disabled with no save), and **Host: Load Game** the game's Load Game button (its page; loading a save there hosts), both hosting under the room name as before (Hosting, above).
+
+Keyboard and mouse: a gamepad reaches the buttons but cannot type. Not in part 1: a password (5.2), public rooms and a list of them, the region with its ping (5.9 parts 2 and 3). The harness's `game_quickstart {join_multiplayer}` presses the menu's Join after Multiplayer (TOTS_MCP); `multiplayer_menu` opens it, fills its fields and presses its buttons.
 
 ### Joining
 

@@ -28,13 +28,14 @@ public static class FrontEndMainMenuPagePatches
             return true;
         }
 
+        MainMenuPage = __instance;
         Button template = __instance.m_LoadButton;
 
         Button button = GameObject.Instantiate(template, template.transform.parent);
         button.transform.SetSiblingIndex(template.transform.GetSiblingIndex() + 1);
         // button.interactable = Configs.Multiplayer_Active; The tween overrides this and don't need it atm
         button.onClick.RemoveAllListeners();
-        button.onClick.AddListener(OnMultiplayerButtonPressed);
+        button.onClick.AddListener(() => OnMultiplayerButtonPressed(__instance));
         
         LocalizedText localizedText = button.GetComponentInChildren<LocalizedText>();
         localizedText.enabled = false;
@@ -56,11 +57,15 @@ public static class FrontEndMainMenuPagePatches
     /// <summary>A join, or the wait for the host's world after it, is running.</summary>
     internal static bool IsJoining => joining;
 
-    private static void OnMultiplayerButtonPressed()
+    /// <summary>The main menu page the Multiplayer button was added to (for the multiplayer menu's Continue and Load Game).</summary>
+    internal static FrontEndMainMenuPage MainMenuPage { get; private set; }
+
+    private static void OnMultiplayerButtonPressed(FrontEndMainMenuPage page)
     {
-        // Rooms are joined by name, never at random: the name is what players share to find each other
+        // 5.9: the button opens the multiplayer menu (name, room name, Join, host with Continue or Load Game). Rooms are joined
+        // by name, never at random: the name is what players share to find each other
         Debug.Log("Multiplayer Button Pressed");
-        JoinRoom(Configs.Photon_RoomName).Forget();
+        MultiplayerMenu.Open(page);
     }
 
     /// <summary>

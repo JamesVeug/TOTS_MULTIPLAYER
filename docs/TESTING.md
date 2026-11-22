@@ -25,7 +25,7 @@ A run (bridge tools):
 1. `save_backup` (both copies share the save folder).
 2. `game_transport {transport: "Photon", bot: false}`: A's `Transport` to Photon and its test bot off, the old values remembered.
 3. `game_quickstart`: A starts and Continue hosts the room.
-4. `game_launch {instance: 2}`: B starts and is selected. Then `game_quickstart {join_multiplayer: true}`: B presses the Multiplayer button, joins A's room and loads A's world.
+4. `game_launch {instance: 2}`: B starts and is selected. Then `game_quickstart {join_multiplayer: true}`: B presses the Multiplayer button and the multiplayer menu's Join (5.9; a bridge built before 2026-11-22 22:15 presses only the button: then `ui_click {text: "Join"}`), joins A's room and loads A's world.
 5. Switch with `game_select_instance {instance: 1}` / `{instance: 2}`, or give one call `instance`: `game_status`, `game_wait`, `game_quit`, `read_log`, `game_api` and `mod_call` take it (`mod_call {tool: "multiplayer_status", instance: 1}`). Every other tool acts on the selected copy. `read_log` reads the selected copy's log (B's is `BepInEx_P2\LogOutput.log`). `game_status` lists both copies with their process ids. `areas_compare` reads both copies' area tables (`multiplayer_status` `areas`) and streaming lists in one call and says whether the tables agree; `world_streaming {instance}` lists one copy's streamed scenes with load state, `LoadCount` and buffer (H-03).
 6. Roll back: `save_discard_new` while the games run, `game_quit {instance: 2}`, `game_quit {instance: 1}` (each reports its own exit and what still runs), `save_restore`, check 17/17, then `game_transport {restore: true}` (it says whether the config file is byte-identical to before).
 
