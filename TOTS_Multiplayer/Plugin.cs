@@ -97,6 +97,7 @@ internal class Plugin : BaseUnityPlugin
         
         gameObject.AddComponent<NetworkManager>();
         gameObject.AddComponent<LocalSimulatedPlayerManager>();
+        gameObject.AddComponent<HostLeftNotice>(); // 4.3a: tells a client on screen that the host has left
         
         GameObject networkMetre = new GameObject("NetworkMetre");
         networkMetre.transform.SetParent(transform);

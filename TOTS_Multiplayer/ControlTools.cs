@@ -72,6 +72,14 @@ internal static partial class ControlTools
             "\"at\": {\"type\": \"number\", \"description\": \"Test aid: leave at this Unix time in milliseconds (UTC), at most 15 s ahead, e.g. right after a gift was asked for (G-21).\"}, " +
             "\"delay\": {\"type\": \"number\", \"description\": \"Test aid: seconds from now to leave (when at is not given).\"}}}");
 
+        Add(addTool, "test_host_left_notice",
+            "TEST AID (4.3a): the notice a client shows when the host leaves. queue: as if the host had just left (it shows once the " +
+            "player is free in the world, as the real one does); dismiss: close it as its OK button does. Answers the notice's state " +
+            "(also in multiplayer_status hostLeft).",
+            (Func<string, string>)TestHostLeftNotice,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"action\": {\"type\": \"string\", \"enum\": [\"queue\", \"dismiss\"], \"description\": \"What to do (default: only report).\"}}}");
+
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
             "the Multiplayer button use, this player's name (sent to the room at once when connected), the most players a new room takes, " +
@@ -270,6 +278,8 @@ internal static partial class ControlTools
             night = Safe(NightReport),
             // Saving in a room (G-20): a client's refused saves; the host's collection before it writes, items from hands written
             saves = Safe(SavesReport),
+            // The host leaving (4.3a): rooms that ended under this client, the notice pending / shown, its log
+            hostLeft = Safe(HostLeftNotice.Report),
             // Who decides each area (G-11): the host's table of areas the host or a client has loaded, owners, replicas, the decision log
             areas = Safe(AreaReport),
             // World actions (G-13): requests to an area's authority, results, refusals, freezes; foraging's counts and the round's log
@@ -288,6 +298,20 @@ internal static partial class ControlTools
                 spawnTestBotOnLoad = Configs.Debug_SpawnTestBot,
             },
         };
+    }
+
+    private static string TestHostLeftNotice(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string action = Str(args, "action");
+        bool done = action switch
+        {
+            null => true,
+            "queue" => HostLeftNotice.TestQueue(),
+            "dismiss" => HostLeftNotice.Dismiss(),
+            _ => throw new ArgumentException("action: 'queue' or 'dismiss'"),
+        };
+        return Json(new { action, done, notice = HostLeftNotice.Report() });
     }
 
     /// <summary>The join handshake (SyncPacketService) and each service's state.</summary>

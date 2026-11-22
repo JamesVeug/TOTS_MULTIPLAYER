@@ -65,6 +65,11 @@ public class NetworkMetre : MonoBehaviour
                 text.AppendLine($"- {player.Name}");
             }
         }
+        else
+        {
+            // "Connected" alone read as hosting (the user's run, 2026-11-21): in no room, this game plays on its own (4.3a)
+            text.AppendLine("Offline: in no room");
+        }
 
 
         List<SimulatedPlayer> simulatedPlayers = LocalSimulatedPlayerManager.Instance.SimulatedPlayers;
