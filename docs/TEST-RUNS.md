@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — festivals (A-10), Photon, one machine
+
+Build of `cb7be9c` plus A-10 (deployed 20:07, again at 20:12 with the leave fix below), A hosting "Continue" (05th Summer 1390, 9:50 AM), B joining. The Bywater festival's quests started on A with `multiplayer_test_quest`, out of story order (its components are in the always-loaded `Tales` scene: `multiplayer_festival` listed the same three on both games). Saves backed up as `20261122-200727-a10-festival` and restored at the end (**restore succeeded**; only `UserPrefs.dat` differed); A's `Transport` put back (byte-identical).
+
+| Check | Result |
+|---|---|
+| A starts `FBF_Festival_Begin` (`FFr_04F47BFF`: Evening, Dry) | Both: festival on, 7:00 PM, Dry overridden, music, no sleep, the clock stopped (A: `stopped (the host's festival (A-10))`). B took A's jump (`10:47 -> 19:00 (the host set its clock)`) before its own component ran; its weather call followed (`callsFollowed` 1), `refused` 0. The festival's intro cutscene played on both and A held the story until B finished (A-01); its forced dialogue (Gandalf) went to A. |
+| A starts `FBF_Festival_Advance_Time` (`FFr_AC76BD0F`: Night) | A: `set 05/01/1390 19:00 -> 05/01/1390 22:00`, completed the step. B: `the host's: 19:00 -> 22:00, waited 198 ms in the dark`, `The step is the host's to complete`. |
+| A starts the festival's end (`FFr_3AF556A1`, `QB_End_Festival`'s quest) | A's festival ended and its `FestivalEndedTrigger` night went out; B's night started 67 ms after the plan (its own end's night swallowed), the override gone on both; both woke on the 06th at 7:00 AM at the home, clocks running together (B 0.03 game minutes behind), B `refused` 0. |
+| Test aid on A alone: `start` (Afternoon, Rainy) | B: `The host's festival is on and this game's quest has not started it (3 s): starting it here`; 3:00 PM, Rainy (rain on screen), music, no sleep. |
+| B leaves and joins again mid-festival | The joiner's snapshot carried `festival`; B started the host's festival again 3 s after its load. |
+| Test aid on A alone: `end` | The host's night on both; B ended its festival 3 s later (`endedForHost` 1). |
+| First build: B leaves mid-festival (a festival it started for the host's) | B kept it: its clock stopped for good, no sleep, Rainy. Fixed: out of the room a client ends a festival it started for the host's (one its own quest started goes on). Second build: after the leave B's festival was off, its clock running, Dry, no override. |
+| Logs | No error in the second run's logs on either game but the game's own startup script errors (the first run's logs were replaced before they were checked). |
+| Not seen | The festival reached in story order (its vignettes), a client in a dialogue or menu at the day period or the end, more than one client, Steam. |
+
 ## 2026-11-22 — other mods must match too (4.9), Photon, one machine
 
 The user's decision the same day: the same version of the game and of every mod is required. Build of `fe06888` plus the change (deployed 19:53), A hosting "Continue", B at the main menu. Saves backed up as `20261122-195333-mods-must-match` and restored at the end (**restore succeeded**; only `UserPrefs.dat` had changed); the transport config put back byte-identical.

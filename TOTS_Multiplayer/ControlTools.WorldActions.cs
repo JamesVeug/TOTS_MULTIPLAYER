@@ -56,6 +56,7 @@ internal static partial class ControlTools
         RegisterNpcs(addTool);
         RegisterSharedMeals(addTool);
         RegisterQuests(addTool);
+        RegisterFestivals(addTool);
     }
 
     /// <summary>World actions (G-13), for multiplayer_status.</summary>

@@ -11,15 +11,16 @@ namespace Multiplayer;
 /// season with their overrides. The host sends it in every <c>Clock</c> packet and in the join snapshot
 /// (<c>RealtimeService.ClockService</c>); a client sets its own clock to it.
 /// <code>
-/// [layout version: byte = 1][version: int32][override count: int32]
+/// [layout version: byte = 2][version: int32][override count: int32]
 /// [year: int64][month: int32][day: int32][hour 0-23: byte][minute: byte][seconds into the minute: float]
 /// [real seconds per game hour: float][running: bool][why: string]
 /// [weather: byte][weather overridden: bool][weather override: byte][season: byte][season overridden: bool]
+/// [festival: bool]  (layout 2, A-10)
 /// </code>
 /// </summary>
 public sealed class ClockState
 {
-    public const byte LayoutVersion = 1;
+    public const byte LayoutVersion = 2;
 
     /// <summary>The host's packet counter: a client applies only a newer one than it has.</summary>
     public int Version;
@@ -55,10 +56,16 @@ public sealed class ClockState
     public ShireDateTimeConstants.Season Season;
     public bool SeasonOverridden;
 
+    /// <summary>
+    /// Whether the host's festival is on (A-10: from the game's <c>ApplyFestivalChanges</c> to its
+    /// <c>RemoveFestivalTimeAndWeather</c>). A client whose own quest component has not started (or ended) it does so too.
+    /// </summary>
+    public bool Festival;
+
     public ShireDateTime DateTime => new ShireDateTime(new ShireDate(Year, Month, Day), new ShireTime(Hour, Minute));
 
     /// <summary>The host's clock read now. <paramref name="running"/> and <paramref name="why"/> are the shared rule's answer.</summary>
-    public static ClockState Read(DateTimeManager clock, bool running, string why, int overrideCount)
+    public static ClockState Read(DateTimeManager clock, bool running, string why, int overrideCount, bool festival)
     {
         ShireDateTime now = clock.CurrentDateTime;
         return new ClockState
@@ -78,6 +85,7 @@ public sealed class ClockState
             WeatherOverride = clock.WeatherConditionOverride,
             Season = clock.CurrentSeason,
             SeasonOverridden = clock.IsSeasonOverriden,
+            Festival = festival,
         };
     }
 
@@ -103,7 +111,8 @@ public sealed class ClockState
                Math.Abs(SecondsPerGameHour - other.SecondsPerGameHour) < 0.001f &&
                Running == other.Running &&
                Weather == other.Weather && WeatherOverridden == other.WeatherOverridden && WeatherOverride == other.WeatherOverride &&
-               Season == other.Season && SeasonOverridden == other.SeasonOverridden;
+               Season == other.Season && SeasonOverridden == other.SeasonOverridden &&
+               Festival == other.Festival;
     }
 
     public void Write(BinaryWriter writer)
@@ -125,6 +134,7 @@ public sealed class ClockState
         writer.Write((byte)WeatherOverride);
         writer.Write((byte)Season);
         writer.Write(SeasonOverridden);
+        writer.Write(Festival);
     }
 
     public static ClockState ReadFrom(BinaryReader reader)
@@ -153,6 +163,7 @@ public sealed class ClockState
             WeatherOverride = (WeatherCondition)reader.ReadByte(),
             Season = (ShireDateTimeConstants.Season)reader.ReadByte(),
             SeasonOverridden = reader.ReadBoolean(),
+            Festival = reader.ReadBoolean(),
         };
     }
 
@@ -181,6 +192,6 @@ public sealed class ClockState
         string weather = WeatherOverridden ? $"{Weather} (overridden)" : Weather.ToString();
         string season = SeasonOverridden ? $"{Season} (overridden)" : Season.ToString();
         return $"#{Version} {TimeText} +{SecondsIntoMinute:0.00}s, {(Running ? "running" : "stopped")} ({Why}), " +
-               $"{SecondsPerGameHour:0.#} s a game hour, {weather}, {season}";
+               $"{SecondsPerGameHour:0.#} s a game hour, {weather}, {season}" + (Festival ? ", festival" : "");
     }
 }

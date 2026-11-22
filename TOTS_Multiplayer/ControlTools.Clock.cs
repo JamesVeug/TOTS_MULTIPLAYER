@@ -37,6 +37,8 @@ internal static partial class ControlTools
             timeScale = Time.timeScale,
             // A pause menu or modal open and kept from pausing this game (in a room with another player)
             keptRunningWhilePaused = ClockService.KeptRunning,
+            // This game's festival (A-10; multiplayer_festival has more)
+            festival = clock != null && ClockService.FestivalHere(clock),
             host = service == null || role != ClockService.ClockRole.Host ? null : new
             {
                 sharedRunning = service.SharedRunning,
@@ -57,6 +59,7 @@ internal static partial class ControlTools
             {
                 received = service.Received,
                 hostClock = service.HostState?.ToString(),
+                hostFestival = service.HostState?.Festival,
                 lastReceivedSecondsAgo = service.LastReceivedAt >= 0f ? now - service.LastReceivedAt : (float?)null,
                 // Game minutes this clock was behind (+) or ahead (-) of the host's at the last packet, before any correction
                 offsetMinutes = service.LastOffsetMinutes,

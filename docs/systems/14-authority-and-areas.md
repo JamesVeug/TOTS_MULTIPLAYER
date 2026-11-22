@@ -49,7 +49,7 @@ Because of the random draws, two games loading the same scene from the same buff
 
 Not tied to any scene, so never owned by a client:
 
-- the clock and calendar (`DateTimeManager`); weather is a function of the date (`WeatherController.GetWeatherConditionForDate`, a pattern table) unless overridden (festivals, the debug panel);
+- the clock and calendar (`DateTimeManager`); weather is a function of the date (`WeatherController.GetWeatherConditionForDate`, a pattern table) unless overridden (festivals, the debug panel; a festival is the host's for everyone since A-10, `15-clock-and-weather.md`, Festivals);
 - the item table (`ItemManager`: every item instance, IDs from a plain counter `m_NextItemId`);
 - the household inventories in `InventoryManager` (`Storage`, `Pantry`, `Tools`, `Recipes`, `Mailbox`, `Quest`, `ChickenTrough`);
 - quests and every Articy global (`QuestManager`), unlocks (`UnlockManager`), relationships, mail, shops (the stock and every purchase since A-04, `16-world-actions.md`, Shops), clubs, shared meals (the household's one queued meal and who runs it since A-08, `16-world-actions.md`, Shared meals), home styling (`StylingManager`; every change ordered by the host since A-12, `16-world-actions.md`, Home styling: the surfaces' styles are in their scene, the universal styles in `StylingManager`'s save block);

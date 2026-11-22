@@ -29,9 +29,11 @@ namespace RealtimeService
     /// every 2 s, and in the join snapshot. A client runs its own clock at the host's speed while the host's runs, sets
     /// it to the host's when it is half a game minute off, and sets it the way the host's game did when the host's was
     /// set outright. Weather and season overrides follow the host's.</item>
-    /// <item>A client never changes the clock itself: in a room its own attempts (the debug panel, cutscene times,
-    /// festivals, a quest's "wait for tomorrow") are refused and logged, and it neither passes out nor starts a night by
-    /// itself. The day changes only through the shared night the host starts (G-19, <c>ClockService.Night.cs</c>).</item>
+    /// <item>A client never changes the clock itself: in a room its own attempts (the debug panel, cutscene times, a
+    /// quest's "wait for tomorrow") are refused and logged, and it neither passes out nor starts a night by itself. The day
+    /// changes only through the shared night the host starts (G-19, <c>ClockService.Night.cs</c>). A festival's own calls
+    /// (its quest components run on every game) are followed instead: the host's festival is everyone's
+    /// (A-10, <c>ClockService.Festival.cs</c>).</item>
     /// <item>In a room with another player, no player's pause menu or pausing modal (tutorials, the shared-meal prompt)
     /// pauses their game (<c>Time.timeScale</c> stays 1): the world goes on, it only counts as "busy" for the clock.
     /// Saving, quitting and the debug state still pause.</item>
@@ -308,7 +310,7 @@ namespace RealtimeService
 
             if (clock.m_TimeRunningOverrideActive)
             {
-                return Decide(false, "a story stop on the host (OverrideEnableTiming)");
+                return Decide(false, FestivalHere(clock) ? "the host's festival (A-10)" : "a story stop on the host (OverrideEnableTiming)");
             }
 
             if (StateRunsClock())
@@ -356,6 +358,14 @@ namespace RealtimeService
             if (service == null || s_Applying || s_NightDateChanging || !service.IsClientInRoom)
             {
                 return false;
+            }
+
+            if (s_FestivalCall > 0)
+            {
+                // A festival's own call on this game (its quest component runs on every game): the host's festival does the
+                // same, and its clock brings it here (A-10). Not a refusal.
+                service.FollowedFestivalCall(what);
+                return true;
             }
 
             service.Refused++;
@@ -437,6 +447,10 @@ namespace RealtimeService
                 {
                     ClientUpdate(clock);
                 }
+                else
+                {
+                    EndFollowedFestivalAlone(clock);
+                }
 
                 NightUpdate(clock);
             }
@@ -460,7 +474,7 @@ namespace RealtimeService
             }
 
             (bool run, string why) = SharedRule(clock);
-            ClockState now = ClockState.Read(clock, run, why, s_OverrideCount);
+            ClockState now = ClockState.Read(clock, run, why, s_OverrideCount, FestivalHere(clock));
             bool changed = !now.SameSettings(m_LastSent);
             if (!changed && Time.realtimeSinceStartup - m_LastSentAt < HeartbeatSeconds)
             {
@@ -488,6 +502,8 @@ namespace RealtimeService
                 Apply(clock, m_HostState);
             }
 
+            FollowFestival(clock);
+
             // This game's vote: would it run the clock now?
             bool runs = GameWouldRun(clock);
             if (m_VoteSent == runs && Time.realtimeSinceStartup - m_VoteSentAt < VoteRepeatSeconds)
@@ -512,6 +528,7 @@ namespace RealtimeService
             m_VoteSentAt = Time.realtimeSinceStartup;
             VotesSent++;
         }
+
 
         // ------------------------------------------------------------------ packets
 
@@ -725,7 +742,7 @@ namespace RealtimeService
             }
 
             (bool run, string why) = InRoomWithOthers ? SharedRule(clock) : (GameWouldRun(clock), "the host's own clock");
-            ClockState state = ClockState.Read(clock, run, why, s_OverrideCount);
+            ClockState state = ClockState.Read(clock, run, why, s_OverrideCount, FestivalHere(clock));
             state.Version = m_Version;
             writer.Write(true);
             state.Write(writer);
@@ -768,6 +785,7 @@ namespace RealtimeService
             m_VoteSent = null;
             m_LastSent = null;
             m_LastWhy = null;
+            m_FestivalDifferSince = -1f;
             ResetNightForRoom();
         }
     }

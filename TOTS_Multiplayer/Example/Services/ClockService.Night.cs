@@ -175,6 +175,13 @@ namespace RealtimeService
                     return false;
                 }
 
+                if (sequence == DayTransitionGameState.sFestivalEndTriggerIdentifier)
+                {
+                    // This game's quest component ended the festival: the host's does too, and its night is everyone's (A-10)
+                    service.FollowedFestivalCall("starting the festival's end night");
+                    return false;
+                }
+
                 service.Refused++;
                 service.LastRefused = $"starting a night ({sequence})";
                 service.LogWarning($"Not starting a night ({sequence}): in a room the host starts the night for everyone (G-19).");
