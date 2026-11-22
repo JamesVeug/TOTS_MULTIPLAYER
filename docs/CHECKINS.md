@@ -7,7 +7,8 @@ The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) a
 The user said "Start now" to the backlog session; `start_session` is still not available here, so the backlog started in this session, on `fix/bugs` (chip `task_fbcdfb5c` withdrawn).
 - **BUG-73** (top): the perf tool measured a fixed 16.65 ms per frame because the game reports that as Unity's `unscaledDeltaTime`; `multiplayer_perf` now measures real frame intervals, lists the long frames with their spacing and whether a GC ran, and counts GCs; `multiplayer_test_clock_heartbeat` changes the clock's heartbeat for a session (commit `efd4cc4`). The first reading could not see the spikes: the machine rendered at 4 fps with the GPU at 250 ms a frame, in and out of a room alike (display presumably off, the user away). **Left open, needs a run with the display on** (steps in `BUGS.md`); moved on.
 - **BUG-75** fixed and seen fixed in game: when the world becomes shared again, the host holds the kitchen it cooks at and every villager it talks to before a joiner can ask. Saves restored (identical).
-- Next in the order: 4.3 (the host quitting: end the session clearly for the client).
+- **4.3** (next): not started here (context 47%; it needs the game's modal UI and an in-game check). Its decision is recorded as 4.3a in `BACKLOG.md`, **decided by Claude, review**: when the host leaves, the client carries on offline as now and is told so on screen. The successor session "TOTS: continue the backlog" is proposed as a task chip (it cannot be started from here; a chip opens in its own worktree, so its commits land on that branch).
+- Meanwhile the user's "Game testing interface" session added backlog items 5.10, 6.5 and 5.4 (commits `62e3425`, `4c51bad`, `35e37a2`); nothing clashed.
 
 ## 2026-11-22 12:05–13:00 NZST — triage and soak, run in the check-in session
 
