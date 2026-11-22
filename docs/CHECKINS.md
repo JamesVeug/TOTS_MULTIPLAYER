@@ -2,6 +2,15 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-22 15:15–16:00 NZST — backlog continued (the user: "continue through the backlog and bugs now")
+
+On `fix/bugs`, compiled each time, **nothing deployed or seen in game**: the deploy build (`dotnet build TOTS_Multiplayer.sln`) was refused by the session's permission classifier, so it waits for the user.
+- **4.3a** (`b4c924c`): a client is told on screen that the host has left (the game's DLC popup, one OK, once the player is free in the world); the metre says "Offline" in no room.
+- **BUG-74** (`6f8a1b9`): a fishing location the authority has loaded but off is switched on for a request; remote hobbits keep locations on from 65 m.
+- **4.4 cases 1-3** (`22b99fb`): a dropped connection is recovered for 60 s (client rejoins and reloads the host's world; a refusal for good means the host has gone); a reconnecting banner and the outcomes' messages (`SessionNotice`, 4.3a's notice generalised); `multiplayer_test_drop`. Found on the way: Photon calls `OnLeftRoom` before `OnDisconnected` on a drop, which 4.3a would have taken for the host leaving; the layer now raises a drop's `Left` after the disconnect.
+- **4.4 case 4:** coded as the raised-TTL design (`e213389`), then withdrawn uncommitted when the backlog changed it to host migration (`b16029f`) mid-session; the patch is kept outside the repo. Under migration `m_HostedLastRoom` must stop meaning "create the room" (22b99fb's host recovery still rejoins or creates its room). Not started: it is large and the backlog was being revised meanwhile.
+- BUG-73 still needs a run with the display on; BUG-70 needs an in-game reproduction.
+
 ## 2026-11-22 13:05–13:50 NZST — backlog started in the check-in session
 
 The user said "Start now" to the backlog session; `start_session` is still not available here, so the backlog started in this session, on `fix/bugs` (chip `task_fbcdfb5c` withdrawn).
