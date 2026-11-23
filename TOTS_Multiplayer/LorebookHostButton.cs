@@ -256,7 +256,8 @@ public sealed class LorebookHostButton : MonoBehaviour
             LastOutcome = $"hosting '{name}'";
             Debug.Log($"[LorebookHostButton] Hosting room '{name}'");
             SessionNotice.Tell(SessionNotice.Kind.Hosting,
-                $"You are hosting this world.\nOther players can join it with the room name \"{name}\".", $"hosting '{name}' ({why})");
+                $"You are hosting this world.\nOther players can join it with the room name \"{name}\"" +
+                (RoomPassword.IsSet ? " and your room password." : "."), $"hosting '{name}' ({why})");
         }
         else
         {

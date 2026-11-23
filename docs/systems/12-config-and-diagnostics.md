@@ -20,6 +20,7 @@
 | `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start. Photon only |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
+| `Photon` / `Room Password` | empty (none) | Yes, at each join (5.9 part 2): the password the room this game hosts asks every joiner for, and the one this game offers when it joins; empty for none. Kept in plain text. Both transports (`06-network-services.md`, The room password) |
 | `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start. Photon only |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room. Both transports |
 | `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |

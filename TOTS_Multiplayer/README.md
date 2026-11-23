@@ -17,7 +17,7 @@ Extract the zip into the game folder (the one with `TotS.exe` in it), so that `B
 
 This is how it is meant to work:
 
-1. Everyone uses the same **Transport** and **Room Name** (see Settings), and on Photon the same **Fixed Region**. The room name is the invitation: anyone who has it can join.
+1. Everyone uses the same **Transport** and **Room Name** (see Settings), and on Photon the same **Fixed Region**. The room name is the invitation: anyone who has it can join, unless the host also sets a **Room Password**, which every player who joins must then type too.
 2. The host loads a save with **Continue** or **Load Game**. That opens the room.
 3. Everyone else presses **Multiplayer** on the main menu and is sent the host's world.
 
@@ -42,6 +42,7 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 | Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one |
 | Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name |
 | Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with |
+| Photon / Room Password | Optional. When you host, everyone who joins must type this password; when you join, the host's password. Empty means none. Kept in plain text in the settings file, so do not reuse a real password |
 | Photon / Max Players | Player limit of the room you host |
 | Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one |
 | Debug / Spawn Test Bot | For mod development. Photon only |

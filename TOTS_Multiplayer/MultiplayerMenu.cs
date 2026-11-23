@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using RealtimeService;
+using RealtimeService.Events;
 using RealtimeService.Scripts;
 using TMPro;
 using TotS;
@@ -14,21 +15,23 @@ using UnityEngine.UI;
 namespace Multiplayer;
 
 /// <summary>
-/// The main menu's Multiplayer screen (BACKLOG 5.9, part 1). The main menu's Multiplayer button opens it instead of joining at
-/// once. It edits the two settings a session needs, the player's name (<c>Photon</c> / <c>Player Name</c>: the room's
-/// player list, chat, the host's messages; since A-17 the tag over a hobbit is its in-game name) and the room name
-/// (<c>Photon</c> / <c>Room Name</c>, how players find each other), saved to the same config entries the Mods tab edits, and
-/// offers:
+/// The main menu's Multiplayer screen (BACKLOG 5.9, parts 1 and 2). The main menu's Multiplayer button opens it instead of
+/// joining at once. It edits the settings a session needs, the player's name (<c>Photon</c> / <c>Player Name</c>: the room's
+/// player list, chat, the host's messages; since A-17 the tag over a hobbit is its in-game name), the room name
+/// (<c>Photon</c> / <c>Room Name</c>, how players find each other) and the room's password (<c>Photon</c> /
+/// <c>Room Password</c>, part 2: empty for none; the one the hosted room asks for, and the one offered when joining, as the
+/// room name is both; <see cref="RoomPassword"/>), saved to the same config entries the Mods tab edits, and offers:
 /// <list type="bullet">
 /// <item><b>Join</b>: joins the room by name (<see cref="FrontEndMainMenuPagePatches.JoinRoom"/>) and waits for the host's
-/// world; a failure is shown on the screen with the reason in words (no such room, full, closed, refused by the host for a
-/// different build, the world not arriving, not connected) and the player can try again.</item>
+/// world; a failure is shown on the screen with the reason in words (no such room, full, closed, the room needs a password
+/// or it is wrong, refused by the host for a different build, the world not arriving, not connected) and the player can try
+/// again.</item>
 /// <item><b>Host: Continue</b> / <b>Host: Load Game</b>: the game's own Continue and Load Game, which host a room under the
 /// room name as a save loads (as before). Hosting from inside a world is the pause menu's Host Multiplayer (5.8).</item>
 /// </list>
 /// Built in code as an overlay over the main menu: a paper panel in the game's ink and paper colours, with TextMesh Pro's
 /// default font (the game's popup sprites are ornaments, not panels). Keyboard and mouse; a gamepad reaches the buttons but has no way to type.
-/// Not yet (5.9 parts 2 and 3): a room password (5.2), public rooms with a list to pick from, the Photon region with its ping.
+/// Not yet (5.9 part 3): public rooms with a list to pick from, the Photon region with its ping.
 /// </summary>
 public sealed class MultiplayerMenu : MonoBehaviour
 {
@@ -39,6 +42,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private FrontEndMainMenuPage m_Page;
     private TMP_InputField m_Name;
     private TMP_InputField m_Room;
+    private TMP_InputField m_Password;
     private TextMeshProUGUI m_Status;
     private TextMeshProUGUI m_Note;
     private Button m_Join;
@@ -54,6 +58,8 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
     public string NameText => m_Name != null ? m_Name.text : null;
     public string RoomText => m_Room != null ? m_Room.text : null;
+    public bool HasPasswordText => m_Password != null && !string.IsNullOrEmpty(m_Password.text);
+    public bool PasswordSelected => m_Password != null && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == m_Password.gameObject;
     public string StatusText => m_Status != null ? m_Status.text : null;
     public bool StatusIsError => m_StatusIsError;
     public bool Busy => m_Busy;
@@ -150,10 +156,11 @@ public sealed class MultiplayerMenu : MonoBehaviour
     }
 
     /// <summary>Puts text into the fields as the player would type it (the control tool).</summary>
-    public void Fill(string name, string room)
+    public void Fill(string name, string room, string password = null)
     {
         if (name != null && m_Name != null) { m_Name.text = name; }
         if (room != null && m_Room != null) { m_Room.text = room; }
+        if (password != null && m_Password != null) { m_Password.text = password; }
     }
 
     // The fields into the config (the same entries the Mods tab edits); false with a message when one is empty
@@ -186,6 +193,13 @@ public sealed class MultiplayerMenu : MonoBehaviour
         if (room != Configs.Photon_RoomName)
         {
             Configs.Photon_RoomName = room;
+        }
+
+        // May be empty: no password
+        string password = (m_Password.text ?? "").Trim();
+        if (password != Configs.Photon_RoomPassword)
+        {
+            Configs.Photon_RoomPassword = password;
         }
 
         return true;
@@ -240,6 +254,15 @@ public sealed class MultiplayerMenu : MonoBehaviour
             }
 
             // Left before the world came: the handshake failed or was refused, or the room went
+            if (sync != null && sync.RefusalKind is JoinRefusal.PasswordMissing or JoinRefusal.PasswordWrong)
+            {
+                SetStatus(sync.RefusalKind == JoinRefusal.PasswordMissing
+                    ? $"The room \"{room}\" needs a password. Type the host's password and press Join."
+                    : $"Wrong password for \"{room}\". Check it with the host and try again.", error: true);
+                m_AskForPassword = true;
+                return;
+            }
+
             string why = sync != null && !string.IsNullOrEmpty(sync.FailReason) ? sync.FailReason
                 : sync != null && !string.IsNullOrEmpty(sync.LastRefusal) ? sync.LastRefusal
                 : "the host's world did not arrive";
@@ -258,8 +281,34 @@ public sealed class MultiplayerMenu : MonoBehaviour
             if (this != null)
             {
                 SetBusy(false);
+                if (m_AskForPassword)
+                {
+                    m_AskForPassword = false;
+                    AskForPassword();
+                }
             }
         }
+    }
+
+    // Set by a join the host refused for its password: once the fields can be used again, the cursor goes to the password
+    private bool m_AskForPassword;
+
+    /// <summary>Puts the cursor in the password field with its text selected, to type the right one over it.</summary>
+    private void AskForPassword()
+    {
+        if (m_Password == null)
+        {
+            return;
+        }
+
+        if (EventSystem.current != null)
+        {
+            EventSystem.current.SetSelectedGameObject(m_Password.gameObject);
+        }
+
+        m_Password.ActivateInputField();
+        m_Password.selectionAnchorPosition = 0;
+        m_Password.selectionFocusPosition = m_Password.text.Length;
     }
 
     /// <summary>A failed join in words (Photon's codes for the common ones).</summary>
@@ -297,7 +346,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private void SetBusy(bool busy)
     {
         m_Busy = busy;
-        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Join, m_HostContinue, m_HostLoad, m_Back })
+        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostContinue, m_HostLoad, m_Back })
         {
             if (control != null)
             {
@@ -348,27 +397,30 @@ public sealed class MultiplayerMenu : MonoBehaviour
         veil.rectTransform.sizeDelta = new Vector2(8000f, 8000f);
 
         Image panel = NewImage("Panel", transform, Paper);
-        panel.rectTransform.sizeDelta = new Vector2(980f, 660f);
+        panel.rectTransform.sizeDelta = new Vector2(980f, 770f);
         Outline edge = panel.gameObject.AddComponent<Outline>();
         edge.effectColor = Ink;
         edge.effectDistance = new Vector2(4f, -4f);
 
-        Text(panel.transform, "Title", "Multiplayer", 46f, new Vector2(0f, 270f), new Vector2(900f, 70f), FontStyles.Bold);
-        Text(panel.transform, "NameLabel", "Your name", 28f, new Vector2(-290f, 180f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Name = Field(panel.transform, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(110f, 180f), 32);
-        Text(panel.transform, "RoomLabel", "Room name", 28f, new Vector2(-290f, 110f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Room = Field(panel.transform, "RoomField", Configs.Photon_RoomName, "The host's room name", new Vector2(110f, 110f), 40);
-        m_Note = Text(panel.transform, "Note", NoteText(), 21f, new Vector2(0f, 45f), new Vector2(860f, 60f), FontStyles.Italic);
+        Text(panel.transform, "Title", "Multiplayer", 46f, new Vector2(0f, 325f), new Vector2(900f, 70f), FontStyles.Bold);
+        Text(panel.transform, "NameLabel", "Your name", 28f, new Vector2(-290f, 235f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Name = Field(panel.transform, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(110f, 235f), 32);
+        Text(panel.transform, "RoomLabel", "Room name", 28f, new Vector2(-290f, 165f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Room = Field(panel.transform, "RoomField", Configs.Photon_RoomName, "The host's room name", new Vector2(110f, 165f), 40);
+        Text(panel.transform, "PasswordLabel", "Password", 28f, new Vector2(-290f, 95f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Password = Field(panel.transform, "PasswordField", Configs.Photon_RoomPassword, "None", new Vector2(110f, 95f), 64, password: true);
+        m_Note = Text(panel.transform, "Note", NoteText(), 21f, new Vector2(0f, 15f), new Vector2(880f, 80f), FontStyles.Italic);
 
-        m_Join = NewButton(panel.transform, "Join", new Vector2(0f, -40f), new Vector2(360f, 64f), PressJoin);
-        m_HostContinue = NewButton(panel.transform, "Host: Continue", new Vector2(-200f, -125f), new Vector2(360f, 64f), PressHostContinue);
-        m_HostLoad = NewButton(panel.transform, "Host: Load Game", new Vector2(200f, -125f), new Vector2(360f, 64f), PressHostLoad);
-        m_Status = Text(panel.transform, "Status", "", 24f, new Vector2(0f, -205f), new Vector2(880f, 70f), FontStyles.Normal);
-        m_Back = NewButton(panel.transform, "Back", new Vector2(0f, -275f), new Vector2(240f, 56f), PressBack);
+        m_Join = NewButton(panel.transform, "Join", new Vector2(0f, -75f), new Vector2(360f, 64f), PressJoin);
+        m_HostContinue = NewButton(panel.transform, "Host: Continue", new Vector2(-200f, -160f), new Vector2(360f, 64f), PressHostContinue);
+        m_HostLoad = NewButton(panel.transform, "Host: Load Game", new Vector2(200f, -160f), new Vector2(360f, 64f), PressHostLoad);
+        m_Status = Text(panel.transform, "Status", "", 24f, new Vector2(0f, -245f), new Vector2(880f, 70f), FontStyles.Normal);
+        m_Back = NewButton(panel.transform, "Back", new Vector2(0f, -325f), new Vector2(240f, 56f), PressBack);
 
         m_HostContinue.interactable = CanContinue();
         m_Name.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Room.Select(); } });
-        m_Room.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { PressJoin(); } });
+        m_Room.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Password.Select(); } });
+        m_Password.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { PressJoin(); } });
 
         SetStatus(Configs.Multiplayer_Active ? "" : "Multiplayer is switched off in the Mods settings.", error: !Configs.Multiplayer_Active);
         if (EventSystem.current != null)
@@ -379,9 +431,10 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
     private static string NoteText()
     {
-        return Plugin.ActiveTransport == Configs.TransportType.Photon
+        string transport = Plugin.ActiveTransport == Configs.TransportType.Photon
             ? $"Over Photon, region {Configs.Photon_FixedRegion.DisplayName}: everyone must use the same region (Mods settings, then restart)."
             : "Over Steam: join with the room name the host chose.";
+        return transport + "\nThe password is optional. When you host, players who join must type the same one; to join, type the host's.";
     }
 
     private static Image NewImage(string name, Transform parent, Color color)
@@ -425,7 +478,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return label;
     }
 
-    private static TMP_InputField Field(Transform parent, string name, string value, string placeholder, Vector2 position, int limit)
+    private static TMP_InputField Field(Transform parent, string name, string value, string placeholder, Vector2 position, int limit, bool password = false)
     {
         // Built inactive: TMP_InputField wants its parts in place before it wakes
         GameObject go = new GameObject(name, typeof(RectTransform));
@@ -462,6 +515,12 @@ public sealed class MultiplayerMenu : MonoBehaviour
         field.placeholder = hint;
         field.targetGraphic = background;
         field.lineType = TMP_InputField.LineType.SingleLine;
+        if (password)
+        {
+            // Shown as asterisks
+            field.contentType = TMP_InputField.ContentType.Password;
+        }
+
         field.characterLimit = limit;
         field.richText = false;
         if (TMP_Settings.defaultFontAsset != null)

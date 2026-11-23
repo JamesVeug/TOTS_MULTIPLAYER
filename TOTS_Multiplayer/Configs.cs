@@ -147,8 +147,20 @@ internal static class Configs
     private static ConfigEntry<string> m_Multiplayer_PlayerId;
     private static ConfigEntry<string> m_Multiplayer_AppearanceSave;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
+    /// <summary>5.9 part 2: the password of the room this game hosts or joins (trimmed); empty for none.</summary>
+    public static string Photon_RoomPassword
+    {
+        get => (m_Photon_RoomPassword?.Value ?? "").Trim();
+        set
+        {
+            m_Photon_RoomPassword.Value = value ?? "";
+            Plugin.Instance.Config.Save();
+        }
+    }
+
     private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<bool> m_Debug_HostStreamsForRemoteHobbits;
+    private static ConfigEntry<string> m_Photon_RoomPassword;
     private static ConfigEntry<string> m_Photon_FixedRegion;
     private static ConfigEntry<string> m_Photon_PlayerName;
     private static ConfigEntry<string> m_Photon_RoomName;
@@ -190,6 +202,9 @@ internal static class Configs
         m_Photon_RoomName = Bind("Photon", "Room Name", "",
             "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: loading a save hosts a room with this name, and the Multiplayer button joins the room with this name. Everyone who wants to play together must use the same name (and, on Photon, the same region). Leave it empty to have a random name generated.");
         EnsureRoomName();
+
+        m_Photon_RoomPassword = Bind("Photon", "Room Password", "",
+            "The password of your multiplayer room, on Photon and on Steam. Leave it empty for none: anyone who knows the room name can join the world you host. With a password, a player who joins your world must type the same one; when you join someone else's world, type theirs here (or in the Multiplayer menu). It is kept in plain text in this settings file, so do not use a password you use anywhere else. Read each time someone joins.");
 
         m_Photon_AppId = Bind("Photon", "App Id", "",
             "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");

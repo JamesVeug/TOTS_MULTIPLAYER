@@ -2,6 +2,20 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-22 — room passwords (5.9 part 2), Photon, one machine
+
+Build of `f26085d` plus 5.9 part 2 (deployed 23:27), A hosting "Continue" (its Auto Continue: it hosted before the menu could be used, so its password was set with `multiplayer_configure {roomPassword: "mellon"}`, which the host reads at each join), B at the main menu, the menu filled and pressed with `multiplayer_menu`. Saves backed up as `20261122-232718-5_9-part2`; no save was written (`save_discard_new`: none), restored (**restore succeeded**, only `UserPrefs.dat` differed); A's `Transport` put back (the file differs from before only by the new `Room Password` entry, emptied again; B's emptied too).
+
+| Check | Result |
+|---|---|
+| B: the menu | Your name, Room name, Password (placeholder "None"), the note on the region and the optional password, Join, Host: Continue, Host: Load Game, Back (screenshot). |
+| B joins with no password | "The room "E9E4B322" needs a password. Type the host's password and press Join." in red, the cursor in the password field (`passwordSelected`), B left the room. A: `Refusing Player2's join: this room needs a password.` |
+| B joins with "melon" | "Wrong password for "E9E4B322". Check it with the host and try again.", the cursor in the field. A: `Refusing Player2's join: wrong password.`; A's status `password {set, refusedMissing 1, refusedWrong 1}`, `joinsRefused 2`. |
+| B joins with "mellon" | A: `Player2 gave the room's password.`; B synced in 12.6 s, A's world loaded, A's hobbit beside B's. |
+| A spawns the test bot | `Bot_1 gave the room's password.` (the bot offers the host's own entry), snapshot sent. |
+| Logs | No exception on either game. |
+| Not seen | A hosting from the menu's Host: Continue with the password typed there (the same entry; A hosted through Auto Continue), the pause menu's notice with a password, a gamepad, Steam. |
+
 ## 2026-11-22 — the multiplayer menu (5.9 part 1), Photon, one machine
 
 Build of `84b3b2c` plus 5.9 part 1 (deployed 22:16, again at 22:20 with the look and the name fixed), A hosting "Continue", B at the main menu. The menu opened with the Multiplayer button (`ui_click`), filled and pressed with `multiplayer_menu`. Saves backed up as `20261122-221713-59-menu`; no save was written (`save_discard_new`: none), restored (**restore succeeded**, only `UserPrefs.dat` differed); A's `Transport` put back (byte-identical).

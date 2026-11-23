@@ -129,6 +129,9 @@ namespace RealtimeService
         public int JoinsRefused { get; private set; }
         public string LastRefusal { get; private set; } = "";
 
+        /// <summary>A joiner: why the host refused the current (or last) join, or <see cref="JoinRefusal.Other"/> (5.9 part 2: the menu asks for the password).</summary>
+        public JoinRefusal RefusalKind { get; private set; }
+
         public override void GetSyncPacketData(System.IO.BinaryWriter writer)
         {
             // The host's build identity: the joiner checks it before applying anything (an older host writes nothing here)
@@ -180,6 +183,7 @@ namespace RealtimeService
             }
 
             LastRefusal = refused.Reason;
+            RefusalKind = refused.Kind;
             Fail("the host refused the join: " + refused.Reason);
         }
 
@@ -203,6 +207,7 @@ namespace RealtimeService
                 RequestedAt = SnapshotAt = SyncedAt = FirstChunkAt = LastChunkAt = -1f;
                 Replayed = AlreadyApplied = 0;
                 FailReason = null;
+                RefusalKind = JoinRefusal.Other;
                 Transfer = null;
                 if (m_RealtimeLayer.LocalPlayerIsHost)
                 {
@@ -247,10 +252,28 @@ namespace RealtimeService
 
             Phase = JoinPhase.WaitingForSnapshot;
             RequestedAt = Time.realtimeSinceStartup;
-            Log($"Asking the host ({host.Name}) for the snapshot, {RequestedAt - JoinedAt:0.000} s after joining the room. " +
+            Log($"Asking the host ({host.Name}) for the snapshot, {RequestedAt - JoinedAt:0.000} s after joining the room" +
+                (Multiplayer.RoomPassword.IsSet ? ", with this game's room password. " : ". ") +
                 "Incoming packets stay parked until the world has loaded.");
-            // 4.9: with this game's build identity, which the host checks against its own
-            m_RealtimeLayer.SendCustomPacket(PacketCodes.RequestSyncServices, Multiplayer.BuildIdentity.Local.ToBytes(), host.ActorID);
+            m_RealtimeLayer.SendCustomPacket(PacketCodes.RequestSyncServices, JoinRequest(), host.ActorID);
+        }
+
+        /// <summary>
+        /// The snapshot request's data: this game's build identity (4.9), which the host checks against its own, then the
+        /// proof of this game's room password for the room it is in (5.9 part 2: never the password itself).
+        /// </summary>
+        private byte[] JoinRequest()
+        {
+            using (MemoryStream stream = new MemoryStream())
+            {
+                using (BinaryWriter writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
+                {
+                    Multiplayer.BuildIdentity.Local.Write(writer);
+                    Multiplayer.RoomPassword.WriteProof(writer, m_RealtimeLayer.CurrentRoom?.Name);
+                }
+
+                return stream.ToArray();
+            }
         }
 
         private void OnServiceSyncPacket(ServiceSyncNetworkEvent obj)
@@ -347,6 +370,7 @@ namespace RealtimeService
             if (mismatch != null)
             {
                 LastRefusal = mismatch;
+                RefusalKind = JoinRefusal.Build;
                 Fail("this game cannot join this host: " + mismatch);
                 return;
             }
@@ -458,8 +482,34 @@ namespace RealtimeService
             {
                 Log($"I am the host and received a sync request from {obj.Packet.OriginalSender.Name}");
 
-                // 4.9: a joiner whose mod, game or other mods differ is refused (an older mod sends no identity)
-                Multiplayer.BuildIdentity.TryRead(obj.Data, out Multiplayer.BuildIdentity joiner);
+                // The joiner's build identity (an older mod sends none) and the proof of its room password (none: no password)
+                Multiplayer.BuildIdentity joiner = null;
+                byte[] proof = Array.Empty<byte>();
+                if (obj.Data != null && obj.Data.Length > 0)
+                {
+                    using (BinaryReader reader = new BinaryReader(new MemoryStream(obj.Data)))
+                    {
+                        if (Multiplayer.BuildIdentity.TryRead(reader, out joiner))
+                        {
+                            proof = Multiplayer.RoomPassword.ReadProof(reader);
+                        }
+                    }
+                }
+
+                // 5.9 part 2: the room's password first, so a player without it learns nothing about this game
+                Multiplayer.RoomPassword.Outcome password = Multiplayer.RoomPassword.Check(m_RealtimeLayer.CurrentRoom?.Name, proof);
+                if (password is Multiplayer.RoomPassword.Outcome.Missing or Multiplayer.RoomPassword.Outcome.Wrong)
+                {
+                    string reason = Multiplayer.RoomPassword.Reason(password);
+                    JoinsRefused++;
+                    LastRefusal = $"{obj.Packet.OriginalSender.Name}: {reason}";
+                    LogWarning($"Refusing {obj.Packet.OriginalSender.Name}'s join: {reason}.");
+                    JoinRefusal kind = password == Multiplayer.RoomPassword.Outcome.Missing ? JoinRefusal.PasswordMissing : JoinRefusal.PasswordWrong;
+                    m_RealtimeLayer.SendCustomPacket(PacketCodes.JoinRefused, new JoinRefusedNetworkEvent(obj.Packet, reason, kind).Serialize(), obj.Packet.OriginalSender.ActorID);
+                    return;
+                }
+
+                // 4.9: a joiner whose mod, game or other mods differ is refused
                 string mismatch = Multiplayer.BuildIdentity.Mismatch(Multiplayer.BuildIdentity.Local, joiner);
                 if (mismatch != null && !Multiplayer.BuildIdentity.HostCheckEnabled)
                 {
@@ -470,7 +520,7 @@ namespace RealtimeService
                     JoinsRefused++;
                     LastRefusal = $"{obj.Packet.OriginalSender.Name}: {mismatch}";
                     LogError($"Refusing {obj.Packet.OriginalSender.Name}'s join: {mismatch}. This game: {Multiplayer.BuildIdentity.Local}.");
-                    m_RealtimeLayer.SendCustomPacket(PacketCodes.JoinRefused, new JoinRefusedNetworkEvent(obj.Packet, mismatch).Serialize(), obj.Packet.OriginalSender.ActorID);
+                    m_RealtimeLayer.SendCustomPacket(PacketCodes.JoinRefused, new JoinRefusedNetworkEvent(obj.Packet, mismatch, JoinRefusal.Build).Serialize(), obj.Packet.OriginalSender.ActorID);
                     return;
                 }
 
@@ -478,6 +528,11 @@ namespace RealtimeService
                 if (differences.Count > 0)
                 {
                     LogWarning($"{obj.Packet.OriginalSender.Name}'s other plugins differ from the host's (- only the host's, + only theirs): {string.Join(", ", differences)}. Letting them join.");
+                }
+
+                if (password == Multiplayer.RoomPassword.Outcome.Matches)
+                {
+                    Log($"{obj.Packet.OriginalSender.Name} gave the room's password.");
                 }
 
                 SendSnapshotTo(obj.Packet.OriginalSender, m_RoomGeneration).Forget();

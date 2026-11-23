@@ -118,11 +118,14 @@ internal static partial class ControlTools
         Add(addTool, "configure",
             "Change the mod's settings (saved in its config file, as the Mods tab of the game's settings does): the room name that hosting and " +
             "the Multiplayer button use, this player's name (sent to the room at once when connected), the most players a new room takes, " +
-            "the save whose hobbit this player looks like in someone else's world, and (test aid) whether the host loads the world around remote hobbits.",
+            "the save whose hobbit this player looks like in someone else's world, the room's password (5.9 part 2: the one a hosted room asks for " +
+            "and the one offered when joining; \"\" for none), and (test aid) whether the host loads the world around remote hobbits.",
             (Func<string, string>)Configure,
             "{\"type\": \"object\", \"properties\": {" +
             "\"roomName\": {\"type\": \"string\", \"description\": \"Photon / Room Name. Does not rename a room already hosted.\"}, " +
             "\"playerName\": {\"type\": \"string\", \"description\": \"Photon / Player Name.\"}, " +
+            "\"roomPassword\": {\"type\": \"string\", \"description\": \"Photon / Room Password (\\\"\\\" = none). Read at each join: a host " +
+            "checks the next joiner against it, a joiner offers it at its next join.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
             "\"appearanceSave\": {\"type\": \"string\", \"description\": \"Multiplayer / Appearance Save (G-08): the save (its name in " +
             "list_saves, without .tots) whose hobbit this player looks like when joining someone else's world; empty = the save Continue " +
@@ -495,6 +498,14 @@ internal static partial class ControlTools
             hostBuild = sync.HostBuild?.Report(),
             joinsRefused = sync.JoinsRefused,
             lastRefusal = sync.LastRefusal,
+            refusalKind = sync.RefusalKind.ToString(),
+            // 5.9 part 2: this game's room password (set or not; a host checks joiners against it) and the joins it refused for it
+            password = new
+            {
+                set = RoomPassword.IsSet,
+                refusedMissing = RoomPassword.RefusedMissing,
+                refusedWrong = RoomPassword.RefusedWrong,
+            },
             pluginDifferences = sync.PluginDifferences,
             // The snapshot's pieces as they arrive (a joiner; null before the first piece)
             transfer = transfer == null || !transfer.Started ? null : new
@@ -1130,9 +1141,10 @@ internal static partial class ControlTools
         int? maxPlayers = Int(args, "maxPlayers");
         bool? hostStreams = args.Value<bool?>("hostStreamsForRemoteHobbits");
         string appearanceSave = args["appearanceSave"]?.Type == JTokenType.String ? ((string)args["appearanceSave"]).Trim() : null;
-        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null)
+        string roomPassword = args["roomPassword"]?.Type == JTokenType.String ? ((string)args["roomPassword"]).Trim() : null;
+        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null && roomPassword == null)
         {
-            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave and/or hostStreamsForRemoteHobbits");
+            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword and/or hostStreamsForRemoteHobbits");
         }
 
         PlayerLook appearanceLook = null;
@@ -1176,6 +1188,12 @@ internal static partial class ControlTools
             {
                 notes.Add($"the room already hosted keeps its name ({RealtimeManager.Instance.CurrentRoom?.Name})");
             }
+        }
+
+        if (roomPassword != null)
+        {
+            Configs.Photon_RoomPassword = roomPassword;
+            notes.Add(roomPassword.Length == 0 ? "no room password: anyone with the room name can join" : "room password set; checked at each join");
         }
 
         if (maxPlayers != null)
