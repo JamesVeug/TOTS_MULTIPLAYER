@@ -59,6 +59,8 @@ A room is **private** by default (Photon `IsVisible = false`: found by its name 
 
 Browsing (`IRoomBrowser.StartBrowsing` / `StopBrowsing`, `GetListedRooms`; the multiplayer menu's Open rooms): **Photon** joins its default lobby, which sends the region's visible rooms and then their changes (`ILobbyCallbacks.OnRoomListUpdate`; a room removed or turned private leaves the list); a join or create from the lobby leaves it. **Steam** (never run) asks the lobby search for lobbies with `tots_mp_public` = "1" every 5 s, worldwide, skipping its own and other wire versions. `IRoomBrowser.CurrentRoomListed` says whether the room this game is in is listed (the status's `room.isVisible`).
 
+While the lobby join is under way (Photon `JoiningLobby`, the moment the menu opens), Photon refuses a room operation ("not ready"); `PhotonService.CreateRoom`, `JoinRoom` and `JoinRandomRoom` wait for the lobby's answer first (`WaitForLobbyJoinToEnd`, BUG-77: a Join pressed as the menu opened failed).
+
 Photon delivers a room's property change in the same event as a player's, with target actor 0. `PhotonService.OnEventReceived` used to take it for a player's and passed a null player to `PlayerManager`, which threw (BUG-76, found by the first live listing change, fixed 2026-11-23); it now leaves a room's change to `OnRoomPropertiesUpdate`.
 
 ### Regions (Photon, BACKLOG 5.9 part 3)

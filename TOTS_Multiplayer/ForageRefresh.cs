@@ -365,6 +365,7 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
         }
 
         spawner.DoItemsRefresh(reason); // what listens to the spawner (bee hives' art, item finders, quest conditions)
+        ForageTrace.Detail(spawner, () => $"took {result.DoneByName}'s refresh ({reason}, {shown} shown)");
 
         AppliedHere++;
         LastApplied = $"{NameOf(spawner)} ({result.AreaName}) from {result.DoneByName}: {items.Count} item(s), {shown} shown" +

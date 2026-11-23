@@ -27,10 +27,18 @@ internal static partial class ControlTools
             "many are shown and harvestable, the refresh counts, and a fingerprint (hash of every spawner's static ID, its items' IDs, " +
             "shown, harvestable and place to the decimetre). Two games that agree on an area have the same fingerprint for it. Also the " +
             "refreshes this game announced as an area's authority, took from another game, or skipped as a replica, and this game's " +
-            "items by ID slot. scene: also list that area's spawners one by one. Read only.",
+            "items by ID slot. scene: also list that area's spawners one by one (with whether spawning is on, the location's state and " +
+            "whether it is in season). events (BUG-70): also the newest spawner events (switches on and off with their caller, " +
+            "refresh decisions, hides, refreshes, reads, disables, refreshes taken), filter: only those naming it (area, type or " +
+            "static ID); trace: record the high-volume events too (true) or not (false; also on with Debug / Trace Logging). Reads only " +
+            "(trace changes what is recorded).",
             (Func<string, string>)Forage,
             "{\"type\": \"object\", \"properties\": {" +
-            "\"scene\": {\"type\": \"string\", \"description\": \"An area to list spawner by spawner, e.g. World_2_2.\"}}}",
+            "\"scene\": {\"type\": \"string\", \"description\": \"An area to list spawner by spawner, e.g. World_2_2.\"}, " +
+            "\"events\": {\"type\": \"boolean\", \"description\": \"Also the newest spawner events (BUG-70).\"}, " +
+            "\"filter\": {\"type\": \"string\", \"description\": \"Only the events naming this (area, type, #staticId).\"}, " +
+            "\"max\": {\"type\": \"integer\", \"description\": \"How many events at most (default 80).\"}, " +
+            "\"trace\": {\"type\": \"boolean\", \"description\": \"Record the high-volume spawner events too (BUG-70).\"}}}",
             readOnly: true);
     }
 
@@ -108,6 +116,10 @@ internal static partial class ControlTools
         public int Initial;
         public long LastRefresh;
         public int DaysToRefresh;
+        public bool SpawningOn;
+        public string State;
+        public bool? InSeason;
+        public string Conditions;
         public string Fingerprint;
         public List<object> ItemList;
     }
@@ -116,6 +128,11 @@ internal static partial class ControlTools
     {
         JObject args = Args(argsJson);
         string only = Str(args, "scene");
+        if (args["trace"]?.Type == JTokenType.Boolean)
+        {
+            ForageTrace.Detailed = (bool)args["trace"];
+        }
+
         if (!Singleton<StreamingManager>.TryGetInstance(out StreamingManager streaming) || streaming?.m_Scenes == null)
         {
             throw new InvalidOperationException("no world is loaded");
@@ -175,6 +192,10 @@ internal static partial class ControlTools
                     initialCount = r.Initial,
                     lastRefreshDay = r.LastRefresh,
                     daysToRefresh = r.DaysToRefresh,
+                    spawningOn = r.SpawningOn,
+                    state = r.State,
+                    inSeason = r.InSeason,
+                    conditions = r.Conditions,
                     fingerprint = r.Fingerprint,
                     list = r.ItemList,
                 }).ToList();
@@ -195,6 +216,10 @@ internal static partial class ControlTools
         {
             areas,
             spawnersOf = listed,
+            clock = ForageTrace.Clock(),
+            events = Bool(args, "events") ? ForageTrace.Recent(Str(args, "filter"), args["max"]?.Type == JTokenType.Integer ? (int)args["max"] : 80) : null,
+            eventsTotal = ForageTrace.Total,
+            eventsDetailed = ForageTrace.Detailed,
             itemsBySlot = bySlot.OrderBy(p => p.Key).ToDictionary(p => p.Key.ToString(), p => p.Value),
             ownSlot = ItemIdRanges.LocalSlot,
             refreshes = new
@@ -207,6 +232,10 @@ internal static partial class ControlTools
                 itemsDestroyed = ForageRefreshHandler.ItemsDestroyed,
                 lastTaken = ForageRefreshHandler.LastApplied,
                 lastSkipped = ForageRefreshHandler.LastSkipped,
+                switchesKeptAsFlag = ForageSwitches.SwitchesKeptAsFlag,
+                loadRefreshesSkipped = ForageSwitches.LoadRefreshesSkipped,
+                runOnceDeciding = ForageSwitches.RunOnceDeciding,
+                waitingToDecide = ForageSwitches.Waiting,
             },
         });
     }
@@ -223,6 +252,10 @@ internal static partial class ControlTools
             Initial = spawner.m_RefreshInitialHarvestableCount,
             LastRefresh = spawner.m_Location != null ? spawner.m_Location.m_LastRefreshDate : 0,
             DaysToRefresh = spawner.m_Location != null ? spawner.m_Location.m_DaysRemainingToRefresh : 0,
+            SpawningOn = spawner.m_Location != null && spawner.m_Location.m_SpawnedItemsEnabled,
+            State = spawner.m_Location != null ? spawner.m_Location.m_CurrentState.ToString() : null,
+            InSeason = spawner.m_Location?.DatabaseEntry != null ? spawner.m_Location.IsInSeason() : null,
+            Conditions = list ? ForageTrace.Conditions(spawner.m_Location) : null,
             ItemList = list ? new List<object>() : null,
         };
 

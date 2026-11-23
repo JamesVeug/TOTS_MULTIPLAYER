@@ -348,6 +348,12 @@ namespace RealtimeService
         /// <summary>Whether this game is the room's host.</summary>
         public static bool LocalIsHost => s_Local != null && s_Local.IsHost;
 
+        /// <summary>
+        /// A client in a room whose world is not synced yet: loading the host's world (a join, a resync, a rejoin after a
+        /// drop). Every area is the host's (or its owner's) until this game's claims are granted.
+        /// </summary>
+        public static bool JoiningAsClient => s_Local != null && s_Local.InRoom && !s_Local.IsHost && !s_Local.IsSynced;
+
         /// <summary>The players in the room now (this game's own included); empty outside one.</summary>
         public static List<IPlayer> PlayersInRoom()
         {

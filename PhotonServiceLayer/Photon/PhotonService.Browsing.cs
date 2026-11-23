@@ -87,6 +87,21 @@ namespace RealtimeService.Scripts.PhotonService
             return IsBrowsing ? Result.Success : Result.Failure(-1, "The room list is not available.");
         }
 
+        /// <summary>
+        /// BUG-77: a room operation (join, create) sent while the lobby join for the room list is under way is refused by the
+        /// client ("not ready": JoiningLobby; the multiplayer menu starts that join as it opens). Waits for the lobby's answer.
+        /// </summary>
+        private async UniTask WaitForLobbyJoinToEnd()
+        {
+            if (m_LoadBalancingClient == null || m_LoadBalancingClient.State != ClientState.JoiningLobby)
+            {
+                return;
+            }
+
+            Log("Waiting for the lobby join (the room list) to end before the room operation.");
+            await WaitForCallback(() => m_LoadBalancingClient != null && m_LoadBalancingClient.State == ClientState.JoiningLobby);
+        }
+
         public void StopBrowsing()
         {
             if (m_LoadBalancingClient != null && m_LoadBalancingClient.InLobby)

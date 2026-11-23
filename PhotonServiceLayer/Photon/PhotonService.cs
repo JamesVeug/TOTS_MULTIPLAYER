@@ -775,6 +775,7 @@ namespace RealtimeService.Scripts.PhotonService {
         /// <param name="roomName">Name for the room; a random one when null or empty. Fails if the name is taken.</param>
         public async UniTask<Result> CreateRoom(string roomName = null)
         {
+            await WaitForLobbyJoinToEnd(); // BUG-77
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
                 LogError("Cannot create room, not connected to server.");
@@ -818,6 +819,7 @@ namespace RealtimeService.Scripts.PhotonService {
         
         public async UniTask<Result> JoinRandomRoom()
         {
+            await WaitForLobbyJoinToEnd(); // BUG-77
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
                 LogError("Cannot join random room, not connected to server.");
@@ -869,6 +871,7 @@ namespace RealtimeService.Scripts.PhotonService {
         /// </summary>
         public async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
         {
+            await WaitForLobbyJoinToEnd(); // BUG-77
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
                 LogError("Cannot join room, not connected to server.");

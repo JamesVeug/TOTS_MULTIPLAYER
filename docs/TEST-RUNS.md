@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-23 — BUG-70: forage spawners switched by the game's conditional actions; BUG-77, Photon, one machine
+
+Builds of `7bd97ed` plus BUG-70's trace, then its fix (three deploys: the trace, the fix, the area found before the read). A hosts with Continue (05th Summer 1390, the save of `20261123-224138-bug70`), B joins from the main menu. Saves backed up first (`20261123-224138-bug70`), A's transport switched to Photon with no test bot.
+
+| Step | Seen |
+|---|---|
+| **The trace on A's load** (`multiplayer_forage {events: true}`) | The three Butterfly Cups spawners (World_2_2 #392, World_3_1 #247, World_3_2 #408) are driven by a conditional action (`EnableForageableSpawnerAction`, condition `IsDayPeriodCondition` Night): made at the load (spawning off, the location `RemoveAll`), so the read hid item 1127 although the save had it shown. So by day a reload hides them on any game, at night a reload switches them off and on again, each game by its own clock. Quest packages (LOP1, LOP2) are conditional spawners too. |
+| **First fix, the Night switch** (A's `debug_time 21:59`) | A switched #247 on (forced refresh) and announced it; B kept its own switch as the flag only and took A's refresh: every area equal. |
+| **B away (the Green Dragon) and back at night** | World_2_2 differed: #392 hidden on A (switched on, not due: the game leaves it hidden) and shown on B. The trace (each location's instance and state) showed why: on B's reload the game made and **started** the conditional action before the scene's streamed state was read, when the object had no streamed scene yet, so this mod could not tell the area and let the game's switch run; it set the new location's state to Refresh before the read, and the read queued a refresh that showed the item. Fixed: the area is found from the object's Unity scene path (the streamed scene's key). |
+| **A join by day** (final fix; Join pressed as the menu opened) | Joined (BUG-77 fixed: B's log "Waiting for the lobby join (the room list) to end before the room operation."; before the fix the same Join failed with "client state: JoiningLobby"). B's join load counts as a replica (switches kept as flags, load refreshes skipped): every area equal. |
+| **A join at night** (A at 9:59 PM before B joined) | B kept 12 switches as flags and skipped 159 load refreshes; World_2_1, 2_2, 3_1, 3_2 equal spawner by spawner. |
+| **B away and back at night** | At the Green Dragon (World_1_2, 1_3, 2_2, 2_3, 3_2, 3_3) and back home: every area equal, World_2_2 #392 hidden on both. |
+| **A shared night** (midnight: both passed out, G-23; the harness's bed approach failed on the story prompt by the bed, known) | Both woke 06th Summer 9:00 AM; every area equal (Butterfly Cups hidden on both by the host's Morning switch). |
+| **B away and back by day** (BUG-70's own repro) | Every area equal at the Green Dragon and back home. |
+| **A client deciding areas later** (A's `hostStreamsForRemoteHobbits` off, B rejoined, Night, B to the Green Dragon) | B claimed and came to own World_1_2, 1_3, 2_3, 3_3, then ran what it had skipped (309: load refreshes, World_3_3 #161 Butterfly Cups switched on and refreshed) and announced 99 refreshes. A warped there and took the areas over: every area equal. A's setting put back. |
+| **The final build alone** (trace volume) | A world load recorded 9 spawner events (switches only); `multiplayer_forage {trace: true}` turns the detailed events on and `false` off. |
+| Errors | None in either log. |
+
+**Not seen:** a season change, a quest switching a spawner, a Steam room.
+
+**After the run:** A's autosave of the night discarded and `save_restore {20261123-224138-bug70}`; `game_transport {restore: true}`.
+
 ## 2026-11-23 — public rooms, the room list and regions (5.9 part 3), Photon, one machine
 
 Build of `0120fb7` plus 5.9 part 3 (deployed 20:44, again at 20:49 with BUG-76 fixed, the live listing state in the status and the Russian regions), A hosting "Continue" (its Auto Continue: it hosted privately before the menu could be used, so its listing was changed with `multiplayer_configure {publicRoom}`), B at the main menu, the menu driven with `multiplayer_menu`. Saves backed up as `20261123-204503-5_9-part3` and restored (verified); both configs' test password and public flag put back, A's transport restored (the file differs from before only by the new `Public Room` entry and the region's new description).

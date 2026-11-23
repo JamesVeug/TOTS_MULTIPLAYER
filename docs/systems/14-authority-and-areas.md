@@ -41,7 +41,7 @@ Nothing runs in an unloaded scene. Things that change with time catch up from th
 
 - plants: `GardenableAspect.UpdatePlantGrowth` grows one day for each day since `m_DayLastUpdated`;
 - soil water: `GrowthMediumAspect` (`m_DayLastUpdated`, rain and snow add water);
-- forage spawners: `ItemSpawnerLocation` refreshes after a number of days drawn with `UnityEngine.Random` from the spawner's database entry (`RefreshRateDaysMin` to `Max`).
+- forage spawners: `ItemSpawnerLocation` refreshes after a number of days drawn with `UnityEngine.Random` from the spawner's database entry (`RefreshRateDaysMin` to `Max`). Some are also switched on and off by the game's conditional actions (Butterfly Cups at night, quest packages), which each game evaluates by its own clock and state; only the authority's switch shows or hides (BUG-70, `16-world-actions.md`, Forage refresh).
 
 Because of the random draws, two games loading the same scene from the same buffer can disagree. That is why every area needs exactly one authority at a time.
 
