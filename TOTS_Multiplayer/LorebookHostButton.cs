@@ -238,6 +238,7 @@ public sealed class LorebookHostButton : MonoBehaviour
         try
         {
             Debug.Log($"[LorebookHostButton] Hosting room '{room}' from inside the world ({why})");
+            await RegionSwitch.ApplyConfigured(why); // a region chosen while in a room (5.9 part 3)
             result = await manager.Connection.CreateRoom(room, allowRetrying: false);
         }
         catch (Exception e)
@@ -257,7 +258,8 @@ public sealed class LorebookHostButton : MonoBehaviour
             Debug.Log($"[LorebookHostButton] Hosting room '{name}'");
             SessionNotice.Tell(SessionNotice.Kind.Hosting,
                 $"You are hosting this world.\nOther players can join it with the room name \"{name}\"" +
-                (RoomPassword.IsSet ? " and your room password." : "."), $"hosting '{name}' ({why})");
+                (RoomPassword.IsSet ? " and your room password." : ".") +
+                (Configs.Photon_PublicRoom ? "\nIt is listed in the Multiplayer menu's list of open rooms." : ""), $"hosting '{name}' ({why})");
         }
         else
         {

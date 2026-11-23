@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json.Linq;
 
 namespace Multiplayer;
@@ -14,14 +15,25 @@ internal static partial class ControlTools
             "text into its fields as the player would type it (password \"\" empties it: no password); press presses one of its buttons (join, " +
             "continue = Host: Continue, load = Host: Load Game, back). Answers whether it is open, the fields (the password only as whether it " +
             "has text and whether the cursor is in it), the status line (and whether it is an error) and whether it is busy. A join's " +
-            "outcome comes later: call again (or poll) for the status.",
+            "outcome comes later: call again (or poll) for the status. 5.9 part 3: pickRoom picks an open room from the list as its row " +
+            "does (fills the room name and joins, or asks for the password); public sets List my room publicly; page moves the list a " +
+            "page (-1, 1); regions opens (true) or closes (false) the region picker, which pings every region; pingRegions pings again; " +
+            "region picks a region (name or code) as its button does and moves the connection there. Answers also the open rooms " +
+            "(every page) and the rows shown, the list's note, the region line, the picker's buttons and status, and the layer's state " +
+            "(browsing, region pings, the region connected and the one configured).",
             (Func<string, string>)MenuTool,
             "{\"type\": \"object\", \"properties\": {" +
             "\"open\": {\"type\": \"boolean\", \"description\": \"Open the menu (main menu only).\"}, " +
             "\"name\": {\"type\": \"string\", \"description\": \"Text for the Your name field.\"}, " +
             "\"room\": {\"type\": \"string\", \"description\": \"Text for the Room name field.\"}, " +
             "\"password\": {\"type\": \"string\", \"description\": \"Text for the Password field (5.9 part 2; empty: none).\"}, " +
-            "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press.\"}}}");
+            "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press.\"}, " +
+            "\"pickRoom\": {\"type\": \"string\", \"description\": \"An open room's name: picks its row in the list (5.9 part 3).\"}, " +
+            "\"public\": {\"type\": \"boolean\", \"description\": \"List my room publicly when I host (the Public Room setting).\"}, " +
+            "\"page\": {\"type\": \"integer\", \"description\": \"Move the room list by this many pages.\"}, " +
+            "\"regions\": {\"type\": \"boolean\", \"description\": \"Open (true) or close (false) the region picker (Photon).\"}, " +
+            "\"pingRegions\": {\"type\": \"boolean\", \"description\": \"Ping every region again (the picker's Ping again).\"}, " +
+            "\"region\": {\"type\": \"string\", \"description\": \"Pick a region by name or code (the picker's button); the connection moves there.\"}}}");
     }
 
     private static string MenuTool(string argsJson)
@@ -42,12 +54,26 @@ internal static partial class ControlTools
         string room = Str(args, "room");
         string password = args["password"]?.Type == JTokenType.String ? (string)args["password"] : null;
         string press = Str(args, "press");
-        if ((name != null || room != null || password != null || press != null) && menu == null)
+        string pickRoom = Str(args, "pickRoom");
+        bool? listPublic = args["public"]?.Type == JTokenType.Boolean ? (bool)args["public"] : null;
+        int? page = args["page"]?.Type == JTokenType.Integer ? (int)args["page"] : null;
+        bool? regions = args["regions"]?.Type == JTokenType.Boolean ? (bool)args["regions"] : null;
+        bool pingRegions = Bool(args, "pingRegions");
+        string region = Str(args, "region");
+        if ((name != null || room != null || password != null || press != null || pickRoom != null || listPublic != null || page != null
+             || regions != null || pingRegions || region != null) && menu == null)
         {
             throw new InvalidOperationException("the multiplayer menu is not open (open: true)");
         }
 
         menu?.Fill(name, room, password);
+        if (listPublic != null) { menu.PressPublic(listPublic); }
+        if (page != null) { menu.PressPage(page.Value); }
+        if (regions == true) { menu.OpenRegionPicker(); }
+        if (regions == false) { menu.CloseRegionPicker(); }
+        if (pingRegions) { menu.PressPingAgain(); }
+        if (region != null) { menu.PressRegion(region); }
+        if (pickRoom != null) { menu.PressRoom(pickRoom); }
         switch (press)
         {
             case null: break;
@@ -59,6 +85,8 @@ internal static partial class ControlTools
         }
 
         menu = MultiplayerMenu.Current;
+        RealtimeService.Scripts.IRoomBrowser browser = RoomListings.Browser;
+        RealtimeService.Scripts.IRegionPinger pinger = RegionSwitch.Pinger;
         return Json(new
         {
             open = menu != null,
@@ -69,7 +97,45 @@ internal static partial class ControlTools
             status = menu?.StatusText,
             error = menu != null && menu.StatusIsError,
             busy = menu != null && menu.Busy,
-            config = new { playerName = Configs.Photon_PlayerName, roomName = Configs.Photon_RoomName, roomPasswordSet = RoomPassword.IsSet },
+            publicLabel = menu?.PublicLabel,
+            list = menu == null ? null : new
+            {
+                hint = menu.ListHint,
+                note = menu.ListNote,
+                page = menu.ListPage,
+                pageLine = menu.PageLine,
+                rooms = menu.Rooms.Select(r => new
+                {
+                    name = r.Name,
+                    host = r.Get(RoomListings.KeyHost),
+                    players = r.PlayerCount,
+                    maxPlayers = r.MaxPlayers,
+                    open = r.IsOpen,
+                    password = RoomListings.HasPassword(r),
+                    version = r.Get(RoomListings.KeyVersion),
+                }).ToList(),
+                rows = menu.RowsShown.Select(r => new { r.room, r.name, r.detail, r.enabled }).ToList(),
+                regionLine = menu.RegionLine,
+            },
+            regionPicker = menu == null || !menu.RegionPickerOpen ? null : new
+            {
+                status = menu.RegionStatus,
+                buttons = menu.RegionButtons.Select(b => new { b.region, b.label, b.enabled }).ToList(),
+            },
+            layer = new
+            {
+                browsing = browser != null && browser.IsBrowsing,
+                listUpdatedUtc = browser == null || browser.ListUpdatedUtc == DateTime.MinValue ? null : browser.ListUpdatedUtc.ToString("o"),
+                listedRooms = browser?.GetListedRooms().Count,
+                regionConnected = pinger?.ConnectedRegion,
+                regionUsed = RegionSwitch.UsedRegion,
+                regionConfigured = Plugin.ActiveTransport == Configs.TransportType.Photon ? Configs.Photon_FixedRegion.Code : null,
+                regionSwitching = RegionSwitch.Switching,
+                pinging = pinger != null && pinger.IsPingingRegions,
+                pingError = pinger?.RegionPingError,
+                pings = pinger?.GetRegionPings().Select(r => new { code = r.Code, ms = r.PingMs }).ToList(),
+            },
+            config = new { playerName = Configs.Photon_PlayerName, roomName = Configs.Photon_RoomName, roomPasswordSet = RoomPassword.IsSet, publicRoom = Configs.Photon_PublicRoom },
             world = WorldState(),
         });
     }

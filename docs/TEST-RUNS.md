@@ -2,6 +2,26 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-23 — public rooms, the room list and regions (5.9 part 3), Photon, one machine
+
+Build of `0120fb7` plus 5.9 part 3 (deployed 20:44, again at 20:49 with BUG-76 fixed, the live listing state in the status and the Russian regions), A hosting "Continue" (its Auto Continue: it hosted privately before the menu could be used, so its listing was changed with `multiplayer_configure {publicRoom}`), B at the main menu, the menu driven with `multiplayer_menu`. Saves backed up as `20261123-204503-5_9-part3` and restored (verified); both configs' test password and public flag put back, A's transport restored (the file differs from before only by the new `Public Room` entry and the region's new description).
+
+| Check | Result |
+|---|---|
+| B opens the menu, A private | "Looking for rooms…", then browsing (Photon's lobby joined) and "No public rooms in USA, East right now. A room shows here when its host has "List my room publicly" on." (screenshot). |
+| A goes public while hosting | B's list showed "E9E4B322 (host: Player)", "1/10", within about a second; A's room `isVisible` true. First build: A's game threw `NullReferenceException` in `PlayerManager.OnPlayerPropertiesChanged` at each listing change (and B's at one, in the room): BUG-76, a room's property change taken for a player's; after the fix no exception on either game. |
+| A sets a password while hosting | B's row "1/10, password" at once. |
+| B picks the room with no password | ""E9E4B322" needs a password. Type the host's password and press Join.", the cursor in the password field, no join. |
+| B's region picker | "Measuring each region's ping…", then 17 regions with pings within 8 s (Australia 32-43 ms first, South Africa about 383 ms last; Russia and Russia, East, missing from the table in the first build, shown after the fix), "Chinese Mainland not offered" greyed, USA, East marked current (screenshot). |
+| B picks Australia | "Moving to Australia…", disconnected and connected in `au` with no restart, the list empty ("No public rooms in Australia"), the region line "Region: Australia (32 ms)". A join by name: "No room named "E9E4B322" is open. Check the name with the host, that their game has a save loaded and the same region (Australia)." |
+| Back to USA, East through the setting (`multiplayer_configure {region}`, the Mods tab's path) | The connection moved at once; A's room back in B's list. |
+| B picks A's room with the password | Joined from the lobby, A's world loaded and synced; A listed Player2 and its hobbit. |
+| A goes private with B in the room | The room unlisted (`isVisible` false), B stayed synced, 2 players. |
+| A private, B (restarted) | A's room not in B's list; B joined by name with the password and synced. |
+| B: room B-PART3, List my room publicly, Host: Continue (from the lobby) | `[x]` and "Rooms you host will be listed…"; the menu closed keeping the lobby, `Creating room : B-PART3`, created and listed (`isVisible` true), B's save loaded as its host. |
+| Logs | After the fix, no exception on either game. |
+| Not seen | A public room found by a third game while B hosted (two copies only), a full or other-version room in the list, more than seven rooms (paging), Ping again, a region chosen in a room and applied later (`RegionSwitch.Pending`), the pause menu's Host Multiplayer with a public room, a gamepad, Steam's room list (written, never run). |
+
 ## 2026-11-22 — room passwords (5.9 part 2), Photon, one machine
 
 Build of `f26085d` plus 5.9 part 2 (deployed 23:27), A hosting "Continue" (its Auto Continue: it hosted before the menu could be used, so its password was set with `multiplayer_configure {roomPassword: "mellon"}`, which the host reads at each join), B at the main menu, the menu filled and pressed with `multiplayer_menu`. Saves backed up as `20261122-232718-5_9-part2`; no save was written (`save_discard_new`: none), restored (**restore succeeded**, only `UserPrefs.dat` differed); A's `Transport` put back (the file differs from before only by the new `Room Password` entry, emptied again; B's emptied too).

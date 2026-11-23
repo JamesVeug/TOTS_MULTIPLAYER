@@ -17,9 +17,9 @@ Extract the zip into the game folder (the one with `TotS.exe` in it), so that `B
 
 This is how it is meant to work:
 
-1. Everyone uses the same **Transport** and **Room Name** (see Settings), and on Photon the same **Fixed Region**. The room name is the invitation: anyone who has it can join, unless the host also sets a **Room Password**, which every player who joins must then type too.
+1. Everyone uses the same **Transport** and, on Photon, the same region (the Multiplayer menu's **Change region**, which shows each region's ping). The room name is the invitation: anyone who has it can join, unless the host also sets a **Room Password**, which every player who joins must then type too. A host who ticks **List my room publicly** shows up in everyone's list of open rooms instead.
 2. The host loads a save with **Continue** or **Load Game**. That opens the room.
-3. Everyone else presses **Multiplayer** on the main menu and is sent the host's world.
+3. Everyone else presses **Multiplayer** on the main menu, types the room name (or picks the room from **Open rooms**) and presses **Join**, and is sent the host's world.
 
 If the mod cannot reach its servers, your save still loads and you play offline.
 
@@ -39,10 +39,11 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 | Multiplayer / Active | Turn the online part of the mod off |
 | Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
 | Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
-| Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one |
+| Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one. The Multiplayer menu's Change region shows each one's ping; a change applies at once when you are not in a room |
 | Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name |
 | Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with |
 | Photon / Room Password | Optional. When you host, everyone who joins must type this password; when you join, the host's password. Empty means none. Kept in plain text in the settings file, so do not reuse a real password |
+| Photon / Public Room | On: the room you host is listed in the Multiplayer menu's Open rooms. Off (default): only players who know the room name can find it |
 | Photon / Max Players | Player limit of the room you host |
 | Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one |
 | Debug / Spawn Test Bot | For mod development. Photon only |

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using BepInEx.Configuration;
+using Cysharp.Threading.Tasks;
 
 namespace Multiplayer;
 
@@ -158,6 +159,24 @@ internal static class Configs
         }
     }
 
+    /// <summary>
+    /// 5.9 part 3: the room this game hosts is listed in every room list of its region (public), or found by its name only
+    /// (private, the default). <see cref="RoomListings"/>.
+    /// </summary>
+    public static bool Photon_PublicRoom
+    {
+        get => m_Photon_PublicRoom != null && m_Photon_PublicRoom.Value;
+        set
+        {
+            m_Photon_PublicRoom.Value = value;
+            Plugin.Instance.Config.Save();
+        }
+    }
+
+    /// <summary>Photon's regions: what the config entry offers, by display name.</summary>
+    public static System.Collections.Generic.IReadOnlyList<PhotonRegion> PhotonRegions => regions;
+
+    private static ConfigEntry<bool> m_Photon_PublicRoom;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<bool> m_Debug_HostStreamsForRemoteHobbits;
     private static ConfigEntry<string> m_Photon_RoomPassword;
@@ -193,8 +212,9 @@ internal static class Configs
         // The value is a display name from the regions table, not a Photon region code.
         // A default that is not in the list makes BepInEx fall back to the first entry (Asia).
         m_Photon_FixedRegion = Bind("Photon", "Fixed Region", DefaultRegionDisplayName,
-            "Photon only. Which region to connect to. Regions closer to you get better ping but all players need to be on the same region.Requires reopening your game.",
+            "Photon only. Which region's server to play through. Rooms are per region, so everyone who plays together must pick the same one; a region close to all of you gives the best ping (the Multiplayer menu measures each region's ping). Takes effect at once when you are not in a room; in a room, once you have left it.",
             regions.Select(a=>a.DisplayName).ToArray());
+        m_Photon_FixedRegion.SettingChanged += (_, _) => RegionSwitch.ApplyConfigured("the region setting changed").Forget();
 
         m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
             "Your name in the room, on Photon and on Steam: the room's player list and the logs. The name over your hobbit on the other players' screens is your hobbit's own name (change it at the wardrobe); this one shows there only until your hobbit's look has reached them.");
@@ -205,6 +225,12 @@ internal static class Configs
 
         m_Photon_RoomPassword = Bind("Photon", "Room Password", "",
             "The password of your multiplayer room, on Photon and on Steam. Leave it empty for none: anyone who knows the room name can join the world you host. With a password, a player who joins your world must type the same one; when you join someone else's world, type theirs here (or in the Multiplayer menu). It is kept in plain text in this settings file, so do not use a password you use anywhere else. Read each time someone joins.");
+
+        m_Photon_PublicRoom = Bind("Photon", "Public Room", false,
+            "On Photon and on Steam. On: the room you host is listed in the Multiplayer menu's list of open rooms (of your region, on Photon), with your name and whether it has a password, so players can pick it instead of typing its name. Off: only players you tell the room name can find it. Changes a room you host at once.");
+        m_Photon_PublicRoom.SettingChanged += (_, _) => RoomListings.Publish();
+        m_Photon_RoomPassword.SettingChanged += (_, _) => RoomListings.Publish();
+        m_Photon_PlayerName.SettingChanged += (_, _) => RoomListings.Publish();
 
         m_Photon_AppId = Bind("Photon", "App Id", "",
             "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");
@@ -271,6 +297,8 @@ internal static class Configs
         new PhotonRegion("Europe", "eu"),
         new PhotonRegion("Hong Kong", "hk"),
         new PhotonRegion("India", "in"),
+        new PhotonRegion("Russia", "ru"),
+        new PhotonRegion("Russia, East", "rue"),
         new PhotonRegion("Japan", "jp"),
         new PhotonRegion("South Africa", "za"),
         new PhotonRegion("South America", "sa"),

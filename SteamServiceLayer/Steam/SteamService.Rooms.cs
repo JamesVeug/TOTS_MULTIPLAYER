@@ -17,7 +17,8 @@ namespace RealtimeService.Scripts.SteamLayer
         public const int ErrorJoinRefused = 3;
         public const int ErrorTimedOut = 4;
 
-        // Lobby data. The lobby exists so that a room can be found by name; nothing else is kept in it.
+        // Lobby data. The lobby exists so that a room can be found by name, and a public one in a room list (5.9 part 3,
+        // SteamService.Browsing.cs); nothing else is kept in it.
         private const string LobbyKeyRoom = "tots_mp_room";
         private const string LobbyKeyHost = "tots_mp_host";
         private const string LobbyKeyProtocol = "tots_mp_protocol";
@@ -359,6 +360,7 @@ namespace RealtimeService.Scripts.SteamLayer
             lobby.SetData(LobbyKeyHost, localUserID);
             lobby.SetData(LobbyKeyProtocol, SteamWire.ProtocolVersion.ToString());
             lobby.SetData(LobbyKeyRoom, roomName);
+            ApplyHostedListing(lobby); // public or private, and what a room list shows (5.9 part 3)
             lobby.SetJoinable(true);
 
             Log("Created room: " + roomName + " (lobby " + lobby.Id + ", up to " + maxPlayers + " players)");

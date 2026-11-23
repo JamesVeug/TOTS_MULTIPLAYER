@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Cysharp.Threading.Tasks;
 using RealtimeService;
@@ -15,12 +16,12 @@ using UnityEngine.UI;
 namespace Multiplayer;
 
 /// <summary>
-/// The main menu's Multiplayer screen (BACKLOG 5.9, parts 1 and 2). The main menu's Multiplayer button opens it instead of
-/// joining at once. It edits the settings a session needs, the player's name (<c>Photon</c> / <c>Player Name</c>: the room's
-/// player list, chat, the host's messages; since A-17 the tag over a hobbit is its in-game name), the room name
-/// (<c>Photon</c> / <c>Room Name</c>, how players find each other) and the room's password (<c>Photon</c> /
-/// <c>Room Password</c>, part 2: empty for none; the one the hosted room asks for, and the one offered when joining, as the
-/// room name is both; <see cref="RoomPassword"/>), saved to the same config entries the Mods tab edits, and offers:
+/// The main menu's Multiplayer screen (BACKLOG 5.9). The main menu's Multiplayer button opens it instead of joining at once.
+/// It edits the settings a session needs, the player's name (<c>Photon</c> / <c>Player Name</c>: the room's player list, chat,
+/// the host's messages, the room list; since A-17 the tag over a hobbit is its in-game name), the room name (<c>Photon</c> /
+/// <c>Room Name</c>, how players find each other) and the room's password (<c>Photon</c> / <c>Room Password</c>, part 2: empty
+/// for none; the one the hosted room asks for, and the one offered when joining, as the room name is both;
+/// <see cref="RoomPassword"/>), saved to the same config entries the Mods tab edits, and offers:
 /// <list type="bullet">
 /// <item><b>Join</b>: joins the room by name (<see cref="FrontEndMainMenuPagePatches.JoinRoom"/>) and waits for the host's
 /// world; a failure is shown on the screen with the reason in words (no such room, full, closed, the room needs a password
@@ -28,16 +29,28 @@ namespace Multiplayer;
 /// again.</item>
 /// <item><b>Host: Continue</b> / <b>Host: Load Game</b>: the game's own Continue and Load Game, which host a room under the
 /// room name as a save loads (as before). Hosting from inside a world is the pause menu's Host Multiplayer (5.8).</item>
+/// <item>Part 3, <b>Open rooms</b>: the public rooms of this region (<see cref="RoomListings"/>: the layer's room list, kept
+/// while the menu is open and the game is in no room), each with its host's name, its players and whether it asks for a
+/// password; picking one fills the room name and joins (or asks for the password first). <b>List my room publicly</b> sets
+/// <c>Photon</c> / <c>Public Room</c> for the rooms this game hosts. On Photon, <b>Change region</b> shows every region with
+/// its measured ping and moves the connection to the one picked (<see cref="RegionSwitch"/>; saved to <c>Fixed
+/// Region</c>).</item>
 /// </list>
 /// Built in code as an overlay over the main menu: a paper panel in the game's ink and paper colours, with TextMesh Pro's
-/// default font (the game's popup sprites are ornaments, not panels). Keyboard and mouse; a gamepad reaches the buttons but has no way to type.
-/// Not yet (5.9 part 3): public rooms with a list to pick from, the Photon region with its ping.
+/// default font (the game's popup sprites are ornaments, not panels). Keyboard and mouse; a gamepad reaches the buttons but has
+/// no way to type.
 /// </summary>
 public sealed class MultiplayerMenu : MonoBehaviour
 {
     private static readonly Color Ink = new Color(0.29f, 0.2f, 0.12f);
     private static readonly Color ErrorInk = new Color(0.62f, 0.16f, 0.1f);
     private static readonly Color Paper = new Color(0.98f, 0.95f, 0.86f);
+    private static readonly Color ButtonPaper = new Color(0.93f, 0.85f, 0.62f);
+    private static readonly Color RowPaper = new Color(0.96f, 0.9f, 0.74f);
+
+    // The two columns' centres on the panel: the fields and buttons on the left, the open rooms (or the regions) on the right
+    private const float Left = -430f;
+    private const float Right = 430f;
 
     private FrontEndMainMenuPage m_Page;
     private TMP_InputField m_Name;
@@ -49,9 +62,35 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private Button m_HostContinue;
     private Button m_HostLoad;
     private Button m_Back;
+    private Button m_Public;
+    private TextMeshProUGUI m_PublicLabel;
     private bool m_Busy;
     private bool m_StatusIsError;
 
+    // Part 3: the open rooms (a page of the list) and the region picker
+    private const int RowsPerPage = 7;
+    private GameObject m_ListArea;
+    private TextMeshProUGUI m_ListHint;
+    private readonly Button[] m_RoomRows = new Button[RowsPerPage];
+    private readonly TextMeshProUGUI[] m_RoomNames = new TextMeshProUGUI[RowsPerPage];
+    private readonly TextMeshProUGUI[] m_RoomDetails = new TextMeshProUGUI[RowsPerPage];
+    private TextMeshProUGUI m_ListEmpty;
+    private Button m_PrevPage;
+    private Button m_NextPage;
+    private TextMeshProUGUI m_PageText;
+    private TextMeshProUGUI m_RegionText;
+    private Button m_ChangeRegion;
+    private GameObject m_RegionArea;
+    private Button[] m_RegionButtons;
+    private TextMeshProUGUI[] m_RegionLabels;
+    private Configs.PhotonRegion[] m_RegionOrder;
+    private TextMeshProUGUI m_RegionStatus;
+    private Button m_PingAgain;
+    private Button m_RegionCancel;
+    private List<RoomListing> m_Rooms = new List<RoomListing>();
+    private int m_ListPage;
+    private float m_NextTick;
+    private float m_NextBrowseTry;
 
     /// <summary>The open menu, or null.</summary>
     public static MultiplayerMenu Current { get; private set; }
@@ -63,6 +102,28 @@ public sealed class MultiplayerMenu : MonoBehaviour
     public string StatusText => m_Status != null ? m_Status.text : null;
     public bool StatusIsError => m_StatusIsError;
     public bool Busy => m_Busy;
+    public bool RegionPickerOpen => m_RegionArea != null && m_RegionArea.activeSelf;
+    public string ListHint => m_ListHint != null ? m_ListHint.text : null;
+    public string ListNote => m_ListEmpty != null && m_ListEmpty.gameObject.activeSelf ? m_ListEmpty.text : null;
+    public string PageLine => m_PageText != null && m_PageText.gameObject.activeSelf ? m_PageText.text : null;
+    public string RegionLine => m_RegionText != null ? m_RegionText.text : null;
+    public string RegionStatus => m_RegionStatus != null ? m_RegionStatus.text : null;
+    public string PublicLabel => m_PublicLabel != null ? m_PublicLabel.text : null;
+    public int ListPage => m_ListPage;
+
+    /// <summary>The open rooms the list holds (every page), in the order shown.</summary>
+    public IReadOnlyList<RoomListing> Rooms => m_Rooms;
+
+    /// <summary>The rows shown on this page: the room's name, the row's two texts, whether it can be picked.</summary>
+    public IEnumerable<(string room, string name, string detail, bool enabled)> RowsShown =>
+        Enumerable.Range(0, RowsPerPage)
+            .Where(i => m_RoomRows[i] != null && m_RoomRows[i].gameObject.activeSelf)
+            .Select(i => (m_Rooms[m_ListPage * RowsPerPage + i].Name, m_RoomNames[i].text, m_RoomDetails[i].text, m_RoomRows[i].interactable));
+
+    /// <summary>The region picker's buttons in the order shown: the region, its label, whether it can be picked.</summary>
+    public IEnumerable<(string region, string label, bool enabled)> RegionButtons =>
+        m_RegionOrder == null ? Enumerable.Empty<(string, string, bool)>()
+            : m_RegionOrder.Select((r, i) => (r.DisplayName, m_RegionLabels[i].text, m_RegionButtons[i].interactable));
 
     // ------------------------------------------------------------------ opening and closing
 
@@ -81,15 +142,29 @@ public sealed class MultiplayerMenu : MonoBehaviour
         menu.Build();
         Current = menu;
         Debug.Log("[MultiplayerMenu] Opened");
+
+        // A region chosen in the Mods tab while in a room (5.9 part 3): moved to now
+        if (RegionSwitch.Pending)
+        {
+            RegionSwitch.ApplyConfigured("the multiplayer menu opened").Forget();
+        }
+
         return menu;
     }
 
-    public void Close(string why)
+    /// <param name="keepList">A room is about to be created: the room list is left to it (Photon leaves its lobby as a room
+    /// is entered; leaving the lobby at the same moment would race the create).</param>
+    public void Close(string why, bool keepList = false)
     {
         Debug.Log($"[MultiplayerMenu] Closed ({why})");
         if (Current == this)
         {
             Current = null;
+        }
+
+        if (!keepList && RealtimeManager.Instance != null && !RealtimeManager.Instance.HasJoinedRoom)
+        {
+            RoomListings.Browser?.StopBrowsing();
         }
 
         Destroy(gameObject);
@@ -104,13 +179,25 @@ public sealed class MultiplayerMenu : MonoBehaviour
             return;
         }
 
-        // Keyboard: Enter joins from a field, Escape goes back
-        if (!m_Busy && UnityEngine.InputSystem.Keyboard.current != null)
+        // Keyboard: Enter joins from a field, Escape goes back (or closes the region picker)
+        if (!m_Busy && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            if (UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (RegionPickerOpen)
+            {
+                CloseRegionPicker();
+            }
+            else
             {
                 Close("Escape");
+                return;
             }
+        }
+
+        if (Time.unscaledTime >= m_NextTick)
+        {
+            m_NextTick = Time.unscaledTime + 0.25f;
+            TickRoomList();
+            TickRegions();
         }
     }
 
@@ -126,7 +213,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
             return;
         }
 
-        Close("Host: Continue");
+        Close("Host: Continue", keepList: true);
         if (m_Page != null)
         {
             m_Page.OnContinue(); // the game's Continue, which hosts a room first (FrontEndMainMenuPagePatches)
@@ -140,7 +227,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
             return;
         }
 
-        Close("Host: Load Game");
+        Close("Host: Load Game", keepList: true);
         if (m_Page != null && m_Page.m_LoadButton != null)
         {
             m_Page.m_LoadButton.onClick.Invoke(); // the game's Load Game page; loading a save there hosts a room first
@@ -153,6 +240,81 @@ public sealed class MultiplayerMenu : MonoBehaviour
         {
             Close("Back");
         }
+    }
+
+    /// <summary>List my room publicly: flips it, or sets it to <paramref name="value"/>.</summary>
+    public void PressPublic(bool? value = null)
+    {
+        if (m_Busy)
+        {
+            return;
+        }
+
+        bool listed = value ?? !Configs.Photon_PublicRoom;
+        if (listed != Configs.Photon_PublicRoom)
+        {
+            Configs.Photon_PublicRoom = listed; // its SettingChanged tells the layer (RoomListings)
+        }
+
+        ShowPublic();
+        SetStatus(listed
+            ? "Rooms you host will be listed: players pick yours from their list of open rooms."
+            : "Rooms you host will not be listed: players join yours by its name.", error: false);
+    }
+
+    /// <summary>A room picked from the list (by its row, or by name for the control tool).</summary>
+    public void PressRoom(string roomName)
+    {
+        RoomListing room = m_Rooms.FirstOrDefault(r => r.Name == roomName);
+        if (room == null)
+        {
+            throw new ArgumentException($"no open room named \"{roomName}\" in the list");
+        }
+
+        PressRoom(room);
+    }
+
+    private void PressRoom(RoomListing room)
+    {
+        if (m_Busy)
+        {
+            return;
+        }
+
+        m_Room.text = room.Name;
+        if (RoomListings.OtherVersion(room))
+        {
+            SetStatus($"\"{room.Name}\" runs version {room.Get(RoomListings.KeyVersion)} of the mod and you have {Plugin.PLUGIN_VERSION}. Everyone needs the same version.", error: true);
+            return;
+        }
+
+        if (RoomListings.IsFull(room))
+        {
+            SetStatus($"The room \"{room.Name}\" is full.", error: true);
+            return;
+        }
+
+        if (!room.IsOpen)
+        {
+            SetStatus($"The room \"{room.Name}\" is closed.", error: true);
+            return;
+        }
+
+        if (RoomListings.HasPassword(room) && string.IsNullOrEmpty((m_Password.text ?? "").Trim()))
+        {
+            SetStatus($"\"{room.Name}\" needs a password. Type the host's password and press Join.", error: false);
+            AskForPassword();
+            return;
+        }
+
+        PressJoin();
+    }
+
+    public void PressPage(int delta)
+    {
+        int pages = Math.Max(1, (m_Rooms.Count + RowsPerPage - 1) / RowsPerPage);
+        m_ListPage = Mathf.Clamp(m_ListPage + delta, 0, pages - 1);
+        ShowRooms();
     }
 
     /// <summary>Puts text into the fields as the player would type it (the control tool).</summary>
@@ -346,13 +508,16 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private void SetBusy(bool busy)
     {
         m_Busy = busy;
-        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostContinue, m_HostLoad, m_Back })
+        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostContinue, m_HostLoad, m_Back, m_Public, m_ChangeRegion })
         {
             if (control != null)
             {
                 control.interactable = !busy && (control != m_HostContinue || CanContinue());
             }
         }
+
+        ShowRooms();
+        ShowRegions();
     }
 
     private void SetStatus(string text, bool error)
@@ -379,6 +544,314 @@ public sealed class MultiplayerMenu : MonoBehaviour
         }
     }
 
+    // ------------------------------------------------------------------ the open rooms (5.9 part 3)
+
+    private static bool OnPhoton => Plugin.ActiveTransport == Configs.TransportType.Photon;
+
+    // Keeps the layer's list going while the game is in no room, and shows it
+    private void TickRoomList()
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        IRoomBrowser browser = RoomListings.Browser;
+        if (browser != null && manager != null && manager.Layer.IsConnected && !manager.HasJoinedRoom && !m_Busy && !RegionSwitch.Switching
+            && !browser.IsBrowsing && Time.unscaledTime >= m_NextBrowseTry)
+        {
+            m_NextBrowseTry = Time.unscaledTime + 3f;
+            browser.StartBrowsing().Forget();
+        }
+
+        List<RoomListing> rooms = browser != null && browser.IsBrowsing ? browser.GetListedRooms() : new List<RoomListing>();
+        rooms = rooms
+            .OrderBy(r => RoomListings.OtherVersion(r) || RoomListings.IsFull(r) || !r.IsOpen) // the joinable first
+            .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        m_Rooms = rooms;
+        ShowRooms();
+    }
+
+    private void ShowRooms()
+    {
+        if (m_ListArea == null)
+        {
+            return;
+        }
+
+        RealtimeManager manager = RealtimeManager.Instance;
+        IRoomBrowser browser = RoomListings.Browser;
+        string where = OnPhoton ? $"in {Configs.Photon_FixedRegion.DisplayName}" : "on Steam";
+        m_ListHint.text = $"Public rooms {where}. Pick one to join it.";
+
+        int pages = Math.Max(1, (m_Rooms.Count + RowsPerPage - 1) / RowsPerPage);
+        m_ListPage = Mathf.Clamp(m_ListPage, 0, pages - 1);
+        for (int i = 0; i < RowsPerPage; i++)
+        {
+            int index = m_ListPage * RowsPerPage + i;
+            bool shown = index < m_Rooms.Count;
+            m_RoomRows[i].gameObject.SetActive(shown);
+            if (!shown)
+            {
+                continue;
+            }
+
+            RoomListing room = m_Rooms[index];
+            string host = room.Get(RoomListings.KeyHost);
+            m_RoomNames[i].text = string.IsNullOrEmpty(host) ? room.Name : $"{room.Name}  (host: {host})";
+            string players = room.MaxPlayers > 0 ? $"{room.PlayerCount}/{room.MaxPlayers}" : room.PlayerCount.ToString();
+            string detail = RoomListings.OtherVersion(room) ? $"version {room.Get(RoomListings.KeyVersion)}"
+                : RoomListings.IsFull(room) ? $"{players} full"
+                : !room.IsOpen ? "closed"
+                : players + (RoomListings.HasPassword(room) ? ", password" : "");
+            m_RoomDetails[i].text = detail;
+            m_RoomRows[i].interactable = !m_Busy;
+        }
+
+        string note = null;
+        if (browser == null)
+        {
+            note = "This network has no room list. Join with the room name the host gives you.";
+        }
+        else if (!Configs.Multiplayer_Active || manager == null)
+        {
+            note = "Multiplayer is switched off in the Mods settings.";
+        }
+        else if (RegionSwitch.Switching)
+        {
+            note = $"Moving to {Configs.Photon_FixedRegion.DisplayName}…";
+        }
+        else if (!manager.Layer.IsConnected)
+        {
+            note = OnPhoton ? "Not connected to the network yet." : "Not connected to Steam yet.";
+        }
+        else if (manager.HasJoinedRoom)
+        {
+            note = "In a room: the list is shown when you are in none.";
+        }
+        else if (!browser.IsBrowsing)
+        {
+            note = "Looking for rooms…";
+        }
+        else if (m_Rooms.Count == 0)
+        {
+            note = $"No public rooms {where} right now.\nA room shows here when its host has \"List my room publicly\" on.";
+        }
+
+        m_ListEmpty.gameObject.SetActive(note != null);
+        m_ListEmpty.text = note ?? "";
+
+        bool paged = m_Rooms.Count > RowsPerPage;
+        m_PageText.gameObject.SetActive(paged);
+        m_PrevPage.gameObject.SetActive(paged);
+        m_NextPage.gameObject.SetActive(paged);
+        if (paged)
+        {
+            int first = m_ListPage * RowsPerPage + 1;
+            int last = Math.Min(m_Rooms.Count, first + RowsPerPage - 1);
+            m_PageText.text = $"Rooms {first}-{last} of {m_Rooms.Count}";
+            m_PrevPage.interactable = !m_Busy && m_ListPage > 0;
+            m_NextPage.interactable = !m_Busy && m_ListPage < pages - 1;
+        }
+
+        if (OnPhoton)
+        {
+            string region = Configs.Photon_FixedRegion.DisplayName;
+            int? ping = RegionSwitch.PingOf(Configs.Photon_FixedRegion.Code);
+            m_RegionText.text = $"Region: {region}" + (ping == null ? "" : ping < 0 ? " (no answer)" : $" ({ping} ms)");
+        }
+    }
+
+    private void ShowPublic()
+    {
+        if (m_PublicLabel != null)
+        {
+            m_PublicLabel.text = (Configs.Photon_PublicRoom ? "[x]" : "[  ]") + "  List my room publicly when I host";
+        }
+    }
+
+    // ------------------------------------------------------------------ the region picker (5.9 part 3, Photon)
+
+    public void OpenRegionPicker()
+    {
+        if (m_Busy || m_RegionArea == null)
+        {
+            return;
+        }
+
+        m_ListArea.SetActive(false);
+        m_RegionArea.SetActive(true);
+        IRegionPinger pinger = RegionSwitch.Pinger;
+        if (pinger != null && !pinger.IsPingingRegions && (pinger.RegionPingsUtc == DateTime.MinValue || DateTime.UtcNow - pinger.RegionPingsUtc > TimeSpan.FromMinutes(5)))
+        {
+            pinger.StartPingingRegions();
+        }
+
+        ShowRegions();
+        if (EventSystem.current != null && m_RegionButtons.Length > 0)
+        {
+            EventSystem.current.SetSelectedGameObject(m_RegionButtons[0].gameObject);
+        }
+    }
+
+    public void CloseRegionPicker()
+    {
+        if (m_RegionArea == null)
+        {
+            return;
+        }
+
+        m_RegionArea.SetActive(false);
+        m_ListArea.SetActive(true);
+        if (EventSystem.current != null && m_ChangeRegion != null)
+        {
+            EventSystem.current.SetSelectedGameObject(m_ChangeRegion.gameObject);
+        }
+    }
+
+    public void PressPingAgain()
+    {
+        RegionSwitch.Pinger?.StartPingingRegions();
+        ShowRegions();
+    }
+
+    /// <summary>A region picked (by its button, or by name or code for the control tool).</summary>
+    public void PressRegion(string nameOrCode)
+    {
+        Configs.PhotonRegion region = Configs.PhotonRegions.FirstOrDefault(r =>
+            string.Equals(r.DisplayName, nameOrCode, StringComparison.OrdinalIgnoreCase) || string.Equals(r.Code, nameOrCode, StringComparison.OrdinalIgnoreCase));
+        if (region == null)
+        {
+            throw new ArgumentException($"no region named \"{nameOrCode}\"");
+        }
+
+        PressRegion(region);
+    }
+
+    private void PressRegion(Configs.PhotonRegion region)
+    {
+        if (m_Busy)
+        {
+            return;
+        }
+
+        CloseRegionPicker();
+        if (region.Code == Configs.Photon_FixedRegion.Code && !RegionSwitch.Pending)
+        {
+            SetStatus($"Region: {region.DisplayName}.", error: false);
+            return;
+        }
+
+        SwitchRegionAsync(region).Forget();
+    }
+
+    private async UniTaskVoid SwitchRegionAsync(Configs.PhotonRegion region)
+    {
+        SetBusy(true);
+        SetStatus($"Moving to {region.DisplayName}…", error: false);
+        try
+        {
+            Result result = await RegionSwitch.SwitchTo(region);
+            if (this == null)
+            {
+                return;
+            }
+
+            SetStatus(result.Successful
+                ? $"Region: {region.DisplayName}. Everyone who plays together must use the same region."
+                : $"Could not move to {region.DisplayName}: {result.Message}", error: !result.Successful);
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            if (this != null)
+            {
+                SetStatus($"Could not move to {region.DisplayName}: {e.Message}", error: true);
+            }
+        }
+        finally
+        {
+            if (this != null)
+            {
+                m_NextBrowseTry = 0f;
+                SetBusy(false);
+            }
+        }
+    }
+
+    private void TickRegions()
+    {
+        if (RegionPickerOpen)
+        {
+            ShowRegions();
+        }
+    }
+
+    // The regions by ping (measured first, fastest first; then those that did not answer; then the rest, by name)
+    private void ShowRegions()
+    {
+        if (m_RegionArea == null || m_RegionButtons == null)
+        {
+            return;
+        }
+
+        IRegionPinger pinger = RegionSwitch.Pinger;
+        List<RegionPing> pings = pinger != null ? pinger.GetRegionPings() : new List<RegionPing>();
+        bool measured = pings.Count > 0;
+        m_RegionOrder = Configs.PhotonRegions
+            .OrderBy(r =>
+            {
+                RegionPing ping = pings.FirstOrDefault(p => p.Code == r.Code);
+                return ping == null ? 2 : ping.PingMs < 0 ? 1 : 0;
+            })
+            .ThenBy(r => pings.FirstOrDefault(p => p.Code == r.Code)?.PingMs ?? 0)
+            .ThenBy(r => r.DisplayName)
+            .ToArray();
+
+        for (int i = 0; i < m_RegionButtons.Length; i++)
+        {
+            bool shown = i < m_RegionOrder.Length;
+            m_RegionButtons[i].gameObject.SetActive(shown);
+            if (!shown)
+            {
+                continue;
+            }
+
+            Configs.PhotonRegion region = m_RegionOrder[i];
+            RegionPing ping = pings.FirstOrDefault(p => p.Code == region.Code);
+            string value = ping != null ? (ping.PingMs < 0 ? "no answer" : $"{ping.PingMs} ms")
+                : measured ? "not offered"
+                : pinger != null && pinger.IsPingingRegions ? "…" : "";
+            bool current = region.Code == Configs.Photon_FixedRegion.Code;
+            m_RegionLabels[i].text = $"{region.DisplayName}{(value.Length > 0 ? "   " + value : "")}{(current ? "   (current)" : "")}";
+            m_RegionLabels[i].fontStyle = current ? FontStyles.Bold : FontStyles.Normal;
+
+            // A region the app does not offer cannot be connected to
+            m_RegionButtons[i].interactable = !m_Busy && (!measured || ping != null);
+        }
+
+        if (pinger == null)
+        {
+            m_RegionStatus.text = "Pings are not available.";
+        }
+        else if (pinger.IsPingingRegions)
+        {
+            m_RegionStatus.text = "Measuring each region's ping…";
+        }
+        else if (!string.IsNullOrEmpty(pinger.RegionPingError))
+        {
+            m_RegionStatus.text = "Could not measure the pings: " + pinger.RegionPingError;
+        }
+        else if (measured)
+        {
+            int seconds = (int)(DateTime.UtcNow - pinger.RegionPingsUtc).TotalSeconds;
+            m_RegionStatus.text = seconds < 60 ? "Pings measured just now." : $"Pings measured {seconds / 60} min ago.";
+        }
+        else
+        {
+            m_RegionStatus.text = "";
+        }
+
+        m_PingAgain.interactable = pinger != null && !pinger.IsPingingRegions && !m_Busy;
+    }
+
     // ------------------------------------------------------------------ building
 
     private void Build()
@@ -397,25 +870,44 @@ public sealed class MultiplayerMenu : MonoBehaviour
         veil.rectTransform.sizeDelta = new Vector2(8000f, 8000f);
 
         Image panel = NewImage("Panel", transform, Paper);
-        panel.rectTransform.sizeDelta = new Vector2(980f, 770f);
+        panel.rectTransform.sizeDelta = new Vector2(1740f, 880f);
         Outline edge = panel.gameObject.AddComponent<Outline>();
         edge.effectColor = Ink;
         edge.effectDistance = new Vector2(4f, -4f);
+        Transform p = panel.transform;
 
-        Text(panel.transform, "Title", "Multiplayer", 46f, new Vector2(0f, 325f), new Vector2(900f, 70f), FontStyles.Bold);
-        Text(panel.transform, "NameLabel", "Your name", 28f, new Vector2(-290f, 235f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Name = Field(panel.transform, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(110f, 235f), 32);
-        Text(panel.transform, "RoomLabel", "Room name", 28f, new Vector2(-290f, 165f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Room = Field(panel.transform, "RoomField", Configs.Photon_RoomName, "The host's room name", new Vector2(110f, 165f), 40);
-        Text(panel.transform, "PasswordLabel", "Password", 28f, new Vector2(-290f, 95f), new Vector2(280f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Password = Field(panel.transform, "PasswordField", Configs.Photon_RoomPassword, "None", new Vector2(110f, 95f), 64, password: true);
-        m_Note = Text(panel.transform, "Note", NoteText(), 21f, new Vector2(0f, 15f), new Vector2(880f, 80f), FontStyles.Italic);
+        Text(p, "Title", "Multiplayer", 46f, new Vector2(0f, 385f), new Vector2(1600f, 70f), FontStyles.Bold);
 
-        m_Join = NewButton(panel.transform, "Join", new Vector2(0f, -75f), new Vector2(360f, 64f), PressJoin);
-        m_HostContinue = NewButton(panel.transform, "Host: Continue", new Vector2(-200f, -160f), new Vector2(360f, 64f), PressHostContinue);
-        m_HostLoad = NewButton(panel.transform, "Host: Load Game", new Vector2(200f, -160f), new Vector2(360f, 64f), PressHostLoad);
-        m_Status = Text(panel.transform, "Status", "", 24f, new Vector2(0f, -245f), new Vector2(880f, 70f), FontStyles.Normal);
-        m_Back = NewButton(panel.transform, "Back", new Vector2(0f, -325f), new Vector2(240f, 56f), PressBack);
+        // The left column: who and where, Join, hosting
+        Text(p, "NameLabel", "Your name", 28f, new Vector2(Left - 270f, 290f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Name = Field(p, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(Left + 100f, 290f), 32);
+        Text(p, "RoomLabel", "Room name", 28f, new Vector2(Left - 270f, 220f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Room = Field(p, "RoomField", Configs.Photon_RoomName, "The host's room name", new Vector2(Left + 100f, 220f), 40);
+        Text(p, "PasswordLabel", "Password", 28f, new Vector2(Left - 270f, 150f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Password = Field(p, "PasswordField", Configs.Photon_RoomPassword, "None", new Vector2(Left + 100f, 150f), 64, password: true);
+        m_Note = Text(p, "Note", NoteText(), 20f, new Vector2(Left, 65f), new Vector2(790f, 80f), FontStyles.Italic);
+
+        m_Join = NewButton(p, "Join", new Vector2(Left, -25f), new Vector2(360f, 64f), PressJoin);
+        m_Public = NewButton(p, "Public", new Vector2(Left, -110f), new Vector2(620f, 52f), () => PressPublic());
+        m_PublicLabel = m_Public.GetComponentInChildren<TextMeshProUGUI>();
+        m_PublicLabel.fontSize = 24f;
+        m_PublicLabel.fontStyle = FontStyles.Normal;
+        ShowPublic();
+        m_HostContinue = NewButton(p, "Host: Continue", new Vector2(Left - 195f, -190f), new Vector2(360f, 64f), PressHostContinue);
+        m_HostLoad = NewButton(p, "Host: Load Game", new Vector2(Left + 195f, -190f), new Vector2(360f, 64f), PressHostLoad);
+        m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -290f), new Vector2(800f, 90f), FontStyles.Normal);
+        m_Back = NewButton(p, "Back", new Vector2(0f, -385f), new Vector2(240f, 56f), PressBack);
+
+        // A line between the columns
+        Image rule = NewImage("Rule", p, new Color(Ink.r, Ink.g, Ink.b, 0.25f));
+        rule.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+        rule.rectTransform.sizeDelta = new Vector2(2f, 700f);
+
+        BuildRoomList(p);
+        if (OnPhoton)
+        {
+            BuildRegionPicker(p);
+        }
 
         m_HostContinue.interactable = CanContinue();
         m_Name.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Room.Select(); } });
@@ -423,18 +915,124 @@ public sealed class MultiplayerMenu : MonoBehaviour
         m_Password.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { PressJoin(); } });
 
         SetStatus(Configs.Multiplayer_Active ? "" : "Multiplayer is switched off in the Mods settings.", error: !Configs.Multiplayer_Active);
+        TickRoomList();
         if (EventSystem.current != null)
         {
             EventSystem.current.SetSelectedGameObject(string.IsNullOrEmpty(m_Room.text) ? m_Room.gameObject : m_Join.gameObject);
         }
     }
 
+    // The right column: the open rooms of this region, a page at a time, and the region with its ping
+    private void BuildRoomList(Transform panel)
+    {
+        m_ListArea = Group(panel, "OpenRooms");
+        Transform list = m_ListArea.transform;
+        Text(list, "RoomsTitle", "Open rooms", 32f, new Vector2(Right, 300f), new Vector2(760f, 50f), FontStyles.Bold);
+        m_ListHint = Text(list, "RoomsHint", "", 20f, new Vector2(Right, 258f), new Vector2(760f, 36f), FontStyles.Italic);
+
+        for (int i = 0; i < RowsPerPage; i++)
+        {
+            int row = i;
+            Button button = NewButton(list, "Room" + i, new Vector2(Right, 200f - i * 62f), new Vector2(760f, 56f), () =>
+            {
+                int index = m_ListPage * RowsPerPage + row;
+                if (index < m_Rooms.Count)
+                {
+                    PressRoom(m_Rooms[index]);
+                }
+            });
+            button.GetComponent<Image>().color = RowPaper;
+            Destroy(button.GetComponentInChildren<TextMeshProUGUI>().gameObject);
+            m_RoomNames[i] = Text(button.transform, "Name", "", 24f, new Vector2(-110f, 0f), new Vector2(510f, 50f), FontStyles.Bold, TextAlignmentOptions.Left);
+            m_RoomDetails[i] = Text(button.transform, "Detail", "", 21f, new Vector2(260f, 0f), new Vector2(210f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+            foreach (TextMeshProUGUI text in new[] { m_RoomNames[i], m_RoomDetails[i] })
+            {
+                text.enableWordWrapping = false;
+                text.overflowMode = TextOverflowModes.Ellipsis;
+                text.richText = false; // names are typed by players
+            }
+
+            m_RoomRows[i] = button;
+        }
+
+        m_ListEmpty = Text(list, "RoomsNote", "", 23f, new Vector2(Right, 50f), new Vector2(700f, 220f), FontStyles.Italic);
+        m_PrevPage = NewButton(list, "Previous", new Vector2(Right - 280f, -240f), new Vector2(180f, 46f), () => PressPage(-1));
+        m_PageText = Text(list, "Page", "", 21f, new Vector2(Right, -240f), new Vector2(360f, 46f), FontStyles.Normal);
+        m_NextPage = NewButton(list, "Next", new Vector2(Right + 280f, -240f), new Vector2(180f, 46f), () => PressPage(1));
+        foreach (Button button in new[] { m_PrevPage, m_NextPage })
+        {
+            button.GetComponentInChildren<TextMeshProUGUI>().fontSize = 22f;
+        }
+
+        if (OnPhoton)
+        {
+            m_RegionText = Text(list, "Region", "", 24f, new Vector2(Right - 130f, -310f), new Vector2(500f, 52f), FontStyles.Normal, TextAlignmentOptions.Left);
+            m_ChangeRegion = NewButton(list, "Change region", new Vector2(Right + 250f, -310f), new Vector2(260f, 52f), OpenRegionPicker);
+            m_ChangeRegion.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24f;
+        }
+        else
+        {
+            Text(list, "Region", "Steam lists rooms from everywhere.", 22f, new Vector2(Right, -310f), new Vector2(760f, 52f), FontStyles.Italic);
+        }
+    }
+
+    // In place of the room list: every region with its ping, two columns
+    private void BuildRegionPicker(Transform panel)
+    {
+        m_RegionArea = Group(panel, "Regions");
+        Transform area = m_RegionArea.transform;
+        Text(area, "RegionsTitle", "Choose a region", 32f, new Vector2(Right, 300f), new Vector2(760f, 50f), FontStyles.Bold);
+        Text(area, "RegionsHint", "Everyone who plays together must use the same region. A lower ping is better.", 20f,
+            new Vector2(Right, 258f), new Vector2(760f, 36f), FontStyles.Italic);
+
+        int count = Configs.PhotonRegions.Count;
+        int rows = (count + 1) / 2;
+        m_RegionButtons = new Button[count];
+        m_RegionLabels = new TextMeshProUGUI[count];
+        for (int i = 0; i < count; i++)
+        {
+            int index = i;
+            int column = i / rows;
+            int row = i % rows;
+            Button button = NewButton(area, "Region" + i, new Vector2(Right - 190f + column * 380f, 205f - row * 50f), new Vector2(366f, 44f),
+                () => { if (m_RegionOrder != null && index < m_RegionOrder.Length) { PressRegion(m_RegionOrder[index]); } });
+            button.GetComponent<Image>().color = RowPaper;
+            m_RegionLabels[i] = button.GetComponentInChildren<TextMeshProUGUI>();
+            m_RegionLabels[i].fontSize = 21f;
+            m_RegionLabels[i].fontStyle = FontStyles.Normal;
+            m_RegionLabels[i].enableWordWrapping = false;
+            m_RegionLabels[i].overflowMode = TextOverflowModes.Ellipsis;
+            m_RegionButtons[i] = button;
+        }
+
+        m_RegionStatus = Text(area, "RegionsStatus", "", 20f, new Vector2(Right, 205f - rows * 50f - 5f), new Vector2(760f, 36f), FontStyles.Italic);
+        m_PingAgain = NewButton(area, "Ping again", new Vector2(Right - 140f, -310f), new Vector2(240f, 52f), PressPingAgain);
+        m_RegionCancel = NewButton(area, "Cancel", new Vector2(Right + 140f, -310f), new Vector2(240f, 52f), CloseRegionPicker);
+        foreach (Button button in new[] { m_PingAgain, m_RegionCancel })
+        {
+            button.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24f;
+        }
+
+        m_RegionArea.SetActive(false);
+    }
+
     private static string NoteText()
     {
-        string transport = Plugin.ActiveTransport == Configs.TransportType.Photon
-            ? $"Over Photon, region {Configs.Photon_FixedRegion.DisplayName}: everyone must use the same region (Mods settings, then restart)."
-            : "Over Steam: join with the room name the host chose.";
+        string transport = OnPhoton
+            ? "Over Photon: everyone must use the same region (bottom right)."
+            : "Over Steam: join with the room name the host chose, or pick a public room.";
         return transport + "\nThe password is optional. When you host, players who join must type the same one; to join, type the host's.";
+    }
+
+    // An empty holder at the panel's centre, so its children are placed as the panel's are
+    private static GameObject Group(Transform parent, string name)
+    {
+        GameObject go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        RectTransform rect = (RectTransform)go.transform;
+        rect.anchoredPosition = Vector2.zero;
+        rect.sizeDelta = Vector2.zero;
+        return go;
     }
 
     private static Image NewImage(string name, Transform parent, Color color)
@@ -536,7 +1134,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
     private static Button NewButton(Transform parent, string label, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction onClick)
     {
-        Image image = NewImage(label.Replace(" ", "").Replace(":", "") + "Button", parent, new Color(0.93f, 0.85f, 0.62f));
+        Image image = NewImage(label.Replace(" ", "").Replace(":", "") + "Button", parent, ButtonPaper);
         Outline buttonEdge = image.gameObject.AddComponent<Outline>();
         buttonEdge.effectColor = new Color(Ink.r, Ink.g, Ink.b, 0.7f);
         buttonEdge.effectDistance = new Vector2(2f, -2f);

@@ -14,7 +14,7 @@ using Hashtable = ExitGames.Client.Photon.Hashtable;
 
 namespace RealtimeService.Scripts.PhotonService {
     [RequireComponent(typeof(ConnectionHandler))]
-    public class PhotonService : MonoBehaviour, IRealtimeLayer, IConnectionCallbacks, IMatchmakingCallbacks, IInRoomCallbacks
+    public partial class PhotonService : MonoBehaviour, IRealtimeLayer, IConnectionCallbacks, IMatchmakingCallbacks, IInRoomCallbacks
     {
         private static int TOTAL_SERVICES = 0;
         
@@ -80,6 +80,8 @@ namespace RealtimeService.Scripts.PhotonService {
             {
                 m_LoadBalancingClient.Service();
             }
+
+            ServiceRegionPing(); // 5.9 part 3, PhotonService.Browsing.cs
         }
 
         public void SetConfig(RealtimeConfig config)
@@ -440,12 +442,24 @@ namespace RealtimeService.Scripts.PhotonService {
             }
             else if (code == PhotonEventCode.PropertiesChanged)
             {
+                // A room's change comes with target actor 0 and the room's properties in the same parameter as a player's
+                // (5.9 part 3 changes a hosted room's listing while players are in it); OnRoomPropertiesUpdate passes it on
+                object target;
+                int TargetActorNr = eventData.Parameters.TryGetValue((byte)PhotonParameterCode.TargetActorNr, out target) && target is int actor ? actor : 0;
+                if (TargetActorNr == 0)
+                {
+                    return;
+                }
+
                 if (eventData.Parameters.TryGetValue((byte)PhotonParameterCode.Properties, out var actorPropertiesChanged))
                 {
                     // Affected player : TargetActorNr
-                    int TargetActorNr = (int)eventData.Parameters[(byte)PhotonParameterCode.TargetActorNr];
                     IPlayer affectedPlayer = GetPhotonPlayerByActorID(TargetActorNr);
-                    
+                    if (affectedPlayer == null)
+                    {
+                        return; // not (or no longer) in this room's list
+                    }
+
                     PhotonPlayerProperties photonProperties = new PhotonPlayerProperties((Hashtable)actorPropertiesChanged);
                     // Log($"Player properties changed for {sender.Name} with properties: {photonProperties}");
                     foreach (IPlayerChangedListener listener in m_PlayerChangedListeners)
@@ -994,15 +1008,16 @@ namespace RealtimeService.Scripts.PhotonService {
                 RoomName = roomName,
                 RoomOptions = new RoomOptions
                 {
-                    // Not listed and never handed out by random matchmaking: a room can only be joined by name,
-                    // so the name works as the invitation.
-                    IsVisible = false,
                     PublishUserId = true,
                     EmptyRoomTtl = m_Config.EmptyRoomTTL * 1000,
                     PlayerTtl = m_Config.PlayerTTL * 1000,
                     MaxPlayers = m_Config.MaxPlayers // Set your desired max players
                 }
             };
+
+            // Private (the default): not listed and never handed out by random matchmaking, so a room can only be joined by
+            // name and the name works as the invitation. Public: in every room list of the region (5.9 part 3).
+            ApplyHostedListing(newRoomArgs.RoomOptions);
             return newRoomArgs;
         }
 

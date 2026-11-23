@@ -53,6 +53,20 @@ It tracks a `State` enum (`Disconnected` … `JoinedRoom`, `LeavingRoom`) for di
 
 `RoomProperties` is a sparse property bag: each setter flips a `HasX` flag so only changed fields are sent.
 
+### Public rooms and the room list (BACKLOG 5.9 part 3)
+
+A room is **private** by default (Photon `IsVisible = false`: found by its name only, never by random matchmaking) or **public** with `Photon` / `Public Room` on (listed). `RoomListings` (`RoomBrowsing.cs`) builds the layer's `HostedRoomListing` from the config (public or not, and three short values every room list shows: `h` the host's player name, `pw` "1" with a room password, `v` the mod's version) and gives it to the layer (`IRoomBrowser.SetHostedRoomListing`) at plugin start and at every change of `Public Room`, `Room Password` or `Player Name` (their `SettingChanged`, so a change in the Mods tab or the menu counts). The layer uses it for every room it creates, and a room this game hosts takes a change at once: Photon sets the room's `IsVisible` and custom properties (listed in the lobby); Steam sets the lobby's data. The players in the room are not disturbed (seen 2026-11-23).
+
+Browsing (`IRoomBrowser.StartBrowsing` / `StopBrowsing`, `GetListedRooms`; the multiplayer menu's Open rooms): **Photon** joins its default lobby, which sends the region's visible rooms and then their changes (`ILobbyCallbacks.OnRoomListUpdate`; a room removed or turned private leaves the list); a join or create from the lobby leaves it. **Steam** (never run) asks the lobby search for lobbies with `tots_mp_public` = "1" every 5 s, worldwide, skipping its own and other wire versions. `IRoomBrowser.CurrentRoomListed` says whether the room this game is in is listed (the status's `room.isVisible`).
+
+Photon delivers a room's property change in the same event as a player's, with target actor 0. `PhotonService.OnEventReceived` used to take it for a player's and passed a null player to `PlayerManager`, which threw (BUG-76, found by the first live listing change, fixed 2026-11-23); it now leaves a room's change to `OnRoomPropertiesUpdate`.
+
+### Regions (Photon, BACKLOG 5.9 part 3)
+
+Rooms are per region, so a host and its players must be in the same one. The connection uses `RealtimeConfig.FixedRegion`, set from `Photon` / `Fixed Region` at plugin start (the test bot shares the object). `RegionSwitch` (`RoomBrowsing.cs`) changes it without a restart: when the entry changes (the menu's region picker, the Mods tab, `multiplayer_configure region`) and the game is in no room, it stops browsing, disconnects (`DisconnectFromServer`, a manual disconnect, so no recovery starts) and connects again in the new region; in a room nothing changes until the game is in none (the next time the multiplayer menu opens, or the pause menu's Host Multiplayer is pressed, `RegionSwitch.Pending`), since the room would be lost. A recovery after a drop (4.4) uses the region the connection used.
+
+Region pings (`IRegionPinger`, `PhotonService.Browsing.cs`): a second, short-lived `LoadBalancingClient` connects to Photon's name server only, gets the regions the app may use and pings each with the SDK's `RegionHandler` (on worker threads; results taken on the main thread; given up after 30 s); the main connection is not touched. A region that does not answer reports -1. The app offers 17 regions (`ru` and `rue` were added to the table on 2026-11-23); "Chinese Mainland" (`cn`) needs Photon's Chinese name server, so the picker shows it as not offered.
+
 ### Startup
 
 `NetworkManager.Start` sets the local player's name (from config) and colour, then calls `Connection.ConnectToServer()` (skipped when `Multiplayer` / `Active` is `false`). Nothing else happens until the main menu patches create or join a room (see `08-session-flow.md`).

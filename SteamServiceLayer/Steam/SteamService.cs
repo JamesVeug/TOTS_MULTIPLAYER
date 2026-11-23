@@ -158,6 +158,7 @@ namespace RealtimeService.Scripts.SteamLayer
 
             // Also when not in a room: late reports from a room that was left must not pile up
             RunPendingCallbacks();
+            ServiceBrowsing(); // 5.9 part 3, SteamService.Browsing.cs
 
             if (m_Role == Role.None || !SteamClient.IsValid)
             {

@@ -96,6 +96,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.EveryFrame += QuestSync.Tick;
 
         CreateRealtimeManager();
+        RoomListings.Publish(); // 5.9 part 3: public or private, before the first room is created
         
         gameObject.AddComponent<NetworkManager>();
         gameObject.AddComponent<LocalSimulatedPlayerManager>();

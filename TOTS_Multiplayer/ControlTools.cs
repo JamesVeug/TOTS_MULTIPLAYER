@@ -126,6 +126,8 @@ internal static partial class ControlTools
             "\"playerName\": {\"type\": \"string\", \"description\": \"Photon / Player Name.\"}, " +
             "\"roomPassword\": {\"type\": \"string\", \"description\": \"Photon / Room Password (\\\"\\\" = none). Read at each join: a host " +
             "checks the next joiner against it, a joiner offers it at its next join.\"}, " +
+            "\"publicRoom\": {\"type\": \"boolean\", \"description\": \"Photon / Public Room (5.9 part 3): hosted rooms listed in the room list; a room hosted now changes at once.\"}, " +
+            "\"region\": {\"type\": \"string\", \"description\": \"Photon / Fixed Region by name or code (5.9 part 3): the connection moves there now when in no room, else once out of it.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
             "\"appearanceSave\": {\"type\": \"string\", \"description\": \"Multiplayer / Appearance Save (G-08): the save (its name in " +
             "list_saves, without .tots) whose hobbit this player looks like when joining someone else's world; empty = the save Continue " +
@@ -272,7 +274,7 @@ internal static partial class ControlTools
                 playerCount = room.PlayerCount,
                 maxPlayers = room.MaxPlayers,
                 isOpen = room.IsOpen,
-                isVisible = room.IsVisible,
+                isVisible = RoomListings.Browser?.CurrentRoomListed ?? room.IsVisible, // live: 5.9 part 3 changes it in a room
                 localIsHost = layer != null && layer.LocalPlayerIsHost,
             },
             localPlayer = local == null ? null : new
@@ -1142,9 +1144,23 @@ internal static partial class ControlTools
         bool? hostStreams = args.Value<bool?>("hostStreamsForRemoteHobbits");
         string appearanceSave = args["appearanceSave"]?.Type == JTokenType.String ? ((string)args["appearanceSave"]).Trim() : null;
         string roomPassword = args["roomPassword"]?.Type == JTokenType.String ? ((string)args["roomPassword"]).Trim() : null;
-        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null && roomPassword == null)
+        bool? publicRoom = args.Value<bool?>("publicRoom");
+        string region = Str(args, "region")?.Trim();
+        if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null && roomPassword == null
+            && publicRoom == null && region == null)
         {
-            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword and/or hostStreamsForRemoteHobbits");
+            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, region and/or hostStreamsForRemoteHobbits");
+        }
+
+        Configs.PhotonRegion regionChosen = null;
+        if (region != null)
+        {
+            regionChosen = Configs.PhotonRegions.FirstOrDefault(r => string.Equals(r.DisplayName, region, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(r.Code, region, StringComparison.OrdinalIgnoreCase));
+            if (regionChosen == null)
+            {
+                throw new ArgumentException($"region: one of {string.Join(", ", Configs.PhotonRegions.Select(r => r.DisplayName))}");
+            }
         }
 
         PlayerLook appearanceLook = null;
@@ -1194,6 +1210,22 @@ internal static partial class ControlTools
         {
             Configs.Photon_RoomPassword = roomPassword;
             notes.Add(roomPassword.Length == 0 ? "no room password: anyone with the room name can join" : "room password set; checked at each join");
+        }
+
+        if (publicRoom != null)
+        {
+            // Its SettingChanged tells the layer, and a room hosted now is listed or unlisted at once (5.9 part 3)
+            Configs.Photon_PublicRoom = publicRoom.Value;
+            notes.Add(publicRoom.Value ? "hosted rooms are public (listed)" : "hosted rooms are private (found by name only)");
+        }
+
+        if (regionChosen != null)
+        {
+            // Its SettingChanged moves the connection when in no room (5.9 part 3)
+            Configs.Photon_FixedRegion = regionChosen;
+            notes.Add(RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom
+                ? $"region {regionChosen.DisplayName} saved; the connection moves there once out of the room"
+                : $"region {regionChosen.DisplayName}: the connection moves there now");
         }
 
         if (maxPlayers != null)

@@ -17,10 +17,11 @@
 | `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
 | `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
 | `Multiplayer` / `Appearance Save` | empty | Yes, at each join: the save (its name in the save list, the file name without `.tots`) whose hobbit this player looks like in someone else's world; empty = the save Continue would load (G-08, `10-remote-players.md`, Appearance). Both transports |
-| `Photon` / `Fixed Region` | `"USA, East"` | Yes, read once at plugin start. Photon only |
+| `Photon` / `Fixed Region` | `"USA, East"` | Yes, at every connect. A change moves the connection to the new region at once when the game is in no room, else once it is in none (5.9 part 3, `RegionSwitch`; `03-connection-and-rooms.md`, Regions). Photon only |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
 | `Photon` / `Room Password` | empty (none) | Yes, at each join (5.9 part 2): the password the room this game hosts asks every joiner for, and the one this game offers when it joins; empty for none. Kept in plain text. Both transports (`06-network-services.md`, The room password) |
+| `Photon` / `Public Room` | `false` | Yes (5.9 part 3): the rooms this game hosts are listed in the room list of their region (public) or found by name only (private); a room hosted now changes at once (`03-connection-and-rooms.md`, Public rooms and the room list). Both transports |
 | `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start. Photon only |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room. Both transports |
 | `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |
@@ -29,7 +30,7 @@
 
 `Transport` is an enum entry (`Configs.TransportType`), which ModdingTools' Mods tab shows as a dropdown in the game's settings. The network layer is built once at plugin start, so a change takes effect when the game is next started; `Plugin.ActiveTransport` is the one actually in use. `Player Name`, `Room Name` and `Max Players` stay in the `Photon` section although both transports use them: renaming the section would discard every install's values, including its room name.
 
-`Fixed Region` is restricted to the display names in the `regions` table and mapped to a Photon region code.
+`Fixed Region` is restricted to the display names in the `regions` table (`Configs.PhotonRegions`, 18 since `ru` and `rue` were added in 5.9 part 3) and mapped to a Photon region code.
 
 `Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with 1-second empty-room and player TTLs. Commented-out properties in `Configs.cs` show the TTLs were meant to be configurable.
 
