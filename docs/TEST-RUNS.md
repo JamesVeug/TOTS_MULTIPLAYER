@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-24 — A-01 second slice: the household's quest items, Photon, one machine
+
+Build of `3ea7380` plus the quest-items watch (`QuestItems.cs`, `StorageMove` op `Taken`) and the new tools. A hosts with Continue (05th Summer 1390), B joins from the multiplayer menu. Saves backed up first (`20261124-120227-a01-player-conditions`), A's transport switched to Photon with no test bot.
+
+| Step | Seen |
+|---|---|
+| **Which story scripts read the player** (`multiplayer_quests {scripts: true}` on A, alone) | 7,925 scripts scanned, 318 read or change the player's own state; 316 inside dialogues (120 `CurrentRelationshipLevelWithNPC`, the club levels, the reward checks, 3 hand-in takes...), 2 in the quest flow: `TryReplaceCostWithRewardInInventory` for `Cost_ONB_MathomSwap` and `Cost_HHI_ForkSwap`. The same counts as the build's compiled scripts (`ArticyScriptFragments`), so every raw script is in the build. |
+| **The story's item costs** (`multiplayer_quests {questItems: true}`) | 45 costs, 13 taken from the Quest inventory (bowls, tongs, spiky sticks, Noakes' trousers, three packages, the Mathom, the fork), the rest from the backpack. |
+| **The host gets a quest item** (A `debug_give` Lost Mathom Package) | On B under the same ID (2213) at once; B's `check` of `Cost_LOP1_PackageForRollo` true. A's log: "1 new Quest_LOP1_Package into the Quest (changed here): told." |
+| **A client's script takes it** (B `multiplayer_test_quest_cost {take}`) | Gone on A: "Done here for Player2: 1 quest item taken from the Quest by the story" (0.49 s). |
+| **The story's swap on the host** (B `debug_give` Hobson's fork, then A `swap` `Cost_HHI_ForkSwap` / `Reward_HHI_Completion_Fork`) | The fork (B's ID 4294967439) reached A; A's swap took it out and put the decoration into the Storage; B applied both (Quest empty, `Quest_HHI_Fork_Decoration` in its Storage). |
+| **The real flow on B** (the save's LOP1 quest active) | B picked up the lost package (G-13's pick; A had it at once, 4294967440), the story moved on (the label dialogue forced on B, played there), B took it to Fosco: the gift screen; a pick without confirming left A's copy (held); the Gift button took it out on A; Fosco's dialogue went on and its reward (the Long Candlestick) reached the Storage on both; the story equal on both (`7D3D7953756E01BB`), the Quest inventory empty on both. |
+| **A rejoin** (A gives 3 spiky sticks; B leaves and joins again from inside the world) | B's Quest inventory the host's (2215-2217); the watch took a new baseline and told nothing. |
+| Errors | None from the mod in either log (BUG-67's detector errors on B, the harness's own job scripts' warnings). |
+
+**Not seen:** two players handing in one item at the same moment, `QuestTakeQuestCostsItemsOnActivate`, a pick-up quest activity, a client's own fresh join (the rejoin was from inside the world), Steam.
+
+**After the run:** no save written; both quit, `save_restore {20261124-120227-a01-player-conditions}` (17 of 18 files unchanged, `UserPrefs.dat` put back), `game_transport {restore: true}` (byte-identical).
+
 ## 2026-11-23 — BUG-70: forage spawners switched by the game's conditional actions; BUG-77, Photon, one machine
 
 Builds of `7bd97ed` plus BUG-70's trace, then its fix (three deploys: the trace, the fix, the area found before the read). A hosts with Continue (05th Summer 1390, the save of `20261123-224138-bug70`), B joins from the main menu. Saves backed up first (`20261123-224138-bug70`), A's transport switched to Photon with no test bot.

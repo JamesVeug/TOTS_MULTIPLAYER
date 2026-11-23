@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Articy.Tots;
 using Articy.Unity;
+using Articy.Unity.Interfaces;
 using Newtonsoft.Json.Linq;
 using TotS;
 using TotS.Quests;
@@ -24,7 +26,9 @@ internal static partial class ControlTools
             "{\"type\": \"object\", \"properties\": {" +
             "\"filter\": {\"type\": \"string\", \"description\": \"List every quest not idle whose technical or display name contains this text.\"}, " +
             "\"active\": {\"type\": \"boolean\", \"description\": \"Also list every active quest (default false: about 90 in a mid-game save).\"}, " +
-            "\"cutscenes\": {\"type\": \"boolean\", \"description\": \"Also list the story's quest cutscenes in the loaded scenes (QuestCutscene with a timeline: its quest's technical name and state, the timeline, its length, whether it warps the player and can be skipped).\"}}}",
+            "\"cutscenes\": {\"type\": \"boolean\", \"description\": \"Also list the story's quest cutscenes in the loaded scenes (QuestCutscene with a timeline: its quest's technical name and state, the timeline, its length, whether it warps the player and can be skipped).\"}, " +
+            "\"scripts\": {\"type\": \"boolean\", \"description\": \"Also list every Articy script (condition and instruction nodes, quest elements' pins) that reads or changes the local player's own state (items, coins, tool in hand, clubs, friendship, waiting rewards, mail), whether it is inside a dialogue (run by the talker's game) or in the quest flow (run by the host's QuestManager), and whether this game's QuestManager has evaluated it.\"}, " +
+            "\"questItems\": {\"type\": \"boolean\", \"description\": \"Also list the household's quest items (the game's Quest inventory, by item ID and type) and every item cost of the story (QuestCostsDatabase: id, kind, item or trait, count, and whether it is taken from the Quest inventory or the backpack).\"}}}",
             readOnly: true);
 
         Add(addTool, "test_quest",
@@ -37,6 +41,59 @@ internal static partial class ControlTools
             "\"op\": {\"type\": \"string\", \"enum\": [\"start\", \"complete\", \"reset\", \"cancel\"]}, " +
             "\"quest\": {\"type\": \"string\", \"description\": \"Technical name or hex id.\"}, " +
             "\"pin\": {\"type\": \"number\", \"description\": \"For complete: the output pin's index (default 0).\"}}, \"required\": [\"op\", \"quest\"]}");
+
+        Add(addTool, "test_quest_cost",
+            "TEST AID (A-01): one of the story's item costs on this game, as the story's scripts run it (ArticyScriptManager): check " +
+            "(CheckCostRequirementInInventory), take (TryRemoveCostRequirementFromInventory: a dialogue's hand-in script, the items " +
+            "destroyed) or swap (TryReplaceCostWithRewardInInventory: the story's swap of a quest item for a reward). cost: the cost's " +
+            "id (multiplayer_quests {questItems: true} lists them); reward: for swap. Answers the call's result and this game's Quest " +
+            "inventory before and after; a change of the Quest inventory is told to the room (multiplayer_quests' round.questItems).",
+            (Func<string, string>)TestQuestCostTool,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"op\": {\"type\": \"string\", \"enum\": [\"check\", \"take\", \"swap\"]}, " +
+            "\"cost\": {\"type\": \"string\", \"description\": \"The cost's id, e.g. Cost_LOP1_PackageForRollo.\"}, " +
+            "\"reward\": {\"type\": \"string\", \"description\": \"For swap: the reward's key, e.g. Reward_HHI_Completion_Fork.\"}}, \"required\": [\"op\", \"cost\"]}");
+    }
+
+    private static string TestQuestCostTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        WW.ArticyScriptManager scripts = WW.ArticyScriptManager.Instance ?? throw new InvalidOperationException("no ArticyScriptManager (no world loaded)");
+        if (!TotS.Inventory.InventoryManager.TryGetInstance(out TotS.Inventory.InventoryManager inventories) || inventories?.Quest == null)
+        {
+            throw new InvalidOperationException("no world loaded (no InventoryManager)");
+        }
+
+        string cost = Str(args, "cost") ?? throw new ArgumentException("cost is required");
+        List<string> Quest() => inventories.Quest.Items.Where(i => i != null).Select(i => $"{(ulong)i.ID} {i.ItemType?.name}").ToList();
+        List<string> before = Quest();
+        bool forecast = scripts.IsCalledInForecast;
+        scripts.IsCalledInForecast = false;
+        bool result;
+        string op = (Str(args, "op") ?? "").ToLowerInvariant();
+        try
+        {
+            switch (op)
+            {
+                case "check":
+                    result = scripts.CheckCostRequirementInInventory(cost);
+                    break;
+                case "take":
+                    result = scripts.TryRemoveCostRequirementFromInventory(cost);
+                    break;
+                case "swap":
+                    result = scripts.TryReplaceCostWithRewardInInventory(cost, Str(args, "reward") ?? throw new ArgumentException("reward is required for swap"));
+                    break;
+                default:
+                    throw new ArgumentException("op must be check, take or swap");
+            }
+        }
+        finally
+        {
+            scripts.IsCalledInForecast = forecast;
+        }
+
+        return Json(new { op, cost, result, questBefore = before, questAfter = Quest(), questItems = Multiplayer.QuestItems.Report() });
     }
 
     private static string QuestsTool(string argsJson)
@@ -93,8 +150,171 @@ internal static partial class ControlTools
                         enabled = c.isActiveAndEnabled,
                     }).OrderBy(c => c.quest).ToList<object>()
                 : null,
+            scripts = Bool(args, "scripts") ? PlayerScripts(quests) : null,
+            questItems = Bool(args, "questItems") ? QuestItemsReport() : null,
             round = QuestSync.Report(),
         });
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex s_PlayerReads = new System.Text.RegularExpressions.Regex(
+        @"\b(HasCurrency|IsPlayerHolding\w*|TryFindItem|IsAny\w+InBackpack|PlayerHasUnreadMail|SharedMeal\w*Waiting|SleepMailWaiting|Get\w*ClubLevel|" +
+        @"Check\w*Cost\w*|Check\w*Requirement\w*|TryRemove\w*|TryReplaceCost\w*|CurrentRelationship\w*|IsRelationshipLevel\w*|UnclaimedRewards\w*|" +
+        @"CanAwardReward\w*|CheckAnyReward\w*|IsPlayerTracking\w*|NumberOfInventories\w*|RewardContains\w*|RewardItemsContain\w*|CheckChosenRewardItem|" +
+        @"GetCost\w*|GetQuestCost\w*|SetRelationship\w*|IncreaseRelationship\w*)\s*\(");
+
+    /// <summary>The household's quest items (the game's Quest inventory) and the story's item costs, and where each cost is taken from.</summary>
+    private static object QuestItemsReport()
+    {
+        TotS.Inventory.InventoryManager inventories = TotS.Inventory.InventoryManager.TryGetInstance(out TotS.Inventory.InventoryManager m) ? m : null;
+        List<object> costs = new List<object>();
+        int fromQuest = 0;
+        if (Singleton<QuestCostsManager>.TryGetInstance(out QuestCostsManager costManager) && costManager?.m_Database != null)
+        {
+            foreach (TotS.Data.QuestCostsDatabase.QuestCostsDatabaseEntry entry in costManager.m_Database.Entries)
+            {
+                if (entry == null || entry.UniversalItem == null && entry.ItemTrait == null)
+                {
+                    continue;
+                }
+
+                TotS.Items.StorageAspect storage = entry.UniversalItem?.GetAspect<TotS.Items.StorageAspect>();
+                bool quest = storage != null && storage.ValidInventories.Contains("Quest");
+                fromQuest += quest ? 1 : 0;
+                costs.Add(new
+                {
+                    id = entry.QuestBehaviourID,
+                    type = entry.BehaviorType.ToString(),
+                    item = entry.UniversalItem?.name,
+                    trait = entry.ItemTrait?.name,
+                    count = entry.ItemCount,
+                    from = quest ? "Quest" : "Backpack",
+                    defaultInventory = storage?.DefaultInventory,
+                });
+            }
+        }
+
+        return new
+        {
+            questInventory = inventories?.Quest?.Items.Where(i => i != null).Select(i => new { id = ((ulong)i.ID).ToString(), type = i.ItemType?.name }).ToList<object>(),
+            costsFromQuestInventory = fromQuest,
+            costs,
+        };
+    }
+
+    /// <summary>The Articy scripts that read or change the local player's own state, and where each runs (A-01).</summary>
+    private static object PlayerScripts(QuestManager quests)
+    {
+        List<object> inFlow = new List<object>();
+        Dictionary<string, int> byMethodFlow = new Dictionary<string, int>();
+        Dictionary<string, int> byMethodDialogue = new Dictionary<string, int>();
+        int scanned = 0;
+        int matched = 0;
+
+        bool InDialogue(ArticyObject obj, out ArticyObject container)
+        {
+            container = obj?.Parent;
+            for (ArticyObject p = obj?.Parent; p != null; p = p.Parent)
+            {
+                if (p is Articy.Tots.Dialogue)
+                {
+                    container = p;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        void Consider(ArticyObject owner, string kind, string script, ulong id, bool evaluated)
+        {
+            scanned++;
+            if (string.IsNullOrEmpty(script))
+            {
+                return;
+            }
+
+            List<string> methods = s_PlayerReads.Matches(script).Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().ToList();
+            if (methods.Count == 0)
+            {
+                return;
+            }
+
+            matched++;
+
+            // A node or a pin inside a dialogue is the dialogue player's (the talker's game); one in a quest flow (a dialogue node's
+            // own pins included) is the QuestManager's pump
+            bool dialogue = InDialogue(owner, out ArticyObject container);
+            if (kind == "inputPin" || kind == "outputPin")
+            {
+                container = owner;
+            }
+
+            foreach (string m in methods)
+            {
+                Dictionary<string, int> table = dialogue ? byMethodDialogue : byMethodFlow;
+                table[m] = table.TryGetValue(m, out int n) ? n + 1 : 1;
+            }
+
+            if (dialogue)
+            {
+                return; // counted; only the quest flow's are listed
+            }
+
+            inFlow.Add(new
+            {
+                id = id.ToString("X"),
+                kind,
+                inDialogue = dialogue,
+                container = container?.TechnicalName,
+                containerType = container?.GetType().Name,
+                containerIsQuest = container is IObjectWithFeatureQuestElement,
+                evaluatedHere = evaluated,
+                script = script.Length > 300 ? script.Substring(0, 300) + "..." : script,
+            });
+        }
+
+        foreach (Articy.Tots.Condition condition in ArticyDatabase.GetAllOfType<Articy.Tots.Condition>())
+        {
+            Consider(condition, "condition", condition.Expression?.RawScript, condition.Id, quests.m_Conditions.ContainsKey(condition.Id));
+        }
+
+        foreach (Articy.Tots.Instruction instruction in ArticyDatabase.GetAllOfType<Articy.Tots.Instruction>())
+        {
+            Consider(instruction, "instruction", instruction.Expression?.RawScript, instruction.Id, quests.m_Instructions.ContainsKey(instruction.Id));
+        }
+
+        foreach (ArticyObject element in ArticyDatabase.GetAllOfType<ArticyObject>())
+        {
+            if (element is Articy.Tots.DialogueFragment)
+            {
+                continue; // a fragment's pins are the dialogue player's
+            }
+
+            if (element is IInputPinsOwner inputs && inputs.GetInputPins() is List<IInputPin> ins)
+            {
+                foreach (Articy.Tots.InputPin pin in ins.OfType<Articy.Tots.InputPin>())
+                {
+                    Consider(element, "inputPin", pin.Text?.RawScript, pin.Id, false);
+                }
+            }
+
+            if (element is IOutputPinsOwner outputs && outputs.GetOutputPins() is List<IOutputPin> outs)
+            {
+                foreach (Articy.Tots.OutputPin pin in outs.OfType<Articy.Tots.OutputPin>())
+                {
+                    Consider(element, "outputPin", pin.Text?.RawScript, pin.Id, false);
+                }
+            }
+        }
+
+        return new
+        {
+            scanned,
+            matched,
+            inQuestFlow = byMethodFlow.OrderByDescending(p => p.Value).ToDictionary(p => p.Key, p => p.Value),
+            inDialogues = byMethodDialogue.OrderByDescending(p => p.Value).ToDictionary(p => p.Key, p => p.Value),
+            questFlowScripts = inFlow,
+        };
     }
 
     private static string TestQuestTool(string argsJson)

@@ -94,6 +94,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.EveryFrame += FishingSync.Tick;
         WorldActionService.EveryFrame += SharedMealSync.Tick;
         WorldActionService.EveryFrame += QuestSync.Tick;
+        WorldActionService.EveryFrame += QuestItems.Tick; // A-01: the household's quest items
 
         CreateRealtimeManager();
         RoomListings.Publish(); // 5.9 part 3: public or private, before the first room is created

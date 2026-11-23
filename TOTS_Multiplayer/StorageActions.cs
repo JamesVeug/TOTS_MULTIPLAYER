@@ -42,6 +42,13 @@ public sealed class StorageMove
         /// requester's game (its ID range), which has put them there already. <see cref="From"/> is empty.
         /// </summary>
         Add = 3,
+
+        /// <summary>
+        /// Taken out of a household inventory by the story (A-01: a hand-in at a villager, a quest's cost, a swap for a
+        /// decoration): the requester's game has done it already, told and not asked. Every other game takes them out of its
+        /// copy and destroys them (they are in no inventory any more). <see cref="To"/> is empty.
+        /// </summary>
+        Taken = 4,
     }
 
     public Op Kind = Op.Move;
@@ -155,7 +162,8 @@ public sealed class StorageMove
 
     public override string ToString() =>
         Kind == Op.Trash ? $"{Ids.Count} {Name} thrown away from the {From}" :
-        Kind == Op.Add ? $"{Ids.Count} new {Name} (a reward) into the {To}" : $"{Ids.Count} {Name} from the {From} to the {To}";
+        Kind == Op.Taken ? $"{Ids.Count} {Name} taken from the {From} by the story" :
+        Kind == Op.Add ? $"{Ids.Count} new {Name} into the {To}" : $"{Ids.Count} {Name} from the {From} to the {To}";
 }
 
 /// <summary>
@@ -502,7 +510,8 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         RewardSnapshot snapshot = new RewardSnapshot();
         foreach (KeyValuePair<string, GameInventory> pair in manager.m_Inventories)
         {
-            if (pair.Value != null && !PlayerInventory.IsPersonal(pair.Key))
+            // The Quest inventory's changes are all told by QuestItems (A-01), a reward's among them
+            if (pair.Value != null && !PlayerInventory.IsPersonal(pair.Key) && !QuestItems.IsQuestInventory(pair.Key))
             {
                 snapshot.Before[pair.Key] = new HashSet<ulong>(pair.Value.Items.Where(i => i != null).Select(i => (ulong)i.ID));
             }
@@ -576,6 +585,27 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
     }
 
+    /// <summary>
+    /// A change this game's own code made to a household inventory already (told, not asked): the host announces it, a
+    /// client tells the host, which repeats it and tells everyone (A-05's reward items, A-01's quest items).
+    /// </summary>
+    internal static void Tell(StorageMove move)
+    {
+        if (move == null || move.Ids.Count == 0)
+        {
+            return;
+        }
+
+        if (WorldActionService.IsAuthorityFor(""))
+        {
+            Announce(move);
+        }
+        else
+        {
+            Ask(move);
+        }
+    }
+
     private static void Announce(StorageMove done)
     {
         AnnouncedHere++;
@@ -609,6 +639,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
 
         GameInventory from = Find(manager, move.From);
+        bool removal = move.Kind == StorageMove.Op.Trash || move.Kind == StorageMove.Op.Taken;
         GameInventory to = move.Kind == StorageMove.Op.Move ? Find(manager, move.To) : null;
         if (from == null || (move.Kind == StorageMove.Op.Move && to == null))
         {
@@ -618,7 +649,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
 
         bool fromHousehold = IsHousehold(manager, from);
-        if (move.Kind == StorageMove.Op.Trash ? !fromHousehold : !fromHousehold && !IsHousehold(manager, to))
+        if (removal ? !fromHousehold : !fromHousehold && !IsHousehold(manager, to))
         {
             refusal = "no household inventory in it: nothing for the host to decide";
             code = WorldAction.Reasons.Unknown;
@@ -742,6 +773,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
 
     public byte[] Apply(WorldAction request)
     {
+        using IDisposable quiet = QuestItems.Quiet();
         StorageMove move = StorageMove.Deserialize(request.Data);
         List<Item> items = Resolve(request, move, out _, out _);
         TryGetManager(out GameInventoryManager manager);
@@ -759,7 +791,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             done = move.Done(ids, withRecords: true);
             RefreshOpenScreen();
         }
-        else if (move.Kind == StorageMove.Op.Trash)
+        else if (move.Kind == StorageMove.Op.Trash || move.Kind == StorageMove.Op.Taken)
         {
             done = move.Done(ids, withRecords: false);
             from.Remove(items, destroyItem: true);
@@ -840,6 +872,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
 
     public void ApplyResult(WorldAction result)
     {
+        using IDisposable quiet = QuestItems.Quiet();
         StorageMove move = StorageMove.Deserialize(result.Data);
         if (!TryGetManager(out GameInventoryManager manager))
         {
@@ -859,7 +892,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
 
         int changed = 0;
-        if (move.Kind == StorageMove.Op.Trash)
+        if (move.Kind == StorageMove.Op.Trash || move.Kind == StorageMove.Op.Taken)
         {
             List<Item> trashed = move.Ids.Select(FindItem).Where(item => Contains(from, item)).ToList();
             if (trashed.Count > 0 && IsHousehold(manager, from))
@@ -969,6 +1002,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
 
     public void Grant(WorldAction result, object requestContext)
     {
+        using IDisposable quiet = QuestItems.Quiet();
         StorageMove move = StorageMove.Deserialize(result.Data);
         if (!TryGetManager(out GameInventoryManager manager))
         {
@@ -981,6 +1015,14 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             ApplyAdd(result, move, manager);
             GrantedHere++;
             LastMove = $"the host has them too: {move}";
+            return;
+        }
+
+        if (move.Kind == StorageMove.Op.Taken)
+        {
+            // This game took them out already (told, not asked): its copy is what the host now has
+            GrantedHere++;
+            LastMove = $"the host took them out too: {move}";
             return;
         }
 
@@ -1089,6 +1131,12 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         if (move != null && move.Kind == StorageMove.Op.Add)
         {
             RefusedAdd(move, refusal);
+            return;
+        }
+
+        if (move != null && move.Kind == StorageMove.Op.Taken)
+        {
+            Debug.Log($"[StorageMove] The host did not take out what the story took here: {LastRefusal}.");
             return;
         }
 

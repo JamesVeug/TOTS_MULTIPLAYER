@@ -1286,6 +1286,7 @@ public static class QuestSync
         wholeStatesAsked = WholeStatesAsked,
         wholeStatesApplied = WholeStatesApplied,
         storyCutscenes = StoryCutscenes.Report(),
+        questItems = QuestItems.Report(),
         log = s_Log.Skip(Math.Max(0, s_Log.Count - 25)).ToList(),
     };
 
