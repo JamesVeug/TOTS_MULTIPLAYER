@@ -223,6 +223,7 @@ internal static partial class ControlTools
         RegisterLooks(addTool);
         RegisterEmotes(addTool);
         RegisterMap(addTool);
+        RegisterBackground(addTool);
         RegisterMenu(addTool);
     }
 

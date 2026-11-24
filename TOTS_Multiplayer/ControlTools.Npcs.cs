@@ -175,6 +175,7 @@ internal static partial class ControlTools
             frameMs = Math.Round(NpcService.FrameMs, 3),
             frameMsMax = Math.Round(NpcService.FrameMsMax, 3),
             freezes = NpcSync.Freezes,
+            orphansReturned = NpcSync.OrphansReturned,
             unfreezes = NpcSync.Unfreezes,
             packetsForUnknownVillager = NpcSync.PacketsWithoutVillager,
             fromWrongDriver = NpcSync.FromWrongDriver,

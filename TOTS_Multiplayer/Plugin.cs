@@ -64,6 +64,8 @@ internal class Plugin : BaseUnityPlugin
         FrequentPackets.Add(PacketCodes.ClockVote);
         // The villagers go about 5 times a second while they move (A-02): per-packet log lines only with trace logging
         FrequentPackets.Add(PacketCodes.NpcState);
+        // The background villagers and animals too (A-14)
+        FrequentPackets.Add(PacketCodes.BackgroundState);
         FrequentPackets.Verbose = () => Configs.Debug_TraceLogging;
 
         // The game halves of the world actions (G-13): every game registers the same ones
@@ -269,6 +271,9 @@ internal class Plugin : BaseUnityPlugin
             new (PacketCodes.CutsceneState, Authority.Everyone, SequencedType.Host),
             // The host refuses a joiner whose mod or game build differs (4.9); sent by SyncPacketService itself
             new (PacketCodes.JoinRefused, Authority.OnlyHost, SequencedType.None),
+            // The background villagers and animals as the host runs them (A-14), to everyone. Unreliable, unsequenced, several
+            // to a packet; sent by BackgroundService itself
+            new (PacketCodes.BackgroundState, Authority.OnlyHost, SequencedType.None),
         };
         dispatcher.PacketDatabase = PacketDatabase;
         
@@ -286,5 +291,6 @@ internal class Plugin : BaseUnityPlugin
         PlayerInventoryService playerInventoryService = realtimeManager.AddComponent<PlayerInventoryService>();
         NpcService npcService = realtimeManager.AddComponent<NpcService>();
         CutsceneService cutsceneService = realtimeManager.AddComponent<CutsceneService>();
+        BackgroundService backgroundService = realtimeManager.AddComponent<BackgroundService>();
     }
 }

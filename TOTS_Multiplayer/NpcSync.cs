@@ -141,6 +141,12 @@ public static class NpcSync
     public static IReadOnlyDictionary<string, Villager> Villagers => s_Villagers;
     public static int AnimatedForRemote => s_AnimatedForRemote.Count;
 
+    /// <summary>Villagers the previous world left out of the primary pool, put back by this mod (BUG-79).</summary>
+    public static int OrphansReturned { get; private set; }
+
+    private static float s_OrphanSweepAt;
+    private static int s_OrphanSweepsLeft;
+
     public static int Freezes { get; private set; }
     public static int Unfreezes { get; private set; }
     public static int PacketsWithoutVillager { get; private set; }
@@ -194,6 +200,13 @@ public static class NpcSync
         if (manager == s_Manager && lookups.Count == s_ManagerCount)
         {
             return true;
+        }
+
+        if (manager != s_Manager)
+        {
+            // A new world's villagers (BUG-79): what the old world left out of the pool is put back, now and once more shortly
+            s_OrphanSweepAt = Time.realtimeSinceStartup;
+            s_OrphanSweepsLeft = 2;
         }
 
         s_Manager = manager;
@@ -372,6 +385,13 @@ public static class NpcSync
             return;
         }
 
+        if (s_OrphanSweepsLeft > 0 && Time.realtimeSinceStartup >= s_OrphanSweepAt)
+        {
+            s_OrphanSweepsLeft--;
+            s_OrphanSweepAt = Time.realtimeSinceStartup + 5f;
+            ReturnOrphans();
+        }
+
         if (!shared && s_WasShared)
         {
             // Left the room: everything is this game's own again
@@ -477,6 +497,95 @@ public static class NpcSync
         }
 
         return "the host";
+    }
+
+    /// <summary>
+    /// BUG-79: a world replaced in place (a client's forced join, a resync, a reconnect after a drop) can leave the old world's
+    /// villagers out of the game's primary pool: the old <c>NPCManager</c> releases them as it goes, and that release can throw
+    /// part way through the world's unload. Such a villager is an orphan: no <c>NPCData</c> of the new world has it, it keeps its
+    /// old activities (which throw every frame once what they point at is gone) and stands in the world as a second copy. Every
+    /// instance of the primary pool in use that no villager of the current manager holds is put back, as the game's own release
+    /// does.
+    /// </summary>
+    private static void ReturnOrphans()
+    {
+        if (s_Manager == null || !Singleton<PlatformManager>.Exists || Singleton<PlatformManager>.Instance.CurrentPlatform == null)
+        {
+            return;
+        }
+
+        NPCPool pool;
+        try
+        {
+            pool = Singleton<PlatformManager>.Instance.CurrentPlatform.PrimaryNPCPool;
+        }
+        catch (Exception)
+        {
+            return;
+        }
+
+        if (pool?.m_NPCPrefabs == null)
+        {
+            return;
+        }
+
+        HashSet<NPCInstanceInfo> held = new HashSet<NPCInstanceInfo>();
+        foreach (NPCManager.NPCLookup lookup in s_Manager.m_NPCLookup)
+        {
+            NPCInstanceInfo instance = lookup?.Data?.m_ActiveInstance;
+            if (instance != null)
+            {
+                held.Add(instance);
+            }
+        }
+
+        List<string> returned = new List<string>();
+        foreach (NPCPrefab prefab in pool.m_NPCPrefabs.Values)
+        {
+            foreach (NPCInstanceInfo info in prefab?.InstancesInfo ?? new List<NPCInstanceInfo>())
+            {
+                if (info == null || !info.InUse || held.Contains(info))
+                {
+                    continue;
+                }
+
+                GameObject instance = info.m_Instance;
+                try
+                {
+                    NPCHub hub = instance != null ? instance.GetComponent<NPCHub>() : null;
+                    if (hub != null)
+                    {
+                        hub.GetComponent<NpcPuppet>()?.Release();
+                        if (hub.ActivityRunner != null)
+                        {
+                            try
+                            {
+                                hub.ActivityRunner.Cancel();
+                            }
+                            catch (Exception)
+                            {
+                                // its broken activity's cancel throws too
+                            }
+
+                            hub.ActivityRunner.m_Runner = null;
+                        }
+                    }
+
+                    info.InUse = false;
+                    returned.Add(instance != null ? instance.name : prefab.Prefab != null ? prefab.Prefab.name : "?");
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning($"[NPCs] Putting back an orphaned villager ({(instance != null ? instance.name : "?")}) threw: {e.Message}");
+                }
+            }
+        }
+
+        if (returned.Count > 0)
+        {
+            OrphansReturned += returned.Count;
+            Note($"{returned.Count} villager(s) the previous world left out of the pool put back (BUG-79): {string.Join(", ", returned)}.");
+        }
     }
 
     /// <summary>

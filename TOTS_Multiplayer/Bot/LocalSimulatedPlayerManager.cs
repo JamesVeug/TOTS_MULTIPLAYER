@@ -48,6 +48,7 @@ namespace Multiplayer
             SimulatedPlayerInventoryService playerInventoryService = go.AddComponent<SimulatedPlayerInventoryService>();
             SimulatedNpcService npcService = go.AddComponent<SimulatedNpcService>();
             SimulatedCutsceneService cutsceneService = go.AddComponent<SimulatedCutsceneService>();
+            SimulatedBackgroundService backgroundService = go.AddComponent<SimulatedBackgroundService>();
 
 
             GameObject service = new GameObject("PhotonService");

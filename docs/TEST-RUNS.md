@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — A-14: background villagers and animals; BUG-79, Photon, one machine
+
+Builds of `cca85c7` plus A-14 (four deploys: the first; the 0.1 s send rounds and a background villager's activity runner held; every pool instance's runner held; BUG-79's fix with the runner check in `multiplayer_background`). A hosts with Continue (05th Summer 1390), B joins from the multiplayer menu. Saves backed up first (`20261125-033221-a14`), A's transport switched to Photon with no test bot.
+
+| Step | Seen |
+|---|---|
+| **The pool** (`multiplayer_background` on A alone) | 65 instances (24 background hobbits, the rest ducks, swans, sheep, pigs, ponies, chickens); 17 in use around the home (13 animals, 4 hobbits) from 9 of 30 spawners. |
+| **A join** | B's pool fingerprint equal to the host's (`5b227f9e`, 65); B skipped 45 spawns of its own and showed the same 17 instances at the same places, within 0.0-0.2 m of the host's newest place (the 0.3 s of playback). |
+| **Animation** (B walked to the sheep) | The sheep's grazing blend substate played on B as on A (`blendsStarted` 2 each), positions within 0.02 m. |
+| **A client far away** (B warped to the village square, 87 m from A) | The host's spawners near B raised their priority for B (995, later 3,839 times) and placed 33 more around B (50 in use: 24 hobbits, 26 animals); B showed all 50 (screenshot: background hobbits around B in the square, one saying a bark). The pool's relocations kept the instances near B (thousands of candidates kept). |
+| **A chicken and B's hobbit** (B ran into two chickens) | The host's chickens took B as the nearest hobbit for their avoidance (16, later 26 decisions) and B saw them move away; no startle (flight) was triggered. |
+| **The host's map open** (a state that freezes AI movement in single player) | A chicken walked on and the packets went on. |
+| **B left** | B put the host's 50 back and its own spawners placed 48 at once (`ownOut` 48). |
+| **B joined again from inside its world** (`multiplayer_join {force}`) | B put its own 48 back as the join began and showed the host's 50 after the sync. **First and second builds:** a `NullReferenceException` every frame on B after the sync (`TravelToMapLocationActivity.Update` from `NPCActivityRunner.ScriptUpdate`, about 2,600 in 30 s). The runner scan (third build) showed it was not a background instance but 14 named villagers left out of the primary pool by the old world, running their old activities, while B had only 1 of 15 villagers out: **BUG-79**. **Fourth build:** "14 villager(s) the previous world left out of the pool put back", 15 villagers out on B, no exception after the sync, no runner of a pool instance with activities. |
+| **A night** (A `debug_next_day`, B's night followed) | Every game's background was put back at the date change and refilled after it: 17 in use on each, all 17 shown on B, no timeout. |
+| **Cost** (`multiplayer_perf` on A, B in the village, 50 in use) | First build: `BackgroundState` 3.7 KB/s in 30 packets a second (a packet a frame); with the 0.1 s rounds: 3.4 KB/s in 8.9 packets a second (381 bytes each). The code's own time 0.13-0.15 ms a frame on the host, 0.07-0.09 ms on B. |
+| Errors | None from the mod after the fixes. A's first load of the run logged 111 `NavigationNodeIndicators.SetVisibility` exceptions (BUG-50); B's forced rejoins logged the old world's own exceptions while it was replaced (BUG-50's in-place swap). |
+
+**Not seen:** a chicken's startle (flight) caused by B, the herding quest, a client greeting an animal, a background villager's prop on a client, two clients, Steam.
+
+**After the run:** the night's autosave discarded, `save_restore {20261125-033221-a14}` (verified; `UserPrefs.dat` put back); A's transport put back (it was unset before the run; the file now holds the defaults, Photon and no test bot, not byte-identical).
+
 ## 2026-11-24 — A-01's end: step counters, steps the clock does, story barks, the journal, Photon, one machine
 
 Builds of `201778b` plus the rest of A-01 (four deploys: the first, the steps report, BUG-78's fix, the acting player's counts). A hosts with Continue (05th Summer 1390), B joins from the multiplayer menu. Saves backed up first (`20261124-132750-a01-steps`), A's transport switched to Photon with no test bot; saves restored between runs.

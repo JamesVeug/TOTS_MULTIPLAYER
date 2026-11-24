@@ -84,6 +84,43 @@ public sealed class NpcPuppet : MonoBehaviour
     /// <summary>The art's offset to put on after the game's own art update (<c>NPCMovement.UpdateArtPosition</c>), if any.</summary>
     public bool HasArtOffset => Active && Shown.HasArtOffset;
 
+    // The activity runners of the villagers shown as puppets now: they run nothing (Background_Patches). A villager's runner can be
+    // left with a broken activity by a world reloaded in place (its scenario started while the old world went, BUG-50's swap) and
+    // would throw every frame once its driver's packets take it out of the pool again.
+    private static readonly HashSet<TotS.Activities.NPCActivityRunner> s_Runners = new HashSet<TotS.Activities.NPCActivityRunner>();
+
+    /// <summary>Prefix of a villager's <c>NPCActivityRunner.Run</c> and <c>ScriptUpdate</c>: true for a villager shown as a puppet now.</summary>
+    public static bool RunsNoActivities(TotS.Activities.NPCActivityRunner runner) => runner != null && s_Runners.Count > 0 && s_Runners.Contains(runner);
+
+    private void HoldRunner()
+    {
+        TotS.Activities.NPCActivityRunner runner = m_Hub != null ? m_Hub.ActivityRunner : null;
+        if (runner == null || !s_Runners.Add(runner))
+        {
+            return;
+        }
+
+        try
+        {
+            runner.Cancel();
+        }
+        catch (Exception)
+        {
+            // a broken activity's cancel throws too
+        }
+
+        runner.m_Runner = null;
+        s_Runners.RemoveWhere(r => r == null);
+    }
+
+    private void FreeRunner()
+    {
+        if (m_Hub != null && m_Hub.ActivityRunner != null)
+        {
+            s_Runners.Remove(m_Hub.ActivityRunner);
+        }
+    }
+
     public static NpcPuppet For(NPCHub hub)
     {
         NpcPuppet puppet = hub.GetComponent<NpcPuppet>();
@@ -131,6 +168,7 @@ public sealed class NpcPuppet : MonoBehaviour
         Active = true;
         Clear();
         HoldAgentOff();
+        HoldRunner();
     }
 
     /// <summary>
@@ -145,6 +183,7 @@ public sealed class NpcPuppet : MonoBehaviour
         }
 
         Active = false;
+        FreeRunner();
         Clear();
         StopGeneric();
         if (m_Obstacle != null)
@@ -189,6 +228,7 @@ public sealed class NpcPuppet : MonoBehaviour
         }
 
         Active = false;
+        FreeRunner();
         StopGeneric();
         Clear();
         if (m_Obstacle != null)
@@ -482,6 +522,7 @@ public sealed class NpcPuppet : MonoBehaviour
 
     private void OnDestroy()
     {
+        FreeRunner();
         if (m_Obstacle != null)
         {
             Destroy(m_Obstacle.gameObject);
