@@ -28,6 +28,7 @@ internal static partial class ControlTools
             "\"active\": {\"type\": \"boolean\", \"description\": \"Also list every active quest (default false: about 90 in a mid-game save).\"}, " +
             "\"cutscenes\": {\"type\": \"boolean\", \"description\": \"Also list the story's quest cutscenes in the loaded scenes (QuestCutscene with a timeline: its quest's technical name and state, the timeline, its length, whether it warps the player and can be skipped).\"}, " +
             "\"scripts\": {\"type\": \"boolean\", \"description\": \"Also list every Articy script (condition and instruction nodes, quest elements' pins) that reads or changes the local player's own state (items, coins, tool in hand, clubs, friendship, waiting rewards, mail), whether it is inside a dialogue (run by the talker's game) or in the quest flow (run by the host's QuestManager), and whether this game's QuestManager has evaluated it.\"}, " +
+            "\"steps\": {\"type\": \"boolean\", \"description\": \"Also list the story steps that count (each StaticStreamingIntCounter beside a known quest's behaviour: quest, state, index, count, behaviours, scene), the story barks that complete their step when heard to the end, and the steps the clock does (QuestWaitNextDay: the day it started, the days to wait, who started it).\"}, " +
             "\"questItems\": {\"type\": \"boolean\", \"description\": \"Also list the household's quest items (the game's Quest inventory, by item ID and type) and every item cost of the story (QuestCostsDatabase: id, kind, item or trait, count, and whether it is taken from the Quest inventory or the backpack).\"}}}",
             readOnly: true);
 
@@ -152,6 +153,7 @@ internal static partial class ControlTools
                 : null,
             scripts = Bool(args, "scripts") ? PlayerScripts(quests) : null,
             questItems = Bool(args, "questItems") ? QuestItemsReport() : null,
+            steps = Bool(args, "steps") ? StepsReport(quests) : null,
             round = QuestSync.Report(),
         });
     }
@@ -161,6 +163,72 @@ internal static partial class ControlTools
         @"Check\w*Cost\w*|Check\w*Requirement\w*|TryRemove\w*|TryReplaceCost\w*|CurrentRelationship\w*|IsRelationshipLevel\w*|UnclaimedRewards\w*|" +
         @"CanAwardReward\w*|CheckAnyReward\w*|IsPlayerTracking\w*|NumberOfInventories\w*|RewardContains\w*|RewardItemsContain\w*|CheckChosenRewardItem|" +
         @"GetCost\w*|GetQuestCost\w*|SetRelationship\w*|IncreaseRelationship\w*)\s*\(");
+
+    /// <summary>The active steps this game counts, the story barks that complete a step, and the steps the clock does (A-01).</summary>
+    private static object StepsReport(QuestManager quests)
+    {
+        List<object> counters = new List<object>();
+        List<object> barks = new List<object>();
+        List<object> waits = new List<object>();
+        foreach (QuestManager.Quest quest in quests.m_Quests.Values.Where(q => q != null).OrderBy(q => q.ID))
+        {
+            if (quest.ArticyObject is IObjectWithFeatureQuestBarks withBarks)
+            {
+                var feature = withBarks.GetFeatureQuestBarks();
+                if (feature != null && !feature.AllowImmediateReuse)
+                {
+                    barks.Add(new { quest = QuestSync.Name(quest), id = quest.ID.ToString("X"), state = quest.State.ToString(), barksToPlay = feature.NumberOfBarksToPlay });
+                }
+            }
+
+            foreach (QuestBehaviour behaviour in quest.m_Clients?.OfType<QuestBehaviour>() ?? Enumerable.Empty<QuestBehaviour>())
+            {
+                if (behaviour == null)
+                {
+                    continue;
+                }
+
+                StaticStreamingIntCounter[] found = behaviour.GetComponents<StaticStreamingIntCounter>();
+                for (int i = 0; i < found.Length; i++)
+                {
+                    counters.Add(new
+                    {
+                        quest = QuestSync.Name(quest),
+                        name = quest.Name,
+                        id = quest.ID.ToString("X"),
+                        state = quest.State.ToString(),
+                        index = i,
+                        count = found[i].GetCount(),
+                        behaviours = behaviour.GetComponents<QuestCustomBehaviourBase>().Select(b => b.GetType().Name).ToList(),
+                        scene = behaviour.gameObject.scene.name,
+                    });
+                }
+
+                foreach (QuestWaitNextDay wait in behaviour.GetComponents<QuestWaitNextDay>())
+                {
+                    waits.Add(new
+                    {
+                        quest = QuestSync.Name(quest),
+                        name = quest.Name,
+                        id = quest.ID.ToString("X"),
+                        state = quest.State.ToString(),
+                        activatedDay = wait.m_Data?.ActivatedDay,
+                        waitDays = wait.m_WaitDays,
+                        startedBy = QuestSync.ActorOf(quest.ID),
+                        sharedMealDay = wait.GetComponent<QuestBehaviourWaitForSharedMealDay>() != null,
+                        scene = behaviour.gameObject.scene.name,
+                    });
+                }
+            }
+        }
+
+        // Every story bark in the database that completes its step when heard to the end (reached or not)
+        List<string> barksInStory = ArticyDatabase.GetAllOfType<ArticyObject>()
+            .Where(o => o is IObjectWithFeatureQuestBarks q && q.GetFeatureQuestBarks() is var f && f != null && !f.AllowImmediateReuse)
+            .Select(o => $"{o.TechnicalName} ({((IObjectWithFeatureQuestBarks)o).GetFeatureQuestBarks().NumberOfBarksToPlay} barks)")
+            .ToList();
+        return new { counters, barks = barks.Take(80).ToList(), barksKnown = barks.Count, barksInStory, waits };
+    }
 
     /// <summary>The household's quest items (the game's Quest inventory) and the story's item costs, and where each cost is taken from.</summary>
     private static object QuestItemsReport()

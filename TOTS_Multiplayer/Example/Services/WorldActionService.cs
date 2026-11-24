@@ -335,6 +335,17 @@ namespace RealtimeService
         /// <summary>This game's actor number in the room (0 outside one).</summary>
         public static int LocalActorNumber => s_Local?.LocalActor ?? 0;
 
+        private static int s_ApplyingOthers;
+
+        /// <summary>
+        /// This game is applying another player's action (deciding their request, or repeating a result neither asked nor done
+        /// here): what the game's own code counts then is that player's, counted on their game (A-01's quest counters).
+        /// </summary>
+        public static bool ApplyingOthers => s_ApplyingOthers > 0;
+
+        /// <summary>The player whose request this game is deciding now (0: none): a quest change it causes is theirs (A-01).</summary>
+        public static int ApplyingFor { get; private set; }
+
         /// <summary>A player's user ID by actor number (the key of their record, <c>NetworkPlayerData</c>), or null.</summary>
         public static string UserIdOf(int actor)
         {
@@ -558,7 +569,18 @@ namespace RealtimeService
             try
             {
                 refusal = handler.Validate(request, out code);
-                data = refusal == null ? handler.Apply(request) : null;
+                int previousFor = ApplyingFor;
+                s_ApplyingOthers++;
+                ApplyingFor = request.RequesterActor != LocalActor ? request.RequesterActor : 0;
+                try
+                {
+                    data = refusal == null ? handler.Apply(request) : null;
+                }
+                finally
+                {
+                    s_ApplyingOthers--;
+                    ApplyingFor = previousFor;
+                }
             }
             catch (Exception e)
             {
@@ -741,7 +763,18 @@ namespace RealtimeService
                     handler.Grant(result, pending.Context);
                 }
 
-                handler.ApplyResult(result);
+                // Another player's action (not this game's request nor its own; a gift is its receiver's own inventory)
+                bool others = result.RequesterActor != LocalActor && result.DoneByActor != LocalActor && result.Kind != WorldActionKind.Gift;
+                s_ApplyingOthers += others ? 1 : 0;
+                try
+                {
+                    handler.ApplyResult(result);
+                }
+                finally
+                {
+                    s_ApplyingOthers -= others ? 1 : 0;
+                }
+
                 ResultsApplied++;
                 if (Configs.Debug_TraceLogging && result.DoneByActor != LocalActor)
                 {

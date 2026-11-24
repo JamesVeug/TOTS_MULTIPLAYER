@@ -51,6 +51,9 @@ public static class QuestSync
         SetGlobal = 5,
         State = 6,
 
+        /// <summary>A quest's counter changed on a client (a catch, a pick, an item...): told, the host's total is everyone's.</summary>
+        Count = 7,
+
         /// <summary>A result: the host's changes, in order, with its fingerprint.</summary>
         Changes = 10,
 
@@ -66,6 +69,22 @@ public static class QuestSync
         Quest = 1,
         Global = 2,
         Reward = 3,
+
+        /// <summary>A quest's counter, the host's total (<see cref="QuestCounters"/>).</summary>
+        Counter = 4,
+    }
+
+    /// <summary>Why a client's game moves a quest (a request's last byte): the host picks the acting player by it.</summary>
+    [Flags]
+    private enum Why : byte
+    {
+        None = 0,
+
+        /// <summary>A step done by the clock (a day's wait, a shared meal's day): the player who started the step acts.</summary>
+        TimeDriven = 1,
+
+        /// <summary>A story bark's barks were heard to the end (<c>completeQuestWhenBarksFinish</c>): the hearer completes it.</summary>
+        BarksHeard = 2,
     }
 
     /// <summary>Which of the game's reward calls a story script made on the host for another player (<see cref="Reward"/>).</summary>
@@ -91,6 +110,8 @@ public static class QuestSync
         public string TechnicalName;
         public bool ShowPrompt;
         public bool ShowMassPrompt;
+        public int CounterIndex;
+        public int CounterValue;
     }
 
     // ---- this game's state
@@ -119,6 +140,19 @@ public static class QuestSync
 
     // This game's requests not answered yet: its own changes are on their way to the host, so its story may differ meanwhile
     private static int s_Outstanding;
+
+    // Inside a step the clock does (a day's wait) or a story bark's end, on this game
+    private static int s_TimeDriven;
+    private static int s_BarksHeard;
+
+    private static Why CurrentWhy => (s_TimeDriven > 0 ? Why.TimeDriven : Why.None) | (s_BarksHeard > 0 ? Why.BarksHeard : Why.None);
+
+    public static int TimeDrivenSteps { get; private set; }
+    public static int BarkSteps { get; private set; }
+    public static int CountersRecorded { get; private set; }
+    public static int CountersTold { get; private set; }
+    public static int CountersApplied { get; private set; }
+    public static int CountersDoneForOthers { get; private set; }
 
     // ---- counts for the status
     public static int ChangesRecorded { get; private set; }
@@ -185,7 +219,7 @@ public static class QuestSync
         }
 
         int local = WorldActionService.LocalActorNumber;
-        int actor = s_ScopeActor != 0 ? s_ScopeActor : s_ActingByQuest.TryGetValue(questId, out int known) ? known : HostActor;
+        int actor = EffectiveScope != 0 ? EffectiveScope : s_ActingByQuest.TryGetValue(questId, out int known) ? known : HostActor;
         bool here = actor == local;
         if (!here)
         {
@@ -218,8 +252,54 @@ public static class QuestSync
         }
     }
 
+    /// <summary>
+    /// The player whose action the host is doing: this mod's scope, else the player whose world action the host is deciding
+    /// (a meal invited, a purchase: what the story does then is theirs).
+    /// </summary>
+    private static int EffectiveScope => s_ScopeActor != 0 ? s_ScopeActor : WorldActionService.ApplyingFor;
+
     /// <summary>The player a change happening now is caused by.</summary>
-    private static int CurrentActor => s_ScopeActor > 0 ? s_ScopeActor : WorldActionService.LocalIsHost ? WorldActionService.LocalActorNumber : s_HostActor;
+    private static int CurrentActor => EffectiveScope > 0 ? EffectiveScope : WorldActionService.LocalIsHost ? WorldActionService.LocalActorNumber : s_HostActor;
+
+    private static bool InRoom(int actor) => actor > 0 && (actor == WorldActionService.LocalActorNumber || WorldActionService.UserIdOf(actor) != null);
+
+    /// <summary>
+    /// The player a step the clock does is for (A-01): the player who started it (whose action began the wait), if still in
+    /// the room; else the host.
+    /// </summary>
+    private static int TimeActorOf(ulong questId)
+    {
+        int starter = s_ActingByQuest.TryGetValue(questId, out int actor) ? actor : 0;
+        return InRoom(starter) ? starter : WorldActionService.LocalActorNumber;
+    }
+
+    /// <summary>
+    /// A step the clock does is about to run (a day's wait, a shared meal's day: the game's date-change handlers). On the host
+    /// it acts as the player who started the step; a client that asks says so. Returns the scope to restore.
+    /// </summary>
+    public static int BeginTimeDriven(IQuest quest)
+    {
+        s_TimeDriven++;
+        int previous = s_ScopeActor;
+        if (quest != null && WorldActionService.InSharedWorld && WorldActionService.LocalIsHost && s_Loading == 0)
+        {
+            int actor = TimeActorOf(quest.ID);
+            s_ScopeActor = actor == WorldActionService.LocalActorNumber ? 0 : actor;
+        }
+
+        return previous;
+    }
+
+    public static void EndTimeDriven(int previous)
+    {
+        s_TimeDriven = Math.Max(0, s_TimeDriven - 1);
+        s_ScopeActor = previous;
+    }
+
+    /// <summary>A story bark's barks have all played here (<c>QuestBarks.BarksExpired</c>): a client asks the host to complete it.</summary>
+    public static void BeginBarksHeard() => s_BarksHeard++;
+
+    public static void EndBarksHeard() => s_BarksHeard = Math.Max(0, s_BarksHeard - 1);
 
     // ------------------------------------------------------------------ the host records
 
@@ -283,7 +363,8 @@ public static class QuestSync
     /// </summary>
     public static bool PassOnReward(RewardCall call, string rewardKey, string targetKey, string technicalName, bool showPrompt, bool showMassPrompt)
     {
-        if (!Recording || s_ScopeActor <= 0 || s_ScopeActor == WorldActionService.LocalActorNumber)
+        int scope = EffectiveScope;
+        if (!Recording || scope <= 0 || scope == WorldActionService.LocalActorNumber)
         {
             return false;
         }
@@ -291,12 +372,56 @@ public static class QuestSync
         RewardsPassedOn++;
         Add(new Change
         {
-            Kind = Entry.Reward, Actor = s_ScopeActor, Call = call, RewardKey = rewardKey ?? "", TargetKey = targetKey ?? "", TechnicalName = technicalName ?? "",
+            Kind = Entry.Reward, Actor = scope, Call = call, RewardKey = rewardKey ?? "", TargetKey = targetKey ?? "", TechnicalName = technicalName ?? "",
             ShowPrompt = showPrompt, ShowMassPrompt = showMassPrompt,
         });
-        Note($"Reward {call} \"{rewardKey}\" ({targetKey}{technicalName}) given by the story for actor {s_ScopeActor}: passed on to their game.");
+        Note($"Reward {call} \"{rewardKey}\" ({targetKey}{technicalName}) given by the story for actor {scope}: passed on to their game.");
         return true;
     }
+
+    /// <summary>A quest's counter changed on the host (any player's action it counted, or a client's told change): everyone takes the total.</summary>
+    internal static void RecordCounter(QuestManager.Quest quest, int index, int value)
+    {
+        if (quest == null || !WorldActionService.InSharedWorld || !WorldActionService.LocalIsHost || s_Loading > 0)
+        {
+            return;
+        }
+
+        CountersRecorded++;
+        Add(new Change { Kind = Entry.Counter, QuestId = quest.ID, CounterIndex = index, CounterValue = value, Actor = CurrentActor });
+    }
+
+    /// <summary>A quest's counter changed on a client by its own player's action: told to the host (an amount, or a value set).</summary>
+    internal static void TellCounter(QuestManager.Quest quest, int index, int amount, bool set)
+    {
+        if (quest == null || !Following)
+        {
+            return;
+        }
+
+        byte[] data = Request(Op.Count, w =>
+        {
+            w.Write(quest.ID);
+            w.Write(index);
+            w.Write(amount);
+            w.Write(set);
+        });
+        if (WorldActionService.Request(WorldActionKind.Quest, "", "quests", NextTarget(Op.Count), data, $"counter of {Name(quest)}"))
+        {
+            s_Outstanding++;
+            CountersTold++;
+            Note($"Counter {index} of {Name(quest)} {(set ? "set to" : "+")}{amount}: told the host.");
+        }
+    }
+
+    /// <summary>
+    /// This game is applying a change of the host's that another player caused (what the game counts then is theirs); a change
+    /// this game's player caused is applied with this player acting (its letter sent here, counted here).
+    /// </summary>
+    internal static bool Applying => s_Applying > 0 && s_ScopeActor != WorldActionService.LocalActorNumber;
+
+    /// <summary>This game is applying the host's quest changes (whoever caused them: <see cref="Applying"/> says).</summary>
+    internal static bool InApply => s_Applying > 0;
 
     /// <summary>Every frame: the host tells its changes, and its fingerprint every 10 s; outside a shared world nothing is kept.</summary>
     public static void Tick()
@@ -363,7 +488,8 @@ public static class QuestSync
             return true;
         }
 
-        if (!WantsAsking(op, quest))
+        Why why = CurrentWhy;
+        if (!WantsAsking(op, quest, why))
         {
             AskedSkipped++;
             return false;
@@ -395,13 +521,16 @@ public static class QuestSync
             {
                 w.Write(pin);
             }
+
+            w.Write((byte)why);
         });
 
         if (WorldActionService.Request(WorldActionKind.Quest, "", "quests", target, data, $"{op} {Name(quest)}"))
         {
             s_Outstanding++;
             Asked++;
-            Note($"{op} {Name(quest)}{(pinIds.Count > 0 ? $" (pin {string.Join(",", pinIds.Select(p => p.ToString("X")))})" : "")}: asked the host.");
+            Note($"{op} {Name(quest)}{(pinIds.Count > 0 ? $" (pin {string.Join(",", pinIds.Select(p => p.ToString("X")))})" : "")}" +
+                 $"{(why != Why.None ? $" ({why})" : "")}: asked the host.");
         }
         else
         {
@@ -411,12 +540,13 @@ public static class QuestSync
         return false;
     }
 
-    private static bool WantsAsking(Op op, QuestManager.Quest quest)
+    private static bool WantsAsking(Op op, QuestManager.Quest quest, Why why)
     {
-        // Ambient barks reset and restart themselves on every game: the host's own do it for the story
+        // Ambient barks reset and restart themselves on every game: the host's own do it for the story. A story bark whose
+        // barks a player heard to the end is completed for that player (whoever's game heard them first).
         if (quest.ArticyObject is IObjectWithFeatureQuestBarks || quest.ArticyObject is BarkFragment)
         {
-            return false;
+            return op == Op.Complete && (why & Why.BarksHeard) != 0 && quest.IsActive;
         }
 
         switch (op)
@@ -457,10 +587,10 @@ public static class QuestSync
     internal static string Validate(WorldAction request, out string reasonCode)
     {
         reasonCode = null;
-        ReadRequest(request.Data, out Op op, out ulong questId, out _, out _, out _);
-        if (op == Op.SetGlobal || op == Op.State)
+        ReadRequest(request.Data, out Op op, out ulong questId, out _, out _, out _, out Why why, out _);
+        if (op == Op.SetGlobal || op == Op.State || op == Op.Count)
         {
-            return null;
+            return null; // told: a counter the host no longer shows is left (QuestCounters.ApplyTold logs it)
         }
 
         if (!Singleton<QuestManager>.TryGetInstance(out QuestManager quests) || quests == null)
@@ -476,7 +606,7 @@ public static class QuestSync
             return $"no quest {questId:X}";
         }
 
-        if (!WantsAsking(op, quest))
+        if (!WantsAsking(op, quest, why))
         {
             reasonCode = WorldAction.Reasons.Gone;
             return $"{Name(quest)} is {quest.State} here";
@@ -488,7 +618,8 @@ public static class QuestSync
     /// <summary>The host does a client's request with the game's own code; its changes are the result everyone applies.</summary>
     internal static byte[] Apply(WorldAction request)
     {
-        ReadRequest(request.Data, out Op op, out ulong questId, out List<ulong> pinIds, out string name, out object value);
+        ReadRequest(request.Data, out Op op, out ulong questId, out List<ulong> pinIds, out string name, out object value, out Why why,
+            out (int Index, int Amount, bool Set) count);
         Singleton<QuestManager>.TryGetInstance(out QuestManager quests);
         if (op == Op.State)
         {
@@ -504,9 +635,24 @@ public static class QuestSync
         List<Change> previousCollecting = s_Collecting;
         s_Collecting = changes;
         s_ScopeActor = request.RequesterActor;
+        if ((why & Why.TimeDriven) != 0 && quests != null)
+        {
+            // A step the clock did, asked by a client whose day changed first: it is for the player who started it
+            int actor = TimeActorOf(questId);
+            s_ScopeActor = actor == WorldActionService.LocalActorNumber ? 0 : actor;
+            TimeDrivenSteps++;
+        }
+
         try
         {
-            if (op == Op.SetGlobal)
+            if (op == Op.Count)
+            {
+                QuestManager.Quest counted = quests?.GetQuestInternal(questId);
+                string done = QuestCounters.ApplyTold(counted, count.Index, count.Amount, count.Set);
+                CountersDoneForOthers++;
+                Note($"Counter {count.Index} of {Name(counted)} {(count.Set ? "set to" : "+")}{count.Amount} from {request.RequesterName}: {done}.");
+            }
+            else if (op == Op.SetGlobal)
             {
                 SetGlobalHere(name, value, record: false);
                 changes.Add(new Change { Kind = Entry.Global, Name = name, Value = value, Actor = request.RequesterActor });
@@ -531,7 +677,8 @@ public static class QuestSync
                 }
 
                 DoneForOthers++;
-                Note($"{op} {Name(quest)} for {request.RequesterName}: done here, {changes.Count} change(s).");
+                BarkSteps += (why & Why.BarksHeard) != 0 ? 1 : 0;
+                Note($"{op} {Name(quest)} for {request.RequesterName}{(why != Why.None ? $" ({why})" : "")}: done here, {changes.Count} change(s).");
             }
         }
         finally
@@ -637,6 +784,13 @@ public static class QuestSync
                         if (change.Actor == local)
                         {
                             GiveReward(change);
+                        }
+
+                        break;
+                    case Entry.Counter:
+                        if (QuestCounters.ApplyHosts(quests.GetQuestInternal(change.QuestId), change.CounterIndex, change.CounterValue))
+                        {
+                            CountersApplied++;
                         }
 
                         break;
@@ -1057,11 +1211,17 @@ public static class QuestSync
     private static byte[] Result(Op op, Action<BinaryWriter> body) => Request(op, body);
 
     private static void ReadRequest(byte[] data, out Op op, out ulong questId, out List<ulong> pins, out string name, out object value)
+        => ReadRequest(data, out op, out questId, out pins, out name, out value, out _, out _);
+
+    private static void ReadRequest(byte[] data, out Op op, out ulong questId, out List<ulong> pins, out string name, out object value, out Why why,
+        out (int Index, int Amount, bool Set) count)
     {
         questId = 0;
         pins = new List<ulong>();
         name = null;
         value = null;
+        why = Why.None;
+        count = (0, 0, false);
         using BinaryReader r = new BinaryReader(new MemoryStream(data ?? Array.Empty<byte>()), Encoding.UTF8);
         byte format = r.ReadByte();
         if (format != Format)
@@ -1077,12 +1237,17 @@ public static class QuestSync
             case Op.Reset:
             case Op.Cancel:
                 questId = r.ReadUInt64();
-                int count = r.ReadInt32();
-                for (int i = 0; i < count && i < 64; i++)
+                int pinCount = r.ReadInt32();
+                for (int i = 0; i < pinCount && i < 64; i++)
                 {
                     pins.Add(r.ReadUInt64());
                 }
 
+                why = r.BaseStream.Position < r.BaseStream.Length ? (Why)r.ReadByte() : Why.None;
+                break;
+            case Op.Count:
+                questId = r.ReadUInt64();
+                count = (r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
                 break;
             case Op.SetGlobal:
                 (name, value) = ReadValue(r);
@@ -1137,6 +1302,11 @@ public static class QuestSync
                         w.Write(change.ShowPrompt);
                         w.Write(change.ShowMassPrompt);
                         break;
+                    case Entry.Counter:
+                        w.Write(change.QuestId);
+                        w.Write(change.CounterIndex);
+                        w.Write(change.CounterValue);
+                        break;
                 }
             }
 
@@ -1177,6 +1347,11 @@ public static class QuestSync
                     change.TechnicalName = r.ReadString();
                     change.ShowPrompt = r.ReadBoolean();
                     change.ShowMassPrompt = r.ReadBoolean();
+                    break;
+                case Entry.Counter:
+                    change.QuestId = r.ReadUInt64();
+                    change.CounterIndex = r.ReadInt32();
+                    change.CounterValue = r.ReadInt32();
                     break;
                 default:
                     throw new InvalidDataException($"quest change kind {(byte)change.Kind}");
@@ -1239,13 +1414,15 @@ public static class QuestSync
         int quests = changes.Count(c => c.Kind == Entry.Quest);
         int globals = changes.Count(c => c.Kind == Entry.Global);
         int rewards = changes.Count(c => c.Kind == Entry.Reward);
+        int counters = changes.Count(c => c.Kind == Entry.Counter);
         string first = "";
         if (Singleton<QuestManager>.TryGetInstance(out QuestManager qm) && qm != null)
         {
             first = string.Join(", ", changes.Where(c => c.Kind == Entry.Quest).Take(4).Select(c => $"{Name(qm.GetQuestInternal(c.QuestId))} {c.State}"));
         }
 
-        return $"{quests} quest change(s){(first.Length > 0 ? $" ({first}{(quests > 4 ? ", ..." : "")})" : "")}, {globals} global(s), {rewards} reward(s)";
+        return $"{quests} quest change(s){(first.Length > 0 ? $" ({first}{(quests > 4 ? ", ..." : "")})" : "")}, {globals} global(s), {rewards} reward(s)" +
+               (counters > 0 ? $", {counters} counter(s)" : "");
     }
 
     internal static void Note(string line)
@@ -1285,6 +1462,17 @@ public static class QuestSync
         lastHostFingerprint = s_LastHostFingerprint == 0 ? null : s_LastHostFingerprint.ToString("X16"),
         wholeStatesAsked = WholeStatesAsked,
         wholeStatesApplied = WholeStatesApplied,
+        timeDrivenStepsForOthers = TimeDrivenSteps,
+        barkStepsForOthers = BarkSteps,
+        counters = new
+        {
+            recorded = CountersRecorded,
+            told = CountersTold,
+            doneForOthers = CountersDoneForOthers,
+            applied = CountersApplied,
+            skippedHere = QuestCounters.Skipped,
+            last = QuestCounters.Last,
+        },
         storyCutscenes = StoryCutscenes.Report(),
         questItems = QuestItems.Report(),
         log = s_Log.Skip(Math.Max(0, s_Log.Count - 25)).ToList(),

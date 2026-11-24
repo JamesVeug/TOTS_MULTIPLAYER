@@ -283,7 +283,7 @@ Seen since (`TEST-RUNS.md`, BUG-72): a client's ring granted and refused, the ho
 
 ## Quests and the story (A-01)
 
-`WorldActionKind.Quest` (`QuestHandler`, global: the host decides) carries the story: a client asks the host to start, complete, reset or cancel a quest, tells it a global its dialogue set, or asks for its whole story; the host does it with the game's code and its result is the list of quest changes and globals it made, with the player who caused each and the host's fingerprint. The host also announces its own changes at the end of each frame, and its fingerprint every 10 s. Everything else is on `19-quests.md`.
+`WorldActionKind.Quest` (`QuestHandler`, global: the host decides) carries the story: a client asks the host to start, complete, reset or cancel a quest, tells it a global its dialogue set, or asks for its whole story; the host does it with the game's code and its result is the list of quest changes and globals it made, with the player who caused each and the host's fingerprint. The host also announces its own changes at the end of each frame, and its fingerprint every 10 s. Since A-01's end it also carries a step's counter (op `Count`, told: a client's own counted change; the host adds it and its change list carries the total, entry `Counter`), and a request's reason (a step the clock did, a bark heard to the end). Two scopes of `WorldActionService` serve it: `ApplyingOthers` (this game is repeating another player's action: what the game counts then is theirs) and `ApplyingFor` (the player whose request the host is deciding: a quest change then is theirs). Everything else is on `19-quests.md`.
 
 ## Shared meals (A-08)
 

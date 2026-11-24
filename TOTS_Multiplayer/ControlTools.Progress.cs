@@ -112,6 +112,9 @@ internal static partial class ControlTools
             clubsFingerprint = own?.Fingerprint(PlayerProgress.ClubsKey),
             missionsFingerprint = own?.Fingerprint(PlayerProgress.MissionsKey),
             tutorialsFingerprint = own?.Fingerprint(PlayerProgress.TutorialsKey),
+            journal = own?.Get(PlayerProgress.JournalKey) is PlayerProgress.Block journal
+                ? new { items = PlayerProgress.JournalItems(journal), fingerprint = own.Fingerprint(PlayerProgress.JournalKey), summary = PlayerProgress.Summary(PlayerProgress.JournalKey) }
+                : null,
             changesNoted = PlayerProgress.Changes,
             clubsFeatureUnlocked = clubs.IsFeatureUnlocked,
             clubs = clubs.m_SessionData.Values.Select(c => new

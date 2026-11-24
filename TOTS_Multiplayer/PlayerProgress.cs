@@ -7,6 +7,7 @@ using ProtoBuf;
 using TotS;
 using TotS.Clubs;
 using TotS.Clubs.Missions;
+using TotS.Data;
 using TotS.DateTime;
 using TotS.Events;
 using TotS.SaveGame;
@@ -38,6 +39,9 @@ public sealed class PlayerProgress
     public const string MissionsKey = "ClubMissionController";
     public const string TutorialsKey = "TutorialManager";
 
+    /// <summary>The cookbook, fish journal and the other encyclopedia counts (the game's <c>ItemReferenceDataLookup</c>, A-01).</summary>
+    public const string JournalKey = "ItemReceivedLookup";
+
     /// <summary>
     /// The game's save systems that are each player's, in the order they are written; the last three are A-03's (the waiting
     /// rewards go in after the friendship, whose read may queue a level's reward). A record written before A-03 lacks them:
@@ -47,6 +51,7 @@ public sealed class PlayerProgress
     {
         ClubsKey, MissionsKey, TutorialsKey,
         PlayerRelationships.RelationshipsKey, PlayerRelationships.KnownInfoKey, PlayerRelationships.DialogueRewardsKey,
+        JournalKey,
     };
 
     public sealed class Block
@@ -143,9 +148,39 @@ public sealed class PlayerProgress
                     : null;
             case TutorialsKey:
                 return Singleton<TutorialManager>.TryGetInstance(out TutorialManager tutorials) && tutorials != null ? tutorials : null;
+            case JournalKey:
+                return Journal();
             default:
                 return PlayerRelationships.SystemFor(key);
         }
+    }
+
+    /// <summary>The game's <c>ItemReferenceDataLookup</c> (registered with the save system at its Start, a lookup table from its Awake).</summary>
+    public static ItemReferenceDataLookup Journal()
+    {
+        if (SaveGameManager.Exists && SaveGameManager.Instance.m_Systems != null)
+        {
+            foreach (SaveGameManager.SystemInfo info in SaveGameManager.Instance.m_Systems)
+            {
+                if (info != null && info.Key == JournalKey && info.m_System is ItemReferenceDataLookup lookup && lookup != null)
+                {
+                    return lookup;
+                }
+            }
+        }
+
+        return Singleton<LookUpManager>.TryGetInstance(out LookUpManager lookups) && lookups != null &&
+               lookups.TryGetLookUpTableOfType(out ItemReferenceDataLookup table) && table != null
+            ? table
+            : null;
+    }
+
+    /// <summary>The journal's reader adds to what is there: emptied first (the last tutorial seen is kept, the tutorials' own).</summary>
+    private static void ClearJournal(ItemReferenceDataLookup journal)
+    {
+        journal.m_ItemReferenceDataTable.Clear();
+        journal.m_DiscoveredFlavourCombos.Clear();
+        journal.m_CaughtLocations.Clear();
     }
 
     private static bool IsRelationshipKey(string key) =>
@@ -216,6 +251,11 @@ public sealed class PlayerProgress
             ClearMissions(missions); // its reader adds to what is there
         }
 
+        if (system is ItemReferenceDataLookup journal)
+        {
+            ClearJournal(journal); // so does the journal's
+        }
+
         using (BinaryReader reader = new BinaryReader(new MemoryStream(block.Data)))
         {
             system.ReadSaveGame(Context(), reader, block.Version);
@@ -250,6 +290,9 @@ public sealed class PlayerProgress
                 missions.m_ClaimedMissions.Clear();
                 missions.OnMissionsChanged();
                 return $"new to this world: no claimed mission, the world's board (the save's had {before})";
+            case ItemReferenceDataLookup journal:
+                ClearJournal(journal); // the game's new-game journal
+                return $"new to this world: an empty journal (the save's, the host's, had {before})";
             default:
                 return $"new to this world: the world's tutorials kept ({before})";
         }
@@ -310,6 +353,8 @@ public sealed class PlayerProgress
                 return $"{missions.m_ClaimedMissions.Count} claimed, {missions.m_MissionHandlers.Sum(h => h.AvailableMissions.Count)} on the board";
             case TutorialManager tutorials:
                 return TutorialLine(tutorials);
+            case ItemReferenceDataLookup journal:
+                return $"{journal.m_ItemReferenceDataTable.Count} item(s) in the journal, {journal.m_CaughtLocations.Count} fishing place(s)";
             default:
                 return "none";
         }
@@ -446,9 +491,13 @@ public sealed class PlayerProgress
             missions = new { claimed, boardDate = lastRefresh, fingerprint = Fingerprint(MissionsKey) },
             tutorialsFingerprint = Fingerprint(TutorialsKey),
             relationships = PlayerRelationships.Describe(this),
+            journal = Get(JournalKey) is Block journal ? new { items = JournalItems(journal), fingerprint = Fingerprint(JournalKey) } : null,
             bytes = Blocks.Sum(b => b.Data.Length),
         };
     }
+
+    /// <summary>How many item types a journal block (the game's <c>ItemReferenceDataLookup</c>, version 1) knows: its first count.</summary>
+    public static int JournalItems(Block block) => block?.Data != null && block.Data.Length >= 4 ? BitConverter.ToInt32(block.Data, 0) : 0;
 
     public override string ToString()
     {
@@ -457,6 +506,7 @@ public sealed class PlayerProgress
         int friends = PlayerRelationships.FriendsIn(Get(PlayerRelationships.RelationshipsKey)).Count;
         int waiting = PlayerRelationships.RewardsIn(Get(PlayerRelationships.DialogueRewardsKey)).Length;
         return $"clubs {clubs}; {claimed} mission(s) claimed; tutorials {Fingerprint(TutorialsKey)}; " +
-               $"{friends} villager(s) above the start level (friendship {Fingerprint(PlayerRelationships.RelationshipsKey)}); {waiting} reward(s) waiting in dialogue";
+               $"{friends} villager(s) above the start level (friendship {Fingerprint(PlayerRelationships.RelationshipsKey)}); {waiting} reward(s) waiting in dialogue" +
+               (Get(JournalKey) is Block journal ? $"; journal {JournalItems(journal)} item(s) ({Fingerprint(JournalKey)})" : "");
     }
 }

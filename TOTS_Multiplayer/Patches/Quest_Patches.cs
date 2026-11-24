@@ -266,4 +266,13 @@ public static class Quest_Patches
             return false;
         }
     }
+
+    /// <summary>
+    /// A quest's letter is also sent from the step's update (<c>QuestBehaviourSendMail.QuestUpdated</c>: a letter not sent yet
+    /// while the step is active), so a game that left the activation to another player would send it to its own player
+    /// there: the acting player's game only, as its activation (not logged: the update can come often).
+    /// </summary>
+    [HarmonyPatch(typeof(QuestBehaviourSendMail), "QuestUpdated")]
+    [HarmonyPrefix]
+    private static bool SendMailUpdated_Prefix(QuestBehaviour sender) => sender == null || QuestSync.ActsHere(sender.Quest);
 }

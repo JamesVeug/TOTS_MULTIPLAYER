@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-24 — A-01's end: step counters, steps the clock does, story barks, the journal, Photon, one machine
+
+Builds of `201778b` plus the rest of A-01 (four deploys: the first, the steps report, BUG-78's fix, the acting player's counts). A hosts with Continue (05th Summer 1390), B joins from the multiplayer menu. Saves backed up first (`20261124-132750-a01-steps`), A's transport switched to Photon with no test bot; saves restored between runs.
+
+| Step | Seen |
+|---|---|
+| **What the story has** (`multiplayer_quests {steps: true}`) | 106 step counters (all in `Tales`): counting steps (fish, picks, planting, watering, cooking, items acquired, decorations) and flags (a quest's letter sent, `QuestBehaviourSendMail`); 29 day-wait steps; 342 story barks without immediate reuse, of which one completes its step when heard (`Dlg_22A97161`, one bark), the others play while their step is active. |
+| **A counting step across both players** (A starts `DOC_Herbs_HasItem`, 3 herbs, out of story order) | The host's activation count (1 herb already in its bag) on both; B's herb (`debug_give`): told, the host's total 2 on both; A's herb: 3, the step completed on both and the next (its dialogue) active, fingerprints equal. |
+| **A client's change reaching the total** (`SAM_Invitations_HasItem`, 2 meals; B gets 2 meals) | B told +1 twice; the host's total reached 2 and the host completed the step as B ("the step's 2 reached: completed"), its follow-up (the meal invite) left to B; B's own request for it refused `gone` (done). |
+| **A day-wait started by B, the host's next day** (B starts `HHI_Prelude_Delay`; A `debug_next_day`) | First build: completed as B, but the HHI letter reached both players' mail (**BUG-78**: the host's `QuestBehaviourSendMail.QuestUpdated` sent it too) and, once fixed, B's twice (B's own letter-sent count was skipped as "another player's", since the host's change list arrives as the host's world action). Final build: the host's date change completed it as B, the letter (`Mail_HHI_Intro_Hobs_1`) in B's mail only, once; the host's letter-sent flag 1, told by B; stories equal. |
+| **The story bark** (`Dlg_22A97161` started on A) | The game cancelled it at once (its tale is not active in this save): not seen. |
+| **The journal** (B's record had none) | B new to it: empty (the host's 158 items), sent to its record (0); a carrot made it 1 on B and in its record; B left and joined again: "This player's ItemReceivedLookup from the host's record: 1 item(s) (the save's, the host's, was 158)". |
+| Errors | None from the mod. B's forced join from inside a world logged the game's own `NullReferenceException`s of an in-place world swap (`MysteryFishable`, `GrowthMedium`, `BuySellActivator`: BUG-50's pattern). |
+
+**Not seen:** the story bark, a counting step with two counters, a time-driven step whose starter left, the harness's real fishing or picking for a counter (the counters were driven by `debug_give`), Steam.
+
+**After the run:** autosaves of the nights discarded, `save_restore {20261124-132750-a01-steps}` (17 of 18 unchanged, `UserPrefs.dat` put back); A's transport and test bot put back by hand (the harness had dropped out; the file is not byte-identical to before the run, the game may have rewritten it).
+
 ## 2026-11-24 — A-01 second slice: the household's quest items, Photon, one machine
 
 Build of `3ea7380` plus the quest-items watch (`QuestItems.cs`, `StorageMove` op `Taken`) and the new tools. A hosts with Continue (05th Summer 1390), B joins from the multiplayer menu. Saves backed up first (`20261124-120227-a01-player-conditions`), A's transport switched to Photon with no test bot.
