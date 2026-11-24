@@ -475,6 +475,7 @@ namespace RealtimeService
 
             (bool run, string why) = SharedRule(clock);
             ClockState now = ClockState.Read(clock, run, why, s_OverrideCount, FestivalHere(clock));
+            FillNightRule(now);
             bool changed = !now.SameSettings(m_LastSent);
             if (!changed && Time.realtimeSinceStartup - m_LastSentAt < HeartbeatSeconds)
             {
@@ -743,6 +744,7 @@ namespace RealtimeService
 
             (bool run, string why) = InRoomWithOthers ? SharedRule(clock) : (GameWouldRun(clock), "the host's own clock");
             ClockState state = ClockState.Read(clock, run, why, s_OverrideCount, FestivalHere(clock));
+            FillNightRule(state);
             state.Version = m_Version;
             writer.Write(true);
             state.Write(writer);

@@ -173,9 +173,25 @@ internal static class Configs
         }
     }
 
+    /// <summary>
+    /// A-13: in the room this game hosts, the day ends when every player is in bed (G-19's rule), instead of when the host
+    /// goes to bed (G-23's, the default). The host's setting is the room's: it goes to every game in the host's clock
+    /// (<c>ClockState.EveryoneToBed</c>), so a client's own setting does nothing until it hosts. Changes a room hosted now at once.
+    /// </summary>
+    public static bool Photon_EveryoneToBed
+    {
+        get => m_Photon_EveryoneToBed != null && m_Photon_EveryoneToBed.Value;
+        set
+        {
+            m_Photon_EveryoneToBed.Value = value;
+            Plugin.Instance.Config.Save();
+        }
+    }
+
     /// <summary>Photon's regions: what the config entry offers, by display name.</summary>
     public static System.Collections.Generic.IReadOnlyList<PhotonRegion> PhotonRegions => regions;
 
+    private static ConfigEntry<bool> m_Photon_EveryoneToBed;
     private static ConfigEntry<bool> m_Photon_PublicRoom;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
     private static ConfigEntry<bool> m_Debug_HostStreamsForRemoteHobbits;
@@ -231,6 +247,9 @@ internal static class Configs
         m_Photon_PublicRoom.SettingChanged += (_, _) => RoomListings.Publish();
         m_Photon_RoomPassword.SettingChanged += (_, _) => RoomListings.Publish();
         m_Photon_PlayerName.SettingChanged += (_, _) => RoomListings.Publish();
+
+        m_Photon_EveryoneToBed = Bind("Photon", "Everyone Goes To Bed", false,
+            "On Photon and on Steam, for the world you host. Off: when you (the host) go to bed, the day ends for everyone, and the others sleep beside your bed. On: the day ends when every player has gone to bed, each in a bed of their own choosing; whoever is in bed first waits for the others. Either way, everyone falls asleep where they stand at midnight. Changes a world you host at once; when you join someone else's world, theirs applies.");
 
         m_Photon_AppId = Bind("Photon", "App Id", "",
             "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");

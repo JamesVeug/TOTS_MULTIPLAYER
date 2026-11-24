@@ -17,14 +17,17 @@ namespace RealtimeService
     /// <summary>
     /// The shared night (backlog G-19, G-23; the rule is in <c>docs/systems/15-clock-and-weather.md</c>, The night).
     /// <list type="bullet">
+    /// <item><b>The room's rule (A-13):</b> the host's <c>Photon</c> / <c>Everyone Goes To Bed</c>, sent to every game in the
+    /// host's clock (<see cref="ClockState.EveryoneToBed"/>), picks one of the two below (<see cref="EveryoneToBed"/>).</item>
     /// <item><b>The host's bed ends the day for everyone (G-23, the rule unless <see cref="EveryoneToBed"/>).</b> When the
     /// host confirms its bed the night starts for everyone at once (<see cref="NightStartNetworkEvent"/>, a
     /// <see cref="NightPlan"/> with a spot beside that bed for every other player): each client warps its hobbit to its
     /// spot and plays the bed's night there. A client's bed starts no night: its page says that the host ends the day, its
     /// Sleep button off, Cancel gets up.</item>
-    /// <item><b>Everyone in bed (G-19, kept for A-13 behind <see cref="EveryoneToBed"/>, off).</b> A player who confirms the
-    /// bed waits in it ("waiting for the others"), a client telling the host (<see cref="NightReadyNetworkEvent"/>); the
-    /// host starts the night when every player waits.</item>
+    /// <item><b>Everyone in bed (G-19, the room's rule when <see cref="EveryoneToBed"/>, A-13).</b> A player who confirms the
+    /// bed waits in it ("waiting for the others, 1 of 2 in bed"), a client telling the host (<see cref="NightReadyNetworkEvent"/>);
+    /// the host starts the night when every player waits, and each sleeps in their own bed. Who waits goes to every game in
+    /// the host's clock: a player out of bed is told with a toast when another goes to bed.</item>
     /// <item>The host also starts the night for everyone when its clock reaches the pass-out time (midnight): every game
     /// passes out where its player stands, at once; and when its game starts a night of its own (the debug "next day", a
     /// festival's end). The plan names one date and time to wake at.</item>
@@ -42,11 +45,27 @@ namespace RealtimeService
         /// <summary>What a client's bed page says (G-23).</summary>
         public const string HostEndsTheDayText = "In multiplayer the host ends the day: you will sleep when the host goes to bed.";
 
+        /// <summary>A player who goes to bed again within this many seconds is not toasted again (A-13).</summary>
+        private const float BedToastRepeatSeconds = 30f;
+
         /// <summary>
-        /// G-19's rule, off: the night starts when every player waits in bed. Off, G-23's: the host's bed ends the day for
-        /// everyone and a client's bed only says so. A-13 brings G-19's rule back as a room option.
+        /// The room's rule (A-13): true, G-19's: the night starts when every player waits in bed. False, G-23's: the host's
+        /// bed ends the day for everyone and a client's bed only says so. The host's <c>Photon</c> / <c>Everyone Goes To Bed</c>:
+        /// on the host (and alone) this game's setting, on a client the host's, from its clock.
         /// </summary>
-        public static bool EveryoneToBed { get; set; }
+        public static bool EveryoneToBed
+        {
+            get
+            {
+                ClockService service = s_Local;
+                if (service != null && service.CurrentRole() == ClockRole.Client)
+                {
+                    return service.m_HostState != null && service.m_HostState.EveryoneToBed;
+                }
+
+                return Configs.Photon_EveryoneToBed;
+            }
+        }
 
         // A client's bed page says that the host ends the day (G-23)
         private static bool s_BedPageRefusing;
@@ -88,6 +107,11 @@ namespace RealtimeService
         // Client: what it last told the host
         private bool? m_ReadySent;
         private float m_ReadySentAt = -1f;
+
+        // A-13: who was in bed at the last frame, when each was last toasted, the rule last seen (a client: the host's)
+        private readonly HashSet<int> m_SeenInBed = new HashSet<int>();
+        private readonly Dictionary<int, float> m_BedToastAt = new Dictionary<int, float>();
+        private bool? m_SeenRule;
 
         /// <summary>This game's player waits in bed for the others.</summary>
         public static bool Waiting => s_Waiting;
@@ -402,16 +426,40 @@ namespace RealtimeService
             ClockRole role = Role;
             DayTransitionController controller = clock.m_ActiveDayTransitionController;
             TrackSubState(controller);
+            bool everyone = EveryoneToBed;
+            bool atBed = controller != null && InConfirmation(controller);
+
+            // A-13: the room's rule became the host's bed while this player waited in bed
+            if (s_Waiting && !everyone && role != ClockRole.Own && s_Night == null)
+            {
+                if (role == ClockRole.Host && atBed)
+                {
+                    StopWaiting();
+                    NightEvent("The room's rule is now the host's bed (A-13) and the host waits in bed: its bed ends the day now.");
+                    StartSharedNight(clock, DayTransitionGameState.sDayTransitionTriggerSequenceIdentifier, WakeTarget(clock, 1, passedOut: false),
+                        "the host went to bed", controller);
+                    return;
+                }
+
+                if (role == ClockRole.Client)
+                {
+                    StopWaiting();
+                    NightEvent("The host's rule is now the host's bed (A-13): no longer waiting in bed.");
+                    SendReadyIfChanged(force: true);
+                }
+            }
+
+            BedNotices(role, everyone);
 
             // A client's bed (G-23): its page says that the host ends the day while it shows the question
-            bool atBed = controller != null && InConfirmation(controller);
-            if (role == ClockRole.Client && !EveryoneToBed && s_Night == null && atBed)
+            if (role == ClockRole.Client && !everyone && s_Night == null && atBed)
             {
                 RefuseBed();
             }
-            else if (s_BedPageRefusing && (!atBed || role != ClockRole.Client || s_Night != null))
+            else if (s_BedPageRefusing && (!atBed || role != ClockRole.Client || s_Night != null || everyone))
             {
-                // Gone, the night started, or no longer in someone else's room (alone again: the bed is this game's own)
+                // Gone, the night started, no longer in someone else's room (alone again: the bed is this game's own), or
+                // the host's rule is now everyone in bed (A-13): the bed works again
                 RestoreBedPage();
             }
 
@@ -484,7 +532,7 @@ namespace RealtimeService
             {
                 StartSharedNight(clock, DayTransitionGameState.sPassOutSequenceIdentifier, WakeTarget(clock, 0, passedOut: true), "midnight");
             }
-            else if (EveryoneToBed && s_Waiting && m_Votes.Keys.All(actor => m_Ready.TryGetValue(actor, out bool ready) && ready))
+            else if (everyone && s_Waiting && m_Votes.Keys.All(actor => m_Ready.TryGetValue(actor, out bool ready) && ready))
             {
                 StartSharedNight(clock, DayTransitionGameState.sDayTransitionTriggerSequenceIdentifier, WakeTarget(clock, 1, passedOut: false), "everyone is in bed");
             }
@@ -517,13 +565,135 @@ namespace RealtimeService
 
         private string WaitText()
         {
-            if (Role != ClockRole.Host)
+            (int inBed, int players) = BedCount();
+            return $"Waiting for the others to go to bed ({inBed} of {players} in bed)...";
+        }
+
+        // ------------------------------------------------------------------ who is in bed (A-13)
+
+        private int LocalActor => m_RealtimeLayer?.GetLocalPlayer()?.ActorID ?? -1;
+
+        /// <summary>
+        /// Host: who waits in bed for the others under G-19's rule (A-13), the host first if it waits, then each client in the
+        /// world (one that votes on the clock) that says it waits. Empty under G-23's rule.
+        /// </summary>
+        private List<int> HostInBed()
+        {
+            List<int> inBed = new List<int>();
+            if (!Configs.Photon_EveryoneToBed)
             {
-                return "Waiting for the others to go to bed...";
+                return inBed;
             }
 
-            int inBed = 1 + m_Votes.Keys.Count(actor => m_Ready.TryGetValue(actor, out bool ready) && ready);
-            return $"Waiting for the others to go to bed ({inBed} of {1 + m_Votes.Count} in bed)...";
+            int local = LocalActor;
+            if (s_Waiting && local >= 0)
+            {
+                inBed.Add(local);
+            }
+
+            inBed.AddRange(m_Votes.Keys.Where(actor => m_Ready.TryGetValue(actor, out bool ready) && ready).OrderBy(actor => actor));
+            return inBed;
+        }
+
+        /// <summary>
+        /// Who waits in bed now (A-13): the host's own count, or on a client the host's latest (with this player, if it has
+        /// gone to bed since).
+        /// </summary>
+        private List<int> InBedNow()
+        {
+            if (CurrentRole() == ClockRole.Host)
+            {
+                return HostInBed();
+            }
+
+            List<int> inBed = m_HostState != null && m_HostState.EveryoneToBed ? new List<int>(m_HostState.InBed) : new List<int>();
+            int local = LocalActor;
+            if (s_Waiting && local >= 0 && !inBed.Contains(local))
+            {
+                inBed.Add(local);
+            }
+
+            return inBed;
+        }
+
+        /// <summary>How many players wait in bed, of how many the night waits for (A-13).</summary>
+        private (int inBed, int players) BedCount()
+        {
+            int inBed = InBedNow().Count;
+            int players = CurrentRole() == ClockRole.Host ? 1 + m_Votes.Count : m_HostState?.Players ?? 0;
+            return (inBed, Math.Max(Math.Max(players, inBed), 1));
+        }
+
+        /// <summary>A-13, for the status: who waits in bed now, and how many players the night waits for.</summary>
+        public (List<int> inBed, int players) BedState() => (InBedNow(), BedCount().players);
+
+        /// <summary>Host: the room's rule and who is in bed, into the clock it sends (A-13).</summary>
+        private void FillNightRule(ClockState state)
+        {
+            state.EveryoneToBed = Configs.Photon_EveryoneToBed;
+            state.Players = 1 + m_Votes.Count;
+            state.InBed = HostInBed();
+        }
+
+        /// <summary>The name the others see over this player's hobbit (A-17), for the toasts.</summary>
+        private string HobbitNameOf(int actor)
+        {
+            IPlayer player = m_RealtimeLayer?.GetPlayerByActorID(actor);
+            string name = RemotePlayer.Find(player?.UserID)?.TagName;
+            if (string.IsNullOrEmpty(name))
+            {
+                name = player?.Name;
+            }
+
+            return string.IsNullOrEmpty(name) ? "Another player" : name;
+        }
+
+        /// <summary>
+        /// A-13: tells this player, with the game's own toast, when another player goes to bed under G-19's rule (unless this
+        /// player is in bed too), and a client when the host changes the room's rule.
+        /// </summary>
+        private void BedNotices(ClockRole role, bool everyone)
+        {
+            if (role == ClockRole.Own)
+            {
+                m_SeenInBed.Clear();
+                m_BedToastAt.Clear();
+                m_SeenRule = null;
+                return;
+            }
+
+            if (role == ClockRole.Client && m_SeenRule != null && m_SeenRule != everyone)
+            {
+                NightEvent($"The host changed the room's rule: {(everyone ? "everyone in bed (G-19)" : "the host's bed (G-23)")}.");
+                NightToast.Show("Ending the day", everyone
+                    ? "The host changed it: the day now ends when everyone is in bed."
+                    : "The host changed it: the day now ends when the host goes to bed.");
+            }
+
+            m_SeenRule = everyone;
+
+            List<int> inBed = everyone && s_Night == null ? InBedNow() : new List<int>();
+            int local = LocalActor;
+            float now = Time.realtimeSinceStartup;
+            foreach (int actor in inBed)
+            {
+                if (m_SeenInBed.Contains(actor) || actor == local)
+                {
+                    continue;
+                }
+
+                string name = HobbitNameOf(actor);
+                (int count, int players) = BedCount();
+                NightEvent($"{name} is in bed ({count} of {players}).");
+                if (!s_Waiting && (!m_BedToastAt.TryGetValue(actor, out float at) || now - at >= BedToastRepeatSeconds))
+                {
+                    m_BedToastAt[actor] = now;
+                    NightToast.Show("Bedtime", $"{name} is in bed. The day ends when everyone is in bed ({count} of {players}).");
+                }
+            }
+
+            m_SeenInBed.Clear();
+            m_SeenInBed.UnionWith(inBed);
         }
 
         private void SendReadyIfChanged(bool force)
@@ -958,6 +1128,9 @@ namespace RealtimeService
 
         private void ResetNightForRoom()
         {
+            m_SeenInBed.Clear();
+            m_BedToastAt.Clear();
+            m_SeenRule = null;
             m_Ready.Clear();
             m_ReadySent = null;
             m_ReadySentAt = -1f;

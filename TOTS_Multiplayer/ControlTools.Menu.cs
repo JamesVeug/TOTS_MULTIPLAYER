@@ -30,6 +30,7 @@ internal static partial class ControlTools
             "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press.\"}, " +
             "\"pickRoom\": {\"type\": \"string\", \"description\": \"An open room's name: picks its row in the list (5.9 part 3).\"}, " +
             "\"public\": {\"type\": \"boolean\", \"description\": \"List my room publicly when I host (the Public Room setting).\"}, " +
+            "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Everyone goes to bed to end the day, when I host (A-13, the Everyone Goes To Bed setting).\"}, " +
             "\"page\": {\"type\": \"integer\", \"description\": \"Move the room list by this many pages.\"}, " +
             "\"regions\": {\"type\": \"boolean\", \"description\": \"Open (true) or close (false) the region picker (Photon).\"}, " +
             "\"pingRegions\": {\"type\": \"boolean\", \"description\": \"Ping every region again (the picker's Ping again).\"}, " +
@@ -56,11 +57,12 @@ internal static partial class ControlTools
         string press = Str(args, "press");
         string pickRoom = Str(args, "pickRoom");
         bool? listPublic = args["public"]?.Type == JTokenType.Boolean ? (bool)args["public"] : null;
+        bool? everyoneToBed = args["everyoneToBed"]?.Type == JTokenType.Boolean ? (bool)args["everyoneToBed"] : null;
         int? page = args["page"]?.Type == JTokenType.Integer ? (int)args["page"] : null;
         bool? regions = args["regions"]?.Type == JTokenType.Boolean ? (bool)args["regions"] : null;
         bool pingRegions = Bool(args, "pingRegions");
         string region = Str(args, "region");
-        if ((name != null || room != null || password != null || press != null || pickRoom != null || listPublic != null || page != null
+        if ((name != null || room != null || password != null || press != null || pickRoom != null || listPublic != null || everyoneToBed != null || page != null
              || regions != null || pingRegions || region != null) && menu == null)
         {
             throw new InvalidOperationException("the multiplayer menu is not open (open: true)");
@@ -68,6 +70,7 @@ internal static partial class ControlTools
 
         menu?.Fill(name, room, password);
         if (listPublic != null) { menu.PressPublic(listPublic); }
+        if (everyoneToBed != null) { menu.PressEveryoneToBed(everyoneToBed); }
         if (page != null) { menu.PressPage(page.Value); }
         if (regions == true) { menu.OpenRegionPicker(); }
         if (regions == false) { menu.CloseRegionPicker(); }
@@ -98,6 +101,7 @@ internal static partial class ControlTools
             error = menu != null && menu.StatusIsError,
             busy = menu != null && menu.Busy,
             publicLabel = menu?.PublicLabel,
+            everyoneToBedLabel = menu?.EveryoneToBedLabel,
             list = menu == null ? null : new
             {
                 hint = menu.ListHint,
@@ -135,7 +139,7 @@ internal static partial class ControlTools
                 pingError = pinger?.RegionPingError,
                 pings = pinger?.GetRegionPings().Select(r => new { code = r.Code, ms = r.PingMs }).ToList(),
             },
-            config = new { playerName = Configs.Photon_PlayerName, roomName = Configs.Photon_RoomName, roomPasswordSet = RoomPassword.IsSet, publicRoom = Configs.Photon_PublicRoom },
+            config = new { playerName = Configs.Photon_PlayerName, roomName = Configs.Photon_RoomName, roomPasswordSet = RoomPassword.IsSet, publicRoom = Configs.Photon_PublicRoom, everyoneToBed = Configs.Photon_EveryoneToBed },
             world = WorldState(),
         });
     }

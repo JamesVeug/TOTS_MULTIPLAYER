@@ -22,6 +22,7 @@
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
 | `Photon` / `Room Password` | empty (none) | Yes, at each join (5.9 part 2): the password the room this game hosts asks every joiner for, and the one this game offers when it joins; empty for none. Kept in plain text. Both transports (`06-network-services.md`, The room password) |
 | `Photon` / `Public Room` | `false` | Yes (5.9 part 3): the rooms this game hosts are listed in the room list of their region (public) or found by name only (private); a room hosted now changes at once (`03-connection-and-rooms.md`, Public rooms and the room list). Both transports |
+| `Photon` / `Everyone Goes To Bed` | `false` | Yes (A-13): in a room this game hosts, the day ends when every player is in bed (G-19's rule) instead of when the host goes to bed (G-23's); the host's clock carries it to every game, so a client's own setting does nothing; a room hosted now changes at once (`15-clock-and-weather.md`, The night). Also the Multiplayer menu's toggle. Both transports |
 | `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start. Photon only |
 | `Photon` / `Max Players` | `10` | Yes, when creating a room. Both transports |
 | `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |

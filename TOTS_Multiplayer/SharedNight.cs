@@ -202,6 +202,43 @@ public sealed class NightPlan
 }
 
 /// <summary>
+/// A-13: a toast at the top of the screen, the game's own (<c>PromptController.AddScreenTopPrompt</c>, the prefab the
+/// shared meals' "cancelled" toast uses: a title and a line), shown once the player walks the world. The game localises a
+/// toast's texts by key and shows a key it does not know as it is, so this mod's words go in as the keys.
+/// </summary>
+public static class NightToast
+{
+    // The shared meals' toast: a title (context) and a line (details), no icon
+    private const int PrefabIndex = 5;
+
+    public static int Shown { get; private set; }
+    public static string Last { get; private set; }
+
+    public static bool Show(string title, string text)
+    {
+        try
+        {
+            if (!Singleton<TotS.UI.PromptController>.TryGetInstance(out TotS.UI.PromptController prompts) || prompts == null)
+            {
+                return false;
+            }
+
+            prompts.AddScreenTopPrompt(new TotS.UI.ToastNotificationDisplayInitialiseArgs(title, text, null, TotS.UI.ToolTipGlyph.None, null,
+                PrefabIndex, requireInteractionState: true));
+            Shown++;
+            Last = title + ": " + text;
+            Debug.Log($"[Night] Toast: {Last}");
+            return true;
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Night] Could not show a toast: " + e.Message);
+            return false;
+        }
+    }
+}
+
+/// <summary>
 /// The bed's "sleep until morning?" page while its player waits for the others (G-19), or on a client, where the host ends
 /// the day (G-23): the question says so, and the Sleep button is switched off; the page's own cancel still gets the player
 /// up. Put back as it was when the wait ends or the page closes.

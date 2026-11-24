@@ -127,6 +127,7 @@ internal static partial class ControlTools
             "\"roomPassword\": {\"type\": \"string\", \"description\": \"Photon / Room Password (\\\"\\\" = none). Read at each join: a host " +
             "checks the next joiner against it, a joiner offers it at its next join.\"}, " +
             "\"publicRoom\": {\"type\": \"boolean\", \"description\": \"Photon / Public Room (5.9 part 3): hosted rooms listed in the room list; a room hosted now changes at once.\"}, " +
+            "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Photon / Everyone Goes To Bed (A-13): in a room this game hosts, the day ends when every player is in bed (true) or when the host goes to bed (false); a room hosted now changes at once.\"}, " +
             "\"region\": {\"type\": \"string\", \"description\": \"Photon / Fixed Region by name or code (5.9 part 3): the connection moves there now when in no room, else once out of it.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
             "\"appearanceSave\": {\"type\": \"string\", \"description\": \"Multiplayer / Appearance Save (G-08): the save (its name in " +
@@ -1146,11 +1147,12 @@ internal static partial class ControlTools
         string appearanceSave = args["appearanceSave"]?.Type == JTokenType.String ? ((string)args["appearanceSave"]).Trim() : null;
         string roomPassword = args["roomPassword"]?.Type == JTokenType.String ? ((string)args["roomPassword"]).Trim() : null;
         bool? publicRoom = args.Value<bool?>("publicRoom");
+        bool? everyoneToBed = args.Value<bool?>("everyoneToBed");
         string region = Str(args, "region")?.Trim();
         if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null && roomPassword == null
-            && publicRoom == null && region == null)
+            && publicRoom == null && everyoneToBed == null && region == null)
         {
-            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, region and/or hostStreamsForRemoteHobbits");
+            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, everyoneToBed, region and/or hostStreamsForRemoteHobbits");
         }
 
         Configs.PhotonRegion regionChosen = null;
@@ -1218,6 +1220,13 @@ internal static partial class ControlTools
             // Its SettingChanged tells the layer, and a room hosted now is listed or unlisted at once (5.9 part 3)
             Configs.Photon_PublicRoom = publicRoom.Value;
             notes.Add(publicRoom.Value ? "hosted rooms are public (listed)" : "hosted rooms are private (found by name only)");
+        }
+
+        if (everyoneToBed != null)
+        {
+            // The host's clock carries it to every game at its next send, at once (A-13)
+            Configs.Photon_EveryoneToBed = everyoneToBed.Value;
+            notes.Add(everyoneToBed.Value ? "in a room this game hosts, the day ends when everyone is in bed" : "in a room this game hosts, the host's bed ends the day");
         }
 
         if (regionChosen != null)

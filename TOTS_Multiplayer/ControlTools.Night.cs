@@ -55,6 +55,15 @@ internal static partial class ControlTools
         {
             // G-23: the host's bed ends the day for everyone; G-19 (A-13): the night starts when everyone waits in bed
             rule = ClockService.EveryoneToBed ? "everyone in bed (G-19)" : "the host's bed ends the day (G-23)",
+            // A-13: this game's Photon / Everyone Goes To Bed (the room's rule when it hosts), and the host's from its clock
+            ruleSetting = Configs.Photon_EveryoneToBed,
+            hostRule = service?.HostState?.EveryoneToBed,
+            // A-13: who waits in bed now (the host's count, or on a client the host's latest), of how many players
+            inBed = service == null ? null : service.BedState().inBed.Select(a => new { actorId = a, name = PlayerName(a) }).ToList(),
+            players = service?.BedState().players,
+            // A-13: the game's toasts shown for the night (another player in bed, the host's rule changed)
+            toasts = NightToast.Shown,
+            lastToast = NightToast.Last,
             // A client's bed page says that the host ends the day (G-23); how often its player went to bed and was told
             bedPageRefusing = ClockService.BedPageRefusing,
             bedsRefused = ClockService.BedsRefused,

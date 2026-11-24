@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TotS.DateTime;
 using TotS.DateTime.Weather;
 
@@ -16,11 +18,12 @@ namespace Multiplayer;
 /// [real seconds per game hour: float][running: bool][why: string]
 /// [weather: byte][weather overridden: bool][weather override: byte][season: byte][season overridden: bool]
 /// [festival: bool]  (layout 2, A-10)
+/// [everyone to bed: bool][players: byte][in bed: byte] × [actor: int32]  (layout 3, A-13)
 /// </code>
 /// </summary>
 public sealed class ClockState
 {
-    public const byte LayoutVersion = 2;
+    public const byte LayoutVersion = 3;
 
     /// <summary>The host's packet counter: a client applies only a newer one than it has.</summary>
     public int Version;
@@ -61,6 +64,18 @@ public sealed class ClockState
     /// <c>RemoveFestivalTimeAndWeather</c>). A client whose own quest component has not started (or ended) it does so too.
     /// </summary>
     public bool Festival;
+
+    /// <summary>
+    /// The room's rule for ending the day (A-13, the host's <c>Photon</c> / <c>Everyone Goes To Bed</c>): true, the night
+    /// starts when every player waits in bed (G-19); false, the host's bed ends the day for everyone (G-23).
+    /// </summary>
+    public bool EveryoneToBed;
+
+    /// <summary>A-13: the players the host counts for "everyone in bed" (itself and every client in the world).</summary>
+    public int Players;
+
+    /// <summary>A-13: the actors waiting in bed for the others, the host's own included (empty under G-23's rule).</summary>
+    public List<int> InBed = new List<int>();
 
     public ShireDateTime DateTime => new ShireDateTime(new ShireDate(Year, Month, Day), new ShireTime(Hour, Minute));
 
@@ -112,7 +127,8 @@ public sealed class ClockState
                Running == other.Running &&
                Weather == other.Weather && WeatherOverridden == other.WeatherOverridden && WeatherOverride == other.WeatherOverride &&
                Season == other.Season && SeasonOverridden == other.SeasonOverridden &&
-               Festival == other.Festival;
+               Festival == other.Festival &&
+               EveryoneToBed == other.EveryoneToBed && Players == other.Players && InBed.SequenceEqual(other.InBed);
     }
 
     public void Write(BinaryWriter writer)
@@ -135,6 +151,13 @@ public sealed class ClockState
         writer.Write((byte)Season);
         writer.Write(SeasonOverridden);
         writer.Write(Festival);
+        writer.Write(EveryoneToBed);
+        writer.Write((byte)Math.Min(Players, 255));
+        writer.Write((byte)Math.Min(InBed.Count, 255));
+        foreach (int actor in InBed.Take(255))
+        {
+            writer.Write(actor);
+        }
     }
 
     public static ClockState ReadFrom(BinaryReader reader)
@@ -145,7 +168,7 @@ public sealed class ClockState
             throw new InvalidDataException($"clock layout {layout}, this version reads {LayoutVersion}");
         }
 
-        return new ClockState
+        ClockState state = new ClockState
         {
             Version = reader.ReadInt32(),
             OverrideCount = reader.ReadInt32(),
@@ -164,7 +187,17 @@ public sealed class ClockState
             Season = (ShireDateTimeConstants.Season)reader.ReadByte(),
             SeasonOverridden = reader.ReadBoolean(),
             Festival = reader.ReadBoolean(),
+            EveryoneToBed = reader.ReadBoolean(),
+            Players = reader.ReadByte(),
         };
+
+        int inBed = reader.ReadByte();
+        for (int i = 0; i < inBed; i++)
+        {
+            state.InBed.Add(reader.ReadInt32());
+        }
+
+        return state;
     }
 
     public byte[] Serialize()
@@ -192,6 +225,7 @@ public sealed class ClockState
         string weather = WeatherOverridden ? $"{Weather} (overridden)" : Weather.ToString();
         string season = SeasonOverridden ? $"{Season} (overridden)" : Season.ToString();
         return $"#{Version} {TimeText} +{SecondsIntoMinute:0.00}s, {(Running ? "running" : "stopped")} ({Why}), " +
-               $"{SecondsPerGameHour:0.#} s a game hour, {weather}, {season}" + (Festival ? ", festival" : "");
+               $"{SecondsPerGameHour:0.#} s a game hour, {weather}, {season}" + (Festival ? ", festival" : "") +
+               (EveryoneToBed ? $", everyone to bed ({InBed.Count} of {Players} in bed)" : "");
     }
 }

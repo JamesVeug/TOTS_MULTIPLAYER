@@ -64,6 +64,8 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private Button m_Back;
     private Button m_Public;
     private TextMeshProUGUI m_PublicLabel;
+    private Button m_EveryoneToBed;
+    private TextMeshProUGUI m_EveryoneToBedLabel;
     private bool m_Busy;
     private bool m_StatusIsError;
 
@@ -109,6 +111,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     public string RegionLine => m_RegionText != null ? m_RegionText.text : null;
     public string RegionStatus => m_RegionStatus != null ? m_RegionStatus.text : null;
     public string PublicLabel => m_PublicLabel != null ? m_PublicLabel.text : null;
+    public string EveryoneToBedLabel => m_EveryoneToBedLabel != null ? m_EveryoneToBedLabel.text : null;
     public int ListPage => m_ListPage;
 
     /// <summary>The open rooms the list holds (every page), in the order shown.</summary>
@@ -505,10 +508,30 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return $"Could not join \"{room}\": {(string.IsNullOrEmpty(result.Message) ? "error " + result.ErrorCode : result.Message)}";
     }
 
+    /// <summary>A-13, everyone goes to bed to end the day when I host: flips it, or sets it to <paramref name="value"/>.</summary>
+    public void PressEveryoneToBed(bool? value = null)
+    {
+        if (m_Busy)
+        {
+            return;
+        }
+
+        bool everyone = value ?? !Configs.Photon_EveryoneToBed;
+        if (everyone != Configs.Photon_EveryoneToBed)
+        {
+            Configs.Photon_EveryoneToBed = everyone; // a world hosted now: the host's clock tells everyone at once
+        }
+
+        ShowEveryoneToBed();
+        SetStatus(everyone
+            ? "In worlds you host, the day will end when every player has gone to bed."
+            : "In worlds you host, the day will end when you go to bed; the others sleep beside your bed.", error: false);
+    }
+
     private void SetBusy(bool busy)
     {
         m_Busy = busy;
-        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostContinue, m_HostLoad, m_Back, m_Public, m_ChangeRegion })
+        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostContinue, m_HostLoad, m_Back, m_Public, m_EveryoneToBed, m_ChangeRegion })
         {
             if (control != null)
             {
@@ -664,6 +687,14 @@ public sealed class MultiplayerMenu : MonoBehaviour
         if (m_PublicLabel != null)
         {
             m_PublicLabel.text = (Configs.Photon_PublicRoom ? "[x]" : "[  ]") + "  List my room publicly when I host";
+        }
+    }
+
+    private void ShowEveryoneToBed()
+    {
+        if (m_EveryoneToBedLabel != null)
+        {
+            m_EveryoneToBedLabel.text = (Configs.Photon_EveryoneToBed ? "[x]" : "[  ]") + "  Everyone goes to bed to end the day";
         }
     }
 
@@ -888,14 +919,20 @@ public sealed class MultiplayerMenu : MonoBehaviour
         m_Note = Text(p, "Note", NoteText(), 20f, new Vector2(Left, 65f), new Vector2(790f, 80f), FontStyles.Italic);
 
         m_Join = NewButton(p, "Join", new Vector2(Left, -25f), new Vector2(360f, 64f), PressJoin);
-        m_Public = NewButton(p, "Public", new Vector2(Left, -110f), new Vector2(620f, 52f), () => PressPublic());
+        // The host's options for the rooms it hosts: listed (5.9 part 3), and how the day ends (A-13)
+        m_Public = NewButton(p, "Public", new Vector2(Left, -98f), new Vector2(620f, 44f), () => PressPublic());
         m_PublicLabel = m_Public.GetComponentInChildren<TextMeshProUGUI>();
         m_PublicLabel.fontSize = 24f;
         m_PublicLabel.fontStyle = FontStyles.Normal;
         ShowPublic();
-        m_HostContinue = NewButton(p, "Host: Continue", new Vector2(Left - 195f, -190f), new Vector2(360f, 64f), PressHostContinue);
-        m_HostLoad = NewButton(p, "Host: Load Game", new Vector2(Left + 195f, -190f), new Vector2(360f, 64f), PressHostLoad);
-        m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -290f), new Vector2(800f, 90f), FontStyles.Normal);
+        m_EveryoneToBed = NewButton(p, "EveryoneToBed", new Vector2(Left, -150f), new Vector2(620f, 44f), () => PressEveryoneToBed());
+        m_EveryoneToBedLabel = m_EveryoneToBed.GetComponentInChildren<TextMeshProUGUI>();
+        m_EveryoneToBedLabel.fontSize = 24f;
+        m_EveryoneToBedLabel.fontStyle = FontStyles.Normal;
+        ShowEveryoneToBed();
+        m_HostContinue = NewButton(p, "Host: Continue", new Vector2(Left - 195f, -225f), new Vector2(360f, 64f), PressHostContinue);
+        m_HostLoad = NewButton(p, "Host: Load Game", new Vector2(Left + 195f, -225f), new Vector2(360f, 64f), PressHostLoad);
+        m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -305f), new Vector2(800f, 90f), FontStyles.Normal);
         m_Back = NewButton(p, "Back", new Vector2(0f, -385f), new Vector2(240f, 56f), PressBack);
 
         // A line between the columns

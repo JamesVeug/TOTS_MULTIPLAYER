@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — A-13: everyone goes to bed to end the day, Photon, one machine
+
+Build of `6129c6a` plus A-13 (one deploy). A hosts with Continue (05th Summer 1390), its `Everyone Goes To Bed` switched on through `multiplayer_configure`; B opens the multiplayer menu, ticks "Everyone goes to bed to end the day" (its own setting, which a client's game ignores) and joins. Saves backed up first (`20261125-113626-a13`), A's transport Photon with no test bot (as it was).
+
+| Step | Seen |
+|---|---|
+| **The menu** (B, main menu) | The new toggle under "List my room publicly when I host", the host buttons moved down to make room; pressing it: "[x] Everyone goes to bed to end the day" and the status line "In worlds you host, the day will end when every player has gone to bed." (screenshot). |
+| **The join** | B's `night.rule` "everyone in bed (G-19)" from the host's clock (`hostRule` true), 0 of 2 in bed on both. |
+| **Night 1: the host first** (A's clock set to 8:30 PM; A `sleep`) | A's page "Waiting for the others to go to bed (1 of 2 in bed)...", the clocks running (9:09 to 9:33 PM); B logged and toasted "Bedtime: MrPlayer Tunnelly is in bed. The day ends when everyone is in bed (1 of 2)." (gone by the screenshot 10 s later). B `sleep`: its confirmation started the night on both, plans 249 ms apart ("everyone is in bed"), both woke 06th Summer 6:00 AM, each at a bedside spot of the one bed (0.7 m apart); only A autosaved. A waited 23 s. |
+| **Night 2: the client first** (B `sleep`) | B's page "(1 of 2 in bed)" (screenshot); A toasted 2.0 s after B's confirmation: the game's own toast at the top of the screen, title "Bedtime" with its icon, "Balbo Smallburrow is in bed. The day ends when everyone is in bed (1 of 2)." (screenshot). |
+| **The rule switched off while B waited** (A `multiplayer_configure {everyoneToBed: false}`) | B at once: "The host's rule is now the host's bed (A-13): no longer waiting in bed", told the host it was up, its page "In multiplayer the host ends the day: you will sleep when the host goes to bed." with Confirm greyed (screenshot), toast "Ending the day: The host changed it: the day now ends when the host goes to bed." A `sleep`: G-23's night at once, B from its page into it ("the host's bed (from its own bed's page)"), warped to its bedside spot, plans 242 ms apart, both woke 07th Summer 6:00 AM. |
+| **The rule switched off while A waited** (rule on, B warped to the garden, A `sleep` and waiting, then off) | A: "The room's rule is now the host's bed (A-13) and the host waits in bed: its bed ends the day now"; B warped from the garden beside A's bed and into the night 222 ms after A's plan (12 ms after B got it); both woke 08th Summer 6:00 AM. B toasted for each of the two changes. |
+| **Midnight, B in bed and A up** (rule on, A in the garden at 11:35 PM, B `sleep` and waiting) | At midnight A's game passed out ("the host passed out (midnight)"), A where it stood, B from its bed ("bed"), plans 256 ms apart; both woke 09th Summer 9:00 AM (the pass-out's hours), A beside the bed (the game's pass-out rule), B where its bed put it. |
+| Errors | None from the mod (only TOTS_Control's own "Start() can not take parameters" at startup, as every run). |
+
+**Not seen:** a player leaving or joining while another waits in bed, more than one client, beds in different rooms, Steam. Names in the night's log lines carry the name tag's `<noparse>` wrapping (the toast shows them as plain text).
+
+**After the run:** both games' `Everyone Goes To Bed` back off; the night autosaves discarded, `save_restore {20261125-113626-a13}` (verified 18/18 identical); A's transport left as it was (Photon, no test bot; the file now has the new entry, so not byte-identical).
+
 ## 2026-11-25 — A-14: background villagers and animals; BUG-79, Photon, one machine
 
 Builds of `cca85c7` plus A-14 (four deploys: the first; the 0.1 s send rounds and a background villager's activity runner held; every pool instance's runner held; BUG-79's fix with the runner check in `multiplayer_background`). A hosts with Continue (05th Summer 1390), B joins from the multiplayer menu. Saves backed up first (`20261125-033221-a14`), A's transport switched to Photon with no test bot.
