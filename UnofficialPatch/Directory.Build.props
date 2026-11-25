@@ -1,0 +1,7 @@
+<Project>
+  <!-- The game's install path (TOTSPath) comes from the nearest Directory.Path.props at or above this folder (git-ignored, one per machine). -->
+  <PropertyGroup>
+    <DirectoryPathProps>$([MSBuild]::GetPathOfFileAbove('Directory.Path.props', '$(MSBuildThisFileDirectory)'))</DirectoryPathProps>
+  </PropertyGroup>
+  <Import Project="$(DirectoryPathProps)" Condition="'$(DirectoryPathProps)' != ''" />
+</Project>

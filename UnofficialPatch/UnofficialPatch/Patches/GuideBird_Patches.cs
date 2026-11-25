@@ -5,17 +5,17 @@ using TotS.Navigation;
 using TotS.Scriptable_Objects.Map.Navigation;
 using UnityEngine;
 
-namespace Multiplayer;
+namespace UnofficialPatch.Patches;
 
 /// <summary>
-/// The game's own guide-bird defects (BUG-50), seen with this mod removed. Every world load after the first in a
-/// process threw: the game keeps the birds' pool in a static field of <see cref="NavigationIndicator"/>, but moves each
-/// bird it makes or gets back into the <c>StreamingWorld</c> scene, so the birds die with the world while the pool
-/// lives on and hands them out; taking one runs <see cref="NavigationBird.Initialise"/> on a destroyed animator
-/// (up to one throw per bird, and no bird at that indicator meanwhile). A multiplayer session loads worlds often
-/// (a join after playing alone, a client's resync or reconnect), so a pool whose birds have died is dropped here
-/// before the game uses it, and the game's own <c>OnEnable</c> makes a new one.
-/// Two smaller throws of the same code are guarded too: an indicator whose graph node is not registered yet
+/// The guide birds (the birds that fly to the signposts of a tracked location) threw <c>NullReferenceException</c>s
+/// after every world load but the first in a process: a Lorebook load, or a quit to the main menu and Continue.
+/// The game keeps the birds' pool in a static field of <see cref="NavigationIndicator"/>, but moves each bird it makes
+/// or gets back into the <c>StreamingWorld</c> scene, so the birds die with the world while the pool lives on and hands
+/// them out; taking one runs <see cref="NavigationBird.Initialise"/> on a destroyed animator (one throw per bird, up to
+/// 20, and no bird at that signpost meanwhile). A pool whose birds have died is dropped here before the game uses it,
+/// and the game's own <c>OnEnable</c> makes a new one.
+/// Two smaller throws of the same code are guarded too: a signpost whose graph node is not registered yet
 /// (<c>EnsureInitialised</c> passes the missing node on), and a bird still waiting to fly in for a turn the player's
 /// path no longer takes, or while there is no player.
 /// </summary>
@@ -82,7 +82,7 @@ public static class GuideBird_Patches
             Object.Destroy(NavigationIndicator.m_BirdContainer);
         }
 
-        Debug.Log($"[GuideBirds] {dead} of the {s_PoolBirds.Count} guide birds were destroyed with an earlier world; the game's bird pool is made again (BUG-50).");
+        Plugin.Log.LogInfo($"[GuideBirds] {dead} of the {s_PoolBirds.Count} guide birds were destroyed with an earlier world; the game's bird pool is made again.");
         NavigationIndicator.m_BirdContainer = null;
         NavigationIndicator.m_BirdPool = null;
         s_PoolBirds.Clear();
@@ -101,7 +101,7 @@ public static class GuideBird_Patches
 
         if (s_MissingNodesSkipped++ == 0)
         {
-            Debug.Log("[GuideBirds] A guide-bird indicator asked to show the paths of a graph node that is not registered yet; skipped (BUG-50; counted after this one).");
+            Plugin.Log.LogInfo("[GuideBirds] A signpost asked to show the paths of a graph node that is not registered yet; skipped (logged once).");
         }
 
         return false;
@@ -123,14 +123,14 @@ public static class GuideBird_Patches
 
         if (s_StaleTurnsFaced++ == 0)
         {
-            Debug.Log("[GuideBirds] A guide bird flew in for a turn the path no longer takes; it faces the indicator's way (BUG-50; counted after this one).");
+            Plugin.Log.LogInfo("[GuideBirds] A guide bird flew in for a turn the path no longer takes; it faces the signpost's way (logged once).");
         }
 
         __result = __instance.FacingDirection.normalized;
         return false;
     }
 
-    /// <summary>With no player (a world being replaced) a waiting bird waits, as it does while the player is far.</summary>
+    /// <summary>With no player (a world being unloaded) a waiting bird waits, as it does while the player is far.</summary>
     [HarmonyPatch(typeof(NavigationBird), nameof(NavigationBird.TooFarAwayForFlyIn))]
     [HarmonyPrefix]
     private static bool TooFarAwayForFlyIn_Prefix(ref bool __result)

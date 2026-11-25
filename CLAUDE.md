@@ -28,6 +28,10 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` and `icon.png` are copied into the release package by the `Deploy` target, so they are player-facing. `TOTS_Multiplayer/LICENSE` and `icon.png` came from other projects and have not been reviewed. `TOTS_Multiplayer/Scripts/` is empty.
 
+## UnofficialPatch
+
+`UnofficialPatch/` is a separate mod with its own solution (`UnofficialPatch.sln`, `UnofficialPatch.dll`, GUID `TOTS.UnofficialPatch`) for fixes to the game's own defects, with no multiplayer code; it will move to its own repository. It and the multiplayer projects never reference each other. A defect found to be the game's (seen with this mod removed) is fixed there, not in `TOTS_Multiplayer`, and the multiplayer's docs point to it (BUG-50's guide birds were the first). Building `TOTS_Multiplayer.sln` does not build it: `dotnet build UnofficialPatch\UnofficialPatch.sln` deploys it to `BepInEx\plugins\UnofficialPatch\`. Its own `CLAUDE.md` has its rules.
+
 ## Decompiled reference code
 
 `Decompiled/` (git-ignored) holds ILSpy output for the game and its dependencies. **Read the game's implementation before writing or changing a Harmony patch** — several bugs in this repo came from guessing.

@@ -2,6 +2,17 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — BUG-50's fix moved into the UnofficialPatch mod, one game
+
+Build of `c0165f3` with `GuideBird_Patches` moved out of `Multiplayer.dll` into the new `UnofficialPatch.dll` (`UnofficialPatch/`), both deployed. Continue (05th Summer 1390, hosting a room), then `POST /saves/load` of the same save (quit to the main menu, load). No save written.
+
+| Step | Seen |
+|---|---|
+| Plugins | "Unofficial Patch 0.1.0 loaded"; no "(BUG-50)" line from the multiplayer (its copy gone). |
+| The reload | "[Unofficial Patch] [GuideBirds] 20 of the 20 guide birds were destroyed with an earlier world; the game's bird pool is made again." **No exception** in the whole log. |
+
+**Not seen:** UnofficialPatch with the multiplayer removed (the patch has no reference to it); the two smaller guards firing.
+
 ## 2026-11-25 — BUG-80: a client loads the host's world from the main menu, Photon, one machine
 
 Build of `d0bf23f` plus BUG-80's fix (two deploys: the first counted the main menu as up 0.1 s after the quit, before the old world had started to unload, because the menu's page shows at once; the second also waits for the old world's scenes to unload). A hosts with Continue (05th Summer 1390); B loads the same save alone, then joins from inside it. No save written.
