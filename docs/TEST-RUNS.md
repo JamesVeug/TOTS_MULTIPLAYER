@@ -2,6 +2,23 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 1.12: the joiner's wardrobe, Photon, one machine
+
+Build of `d72bee9` plus `JoinerWardrobe`. Saves backed up first (`20261126-014159-1-12-joiner-wardrobe`). A (instance 1) loaded its latest save offline (Auto Continue) and hosted with `multiplayer_host`; that save holds a record of B's usual player ID, so B (instance 2) was given another player ID in its config for the run (a test aid, put back after) to be new to A's world. B's `Appearance Save` is an old autosave whose hobbit wears no shirt or trousers.
+
+| Step | Seen |
+|---|---|
+| B joins from the main menu | New to the world: the new-game inventories given, then "joined a world new to this player: the wardrobe opens once the player is free in the world". |
+| 1.8 s later (screenshot) | The game's wardrobe on its landing screen: Clothing, Appearance, Hobbit Name, B Close; B's hobbit in its own save's look (underclothes, as that save has it), the slots matching what it wears. |
+| Clothing, Randomise Clothing, Back, Close | Closed after 29.7 s; B in the world in a shirt and trousers; "Sending this player's look (changed clothes)". |
+| A | B's look known with the new wardrobe fingerprint (`7de2eeb9`); B's record on A with its hobbit. |
+| B leaves and joins again (from inside the world, `force`) | Its record's look (`7de2eeb9`), `ownWasNew` false, no wardrobe. |
+| Errors | None from the mod. |
+
+No save was written; the saves compared identical to the backup afterwards (18 of 18), and B's player ID was put back.
+
+**Not seen:** a joiner whose first moments are busy (a cutscene, the night) before the wardrobe opens; the wardrobe on Steam.
+
 ## 2026-11-25 — 1.12: Host Game, the main menu as unmodded, Photon, one machine
 
 Build of `53b66c4` plus Host Game (TOTS_MCP `8584773` for the last check). Saves checked identical to the backup `20261125-202552-1-12-newgame` first. A (instance 1, ModdingTools' `Auto Continue Save` on), B (instance 2, off).

@@ -331,6 +331,8 @@ internal static partial class ControlTools
             notices = Safe(SessionNotice.Report),
             // Host Game's New Game, hosted once the game's opening is over (1.12): waiting, hosted, given up, and why
             newGame = Safe(NewGameHosting.Report),
+            // A joiner new to the world gets the game's wardrobe once free (1.12): waiting, open, closed, given up, and why
+            joinerWardrobe = Safe(JoinerWardrobe.Report),
             // The network metre (5.10): its mode, whether it shows, its text, this game's ping as the transport measures it
             metre = Safe(NetworkMetre.Report),
             // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left

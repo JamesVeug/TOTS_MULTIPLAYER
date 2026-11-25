@@ -367,6 +367,9 @@ namespace RealtimeService
             if (players.OwnInventoryIsNew)
             {
                 GiveStartingInventory(inventories);
+
+                // 1.12: no intro for a joiner, but the wardrobe to make their hobbit for this world
+                Multiplayer.JoinerWardrobe.Arm("joined a world new to this player");
             }
         }
 
