@@ -16,11 +16,67 @@ namespace RealtimeService
             public IPlayer Sender;
             public string MessageText;
 
+            /// <summary>5.4: who sent it, kept after they leave (null when not known).</summary>
+            public string SenderUserID;
+
+            /// <summary>5.4: the sender's name in the room when it arrived (null when not known).</summary>
+            public string SenderName;
+
+            /// <summary>5.4: <c>Time.realtimeSinceStartup</c> when this game got it (a join snapshot's: when the snapshot was applied).</summary>
+            public float ReceivedAt;
+
+            /// <summary>5.4: arrived as it was sent, not in a join snapshot's history.</summary>
+            public bool Live;
+
+            /// <summary>5.4: a chat command (<c>!name</c>...): sent and kept, never shown.</summary>
+            public bool IsCommand => MessageText != null && MessageText.StartsWith("!");
+
             public Message(IPlayer sender, string messageText)
             {
                 Sender = sender;
                 MessageText = messageText;
+                SenderUserID = sender?.UserID;
+                SenderName = sender?.Name;
+                ReceivedAt = UnityEngine.Time.realtimeSinceStartup;
             }
+        }
+
+        /// <summary>5.4: the longest message, in characters (UTF-16 code units).</summary>
+        public const int MaxLength = 150;
+
+        /// <summary>5.4: raised for each message as it arrives (not for a join snapshot's history).</summary>
+        public event Action<Message> MessageAdded;
+
+        /// <summary>
+        /// 5.4: a message as it is sent and shown: control characters (line breaks, tabs) turned into spaces, trimmed, at most
+        /// <see cref="MaxLength"/> characters (never half a surrogate pair). Empty for nothing to send.
+        /// </summary>
+        public static string Clean(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return "";
+            }
+
+            System.Text.StringBuilder clean = new System.Text.StringBuilder(text.Length);
+            foreach (char c in text)
+            {
+                clean.Append(char.IsControl(c) ? ' ' : c);
+            }
+
+            string result = clean.ToString().Trim();
+            if (result.Length > MaxLength)
+            {
+                int length = MaxLength;
+                if (char.IsHighSurrogate(result[length - 1]))
+                {
+                    length--;
+                }
+
+                result = result.Substring(0, length).TrimEnd();
+            }
+
+            return result;
         }
 
         public override ServiceTypes ServiceType => ServiceTypes.MessagingPacketService;
@@ -63,7 +119,22 @@ namespace RealtimeService
         {
             // We received a packet from the network.
             // Do nothing with it since commands are done in OnPreSendMessage by the sender
-            Messages.Add(new Message(obj.Packet.OriginalSender, obj.Message));
+            string text = Clean(obj.Message);
+            if (text.Length == 0)
+            {
+                return;
+            }
+
+            Message message = new Message(obj.Packet.OriginalSender, text) { Live = true };
+            Messages.Add(message);
+            try
+            {
+                MessageAdded?.Invoke(message);
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogException(e);
+            }
         }
 
         private void ProcessHostCommands(MessageNetworkEvent messageNetworkEvent)
@@ -104,6 +175,9 @@ namespace RealtimeService
             {
                 // 0 when the sender is unknown (a message synced from a player no longer in the room)
                 writer.Write(message.Sender?.UniqueID ?? 0);
+                // 5.4: who sent it by user ID and name, so a joiner shows a message from a player who has left under their name
+                writer.Write(message.SenderUserID ?? "");
+                writer.Write(message.SenderName ?? "");
                 writer.Write(message.MessageText);
             }
         }
@@ -116,9 +190,14 @@ namespace RealtimeService
             for (int i = 0; i < messageCount; i++)
             {
                 int playerUniqueID = reader.ReadInt32();
+                string userID = reader.ReadString();
+                string name = reader.ReadString();
                 string messageText = reader.ReadString();
-                IPlayer player = m_RealtimeLayer.GetPlayerByUniqueID(playerUniqueID);
-                Messages.Add(new Message(player, messageText));
+                IPlayer player = playerUniqueID != 0 ? m_RealtimeLayer.GetPlayerByUniqueID(playerUniqueID) : null;
+                Message message = new Message(player, messageText);
+                message.SenderUserID = player?.UserID ?? (userID.Length > 0 ? userID : null);
+                message.SenderName = player?.Name ?? (name.Length > 0 ? name : null);
+                Messages.Add(message);
             }
 
             DoMessagesSyncedEvent();

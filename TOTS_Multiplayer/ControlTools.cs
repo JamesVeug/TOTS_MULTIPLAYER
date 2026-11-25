@@ -139,8 +139,10 @@ internal static partial class ControlTools
             "Applies to hobbits created from now on (a player joining, a bot spawned).\"}}}");
 
         Add(addTool, "chat",
-            "Read or send chat in the room (the mod's chat service; the game has no chat window yet). Without send: this player's chat " +
-            "history, oldest first, and the join handshake's state. With send: sends the text. With count > 1 it sends '<send> 1' to " +
+            "Read or send chat in the room (the mod's chat service). Without send: this player's chat " +
+            "history, oldest first, the join handshake's state, the chat window (5.4: the field, the log as shown, whether the game's " +
+            "input is cut off) and the speech bubbles (over which hobbit, shown or why not, time left). With send: sends the text " +
+            "(as the chat field does, without the typing; test_chat_keys types it). With count > 1 it sends '<send> 1' to " +
             "'<send> <count>', the first at once and then one every interval seconds in the background, and answers at once. " +
             "Refused while this player is still joining (its world has not loaded yet).",
             (Func<string, string>)Chat,
@@ -225,6 +227,7 @@ internal static partial class ControlTools
         RegisterLooks(addTool);
         RegisterEmotes(addTool);
         RegisterMap(addTool);
+        RegisterChat(addTool);
         RegisterBackground(addTool);
         RegisterMenu(addTool);
     }
@@ -1106,10 +1109,15 @@ internal static partial class ControlTools
             history = history.Skip(skip).Select((m, i) => new
             {
                 index = skip + i + 1,
-                from = m.Sender?.Name,
-                userId = m.Sender?.UserID,
+                from = m.Sender?.Name ?? m.SenderName,
+                userId = m.Sender?.UserID ?? m.SenderUserID,
+                shownAs = m.IsCommand ? null : ChatWindow.SenderLabel(m.SenderUserID, m.SenderName),
                 text = m.MessageText,
+                live = m.Live,
+                command = m.IsCommand,
             }).ToList(),
+            window = Safe(ChatWindow.Report),
+            bubbles = Safe(ChatBubbles.Report),
         });
     }
 

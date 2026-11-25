@@ -109,6 +109,14 @@ internal class Plugin : BaseUnityPlugin
         GameObject networkMetre = new GameObject("NetworkMetre");
         networkMetre.transform.SetParent(transform);
         networkMetre.AddComponent<NetworkMetre>();
+
+        // 5.4: the chat's log and field, and its speech bubbles over the hobbits
+        GameObject chat = new GameObject("Chat");
+        chat.transform.SetParent(transform);
+        chat.AddComponent<ChatWindow>();
+        GameObject chatBubbles = new GameObject("ChatBubbles");
+        chatBubbles.transform.SetParent(transform);
+        chatBubbles.AddComponent<ChatBubbles>();
         
         TotS.PlayerManager.PlayerChanged += PlayerManagerOnPlayerChanged;
         

@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — 5.4: chat, typed messages and speech bubbles, Photon, one machine
+
+Build of `35e1e13` plus 5.4 (five deploys: the first saw everything below but the long bubbles, the next four fixed a long bubble's wrapping and height). Saves backed up first (`20261125-192105-before-5_4-chat`); no world save was written. A hosted with Continue (05th Summer 1390, the home's bedroom), B ("Player2", Balbo Smallburrow) joined through the Multiplayer menu's Join; the hobbits 1.7–2.7 m apart. Keys and text typed with `multiplayer_test_chat_keys` (Input System keyboard events: the real path from the chat key to the send). 1921×1080 on both.
+
+| Step | Seen |
+|---|---|
+| B: Enter, "hello", W held 1 s, Enter | The field opened (`gameInputBlocked`, the game's actions limited to 0 devices), the hobbit moved 0 m while W was held, Enter sent and closed it; both logs "Balbo Smallburrow  hello" (the hobbit's name, A-17). |
+| B typing (screenshot) | The field under the log, bottom left above the clock, "Typing a <i>reply</i> her\|" after a Backspace, the markup shown as typed. |
+| B: Esc, then W held 0.6 s | Cancelled, no pause menu; then the hobbit moved 1.7 m (the game's input back). |
+| A's own message | A bubble in the game's bark style over A's own hobbit, "Hello from the host" (screenshot), for 5 s. |
+| B's message on A, hobbits 1.7 m apart, A facing B | The bubble over B's hobbit above its name tag (`raisedOverNameTag`), the log line under it (screenshots); a 104-character message wrapped onto three lines in a taller box, growing upwards (screenshot, the last deploy); a one-line one the game's one-line size (screenshot). |
+| B's message behind A's camera | Log only (`hiddenWhileLiveBecause`: behind the camera). |
+| B 6.3 m from A | Log only: "too far (6.3 m, bark range 4.0 m)". |
+| Markup | "A <b>bold</b> test…" shown with its tags as typed in both logs (screenshot). |
+| A sent a message while B was loading the host's world | B's log showed it after the join (replayed, live). |
+| B plays a cutscene (`debug_cutscene_play`, the wolf head's fall) | The field cannot open, the log and a bubble of A's message hidden ("this game plays a cutscene or the night"). |
+| B sends "!unknowncommand x" | In the history as a command; neither log nor bubble. |
+| The log's fade | Gone 10 s after the newest message; back for 10 s when the world came into view after the join. |
+| Errors | None from the mod on either game. |
+
+**Not seen:** a villager's bark beside a chat bubble (none barked near the hobbits), the Mods tab's dropdown for `Chat Key`, Steam, a gamepad.
+
 ## 2026-11-25 — 5.10: the network metre's Off / On / Full with the ping, Photon, one machine
 
 Build of `a362fff` plus 5.10 (two deploys: the second added the dark band behind the text and a slightly larger font). Saves backed up first (`20261125-153450-metre-5-10`); A hosted with Continue (05th Summer 1390), B ("Player2") joined through the Multiplayer menu's Join. 1921×1080 on both. Midway the "Unofficial patch" session, running at the same time, quit and relaunched A for its own test (A's process restarted at 15:47:45 with no crash), so A's part ended there and B's last checks ran with B offline; no save was written by either game (the save folder's newest file is from 2026-11-22), so nothing was restored.

@@ -46,6 +46,9 @@ public class RemoteHobbitNameTag : MonoBehaviour
 
     public float Height => m_Height;
 
+    /// <summary>5.4: the top of the name's text on screen (pixels from the bottom), when visible: a chat bubble goes above it.</summary>
+    public float TopScreenY => ScreenPosition.y + (m_Text != null ? m_Text.renderedHeight : 0f);
+
     /// <summary>The label's state, for multiplayer_status.</summary>
     public string Describe()
     {

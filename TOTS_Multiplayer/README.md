@@ -39,6 +39,7 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 | Multiplayer / Active | Turn the online part of the mod off |
 | Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
 | Multiplayer / Network Metre | The small panel in the top-right corner. Every choice shows your ping (how many milliseconds a message takes to the server and back; lower is better). Off: the ping only. On (default): the ping, the room and its players, or that you are offline, and who the host is. Full: every player with their ping, for finding out what is wrong. Changes at once |
+| Multiplayer / Chat Key | The key that opens the chat (Enter by default; keyboard only). Type your message, Enter sends it, Esc cancels; your hobbit stands still while you type. Messages show in the bottom-left corner, and in a speech bubble over the sender's hobbit when you are close by. Changes at once |
 | Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
 | Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one. The Multiplayer menu's Change region shows each one's ping; a change applies at once when you are not in a room |
 | Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name |

@@ -34,7 +34,7 @@ Status reflects the code as read. "Seen in game" in the notes means the feature 
 | F-14 | Spawn a hobbit for a remote player | Partial | follows the room; moves with its owner (F-20), animates (F-21: walking, skipping, tools, generic animations; G-07), wears its owner's look and a name tag (F-22, F-23; G-08); spawn and removal seen in game, on the host and on a real client |
 | F-20 | Position and rotation sync with interpolation | Built | G-05: owner sends 10 a second unreliably, the host relays, receivers play back 0.15 s behind; seen in game 2026-11-19 (two instances: 0.375 s behind over Photon US East, warps at once); the Steam send is untested |
 | F-15 | "Multiplayer" main-menu button | Built | no feedback while joining |
-| F-16 | Text chat transport and history sync | Partial | no UI |
+| F-16 | Text chat transport and history sync | Done | the chat window and bubbles are F-53 (5.4) |
 | F-17 | `!name` chat command | Built | untested in game |
 | F-18 | Kick player | Partial | routable; nothing triggers it yet; untested in game |
 | F-19 | Replicated network objects | Stub | dormant, see `07-network-objects.md` |
@@ -95,7 +95,7 @@ Grouped to match `BACKLOG.md` milestones.
 | F-50 | Room code: host sees it, joiner types it (today the room name lives in the config / Mods tab) |
 | F-51 | Private / password rooms |
 | F-52 | Lobby and player list UI |
-| F-53 | Chat window: typed messages and speech bubbles over nearby hobbits (`BACKLOG.md` 5.4) |
+| F-53 | ~~Chat window: typed messages and speech bubbles over nearby hobbits~~ (done 2026-11-25, `BACKLOG.md` 5.4, `systems/20-chat.md`) |
 | F-54 | Kick / ban from the UI |
 | F-55 | Connection status and error dialogs |
 | F-56 | Settings in the ModdingTools "Mods" tab — ModdingTools already builds this from every plugin's BepInEx config entries, so it may only need confirming in game and tidying of labels |
