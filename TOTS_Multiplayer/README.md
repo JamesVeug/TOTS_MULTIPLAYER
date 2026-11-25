@@ -21,7 +21,7 @@ This is how it is meant to work:
 2. The host presses **Host Game** on the main menu, checks the room name (and password), and picks **New Game**, **Continue** or **Load Game** there. A save opens the room as it loads; a new game once its opening (the first cutscenes and making your hobbit) is over. The host is told on screen when the room is open. The main menu's own Continue, New Game and Load Game play offline, as without the mod.
 3. Everyone else presses **Multiplayer** on the main menu, types the room name (or picks the room from **Open rooms**) and presses **Join**, and is sent the host's world.
 
-In the world, the pause menu's Game Options has **Players** while you are in a game together: the room name to give your friends, who is playing and their ping. The host can **Remove** a player there (their game carries on on its own); **Remove and block** also keeps them out until the host hosts again.
+In the world, the pause menu's book has a **Players** tab (after Game Options) while you are in a game together: the room name to give your friends, who is playing and their ping. The host can **Remove** a player there (their game carries on on its own); **Remove and block** also keeps them out until the host hosts again.
 
 If the mod cannot reach its servers, your save still loads and you play offline.
 

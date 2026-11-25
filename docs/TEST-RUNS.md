@@ -2,7 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
-## 2026-11-26 — 5.3 and 5.5: the Players panel and Remove, Photon, one machine
+## 2026-11-26 — 5.3 and 5.5 again: the Players tab in the Lorebook, Photon, one machine
+
+The user asked for the Players panel to be part of the Lorebook, a tab. Build of `6eee9e4` with the overlay panel replaced by `LorebookPlayersPage` (deployed several times at 03:00–03:30 while the copies of the game's parts were fitted, last at 03:29). Saves backed up before the first run (`20261126-024823-players-panel`). A (instance 1) loaded its save offline and hosted with `multiplayer_host`; a test bot was the second row while the look was fitted, then B (instance 2) joined through the Multiplayer menu.
+
+| Step | Seen |
+|---|---|
+| A in a room, pause menu (screenshot) | A fifth tab after Game Options: the Game Options tab tinted rose, the game's round medallion with the Fellowship icon over its gear; the Lorebook opened on its own first tab as usual. |
+| The Players tab (screenshot) | "~ Players ~" in the options page's header; the players as option rows (person icon, hobbit's name); on the right two photo-frame cards: Room (E9E4B322; "2 of 10 players. The others join with this room name.") and Player (Bot_1; name in the room, ping); Remove and Remove and block under them in the game's small buttons. |
+| Found and fixed while fitting | The copied tab and the prompt stayed invisible (their intros were copied at their start and never played): given the template's resting places and played when shown. The room code in the heading font was hard to read: the body font. A copied event pointing at a destroyed script threw: skipped. The marks were cut off in the rows: in the player card only. |
+| Remove on the bot (screenshot) | The game's own warning prompt: "Remove Bot_1 from the room?", "Their game carries on offline in a copy of this world. Remove and block also keeps them out until you host again.", Remove / Remove and block / Cancel, Cancel selected with its A glyph. |
+| The Lorebook's Back with the prompt open, then again | The prompt closed, the page stayed; then the pause menu closed. |
+| Remove | The bot left in 0.5 s; the list showed one player. |
+| B joins; B's tab (screenshot) | "2 of 10 players. Hosted by MrPlayer Tunnelly. Only the host can remove players."; no Remove buttons; the host's card marked Host. |
+| A: Remove and block on B | "Balbo Smallburrow was removed and cannot join this room again." under the room on A; B's open page switched to "No room: This game has left the room: you are playing offline."; with the pause menu closed B showed the game's popup "The host has removed you from the room. You are now playing offline in a copy of their world." |
+| B joins again | Refused: `JoinRefusal.Blocked`, "the host has removed you from this room". |
+| Errors | None in either log. |
+
+No save was written; the saves compared identical to the backup afterwards (18 of 18). A Townsfolk tutorial shown on A while the Lorebook was looked at was not saved.
+
+**Not seen:** the away, watching a cutscene and in bed marks; three or more players; more than six (the smaller list); a gamepad in the tab; Steam.
+
+## 2026-11-26 — 5.3 and 5.5: the Players panel and Remove (the first version, an overlay; replaced by the Lorebook tab the same day), Photon, one machine
 
 Build of `f98d9bd` plus `PlayersPanel` and `HostPacketService.Remove` (deployed 02:48; the row's ping moved clear of Remove and the status cleared on a new question, deployed again 02:58). Saves backed up first (`20261126-024823-players-panel`). A (instance 1) loaded its latest save offline (`game_quickstart`) and was driven through its pause menu (`InGameCommon/KeyboardPause`, the Game Options tab and buttons with `ui_click`); B (instance 2) joined through the Multiplayer menu (`multiplayer_menu {press: join}`).
 

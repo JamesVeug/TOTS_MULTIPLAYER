@@ -28,7 +28,7 @@ namespace Multiplayer;
 /// back in its room: "Reconnected. Your room is open again; the others need to join again."</item>
 /// <item><b>Hosting from inside a world</b> (5.8, the pause menu's Host Multiplayer, <see cref="LorebookHostButton"/>): that this
 /// world is open to others and the room name they join with, or why it could not be opened (<see cref="Tell"/>).</item>
-/// <item><b>Removed by the host</b> (5.5, the host's Players panel, <see cref="PlayersPanel"/>): "The host has removed you from
+/// <item><b>Removed by the host</b> (5.5, the Lorebook's Players tab, <see cref="LorebookPlayersPage"/>): "The host has removed you from
 /// the room. You are now playing offline in a copy of their world." (<see cref="TellRemoved"/>).</item>
 /// </list>
 /// A message with an OK button waits until the player is free in the world (the game's <c>InGameState</c> is the current

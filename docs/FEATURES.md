@@ -92,11 +92,11 @@ Grouped to match `BACKLOG.md` milestones.
 
 | ID | Feature |
 |---|---|
-| F-50 | ~~Room code: host sees it, joiner types it~~ (done by earlier work, closed 2026-11-26: the install's random room name, shown to the host in Host Game, the hosting message, the metre and the Players panel, typed in the Multiplayer menu; `BACKLOG.md` 5.1) |
+| F-50 | ~~Room code: host sees it, joiner types it~~ (done by earlier work, closed 2026-11-26: the install's random room name, shown to the host in Host Game, the hosting message, the metre and the Lorebook's Players tab, typed in the Multiplayer menu; `BACKLOG.md` 5.1) |
 | F-51 | Private / password rooms |
-| F-52 | ~~Lobby and player list UI~~ (done: the open rooms before a join, 5.9 part 3, 2026-11-23; the pause menu's Players panel in a room, 5.3, 2026-11-26) |
+| F-52 | ~~Lobby and player list UI~~ (done: the open rooms before a join, 5.9 part 3, 2026-11-23; the Lorebook's Players tab in a room, 5.3, 2026-11-26) |
 | F-53 | ~~Chat window: typed messages and speech bubbles over nearby hobbits~~ (done 2026-11-25, `BACKLOG.md` 5.4, `systems/20-chat.md`) |
-| F-54 | ~~Kick / ban from the UI~~ (done 2026-11-26: the Players panel's Remove and Remove and block, the block until the host's room ends; `BACKLOG.md` 5.5) |
+| F-54 | ~~Kick / ban from the UI~~ (done 2026-11-26: the Lorebook's Players tab's Remove and Remove and block, the block until the host's room ends; `BACKLOG.md` 5.5) |
 | F-55 | ~~Connection status and error dialogs~~ (done by earlier work, closed 2026-11-26: `SessionNotice`, the Multiplayer menu's failures in words, the metre; `BACKLOG.md` 5.6) |
 | F-56 | Settings in the ModdingTools "Mods" tab — ModdingTools already builds this from every plugin's BepInEx config entries, so it may only need confirming in game and tidying of labels |
 | F-57 | Steam friend invites and "Join game" (on top of the Steam transport; see `systems/02-transport-layer.md`, Extension points) |

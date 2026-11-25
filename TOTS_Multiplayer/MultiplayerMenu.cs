@@ -45,11 +45,11 @@ namespace Multiplayer;
 /// </summary>
 public sealed class MultiplayerMenu : MonoBehaviour
 {
-    internal static readonly Color Ink = new Color(0.29f, 0.2f, 0.12f);
-    internal static readonly Color ErrorInk = new Color(0.62f, 0.16f, 0.1f);
-    internal static readonly Color Paper = new Color(0.98f, 0.95f, 0.86f);
-    internal static readonly Color ButtonPaper = new Color(0.93f, 0.85f, 0.62f);
-    internal static readonly Color RowPaper = new Color(0.96f, 0.9f, 0.74f);
+    private static readonly Color Ink = new Color(0.29f, 0.2f, 0.12f);
+    private static readonly Color ErrorInk = new Color(0.62f, 0.16f, 0.1f);
+    private static readonly Color Paper = new Color(0.98f, 0.95f, 0.86f);
+    private static readonly Color ButtonPaper = new Color(0.93f, 0.85f, 0.62f);
+    private static readonly Color RowPaper = new Color(0.96f, 0.9f, 0.74f);
 
     // The two columns' centres on the panel: the fields and buttons on the left, the open rooms (or the regions) on the right
     private const float Left = -430f;
@@ -1188,7 +1188,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     }
 
     // An empty holder at the panel's centre, so its children are placed as the panel's are
-    internal static GameObject Group(Transform parent, string name)
+    private static GameObject Group(Transform parent, string name)
     {
         GameObject go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
@@ -1198,7 +1198,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return go;
     }
 
-    internal static Image NewImage(string name, Transform parent, Color color)
+    private static Image NewImage(string name, Transform parent, Color color)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
@@ -1207,7 +1207,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return image;
     }
 
-    internal static void Stretch(RectTransform rect)
+    private static void Stretch(RectTransform rect)
     {
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
@@ -1215,7 +1215,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    internal static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Vector2 position, Vector2 box, FontStyles style,
+    private static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Vector2 position, Vector2 box, FontStyles style,
         TextAlignmentOptions alignment = TextAlignmentOptions.Center)
     {
         GameObject go = new GameObject(name, typeof(RectTransform));
@@ -1239,7 +1239,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return label;
     }
 
-    internal static TMP_InputField Field(Transform parent, string name, string value, string placeholder, Vector2 position, int limit, bool password = false)
+    private static TMP_InputField Field(Transform parent, string name, string value, string placeholder, Vector2 position, int limit, bool password = false)
     {
         // Built inactive: TMP_InputField wants its parts in place before it wakes
         GameObject go = new GameObject(name, typeof(RectTransform));
@@ -1295,7 +1295,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return field;
     }
 
-    internal static Button NewButton(Transform parent, string label, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction onClick)
+    private static Button NewButton(Transform parent, string label, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction onClick)
     {
         Image image = NewImage(label.Replace(" ", "").Replace(":", "") + "Button", parent, ButtonPaper);
         Outline buttonEdge = image.gameObject.AddComponent<Outline>();

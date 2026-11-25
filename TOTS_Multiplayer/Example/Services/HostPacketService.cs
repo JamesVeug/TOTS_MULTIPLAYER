@@ -10,7 +10,7 @@ using UnityEngine;
 namespace RealtimeService
 {
     /// <summary>
-    /// The host's removal of a player from the room (BACKLOG 5.5, the Players panel's Remove: <see cref="Multiplayer.PlayersPanel"/>).
+    /// The host's removal of a player from the room (BACKLOG 5.5, the Lorebook's Players tab's Remove: <see cref="Multiplayer.LorebookPlayersPage"/>).
     /// The host sends <see cref="KickPlayerNetworkEvent"/> to the player alone; that player's game leaves the room and carries
     /// on offline in its copy of the world, told so on screen (as when the host leaves, 4.3a). On the host the player then goes
     /// as any leaver does (G-21: the hobbit gone, the record kept). With block, the host also refuses that player's joins
@@ -70,7 +70,7 @@ namespace RealtimeService
         }
 
         /// <summary>
-        /// Host: removes a player from the room (the Players panel's Remove); with block, refuses their joins until this room
+        /// Host: removes a player from the room (the Lorebook's Players tab's Remove); with block, refuses their joins until this room
         /// ends. Returns why not, or null.
         /// </summary>
         public string Remove(int actorID, bool block)
