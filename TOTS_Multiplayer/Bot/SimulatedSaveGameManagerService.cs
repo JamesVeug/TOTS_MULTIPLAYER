@@ -9,16 +9,17 @@ namespace RealtimeService
     public class SimulatedSaveGameManagerService : SaveGameManagerService
     {
         /// <summary>
-        /// A bot never really hosts (BUG-49). If it did, it would send the most recent save file from disk, header
-        /// included, rather than save the host's world a second time.
+        /// A bot never hosts: it only joins its own game's room, and leaves it when the host does (BUG-65). Should it
+        /// ever be asked for a world, it sends an empty one, which the joiner refuses (the base class's way when no
+        /// world can be saved), rather than a save file from disk, whose header <c>SyncFile</c> cannot read (BUG-49), or
+        /// a second save of the world this process's game is playing.
         /// </summary>
         public override UniTask<bool> SnapshotWorld(Action capture)
         {
-            SaveGameManager.SaveFileSystemWin32.SaveFileWin32 file = (SaveGameManager.SaveFileSystemWin32.SaveFileWin32)SaveGameManager.Instance.FileSystem.GetFiles()[0];
-            m_SyncBytes = File.ReadAllBytes(file.m_FilePath);
-            Debug.Log("SimulatedSaveGameManagerService read " + file.m_FilePath + " recent save data of size: " + m_SyncBytes.Length);
+            LogError("A test bot cannot host a world: sending an empty one, which the joiner refuses.");
+            m_SyncBytes = Array.Empty<byte>();
             capture();
-            return UniTask.FromResult(true);
+            return UniTask.FromResult(false);
         }
 
         /// <summary>The bot loads no world, so it is always ready for one.</summary>
