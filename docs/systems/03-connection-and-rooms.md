@@ -75,5 +75,5 @@ Region pings (`IRegionPinger`, `PhotonService.Browsing.cs`): a second, short-liv
 
 ## Known issues
 
-- A client that drops and rejoins the room (the automatic recovery, 4.4) is treated like any join from inside a world: it is sent the host's world, which loads in place of its own (BUG-80's errors). Not run yet.
+- A client that drops and rejoins the room (the automatic recovery, 4.4) is treated like any join from inside a world: it is sent the host's world, which it loads from the main menu after quitting its own (BUG-80). Seen 2026-11-25 (`TEST-RUNS.md`, BUG-80): a 5 s drop, rejoined after 4.9 s, synced 12.2 s later, no exception.
 - The `State` value is informational only. Connects and automatic recovery are single-flight, but nothing guards against other overlapping requests (for example a menu join while a recovery is rejoining).

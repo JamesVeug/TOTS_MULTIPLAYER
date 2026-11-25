@@ -33,6 +33,16 @@ namespace RealtimeService
         // A client has started loading the world the host sent and the game has not finished it yet
         private bool m_LoadingHostWorld;
 
+        // BUG-80: how long a client waits for the main menu after quitting its own world, before giving the join up
+        private const float FrontEndWaitSeconds = 120f;
+
+        // A client is on its way to the main menu to load the host's world from there (BUG-80); the number of the trip
+        private bool m_ThroughFrontEnd;
+        private int m_Trip;
+
+        // The trip did not reach the main menu: the load counts as failed
+        private bool m_TripFailed;
+
         protected override void StartListeningForPackets()
         {
             // No packets of its own: the world arrives in the service's sync packet
@@ -153,13 +163,18 @@ namespace RealtimeService
                    states.Current == TotsSystemGameStates.RunningState.InWorld;
         }
 
-        /// <summary>A client can take the host's world now: the game is not saving or loading.</summary>
+        /// <summary>
+        /// A client can take the host's world now: the game is not saving or loading, and is in the main menu or in a
+        /// world (not loading one).
+        /// </summary>
         public virtual bool IsReadyToLoadWorld
         {
             get
             {
                 SaveGameManager manager = SaveGameManager.Instance;
-                return manager != null && manager.IsIdle;
+                return manager != null && manager.IsIdle &&
+                       Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates states) &&
+                       states.Current is TotsSystemGameStates.RunningState.FrontEnd or TotsSystemGameStates.RunningState.InWorld;
             }
         }
 
@@ -167,26 +182,28 @@ namespace RealtimeService
         /// On a client, after the snapshot: waits until the world the host sent has finished loading (the game's
         /// LoadingWorldCompletedEvent). True at once if no load was started.
         /// <para>
-        /// A join from inside a world (multiplayer_join with force) may reload it without the loading screen, and so
-        /// without that event; then the load counts as done when the save manager is free and the game is in its
-        /// world. From the main menu that cannot hold early: the game is in its Loading state until the event.
+        /// The load always starts from the main menu (a client in a world goes there first, <see cref="LoadThroughFrontEnd"/>),
+        /// where the game is in its Loading state until the event; the game in its world with the save manager free
+        /// also counts, as a fallback.
         /// </para>
         /// </summary>
-        /// <returns>False if it took longer than <paramref name="timeoutSeconds"/>.</returns>
+        /// <returns>False if it took longer than <paramref name="timeoutSeconds"/>, or the main menu never came.</returns>
         public virtual async UniTask<bool> WaitForWorldLoaded(float timeoutSeconds)
         {
             bool loaded = await WaitUntil(() =>
             {
-                if (!m_LoadingHostWorld)
+                if (!m_LoadingHostWorld || m_TripFailed)
                 {
                     return true;
                 }
 
                 SaveGameManager manager = SaveGameManager.Instance;
-                return manager != null && IsWorldReady(manager);
+                return !m_ThroughFrontEnd && manager != null && IsWorldReady(manager);
             }, timeoutSeconds);
 
+            loaded &= !m_TripFailed;
             m_LoadingHostWorld = false;
+            m_TripFailed = false;
             return loaded;
         }
 
@@ -238,21 +255,149 @@ namespace RealtimeService
                 file.results = bytes;
                 file.SaveVersion = hostSaveVersion;
 
-                // The same two calls as the game's own Load button.
-                // reloadWorld must be true: with false the game runs the whole load in a tight loop inside LoadGame,
-                // and the streaming tasks it waits on only finish across frames.
-                // The load ends with the game's LoadingWorldCompletedEvent, which WaitForWorldLoaded waits for.
                 m_LoadingHostWorld = true;
-                manager.LoadGame(file, reloadWorld: true);
-                Singleton<TotsSystemGameStates>.Instance.LoadWorld();
+                m_TripFailed = false;
+                m_Trip++;
+                if (Singleton<TotsSystemGameStates>.Instance.Current != TotsSystemGameStates.RunningState.FrontEnd)
+                {
+                    // BUG-80: the game loads a world only from the main menu; replacing one in place leaves the old
+                    // world's objects updating while it is torn down (about a thousand exceptions)
+                    m_ThroughFrontEnd = true;
+                    LoadThroughFrontEnd(file, m_Trip).Forget();
+                    return true;
+                }
+
+                StartLoad(file);
                 return true;
             }
             catch (Exception e)
             {
                 m_LoadingHostWorld = false;
+                m_ThroughFrontEnd = false;
                 Debug.LogException(e);
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The same two calls as the game's own Load button, from the main menu.
+        /// reloadWorld must be true: with false the game runs the whole load in a tight loop inside LoadGame,
+        /// and the streaming tasks it waits on only finish across frames.
+        /// The load ends with the game's LoadingWorldCompletedEvent, which WaitForWorldLoaded waits for.
+        /// </summary>
+        private static void StartLoad(SyncFile file)
+        {
+            SaveGameManager.Instance.LoadGame(file, reloadWorld: true);
+            Singleton<TotsSystemGameStates>.Instance.LoadWorld();
+        }
+
+        /// <summary>
+        /// BUG-80: a client in a world of its own (a 4.2 resync, a 4.4 reconnect, a join from inside a world) quits to
+        /// the main menu first, as the Lorebook's quit does (the room kept), and loads the host's world once the main
+        /// menu is up, as a load from it does. A trip ended by leaving the room stays in the main menu.
+        /// </summary>
+        private async UniTaskVoid LoadThroughFrontEnd(SyncFile file, int trip)
+        {
+            bool StillWanted() => trip == m_Trip && m_LoadingHostWorld;
+            float started = Time.realtimeSinceStartup;
+            float deadline = started + FrontEndWaitSeconds;
+            try
+            {
+                TotsSystemGameStates states = Singleton<TotsSystemGameStates>.Instance;
+
+                // A world of its own still loading is let finish (it cannot be quit before it has its game states)
+                while (states.Current == TotsSystemGameStates.RunningState.Loading && Time.realtimeSinceStartup < deadline)
+                {
+                    await UniTask.Yield();
+                    if (!StillWanted())
+                    {
+                        return;
+                    }
+                }
+
+                if (states.Current == TotsSystemGameStates.RunningState.InWorld)
+                {
+                    Log("This game is in a world: quitting to the main menu, as the game does before a load, to load the host's world from there (BUG-80).");
+                    Multiplayer.TotsGameStates_Patches.KeepRoom = true;
+                    try
+                    {
+                        Singleton<TotsGameStates>.Instance.RestartGame();
+                    }
+                    finally
+                    {
+                        Multiplayer.TotsGameStates_Patches.KeepRoom = false;
+                    }
+                }
+
+                // Ten frames in a row, as the game's front-end loading screen waits for streaming to settle
+                int readyFrames = 0;
+                while ((readyFrames = FrontEndReady(states) ? readyFrames + 1 : 0) < 10)
+                {
+                    if (Time.realtimeSinceStartup > deadline)
+                    {
+                        LogError($"The main menu did not come up within {FrontEndWaitSeconds} s of quitting this game's world. Not loading the host's world.");
+                        m_TripFailed = true;
+                        return;
+                    }
+
+                    // "Press any key" (shown once a process, normally gone by now)
+                    if (yapmTotsInitialFlow.IsReady())
+                    {
+                        yapmTotsInitialFlow.Proceed();
+                    }
+
+                    await UniTask.Yield();
+                    if (!StillWanted())
+                    {
+                        Log("Left the room on the way to the main menu: the host's world is not loaded; this game stays in the main menu.");
+                        return;
+                    }
+                }
+
+                Log($"The main menu is up {Time.realtimeSinceStartup - started:0.0} s after quitting this game's world; loading the host's world from it.");
+                m_ThroughFrontEnd = false;
+                StartLoad(file);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                m_TripFailed = true;
+            }
+            finally
+            {
+                if (trip == m_Trip)
+                {
+                    m_ThroughFrontEnd = false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// The main menu is up as a player would use it: the old world unloaded (the menu's page shows at once, before
+        /// the world has started to unload), the front end's loading screen gone, streaming and the save manager idle,
+        /// the main menu page showing.
+        /// </summary>
+        private static bool FrontEndReady(TotsSystemGameStates states)
+        {
+            if (states.Current != TotsSystemGameStates.RunningState.FrontEnd || states.m_FrontEndGameState.m_LoadingState.IsAwake)
+            {
+                return false;
+            }
+
+            TotS.Streaming.StreamingScene world = states.m_InWorldGameState.m_WorldScene;
+            if ((world != null && !world.IsUnloaded) || UnityEngine.SceneManagement.SceneManager.GetSceneByName("StreamingWorld").isLoaded)
+            {
+                return false;
+            }
+
+            if (SaveGameManager.Instance == null || !SaveGameManager.Instance.IsIdle ||
+                !Singleton<TotS.Streaming.StreamingManager>.TryGetInstance(out TotS.Streaming.StreamingManager streaming) || !streaming.IsIdle)
+            {
+                return false;
+            }
+
+            TotS.UI.FrontEndMainMenuPage menu = Multiplayer.FrontEndMainMenuPagePatches.MainMenuPage;
+            return menu != null && menu.isActiveAndEnabled;
         }
 
         public override void OnRoomStatusChanged(IRoom Room, RoomChangeType roomChangeType)
@@ -263,6 +408,7 @@ namespace RealtimeService
             if (roomChangeType == RoomChangeType.Left)
             {
                 m_LoadingHostWorld = false;
+                m_ThroughFrontEnd = false;
             }
         }
     }

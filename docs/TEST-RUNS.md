@@ -2,6 +2,19 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — BUG-80: a client loads the host's world from the main menu, Photon, one machine
+
+Build of `d0bf23f` plus BUG-80's fix (two deploys: the first counted the main menu as up 0.1 s after the quit, before the old world had started to unload, because the menu's page shows at once; the second also waits for the old world's scenes to unload). A hosts with Continue (05th Summer 1390); B loads the same save alone, then joins from inside it. No save written.
+
+| Step | Seen |
+|---|---|
+| **A forced join from inside a world** (`multiplayer_join {force}` on B) | B: "This game is in a world: quitting to the main menu…", the quit kept the room ("staying in the room"), "The main menu is up 1.9 s after quitting this game's world; loading the host's world from it", the world loaded, synced 12.4 s after the join (10 parked packets replayed); each game showed the other's hobbit. **No exception** on B (the same join before the fix: 981). First build: also none, with the load started 0.1 s after the quit. |
+| **A 4.2 resync** (`multiplayer_test_resync {mode: now}`) | B left and rejoined the room, the banner "Out of step with the host. Reloading the host's world…", the main menu up 1.8 s after the quit, synced 12.1 s after the rejoin, the banner hidden at the load. No exception. |
+| **A 4.4 reconnect** (`multiplayer_test_drop {seconds: 5}`) | Photon timed B out ("Connection lost", Photon's own error line), the banner "Connection lost. Reconnecting…", rejoined after 1 try and 4.9 s, "Reconnected. Loading the host's world…", the main menu up 1.8 s after the quit, synced 12.2 s after the rejoin, the banner hidden. No exception. B in the world beside the host's hobbit afterwards (screenshot). |
+| Errors | None from either game's code on B; A none. Both logs carry TOTS_Control's own "Script error (…Job): Start() can not take parameters" lines (the harness's). |
+
+**Not seen:** a client leaving the room on the way to the main menu (it stays in the main menu, by the code), the main menu not coming within 120 s, a join while the client's own world is still loading (now asked only once it has loaded), Steam.
+
 ## 2026-11-25 — BUG-50: the game's guide birds after a world load, Photon, one machine
 
 Build of `773c73e` plus `Patches/GuideBird_Patches.cs` (one deploy, then a rebuild with unused counters removed). Saves unchanged (no save written in either run).
