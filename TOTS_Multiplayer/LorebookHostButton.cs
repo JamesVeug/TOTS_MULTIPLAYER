@@ -229,8 +229,7 @@ public sealed class LorebookHostButton : MonoBehaviour
     }
 
     /// <summary>Creates the configured room from inside this world and tells the player how it went.</summary>
-    /// <param name="headline">The message's first line on success (default: "You are hosting this world.").</param>
-    public static async UniTask<Result> HostHere(string why, string headline = null)
+    public static async UniTask<Result> HostHere(string why)
     {
         RealtimeManager manager = RealtimeManager.Instance;
         string room = Configs.Photon_RoomName;
@@ -258,7 +257,7 @@ public sealed class LorebookHostButton : MonoBehaviour
             LastOutcome = $"hosting '{name}'";
             Debug.Log($"[LorebookHostButton] Hosting room '{name}'");
             SessionNotice.Tell(SessionNotice.Kind.Hosting,
-                $"{headline ?? "You are hosting this world."}\nOther players can join it with the room name \"{name}\"" +
+                $"You are hosting this world.\nOther players can join it with the room name \"{name}\"" +
                 (RoomPassword.IsSet ? " and your room password." : ".") +
                 (Configs.Photon_PublicRoom ? "\nIt is listed in the Multiplayer menu's list of open rooms." : ""), $"hosting '{name}' ({why})");
         }

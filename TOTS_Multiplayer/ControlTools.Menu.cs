@@ -13,8 +13,7 @@ internal static partial class ControlTools
         Add(addTool, "menu",
             "The main menu's multiplayer menu (5.9): with open, opens it as the main menu's Multiplayer button does; name, room and password put " +
             "text into its fields as the player would type it (password \"\" empties it: no password); press presses one of its buttons (join, " +
-            "newgame = Host: New Game (1.12: hosted once the game's opening is over, multiplayer_status newGame), continue = Host: Continue, " +
-            "load = Host: Load Game, back). Answers whether it is open, the fields (the password only as whether it " +
+            "continue = Host: Continue, load = Host: Load Game, back). Answers whether it is open, the fields (the password only as whether it " +
             "has text and whether the cursor is in it), the status line (and whether it is an error) and whether it is busy. A join's " +
             "outcome comes later: call again (or poll) for the status. 5.9 part 3: pickRoom picks an open room from the list as its row " +
             "does (fills the room name and joins, or asks for the password); public sets List my room publicly; page moves the list a " +
@@ -28,7 +27,7 @@ internal static partial class ControlTools
             "\"name\": {\"type\": \"string\", \"description\": \"Text for the Your name field.\"}, " +
             "\"room\": {\"type\": \"string\", \"description\": \"Text for the Room name field.\"}, " +
             "\"password\": {\"type\": \"string\", \"description\": \"Text for the Password field (5.9 part 2; empty: none).\"}, " +
-            "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"newgame\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press (newgame = Host: New Game, 1.12).\"}, " +
+            "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press.\"}, " +
             "\"pickRoom\": {\"type\": \"string\", \"description\": \"An open room's name: picks its row in the list (5.9 part 3).\"}, " +
             "\"public\": {\"type\": \"boolean\", \"description\": \"List my room publicly when I host (the Public Room setting).\"}, " +
             "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Everyone goes to bed to end the day, when I host (A-13, the Everyone Goes To Bed setting).\"}, " +
@@ -84,9 +83,8 @@ internal static partial class ControlTools
             case "join": menu.PressJoin(); break;
             case "continue": menu.PressHostContinue(); break;
             case "load": menu.PressHostLoad(); break;
-            case "newgame": menu.PressHostNewGame(); break;
             case "back": menu.PressBack(); break;
-            default: throw new ArgumentException("press: join, newgame, continue, load or back");
+            default: throw new ArgumentException("press: join, continue, load or back");
         }
 
         menu = MultiplayerMenu.Current;

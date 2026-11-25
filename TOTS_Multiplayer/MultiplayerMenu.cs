@@ -27,9 +27,8 @@ namespace Multiplayer;
 /// world; a failure is shown on the screen with the reason in words (no such room, full, closed, the room needs a password
 /// or it is wrong, refused by the host for a different build, the world not arriving, not connected) and the player can try
 /// again.</item>
-/// <item><b>Host: New Game</b> / <b>Host: Continue</b> / <b>Host: Load Game</b>: the game's own New Game, Continue and Load
-/// Game, which host a room under the room name as a save loads (as before), a new game once its opening is over (1.12,
-/// <see cref="NewGameHosting"/>). Hosting from inside a world is the pause menu's Host Multiplayer (5.8).</item>
+/// <item><b>Host: Continue</b> / <b>Host: Load Game</b>: the game's own Continue and Load Game, which host a room under the
+/// room name as a save loads (as before). Hosting from inside a world is the pause menu's Host Multiplayer (5.8).</item>
 /// <item>Part 3, <b>Open rooms</b>: the public rooms of this region (<see cref="RoomListings"/>: the layer's room list, kept
 /// while the menu is open and the game is in no room), each with its host's name, its players and whether it asks for a
 /// password; picking one fills the room name and joins (or asks for the password first). <b>List my room publicly</b> sets
@@ -60,7 +59,6 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private TextMeshProUGUI m_Status;
     private TextMeshProUGUI m_Note;
     private Button m_Join;
-    private Button m_HostNewGame;
     private Button m_HostContinue;
     private Button m_HostLoad;
     private Button m_Back;
@@ -223,21 +221,6 @@ public sealed class MultiplayerMenu : MonoBehaviour
         {
             m_Page.OnContinue(); // the game's Continue, which hosts a room first (FrontEndMainMenuPagePatches)
         }
-    }
-
-    /// <summary>
-    /// 1.12: the game's own New Game. The new world is hosted under the room name once the game's opening (the intro and making
-    /// the hobbit) is over (<see cref="NewGameHosting"/>), not at once.
-    /// </summary>
-    public void PressHostNewGame()
-    {
-        if (m_Busy || !SaveFields(out _) || m_Page == null)
-        {
-            return;
-        }
-
-        m_Page.OnNewGame(); // the game's New Game; the menu is still open, so the new game is armed as this button's
-        Close("Host: New Game", keepList: true);
     }
 
     public void PressHostLoad()
@@ -502,8 +485,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         switch (result.ErrorCode)
         {
             case 32758: // GameDoesNotExist
-                return $"No room named \"{room}\" is open. Check the name with the host, that their game has a save loaded{region}. " +
-                       "A host who starts a new game opens the room once the game's opening is over.";
+                return $"No room named \"{room}\" is open. Check the name with the host, that their game has a save loaded{region}.";
             case 32765: // GameFull
                 return $"The room \"{room}\" is full.";
             case 32764: // GameClosed
@@ -549,7 +531,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private void SetBusy(bool busy)
     {
         m_Busy = busy;
-        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostNewGame, m_HostContinue, m_HostLoad, m_Back, m_Public, m_EveryoneToBed, m_ChangeRegion })
+        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostContinue, m_HostLoad, m_Back, m_Public, m_EveryoneToBed, m_ChangeRegion })
         {
             if (control != null)
             {
@@ -948,14 +930,8 @@ public sealed class MultiplayerMenu : MonoBehaviour
         m_EveryoneToBedLabel.fontSize = 24f;
         m_EveryoneToBedLabel.fontStyle = FontStyles.Normal;
         ShowEveryoneToBed();
-        // 1.12: three ways to host, as the main menu has them (a new game's world is hosted once its opening is over)
-        m_HostNewGame = NewButton(p, "Host: New Game", new Vector2(Left - 265f, -225f), new Vector2(255f, 64f), PressHostNewGame);
-        m_HostContinue = NewButton(p, "Host: Continue", new Vector2(Left, -225f), new Vector2(255f, 64f), PressHostContinue);
-        m_HostLoad = NewButton(p, "Host: Load Game", new Vector2(Left + 265f, -225f), new Vector2(255f, 64f), PressHostLoad);
-        foreach (Button host in new[] { m_HostNewGame, m_HostContinue, m_HostLoad })
-        {
-            host.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24f;
-        }
+        m_HostContinue = NewButton(p, "Host: Continue", new Vector2(Left - 195f, -225f), new Vector2(360f, 64f), PressHostContinue);
+        m_HostLoad = NewButton(p, "Host: Load Game", new Vector2(Left + 195f, -225f), new Vector2(360f, 64f), PressHostLoad);
         m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -305f), new Vector2(800f, 90f), FontStyles.Normal);
         m_Back = NewButton(p, "Back", new Vector2(0f, -385f), new Vector2(240f, 56f), PressBack);
 

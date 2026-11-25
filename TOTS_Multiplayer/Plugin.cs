@@ -104,7 +104,6 @@ internal class Plugin : BaseUnityPlugin
         gameObject.AddComponent<NetworkManager>();
         gameObject.AddComponent<LocalSimulatedPlayerManager>();
         gameObject.AddComponent<SessionNotice>(); // 4.3a, 4.4: tells the player on screen that the host left or the connection dropped
-        gameObject.AddComponent<NewGameHosting>(); // 1.12: a new game hosts its world once the game's opening is over
         HostResync.Init(); // 4.2: a client that misses some of the host's packets reloads the host's world
         
         GameObject networkMetre = new GameObject("NetworkMetre");

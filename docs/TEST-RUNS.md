@@ -2,7 +2,9 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
-## 2026-11-25 — 1.12: New Game hosts its world once the game's opening is over, Photon, one machine
+## 2026-11-25 — 1.12: New Game hosting its world once the game's opening is over (taken out again), Photon, one machine
+
+**Taken out the same day at the user's request** (`BACKLOG.md` 1.12): a new game starts offline; to host it the player saves it and hosts it from the main menu's multiplayer menu (Host: Continue, Host: Load Game). The code below was reverted; what the run saw of the game's own opening still holds.
 
 Build of `74a5433` plus 1.12 (one deploy for the run; a second changed only the hosting message's first line, "Your new world is open to other players." to "Your new world is now hosted.", and a log line, not seen in game). Saves backed up first (`20261125-202552-1-12-newgame`). First, offline on B, the game's own opening was watched: New Game → the intro cutscene (58 s, `Cutscene` state) → making the hobbit (`CharacterCustomisation`, three pages and a confirmation) → a second cutscene (about 90 s) → the quest `IntroCutscene` (`FFr_1544FD17`) complete and the player free at "A Warm Welcome" ("Talk to Orlo"), the FTUE still on (`IsFTUEComplete` false, the clock hidden and held). No moment in between is free.
 
