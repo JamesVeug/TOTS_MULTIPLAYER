@@ -26,8 +26,10 @@ dotnet build UnofficialPatch.sln                                 # build AND dep
 
 ## Conventions
 
+- **Every change to the game is noted in `UnofficialPatch/README.md`** (its Fixes table: the area, what the player saw, what the fix does), in the same change as the code: a new patch, a patch that changes what it does, or one removed. The README is player-facing (it ships in the package), so it must always list exactly what this mod changes in the game. Add a `CHANGELOG.md` line too.
+
 - One file per game area, `Patches/<Area>_Patches.cs`, static `[HarmonyPatch]` classes applied in bulk by `Plugin.Awake`.
 - Read the game's code before writing a patch: ILSpy output is in the multiplayer repository's `Decompiled/` (git-ignored, copyrighted: never commit it or copy game code here). For a transpiler, check real IL.
 - Prefer fixing the cause over hiding the error. Silence an error only when it is harmless and the cause cannot be reached.
-- Each patch class's summary says what the player saw, the cause in the game's code and what the fix does; each fix gets a row in `README.md` and a line in `CHANGELOG.md`.
+- Each patch class's summary says what the player saw, the cause in the game's code and what the fix does.
 - Log through `Plugin.Log`, once per kind of event, not per frame.
