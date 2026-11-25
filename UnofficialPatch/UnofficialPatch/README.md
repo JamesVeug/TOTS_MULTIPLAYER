@@ -8,7 +8,7 @@ Everything this mod changes, compared with the game without any mods.
 
 ### What's new
 
-- Nothing yet.
+- All food can be placed around the home in decorate mode, not just meals: ingredients, fish, cheeses, jams and seasonings, from the backpack or pantry.
 
 ### What's changed
 
@@ -22,3 +22,7 @@ Everything this mod changes, compared with the game without any mods.
 ## Install
 
 Install BepInEx 5, then copy the `UnofficialPatch` folder into `BepInEx\plugins\`.
+
+## Removing the mod
+
+Put away any food you placed (other than meals) first: without the mod it disappears from the save.

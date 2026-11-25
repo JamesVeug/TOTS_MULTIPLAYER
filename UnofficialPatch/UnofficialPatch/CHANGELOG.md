@@ -4,7 +4,7 @@
 
 ### What's new
 
-- Nothing.
+- All food can be placed in decorate mode, not just meals.
 
 ### What's changed
 

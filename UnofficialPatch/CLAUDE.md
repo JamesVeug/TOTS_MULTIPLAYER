@@ -33,3 +33,5 @@ dotnet build UnofficialPatch.sln                                 # build AND dep
 - Prefer fixing the cause over hiding the error. Silence an error only when it is harmless and the cause cannot be reached.
 - Each patch class's summary says what the player saw, the cause in the game's code and what the fix does.
 - Log through `Plugin.Log`, once per kind of event, not per frame.
+- A save written with this mod must still load without it. Anything the game alone cannot read back (a placed ingredient has no placeable without this mod, and its scene's load would stall) is written so the game skips it (`FoodDecor_Patches`: the item's type ID gets an alias the game does not know), and the README's "Removing the mod" says what is lost.
+- The running game keeps the plugin it started with (BepInEx does not lock the DLL, so a deploy succeeds): restart the game after deploying.
