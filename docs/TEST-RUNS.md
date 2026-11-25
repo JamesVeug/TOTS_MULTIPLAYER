@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — 5.10: the network metre's Off / On / Full with the ping, Photon, one machine
+
+Build of `a362fff` plus 5.10 (two deploys: the second added the dark band behind the text and a slightly larger font). Saves backed up first (`20261125-153450-metre-5-10`); A hosted with Continue (05th Summer 1390), B ("Player2") joined through the Multiplayer menu's Join. 1921×1080 on both. Midway the "Unofficial patch" session, running at the same time, quit and relaunched A for its own test (A's process restarted at 15:47:45 with no crash), so A's part ended there and B's last checks ran with B offline; no save was written by either game (the save folder's newest file is from 2026-11-22), so nothing was restored.
+
+| Step | Seen |
+|---|---|
+| A, On (the default), hosting | Top right: "Ping 214 ms / Room E9E4B322 (1/10) / You are the host", the number amber; the tale tracker (top left), the clock (bottom left) and the Inspect prompt (bottom right) uncovered (screenshot). Before the change the old metre sat over the tale tracker's title (screenshot, the first launch). |
+| B starting, and at the main menu | "Not connected / Offline: in no room" while starting; at the main menu "Ping 216 ms / Offline: in no room" (Photon's round trip read out of a room). |
+| B joined, On | "Ping 210 ms / Room E9E4B322 (2/10) / Host: Player"; `localPingMs` 210 against the 206 its published property had (Photon's own round trip, read live). |
+| B to Full (`multiplayer_configure {networkMetre: Full}`, applied at once, no restart) | "Ping 221 ms / Room E9E4B322 (2/10) / Host: Player / State: JoinedRoom · connected · Photon / To the host, through the server: about 441 ms / · Player (host) 220 ms / · Player2 (you) 221 ms", on a faint dark band readable on the light wall (cropped screenshot). |
+| A to Off | Only "Ping 215 ms" (screenshot). |
+| Kept | Both config files held the new `Network Metre` value (`Off`, `Full`) after the change; put back to `On` afterwards. |
+| B after A's game was restarted (the host gone) | The host-left notice, and the metre at once "Ping 217 ms / Offline: in no room / State: Connected · connected · Photon", drawn above the notice (screenshot). |
+| B's pause menu (Lorebook) | The metre's corner is free of the Lorebook's tabs and pages (screenshot). |
+| B in a cutscene (`debug_cutscene_play`, the gate's establishing shot) | The metre hidden (screenshot). |
+| Errors | None from the mod on either game. |
+
+**Not seen:** the Mods tab's dropdown itself (the setting was changed through the same config entry), Steam (a Steam host's "Hosting", a client's ping to its host), a 4K screen, photo mode, the night (hidden by the same flag as the cutscene).
+
 ## 2026-11-25 — BUG-50's fix moved into the UnofficialPatch mod, one game
 
 Build of `c0165f3` with `GuideBird_Patches` moved out of `Multiplayer.dll` into the new `UnofficialPatch.dll` (`UnofficialPatch/`), both deployed. Continue (05th Summer 1390, hosting a room), then `POST /saves/load` of the same save (quit to the main menu, load). No save written.

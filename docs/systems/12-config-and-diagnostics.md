@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the overlay is always on. Seen in game (`TEST-RUNS.md`): the entries in ModdingTools' Mods tab with `Transport` built as a dropdown, and the overlay.
+**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the network metre shows what the player's `Network Metre` setting asks for (5.10, seen in game 2026-11-25). Seen in game (`TEST-RUNS.md`): the entries in ModdingTools' Mods tab with `Transport` built as a dropdown, and the metre in each of its modes.
 
 ## Key files
 
@@ -17,6 +17,7 @@
 | `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
 | `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
 | `Multiplayer` / `Appearance Save` | empty | Yes, at each join: the save (its name in the save list, the file name without `.tots`) whose hobbit this player looks like in someone else's world; empty = the save Continue would load (G-08, `10-remote-players.md`, Appearance). Both transports |
+| `Multiplayer` / `Network Metre` | `On` | Yes, at every redraw of the metre (5.10): `Off` (the ping only), `On` (the ping, the room and its player count or "Offline", the host), `Full` (also the connection state, every player with their ping, a Photon client's estimated delay to the host, the test bots). An enum entry, so a dropdown in the Mods tab; a change applies at once (its `SettingChanged` redraws) |
 | `Photon` / `Fixed Region` | `"USA, East"` | Yes, at every connect. A change moves the connection to the new region at once when the game is in no room, else once it is in none (5.9 part 3, `RegionSwitch`; `03-connection-and-rooms.md`, Regions). Photon only |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
@@ -41,7 +42,8 @@
 
 ## Diagnostics
 
-- **`NetworkMetre`** — a full-screen overlay canvas (sorting order 32767) with a legacy `Text` showing connection state, room name and player count, the player list, and each bot's state. Always visible.
+- **`NetworkMetre`** (5.10) — a small panel in the top-right corner (screen-space canvas, sorting order 32767, scaled with the screen's height from 1080 lines), clear of the game's tale tracker (top left), clock (bottom left) and prompts (bottom right), and of the Lorebook's tabs: a TextMesh Pro text in the game's default font asset (the name tags' font) with a dark outline, on a faint dark band sized to the text. What it shows is the `Network Metre` setting, read at each redraw: every mode starts with this game's ping (`Ping 42 ms`, the number green to 120 ms, amber to 250, red above; "Not connected", "Reconnecting…" or, on a Steam host, "Hosting" when there is no number); `On` adds the room (`Room NAME (2/10)`) and the host (`Host: NAME` or `You are the host`), or "Offline: in no room"; `Full` adds the connection state and transport, a Photon client's estimate of its delay to the host (its own round trip plus the host's published one, both through the server: shown in Full only, decided by Claude, review), every player with their marks (host, you, away) and published ping (the local one live), and each test bot's state. Names are shown as typed (`<noparse>`). The text is rebuilt four times a second and set only when it changed. Hidden while multiplayer is off in the settings and while this game plays a cutscene or the night (`CutsceneSync.LocalHoldsPlayer`, as the name tags). `multiplayer_status` `metre` reports it.
+- **This game's ping** comes from the layer's optional `ILocalPing` (`RealtimeService`, `LocalPing.cs`): Photon's round trip to its server (`LoadBalancingPeer.RoundTripTime`, read live, in a room or not), a Steam client's to its host (`QuickStatus().Ping` on its host connection; -1 on the host, which has no peer of its own). The published `PING` player property (`02-transport-layer.md`, Ping) is unchanged and is what other players' pings in Full show.
 - **Logging** — services and controllers log through `IRealtimeLayer.Log*`, which prefixes `[PhotonService][instanceID]` or `[SteamService][instanceID]`; that is how main-client and bot output are told apart. Every packet sent or received is still logged.
 - **Trace logging** (`Debug` / `Trace Logging`, off by default):
   - `SaveGameManager_Patches` traces every step of the game's load operation, including one line per `LoadOperation.Update`.
@@ -55,6 +57,5 @@ Runtime output goes to `$(TOTSPath)\BepInEx\LogOutput.log`.
 ## Known issues
 
 - Installs that ran an older build have `Fixed Region = Asia` in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
-- `NetworkMetre` is drawn in the top-left corner, on top of the game's quest tracker (seen in game), and cannot be turned off (`BACKLOG.md` 0.5).
-- `NetworkMetre` takes its font from `TMP_Settings.defaultFontAsset.sourceFontFile`, which can be null in a player build; the overlay would then render nothing.
+- The metre sits above the game's own menus and modals (as before 5.10); in its corner nothing of the game's was seen under it (the world, the Lorebook, the host-left notice, the main menu). The game's photo mode was not checked.
 - Unless `Photon` / `App Id` is set, every install shares the built-in Photon app and its concurrent-user allowance.

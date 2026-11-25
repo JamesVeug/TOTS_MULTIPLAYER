@@ -127,6 +127,28 @@ internal static class Configs
         }
     }
 
+    /// <summary>How much the network metre in the top-right corner shows (BACKLOG 5.10). Every mode shows this game's ping.</summary>
+    public enum MetreMode
+    {
+        /// <summary>The ping, one small line.</summary>
+        Off,
+        /// <summary>The ping, the room (name, players) or "offline", and the host.</summary>
+        On,
+        /// <summary>Everything: the connection's state, every player with their ping, the test bots.</summary>
+        Full
+    }
+
+    /// <summary>5.10: read every time the metre draws; a change applies at once.</summary>
+    public static MetreMode Multiplayer_NetworkMetre
+    {
+        get => m_Multiplayer_NetworkMetre != null ? m_Multiplayer_NetworkMetre.Value : MetreMode.On;
+        set
+        {
+            m_Multiplayer_NetworkMetre.Value = value;
+            Plugin.Instance.Config.Save();
+        }
+    }
+
     public static bool Debug_SpawnTestBot => m_Debug_SpawnTestBot.Value;
 
     /// <summary>Detailed traces for mod development: save loading step by step, patched IL, remote hobbit components, stack traces.</summary>
@@ -147,6 +169,7 @@ internal static class Configs
     private static ConfigEntry<TransportType> m_Multiplayer_Transport;
     private static ConfigEntry<string> m_Multiplayer_PlayerId;
     private static ConfigEntry<string> m_Multiplayer_AppearanceSave;
+    private static ConfigEntry<MetreMode> m_Multiplayer_NetworkMetre;
     private static ConfigEntry<bool> m_Debug_SpawnTestBot;
     /// <summary>5.9 part 2: the password of the room this game hosts or joins (trimmed); empty for none.</summary>
     public static string Photon_RoomPassword
@@ -221,6 +244,11 @@ internal static class Configs
 
         m_Multiplayer_AppearanceSave = Bind("Multiplayer", "Appearance Save", "",
             "Which of your saves your hobbit looks like when you join someone else's game: its name in the game's save list (the save file's name without .tots). Leave it empty to look like the hobbit of the save Continue would load. Read each time you join.");
+
+        // An enum entry: a dropdown in the Mods tab (5.10)
+        m_Multiplayer_NetworkMetre = Bind("Multiplayer", "Network Metre", MetreMode.On,
+            "What the small multiplayer panel in the top-right corner of the screen shows. Every choice shows your ping: how many milliseconds a message takes to go to the server and back (on Steam, to the host and back); lower is better. Off: only the ping. On: the ping, the room you are in and its number of players (or that you are offline), and who the host is. Full: everything, with every player's ping, for finding out what is wrong. Changes at once.");
+        m_Multiplayer_NetworkMetre.SettingChanged += (_, _) => NetworkMetre.Refresh();
 
         // The settings below are in the Photon section for historical reasons. Player Name, Room Name and
         // Max Players apply to both transports; renaming the section would throw away every player's values.

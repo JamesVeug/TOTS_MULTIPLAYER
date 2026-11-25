@@ -129,6 +129,7 @@ internal static partial class ControlTools
             "\"publicRoom\": {\"type\": \"boolean\", \"description\": \"Photon / Public Room (5.9 part 3): hosted rooms listed in the room list; a room hosted now changes at once.\"}, " +
             "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Photon / Everyone Goes To Bed (A-13): in a room this game hosts, the day ends when every player is in bed (true) or when the host goes to bed (false); a room hosted now changes at once.\"}, " +
             "\"region\": {\"type\": \"string\", \"description\": \"Photon / Fixed Region by name or code (5.9 part 3): the connection moves there now when in no room, else once out of it.\"}, " +
+            "\"networkMetre\": {\"type\": \"string\", \"enum\": [\"Off\", \"On\", \"Full\"], \"description\": \"Multiplayer / Network Metre (5.10): what the top-right panel shows (every mode the ping); applies at once. multiplayer_status metre reads it back.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
             "\"appearanceSave\": {\"type\": \"string\", \"description\": \"Multiplayer / Appearance Save (G-08): the save (its name in " +
             "list_saves, without .tots) whose hobbit this player looks like when joining someone else's world; empty = the save Continue " +
@@ -325,6 +326,8 @@ internal static partial class ControlTools
             saves = Safe(SavesReport),
             // The host leaving (4.3a) and drops (4.4): rooms that ended under this client, the message pending / shown, the banner, the log
             notices = Safe(SessionNotice.Report),
+            // The network metre (5.10): its mode, whether it shows, its text, this game's ping as the transport measures it
+            metre = Safe(NetworkMetre.Report),
             // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left
             recovery = Safe(RecoveryReport),
             // A client's reload of the host's world after a gap in the host's packets (4.2)
@@ -1149,10 +1152,22 @@ internal static partial class ControlTools
         bool? publicRoom = args.Value<bool?>("publicRoom");
         bool? everyoneToBed = args.Value<bool?>("everyoneToBed");
         string region = Str(args, "region")?.Trim();
+        string metre = Str(args, "networkMetre")?.Trim();
         if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null && roomPassword == null
-            && publicRoom == null && everyoneToBed == null && region == null)
+            && publicRoom == null && everyoneToBed == null && region == null && metre == null)
         {
-            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, everyoneToBed, region and/or hostStreamsForRemoteHobbits");
+            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, everyoneToBed, region, networkMetre and/or hostStreamsForRemoteHobbits");
+        }
+
+        Configs.MetreMode? metreMode = null;
+        if (metre != null)
+        {
+            if (!Enum.TryParse(metre, true, out Configs.MetreMode parsed))
+            {
+                throw new ArgumentException("networkMetre: Off, On or Full");
+            }
+
+            metreMode = parsed;
         }
 
         Configs.PhotonRegion regionChosen = null;
@@ -1220,6 +1235,13 @@ internal static partial class ControlTools
             // Its SettingChanged tells the layer, and a room hosted now is listed or unlisted at once (5.9 part 3)
             Configs.Photon_PublicRoom = publicRoom.Value;
             notes.Add(publicRoom.Value ? "hosted rooms are public (listed)" : "hosted rooms are private (found by name only)");
+        }
+
+        if (metreMode != null)
+        {
+            // Its SettingChanged redraws the metre at once (5.10)
+            Configs.Multiplayer_NetworkMetre = metreMode.Value;
+            notes.Add("the network metre shows: " + metreMode.Value);
         }
 
         if (everyoneToBed != null)

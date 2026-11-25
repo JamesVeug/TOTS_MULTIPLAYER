@@ -77,6 +77,8 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ### Ping
 
+This game's own round trip, for the network metre (5.10), is read live through the optional `ILocalPing` (`RealtimeService`, `LocalPing.cs`): Photon's `LoadBalancingPeer.RoundTripTime` whenever connected (also out of a room), a Steam client's `QuickStatus().Ping` on its host connection (none on a Steam host). `12-config-and-diagnostics.md`, Diagnostics.
+
 `PhotonPingServer` calls `PhotonService.Ping()` once per second while in a room. `Ping` reads the transport's own round-trip time (`LoadBalancingPeer.RoundTripTime`) and writes it into the local player's `PING` custom property, which Photon broadcasts as a property change, but only when it has moved by 10 ms or more since the last value published. No event is sent; the `PING` event code is still recognised and ignored.
 
 ## Steam

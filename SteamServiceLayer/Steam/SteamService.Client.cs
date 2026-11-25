@@ -8,7 +8,7 @@ namespace RealtimeService.Scripts.SteamLayer
 {
     // What a client does: one connection to the host, over which it is told who is in the room
     // and through which every packet goes.
-    public partial class SteamService
+    public partial class SteamService : ILocalPing
     {
         // The local ping is sent to the host only when it has moved by at least this much
         private const long PingPublishThresholdMs = 10;
@@ -275,6 +275,36 @@ namespace RealtimeService.Scripts.SteamLayer
             }
 
             return properties;
+        }
+
+        /// <summary>
+        /// BACKLOG 5.10: a client's round trip to its host, as Steam measures it on the connection; -1 on the host (it has no
+        /// connection of its own to measure) and in no room.
+        /// </summary>
+        public long LocalPingMs
+        {
+            get
+            {
+                if (m_Role != Role.Client || m_CurrentRoom == null || m_HostPeer == null || !SteamClient.IsValid)
+                {
+                    return -1;
+                }
+
+                try
+                {
+                    long ping = m_HostPeer.Connection.QuickStatus().Ping;
+                    return ping >= 0 ? ping : -1;
+                }
+                catch (Exception)
+                {
+                    return -1;
+                }
+            }
+        }
+
+        public LocalPingTarget LocalPingTarget
+        {
+            get { return m_Role == Role.Client && m_CurrentRoom != null && m_HostPeer != null ? LocalPingTarget.Host : LocalPingTarget.None; }
         }
 
         /// <summary>

@@ -2,6 +2,10 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-25 15:30–16:00 NZST — 5.10: the network metre (the user: "Continue through multiplayer backlog")
+
+On `fix/bugs`, priority row 14 (the rest of M5; every row above it done or set for later). **5.10 done, seen in game** with two instances on Photon (`TEST-RUNS.md` 2026-11-25, 5.10): `Multiplayer` / `Network Metre` (Off / On / Full, applied at once), a small panel in the top-right corner clear of the tale tracker, every mode starting with this game's ping read live from the transport (`ILocalPing`). Decisions marked **decided by Claude, review** in `BACKLOG.md` (a Steam host shows "Hosting"; Full estimates a Photon client's delay to the host; the number coloured). M0 0.5's metre part closed with it. The "Unofficial patch" session was testing on instance 1 at the same time and relaunched A mid-run; B finished the checks; no save written, so no restore; both configs' new entry put back to On.
+
 ## 2026-11-25 14:15–14:45 NZST — BUG-80 fixed (the user: "Yes", to fixing it next)
 
 On `fix/bugs`, priority row 12b, found settling BUG-50. A client that loads the host's world from inside a world of its own (a 4.2 resync, a 4.4 reconnect, a join from inside a world) now does it the game's way: it quits to the main menu with the game's `RestartGame` (the room kept) and loads once its old world has unloaded and the main menu is up (`SaveGameManagerService.LoadThroughFrontEnd`). Seen in game with two instances on Photon (`TEST-RUNS.md` 2026-11-25, BUG-80): a forced join, a resync and a reconnect, each synced in about 12 s with no exception (981 before). The first build loaded too early (the menu's page shows before the old world starts to unload); the second waits for the unload. No save written.
