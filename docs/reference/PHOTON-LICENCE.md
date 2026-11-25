@@ -1,0 +1,38 @@
+# Photon licence check (backlog 6.4)
+
+Checked 2026-11-26 by Claude, from Exit Games' published terms. **Not legal advice, and not a decision:** what to do about it is the user's (6.1, the network provider for public use). Until then, treat a public release that ships Photon as blocked.
+
+## What the mod uses and ships
+
+- `Photon/` (in the repository): the Photon Realtime C# client source (`PhotonRealtime/Code`, Exit Games copyright headers, "Loadbalancing Framework for Photon") and the prebuilt client library `Photon3Unity3D.dll` (Photon C# Client Library 4.1.8.14, March 2025). No licence file came with them. The source is unchanged since it was imported (`git log -- Photon`: only the import commit).
+- The release package (`Deploy`, `Multiplayer-<version>.zip`) ships `Photon.dll` (that source, compiled) and `Photon3Unity3D.dll` to every player.
+- `Configs.DefaultPhotonAppId`: one Photon Cloud App ID built into the mod, so every player of the mod uses the same Photon app and its allowance. `Photon` / `App Id` lets a group use its own.
+
+## What the terms say
+
+Read: the current **Photon License Terms** (`photonengine.com/terms/licenseterms`; no date on the page, the previous version is marked "Legacy – until 31 January 2026", so the current text has applied since about February 2026) and the legacy text for comparison. The dashboard's copy (`dashboard.photonengine.com/terms`) was behind a bot check and was not read. No separate SDK licence is linked from either.
+
+| Question | Current terms | Reading |
+|---|---|---|
+| Ship the client DLLs to players in the mod's download | 7.1 grants a licence "to install and use the SDK" with the Software, without sublicense rights (10.1); 10.2 (v) allows "a limited number of copies of SDKs as necessary" for use with an Application | **No express right** to redistribute the DLLs publicly. Whether a fan mod is the customer's "Application" (1.0: an application of the customer used by many CCUs) is unclear. The legacy terms had a separate "Redistribution License" (1.3 (c)) for SDK binaries in a customer application; the current text has none |
+| Publish the SDK source (a public repository) | 10.2 (ii) no distributing or sublicensing; 10.2 (iv) no modifications or derivative works of a Photon Service, which includes any SDK; 17.0 the Photon Services are confidential information | **Not licensed.** Keep `Photon/` out of any public repository |
+| Change the SDK source | 10.2 (iv), above | Not licensed. The project's rule already is not to edit `Photon/` (`CLAUDE.md`), and it has not been edited |
+| Use the SDK with servers other than Photon's | 7.1: the SDK only for use of a Software (Photon Cloud or Server) with an Application | Only with Photon. Irrelevant today (the mod only talks to Photon Cloud) |
+| A free plan in a public mod | 6.0: "Trial Software" only for internal, non-commercial development, never in an application made available to end users; **10.2 (xi): no use of a Trial Software "with or for a Mod"**; 1.0 defines a Mod as a variant or modification of a software application, which this mod is | **The biggest risk.** The text does not say whether Photon Cloud's free plan is "Trial Software". If it is, the built-in App ID on a free plan cannot serve a public mod at all |
+| Who is bound; the App ID | The customer is whoever registered the Photon account (9.1), responsible for its users and its application's end users (9.3, 10.2); each application gets its own App ID (7.2) | The built-in App ID's account holder answers for every player of the mod. The terms give no CCU or traffic numbers for a plan (2.1, 3.1: per plan, see the dashboard) |
+
+## Options for the user
+
+1. **Ask Exit Games in writing** (their developer contact) whether a free, unofficial mod may ship `Photon3Unity3D.dll` and the compiled Realtime library and use a free or paid Photon Cloud plan, and whether the free plan is "Trial Software"; take a redistribution licence or a paid plan if that is what they say. Cheapest if the answer is yes; it keeps everything that has been seen working.
+2. **Make Photon optional and not shipped:** the release package leaves out `Photon.dll` and `Photon3Unity3D.dll`, and Photon is used only by players who supply their own SDK and App ID. Hard for the players 6.6's README is written for.
+3. **Steam as the default** (1.13): the Steam layer uses `Facepunch.Steamworks`, which the game itself ships, so the mod ships no third-party network library and needs no service account. Never run yet; needs two Steam accounts on two machines; a Steam room cannot hold a test bot.
+4. **6.5, a direct connection layer** with a permissively licensed library (LiteNetLib is MIT): no service, no account, no quota; joining over the internet needs a forwarded port or a rendezvous server.
+
+Whatever is chosen, before the repository is made public: keep `Photon/` out of it (as `Decompiled/` is), and make the build find the Photon SDK from a download the developer makes, as it finds the game.
+
+## Not checked
+
+- Photon's price list and the dashboard's plan limits (CCU, messages, traffic) for the built-in app.
+- Who holds the account behind the built-in App ID, and on which plan.
+- `websocket-sharp.dll` (`Photon/PhotonLibs/WebSocket/`, its own README) is neither referenced nor shipped; that folder's two C# files (Photon's own WebSocket glue) compile into `Photon.dll` with the rest.
+- The mod's own `LICENSE` (MIT with another project's copyright line) is a separate question (`systems/01-build-and-deploy.md`, Known issues).

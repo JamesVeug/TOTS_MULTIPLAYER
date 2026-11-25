@@ -1,63 +1,317 @@
 # Tales of the Shire Multiplayer
 
-An unofficial mod that adds online multiplayer to Tales of the Shire.
+Play Tales of the Shire with your friends, in one shared Shire, over the internet.
 
-**This is an early, unfinished prototype. It may not work, and it changes how saves are loaded and written. Back up your saves before using it.**
+This is a free, unofficial **mod**: an add-on, made by fans, that changes how the game works. It is not made or supported by the game's makers. It is also **unfinished**: most of the game works together already, but you may meet things that look wrong or don't work, and it has mostly been tried with two players at a time. Please back up your saves before you start (this guide shows you how).
 
-## Requirements
+**Contents**
 
-- [BepInEx 5](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.21) (5.4.21)
-- The [ModdingTools mod](https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3/)
+1. [Before you start](#1-before-you-start)
+2. [Setting it up](#2-setting-it-up)
+3. [Playing together](#3-playing-together)
+4. [What you can do together](#4-what-you-can-do-together)
+5. [Known problems](#5-known-problems)
+6. [What is coming](#6-what-is-coming)
+7. [Help](#7-help)
 
-## Install
+A few words this guide uses:
 
-Extract the zip into the game folder (the one with `TotS.exe` in it), so that `BepInEx/plugins/Multiplayer/Multiplayer.dll` exists.
+- **Host**: the player whose world everyone plays in. The host's save is the shared world.
+- **Joining**: going into the host's world from your own game.
+- **Room name**: a name the host makes up and tells their friends, like a password for the game. Anyone who knows it can join.
+- **Game folder**: the folder on your computer where Steam installed the game.
 
-## Playing together
+---
 
-This is how it is meant to work:
+## 1. Before you start
 
-1. Everyone uses the same **Transport** and, on Photon, the same region (the Multiplayer menu's **Change region**, which shows each region's ping). The room name is the invitation: anyone who has it can join, unless the host also sets a **Room Password**, which every player who joins must then type too. A host who ticks **List my room publicly** shows up in everyone's list of open rooms instead. A host who ticks **Everyone goes to bed to end the day** waits for every player to go to bed before the day ends, instead of ending it for everyone with their own bed.
-2. The host presses **Host Game** on the main menu, checks the room name (and password), and picks **New Game**, **Continue** or **Load Game** there. A save opens the room as it loads; a new game once its opening (the first cutscenes and making your hobbit) is over. The host is told on screen when the room is open. The main menu's own Continue, New Game and Load Game play offline, as without the mod.
-3. Everyone else presses **Multiplayer** on the main menu, types the room name (or picks the room from **Open rooms**) and presses **Join**, and is sent the host's world.
+### What everyone needs
 
-In the world, the pause menu's book has a **Players** tab (after Game Options) while you are in a game together: the room name to give your friends, who is playing and their ping. The host can **Remove** a player there (their game carries on on its own); **Remove and block** also keeps them out until the host hosts again.
+- **Tales of the Shire on Steam**, on a Windows PC, each player with their own copy.
+- **The same version of everything.** Every player needs the same version of the game, of this mod and of every other mod they use. The game refuses to let someone join when anything differs. Steam updates the game by itself, so this usually means: everyone installs the same download of this mod, and nobody has an extra mod the others don't have.
+- **A friend to play with**, and a way to tell each other the room name (a message, a call).
+- **An internet connection.** You don't need to open anything on your router.
 
-If the mod cannot reach its servers, your save still loads and you play offline.
+### Back up your saves first
 
-### Photon or Steam
+This mod changes how the game loads and saves. Make a copy of your saves now, so that whatever happens you can get them back. It takes a minute.
 
-**Transport** picks the network the mod uses. Change it in the Mods tab of the game's settings and restart the game.
+1. Quit the game if it is running.
+2. On your keyboard, hold the **Windows key** and press **R**. A small box called **Run** opens in the corner of the screen.
+3. Copy this line, paste it into the box and press **Enter**:
 
-- **Photon** (default): uses Photon's servers.
-- **Steam**: uses Steam lobbies and Steam's relay network. The game must be started through Steam and every player needs their own Steam account. This one has not been tested yet.
+   ```
+   %USERPROFILE%\AppData\LocalLow\WetaWorkshop\TotS
+   ```
 
-## Settings
+   A folder opens. It has a folder called **Saves** in it (your saves are the files inside, one per save).
+4. Right-click **Saves** and choose **Copy**.
+5. Open your **Desktop** (or your **Documents** folder), right-click an empty space and choose **Paste**. You now have your own copy of the Saves folder there.
+6. Rename the copy so you know what it is: right-click it, choose **Rename**, and call it something like `Tales of the Shire saves backup`.
 
-In the Mods tab of the game's settings screen (in the main menu, or the pause menu's Settings), under Multiplayer, in this order; or in `BepInEx/config/TOTS.Multiplayer.cfg`, where each has a longer description. The Mods tab shows each setting by its name alone (the part after the slash below).
+**To put your saves back later:** quit the game, open the folder from step 3 again, rename the **Saves** folder there to `Saves old`, then copy your backup into that folder and rename it to `Saves`. Steam keeps a copy of your saves online too: if, the next time you start the game, Steam says your saves differ from the ones it has online, choose the files **on this computer** (the local ones).
+
+---
+
+## 2. Setting it up
+
+You install three things, in this order. Each is a download that you copy into the game folder.
+
+1. **BepInEx**: a free tool that lets the game load mods.
+2. **ModdingTools**: another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
+3. **This mod.**
+
+The first two come from **Nexus Mods**, a website for game mods. It asks you to make a free account before you can download. On a mod's page, open the **Files** tab, press **Manual download**, and then **Slow download** (it is free; it only means a short wait).
+
+### Step 1: Find your game folder
+
+1. Open **Steam** and go to your **Library**.
+2. Right-click **Tales of the Shire** and choose **Manage**, then **Browse local files**.
+3. A folder opens. You should see a file called **TotS** (or **TotS.exe**) and a folder called **TotS_Data**. This is your **game folder**. Keep this window open: you will copy things into it.
+
+### Step 2: Install BepInEx
+
+1. Download the **BepInEx Pack for Tales of the Shire** from Nexus Mods: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6>
+2. Find the downloaded file (it ends in **.zip**; usually in your **Downloads** folder) and double-click it. Windows shows what is inside.
+3. Select everything inside (press **Ctrl** and **A** together) and copy it (**Ctrl** and **C**).
+4. Go to your game folder window and paste (**Ctrl** and **V**).
+5. Check: your game folder now has a folder called **BepInEx**, next to **TotS** and **TotS_Data**. If you see a single folder with the download's name instead, open it, and move what is inside it up into the game folder.
+
+### Step 3: Install ModdingTools
+
+1. Download **ModdingTools** from Nexus Mods: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3>
+2. Copy everything inside its .zip into your game folder, just as in step 2. If Windows asks whether to merge or replace folders, say **yes**.
+3. Check: the game folder's **BepInEx** folder now has a folder called **plugins**, and in it a folder called **ModdingTools** with files in it.
+
+### Step 4: Install this mod
+
+1. Copy everything inside this mod's .zip into your game folder, just as before. If Windows asks whether to replace files (when you update the mod), choose **Replace the files in the destination**.
+2. Check: in your game folder, **BepInEx**, then **plugins**, there is now a folder called **Multiplayer** with a file called **Multiplayer.dll** in it.
+
+### Step 5: Check that it worked
+
+Start the game from Steam as usual. The first start with mods takes a little longer.
+
+The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner shows your **Ping** (how long a message takes to reach the internet servers the mod uses and come back, in thousandths of a second; lower is better).
+
+![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Ping 208 ms, Offline: in no room".](images/main-menu.jpg)
+
+If you don't see them:
+
+- **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. Check steps 2 and 3: the **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 2 to 4 again.
+- **There is a Mods tab but no Host Game button**: check step 4. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked (then restart the game).
+- **The game goes straight into your last save without showing the main menu**: ModdingTools' **Auto Continue Save** setting is on. Untick it in **Settings**, **Mods** (it is in the ModdingTools part, above Multiplayer).
+
+### Your settings
+
+Open **Settings** (on the main menu, or from the pause menu while you play) and choose the **Mods** tab, the last one. Scroll down to the part headed **Multiplayer**.
+
+![The game's Settings screen on the Mods tab: a ModdingTools part with its settings, and below it the Multiplayer part with Active (ticked), Player Name and Room Name.](images/settings-mods-tab.jpg)
+
+You can change your name, the room name and the password in the Host Game and Multiplayer menus too, which is easier. Here is what each setting does, from the top:
 
 | Setting | What it does |
 |---|---|
-| Multiplayer / Active | Turn the mod off: the game then plays as it does without it (what your saves keep of the other players stays in them). Needs a restart |
-| Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name. Also the Multiplayer menu's Your name |
-| Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with. Also the Multiplayer menu's Room name |
-| Photon / Room Password | Optional. When you host, everyone who joins must type this password; when you join, the host's password. Empty means none. Kept in plain text in the settings file, so do not reuse a real password |
-| Photon / Public Room | On: the room you host is listed in the Multiplayer menu's Open rooms. Off (default): only players who know the room name can find it |
-| Photon / Region | Photon only: server region. Everyone in a session needs the same one. The Multiplayer menu's Change region shows each one's ping; a change applies at once when you are not in a room (it was called Fixed Region; your choice is kept) |
-| Photon / Max Players | The most players the room you host takes, you included: 2 to 10. Applies to the next room you host |
-| Photon / Everyone Goes To Bed | Off (default): in the world you host, your bed ends the day for everyone, and the others sleep beside it. On: the day ends when every player has gone to bed, each in a bed of their own; whoever is in bed first waits, and the others are told. Changes at once, and the host's applies to everyone |
-| Multiplayer / Chat Key | The key that opens the chat (Enter by default; keyboard only). Type your message, Enter sends it, Esc cancels; your hobbit stands still while you type. Messages show in the bottom-left corner, and in a speech bubble over the sender's hobbit when you are close by. Changes at once |
-| Multiplayer / Network Metre | The small panel in the top-right corner. Every choice shows your ping (how many milliseconds a message takes to the server and back; lower is better). Off: the ping only. On (default): the ping, the room and its players, or that you are offline, and who the host is. Full: every player with their ping, for finding out what is wrong. Changes at once |
-| Multiplayer / Appearance Save | Which of your saves your hobbit looks like the first time you join someone else's world (its name in the save list); empty means the save Continue would load. The wardrobe then opens so you can change your look |
-| Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
-| Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one. Needs a restart |
-| Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
-| Debug / Trace Logging, Spawn Test Bot, Host Streams For Remote Hobbits | For mod development; leave them as they are |
+| **Active** | Ticked: the mod is on. Unticked: the game plays exactly as it does without the mod. Restart the game after changing it. |
+| **Player Name** | Your name in the room, shown in the list of players. (The name over your hobbit is your hobbit's own name.) |
+| **Room Name** | The room you host, or the room you join. One is made up for you; you can change it to anything. |
+| **Room Password** | Optional. If you host with a password, everyone who joins must type it. Leave it empty for none. It is kept in a plain text file on your computer, so don't use a password you use anywhere else. |
+| **Public Room** | Ticked: the room you host shows in everyone's list of open rooms, so anyone can find it. Unticked (the usual): only people who know the room name can find it. |
+| **Region** | Which part of the world's servers you play through. **Everyone who plays together must pick the same one.** The **Change region** button in the Host Game and Multiplayer menus shows how fast each one is for you. |
+| **Max Players** | The most players a room you host can have, you included: 2 to 10. |
+| **Everyone Goes To Bed** | Unticked (the usual): in a world you host, your bed ends the day for everyone. Ticked: the day ends when every player has gone to bed. See [The day and the night](#the-day-and-the-night). |
+| **Chat Key** | The key that opens the chat while you play. Enter, unless you change it. |
+| **Network Metre** | The small box in the top-right corner. **Off** shows only your ping, **On** (the usual) also the room and who hosts it, **Full** every player's ping, for finding out what is wrong. |
+| **Appearance Save** | The first time you join a friend's world, your hobbit looks like the hobbit in one of your own saves. Empty means the save the main menu's Continue would load; or type the name of a save as the save list shows it. |
+| Everything below Appearance Save | For people making the mod, or set once for you. **Leave them as they are.** One lets you play over Steam's own network instead of the usual servers: that has never been tried, so don't pick it. **Player Id** is how a host's world recognises you: never copy it to another computer. |
 
-## Known limitations
+Changes apply at once, except **Active**, which needs a restart.
 
-- Shared so far: the other players' hobbits (movement, looks, name tags), the host's clock and weather, foraging, the pantry and the other household stores, gifts between backpacks, the garden, decorating, the home's styling (walls, floors and the other parts), the shops, cooking (one cook at a time in the kitchen, with the pantry shared), fishing (the same fish in the water for everyone, each fish caught by one player only), mail (each player reads their own letters at the shared mailbox, and furniture from a letter goes into the shared storage), unlocks (what one player unlocks is unlocked for everyone), clubs and tutorials (each player's own: their club XP, levels and missions, and the tutorials they have seen, kept for them by the host's game), friendship (each player's own with each villager, with the rewards a villager keeps for them, kept by the host's game; the village's "Become a Local" points shared by everyone), the night (the host's bed ends the day for everyone: the other players are brought beside the bed and sleep with the host, and a joined player's own bed says that the host ends the day; or, if the host chooses, everyone goes to bed: the day ends when every player is in bed, and the others are told when someone is waiting; at midnight everyone still up falls asleep where they stand; everyone wakes on the same morning), the villagers (everyone sees them where the host's game has them, at their work and on their way; the one you talk to stops and turns to you on every game, and only one player at a time can talk to a villager), shared meals (one meal planned for the household at a time, by anyone; the player who rings the bell hosts it, the others see the guests at the table and the dishes, and everyone standing at the table when the meal starts gets the guests' friendship), cutscenes (each player watches their own while the others carry on; the name over a watching player's hobbit says "watching a cutscene", and a cutscene no longer stops the villagers or changes the time of day for anyone else), the story (one tale for everyone, the host's: a step any player does counts for everyone, the story's cutscenes play for everyone together, the items a tale asks for, such as a lost package, are in everyone's quest pocket, so any player can deliver them, and a tale's "catch three fish" counts everyone's fish), the cookbook and fish journal (each player's own, kept by the host's game), festivals (the host's festival is everyone's), the background villagers and animals (the same ones for everyone, around every player), and saving (only the host's game saves, with every player's things in it). A player who leaves and joins the same world again comes back where they were with what they had.
-- Not shared yet: what a quest makes a villager do shows only as the host's game has it. Another player's fishing line and float are not shown. Each player's game does these on its own.
-- If the host quits, everyone else is left playing on their own in the world they had; join again once the host has loaded their save.
-- Tested with two players over Photon only. The Steam transport has not been tested.
-- Most problems are told on screen (a join that fails, the host leaving, a lost connection); the details are in `BepInEx/LogOutput.log`.
+---
+
+## 3. Playing together
+
+### Hosting: opening your world to your friends
+
+1. On the main menu, press **Host Game**.
+
+   ![The Host Game menu: Your name, Room name and Password fields, two tick boxes ("List my room publicly when I host" and "Everyone goes to bed to end the day"), the New Game, Continue and Load Game buttons, and on the right an explanation, the region and a Change region button.](images/host-game-menu.jpg)
+
+2. Check **Your name** and the **Room name**. Choose a room name only your friends will guess, or keep the one made up for you. If you like, type a **Password**.
+3. Tick **List my room publicly when I host** if you want anyone to be able to find your room, and **Everyone goes to bed to end the day** if you want that rule (see [The day and the night](#the-day-and-the-night)).
+4. Press **Continue** to play your latest save, **Load Game** to pick a save, or **New Game** to start a new world.
+5. Once you are in the world, a message tells you the room name. Tell it to your friends (and the password, if you set one).
+
+   ![In the game, a message reads: "You are hosting this world. Other players can join it with the room name E9E4B322." with an OK button.](images/hosting-notice.jpg)
+
+With **New Game**, your friends can join only once the game's opening is over (the first scenes and making your hobbit). If they try sooner, they are told there is no room with that name: they can simply try again a few minutes later.
+
+**Already playing on your own?** You don't need to go back to the main menu. Open the pause menu, go to the **Game Options** tab (the cog) and press **Host Multiplayer**. The same message tells you the room name.
+
+![The pause menu's Game Options page: Resume, Settings, Save Game, Host Multiplayer, Exit to Menu and Exit.](images/pause-host-multiplayer.jpg)
+
+The main menu's own **Continue**, **New Game** and **Load Game** play on your own, as without the mod.
+
+### Joining a friend's world
+
+1. Wait until your friend says they are in their world and gives you the room name.
+2. On the main menu, press **Multiplayer**.
+
+   ![The Multiplayer menu: Your name, Room name and Password fields and a Join button; on the right, a list of open rooms (empty here: "No public rooms in USA, East right now"), the region and a Change region button.](images/multiplayer-menu.jpg)
+
+3. Type **Your name** and the host's **Room name** exactly as they gave it. If they set a password, type it in **Password**.
+4. Make sure the **Region** at the bottom right is the same as the host's. If not, press **Change region** and pick theirs.
+5. Press **Join**. The menu says "Joined. Waiting for the host's world…" and then the host's world loads, as when you load a save. A big world can take a little while.
+
+Instead of typing a room name, you can pick a room from **Open rooms** on the right, if its host made it public.
+
+**The first time you join a world**, the wardrobe opens once you are in, so you can choose how your hobbit looks in this world: change clothes, looks or name, or press **Close** to keep the look of your own save. Next time you come back to this world you are not asked again.
+
+If the join does not work, the menu says why, and you can try again at once. See [Help](#7-help) for what each message means.
+
+### In the world
+
+- **Seeing each other.** The other players' hobbits walk, run and work in the world with their own looks, and their hobbit's name floats above them. The map shows where they are.
+- **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type.
+- **Who is playing.** The pause menu has a **Players** tab (after Game Options) while you play together. It shows the room name to give your friends, everyone who is playing, and how fast their connection is (their ping).
+
+  ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping, and "Host · you".](images/players-tab.jpg)
+
+- **Removing a player (the host only).** In the Players tab, pick the player and press **Remove**. You can choose **Remove** (they can join again) or **Remove and block** (they can't join again until you host again). Their game tells them and carries on on its own.
+
+The pictures in this guide show a controller's buttons. With a mouse and keyboard you click the same things.
+
+### Saving
+
+**Only the host saves the world.** When you have joined someone, **Save Game** in the pause menu is greyed out, and your game never saves on its own while you are there. Your own saves are never touched while you play in someone else's world.
+
+The host's save keeps everything that is yours in their world: your backpack, coins, clothes, seeds and gardening things, letters, friendships, clubs, cookbook and fish journal, and where you were standing. When you join that world again, even days later, you come back where you left with what you had.
+
+### Leaving and coming back
+
+- **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual.
+- **To come back**, join again with the same room name once the host is playing.
+- **When the host leaves**, everyone else sees "The host has left. You are now playing offline in a copy of their world." You can carry on in that copy on your own, and even save it as one of your own saves, but it is now separate from the host's world: what you do there does not reach them. To play together again, go back to the main menu and join once the host is back.
+- **If your internet drops**, "Connection lost. Reconnecting…" shows at the top of the screen, and the game tries to get you back for a minute. If it does, the host's world loads again and you carry on. If it can't, you are told so and carry on on your own in a copy of the world.
+
+### The day and the night
+
+The host's clock is everyone's clock: the time, the date, the weather and the season are the same for everyone. Time runs while at least one player is out and about, and stops when everyone is busy (in a menu, a shop, a conversation). In a game with others, the pause menu does not pause the game.
+
+The host picks how the day ends:
+
+- **The host's bed ends the day** (the usual). When the host goes to bed, everyone else is brought beside that bed and sleeps too. A joined player's own bed says that the host ends the day.
+- **Everyone goes to bed** (the host's **Everyone Goes To Bed** setting, or the tick box in the Host Game menu). Each player goes to a bed of their own, and the day ends when the last one does. Whoever is in bed first waits, and the players still up are told who is in bed.
+
+Either way, at midnight everyone still up falls asleep where they stand, and everyone wakes up on the same morning.
+
+---
+
+## 4. What you can do together
+
+Almost everything in the game works together. Here is what you will notice, and the one or two rules for each.
+
+**Being together**
+
+- See each other walk around, with your own looks and names. A change at the wardrobe shows for everyone within a second or two.
+- Emotes: when you wave, sit or laugh, the others see it.
+- The map shows the other players.
+- Chat, with speech bubbles over your hobbits.
+
+**Foraging, gardening, cooking and fishing**
+
+- **Foraging**: when one player picks a mushroom, herb or berry, it is gone for everyone. If two players pick the same one at once, only the first gets it. New ones grow back the same for everyone after a night.
+- **Gardening**: planting, watering and harvesting show for everyone, and plants grow the same for everyone. Seeds come from your own seed bag, and your watering can holds its own water.
+- **Cooking**: **one player at a time** in the kitchen. The pantry is shared: ingredients you take are gone for everyone, and meals you store there are there for everyone.
+- **Fishing**: everyone sees the same fish in the water. A fish that has noticed one player's float is theirs; the others' floats don't draw it. Your catch goes into your own backpack.
+
+**Things and coins**
+
+- **Your backpack, clothes, seeds, gardening things and coins are your own.** The first time you join a world you start with what a new game gives.
+- **The household's storage and pantry are shared**: what one player puts in or takes out, everyone sees.
+- **Gifts**: stand next to another player, open your backpack and choose an item: the hint reads "Give to" and their name. Only backpack items can be given (not coins).
+- **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the shared storage. The shops restock once a night, for everyone.
+- **Mail**: your letters are your own; furniture from a letter goes into the shared storage.
+
+**The home**
+
+- **Decorating**: furniture one player takes out of storage, places, moves or puts away shows for everyone.
+- **Styling** walls, floors and the rest of the home shows for everyone.
+- **Unlocks**: a room, a garden area, a tool or anything else one player unlocks is unlocked for everyone.
+
+**The village and the story**
+
+- **Villagers**: everyone sees them in the same places, going about their day. **One player at a time can talk to a villager**: while someone else talks to them, their Talk prompt is greyed out. Shopkeepers come to the counter when you ring the bell.
+- **The background hobbits and the animals** (ducks, swans, sheep, pigs, ponies, chickens) are the same for everyone.
+- **Friendship is your own**: how well you know each villager, what you have learned about them, and the rewards they are keeping for you. The village's opinion of the household ("Become a Local") is shared: points anyone earns count for everyone.
+- **Clubs are your own**: your club experience, levels and missions. So are the tutorials you have seen, your cookbook and your fish journal.
+- **The story is shared**: one tale for everyone, the host's. When any player does a step, the tale moves on for everyone. Quest items, such as a lost package, are in everyone's quest pocket, so anyone can deliver them. A step like "catch three fish" counts everyone's fish.
+- **Story scenes play for everyone together**: you are brought beside the player who started it (or it plays once you are free, if you are busy). Other scenes play only for the player who started them, and the name over their hobbit says "watching a cutscene" meanwhile.
+- **Shared meals**: one meal is planned for the household at a time, by anyone. The player who rings the bell hosts it, and every player standing at the table when it starts gets the guests' friendship.
+- **Festivals**: the host's festival is everyone's.
+
+---
+
+## 5. Known problems
+
+None of these should harm your saves, but you may notice them.
+
+- **It has mostly been tried with two players.** Three or more players should work, but may show problems nobody has seen yet.
+- **There is no new host when the host leaves.** Everyone else carries on on their own, in a copy of the world. Join again once the host is back.
+- **A friend can join a new game only after its opening** (the first scenes and making your hobbit). Until then they are told there is no room with that name.
+- **Things lying on the ground** that you pick up (not plants: those are shared) may still show for the other players.
+- **Another player's fishing line and float are not shown**, only their rod. Only tools show in other players' hands, not other things they carry.
+- **What a tale makes a villager do** (walking somewhere for a scene, for example) shows on every player's game as the host's game has it, which may not match what your own game shows.
+- **A player who joins during a shared meal** does not see the meal.
+- **Gifts are backpack items only**: no coins.
+- **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
+- **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
+- **The mod uses servers shared by everyone who plays it.** If a great many people play at once, joining may be refused for a while.
+- **Playing over Steam's own network has never been tried.** Leave that setting as it is.
+
+---
+
+## 6. What is coming
+
+There are no dates: this is made in spare time. Ideas being worked on or looked into:
+
+- **A new host when the host leaves**, so the others can carry on together in the shared world.
+- **Trying the Steam option** with real players on different computers.
+- **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
+- **Playing without any outside server**, the players' games connecting straight to each other.
+- **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (being looked into).
+
+---
+
+## 7. Help
+
+### Something went wrong
+
+**The join failed.** The Multiplayer menu says why:
+
+| The menu says | What to do |
+|---|---|
+| No room named "…" is open | Check the room name with the host, letter by letter. Check that they have pressed Host Game (or Host Multiplayer) and are in their world, and that you both have the same **Region**. With a new game, wait until the host's opening is over. |
+| The room "…" needs a password / Wrong password | Ask the host for the password, type it in **Password** and press **Join** again. |
+| The room "…" is full | The host can raise **Max Players** in the Mods settings and host again. |
+| … runs version … of the mod and you have … / the Multiplayer mod differs | You and the host have different versions of this mod. Both install the same download. |
+| the game differs | One of you has an older version of the game. Let Steam update it (restart Steam if needed). |
+| other mods differ | One of you has a mod the other doesn't have, or another version of it. Everyone needs exactly the same mods. |
+| The host has removed you from "…" | The host blocked you. You can join again once they host anew. |
+| Not connected to the network | Check your internet connection, then try again. |
+
+**It is slow or jumpy.** Look at the **Ping** in the top-right corner of each player's screen. If it is high for some of you, pick a region nearer to all of you: **Change region** in the Host Game and Multiplayer menus shows each region's ping, and everyone must move to the same one.
+
+**My hobbit looks wrong in a friend's world.** Change it at the wardrobe in their world, or set **Appearance Save** to the save whose hobbit you want, before joining a world for the first time.
+
+**I want my old saves back.** See [Back up your saves first](#back-up-your-saves-first).
+
+**I want to play without the mod for a while.** Untick **Active** in the Mods settings and restart the game. Your saves keep what they hold of your friends, for when you turn it back on.
+
+### Reporting a problem
+
+Please tell us on the page you downloaded this mod from (its **Bugs** or **Posts** tab). It helps a lot to include:
+
+1. What you were doing, and what happened.
+2. Whether you were the host or had joined, and how many players there were.
+3. The file **LogOutput.log**: a text file the game writes as it runs. It is in your game folder, in the **BepInEx** folder. Send it right after the problem, before you start the game again (each start writes a new one). If you can, ask the other players for theirs too.

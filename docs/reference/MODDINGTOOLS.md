@@ -29,7 +29,8 @@ Seen in game (5.7, `TEST-RUNS.md` 2026-11-26), and from its code:
 - A text field sets the entry at **every keystroke** (`onValueChanged`), so `SettingChanged` fires per character and the file is saved each time; `Configs` waits for the typing to stop for a second before what a change sets off (`AfterTyping`).
 - **A range slider's label is wrong:** an `AcceptableValueRange` widget is a copy of the game's camera sensitivity slider, and ModdingTools writes the key into a child named `Label`, which that slider does not have (its text is `Content/Text (TMP)`), so the entry reads "Camera Sensitivity" and shows no value. `Photon / Max Players` is therefore an `AcceptableValueList<int>` (a dropdown, whose label works). A ModdingTools defect.
 - The widgets fade in over a moment after the tab is opened; a screenshot taken at once shows the page empty.
-- The harness cannot press the tab's dropdowns, toggles or fields (`ui_click` presses `Button`s only); `multiplayer_configure` sets the same entries, so their `SettingChanged` runs as for a change in the tab.
+- The harness cannot press the tab's dropdowns, toggles or fields (`ui_click` presses `Button`s only); `multiplayer_configure` sets the same entries, so their `SettingChanged` runs as for a change in the tab. Its right stick and d-pad do not scroll the tab either (seen 2026-11-26).
+- **Auto Continue Save** (its own setting, on in this install) skips the main menu at the first start: with this mod that load plays offline (1.12), which the players' README tells them how to turn off.
 
 ## Auto-continue — `TOTS_ModdingTools/AutoContinueSavePatches.cs`
 
@@ -47,5 +48,5 @@ With ModdingTools' `AutoContinueSave` option on, the legal screen is skipped and
 
 ## Things to watch
 
-- **Declared dependency.** `Plugin.cs` carries `[BepInDependency("TOTS.ModdingTools")]`: BepInEx loads ModdingTools first and refuses to load this plugin, naming the missing dependency, when it is absent. No minimum version is declared; the plugin was built against 0.4.0.
+- **Declared dependency.** `Plugin.cs` carries `[BepInDependency("TOTS.ModdingTools", "0.4.0")]` (6.3): BepInEx loads ModdingTools first and refuses to load this plugin, naming the dependency, when it is absent or older than 0.4.0, the version the plugin was built and tested against.
 - **Content mods change game data.** Two players with different JSON item or shop mods will disagree about items. A join handshake should compare loaded content (F-42).

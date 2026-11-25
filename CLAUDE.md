@@ -26,7 +26,7 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ## Other files
 
-The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json` and `icon.png` are copied into the release package by the `Deploy` target, so they are player-facing. `TOTS_Multiplayer/LICENSE` and `icon.png` came from other projects and have not been reviewed. `TOTS_Multiplayer/Scripts/` is empty.
+The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `CHANGELOG.md`, `manifest.json`, `icon.png` and `images/` (the README's screenshots) are copied into the release package by the `Deploy` target, so they are player-facing; it also zips the package (`NexusMods\Multiplayer-<version>.zip`). **`TOTS_Multiplayer/README.md` is for players who are not technical** (6.6): plain words, none of transport, Photon, packet, sync, snapshot, authority, client, plugin, config, log, or a backlog or bug ID; like the changelog it is updated by hand, so every change a player sees (a feature, a fixed or new bug, a setting, a setup step, a screen in its screenshots) updates it too. Photon's licence does not clearly allow shipping its DLLs (6.4, `docs/reference/PHOTON-LICENCE.md`): do not publish a release or make the repository public while that stands. `TOTS_Multiplayer/LICENSE` and `icon.png` came from other projects and have not been reviewed. `TOTS_Multiplayer/Scripts/` is empty.
 
 ## UnofficialPatch
 

@@ -31,6 +31,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 
 - [reference/GAME-CODE-MAP.md](reference/GAME-CODE-MAP.md) — guided tour of the game's own code: boot and states, events, the 33 save systems, the player, Steam.
 - [reference/MODDINGTOOLS.md](reference/MODDINGTOOLS.md) — the ModdingTools APIs this plugin uses and their side effects.
+- [reference/PHOTON-LICENCE.md](reference/PHOTON-LICENCE.md) — what Photon's licence terms say about shipping its SDK in this mod (backlog 6.4; a decision for the user).
 - [reference/DECOMPILED.md](reference/DECOMPILED.md) — what is in `Decompiled/`, what was left out, how to regenerate it.
 
 ## Planning

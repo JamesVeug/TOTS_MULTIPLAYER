@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 6.6 and 6.3: the players' README's screenshots, the package, Photon, one machine
+
+Build of `cffb459` (6.6's screenshots), then with 6.3's changes deployed at 12:39. Instance 1 alone, its save (Auto Continue was on, so the game went straight into it, offline). Saves backed up first (`20261126-122859-readme-screenshots`); afterwards every save and `UserPrefs.dat` byte-identical to the backup.
+
+| Step | Seen |
+|---|---|
+| Pause menu, Game Options | Host Multiplayer between Save Game and Exit to Menu, in no room (`images/pause-host-multiplayer.jpg`) |
+| Settings, Mods tab (from the pause menu) | ModdingTools' part, then "Multiplayer v0.1.0" with Active, Player Name, Room Name (`images/settings-mods-tab.jpg`). The harness's right stick and d-pad did not scroll the list |
+| Host Multiplayer pressed | "You are hosting this world. Other players can join it with the room name "E9E4B322"." with OK; the metre "Room E9E4B322 (1/10), You are the host" (`images/hosting-notice.jpg`) |
+| Lorebook, Players tab | The host alone: room card "1 of 10 players", "You", name in the room, ping, "Host · you" (`images/players-tab.jpg`) |
+| Exit to Menu, then the main menu | Host Game and Multiplayer between Load Game and Settings; the metre "Offline: in no room" (`images/main-menu.jpg`); the Host Game menu (`images/host-game-menu.jpg`); the Multiplayer menu with "No public rooms in USA, East right now" (`images/multiplayer-menu.jpg`) |
+| 6.3: the build | `NexusMods\Multiplayer-0.1.0.zip` (1.7 MB): `BepInEx/plugins/Multiplayer/` with the six DLLs, README, CHANGELOG, manifest, icon and `images/` (seven); the same deployed into the game |
+| 6.3: the game started with `[BepInDependency("TOTS.ModdingTools", "0.4.0")]` | "Loading [TOTS Modding Tools 0.4.0]", then "Loading [Multiplayer 0.1.0]", "Loaded TOTS Multiplayer!"; no dependency error |
+
+Seen on the way, not this mod's: after Settings was closed with the pad's B (which closed the Lorebook too) the settings screen's "Restore Defaults (Y)" prompt stayed in the HUD's corner, also in the hosting and Players screenshots. The Lorebook's first visit to the Townsfolk and Encyclopedia tabs showed the game's tutorials.
+
+Not seen: an install from nothing following the README (a clean game folder with the Nexus downloads), the README read by the user.
+
 ## 2026-11-26 — BUG-45: Multiplayer / Active off, one machine
 
 Build of `ca4834c` with BUG-45's changes, deployed at 04:08 and 04:14. Instance 1 alone, its save (Auto Continue). Saves backed up first (`20261126-040841-bug45-active-off`) and restored after each run (the checkpoints written deleted); `Active` put back to `true`.

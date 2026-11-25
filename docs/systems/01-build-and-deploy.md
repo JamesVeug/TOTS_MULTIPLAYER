@@ -25,15 +25,18 @@ RealtimeService  ───────────────────┘
 
 Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `Assembly-CSharp.dll` and `ArticyRuntime.dll` are publicized by `BepInEx.AssemblyPublicizer.MSBuild`, so private game members compile as if public. `Assembly-CSharp-firstpass.dll` (UniStorm, the weather) is referenced unpublicized; its private methods are patched by name.
 
-`TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run; the plugin declares it with `[BepInDependency("TOTS.ModdingTools")]`.
+`TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run; the plugin declares it with `[BepInDependency("TOTS.ModdingTools", "0.4.0")]` (the version it was built and tested against; BepInEx refuses to load the plugin, naming the dependency, without it or with an older one).
 
 ### Deploy target
 
 Runs after every build of `TOTS_Multiplayer`:
 
 1. Deletes `bin\<Config>\net48\NexusMods\`.
-2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png` into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`.
-3. Copies that tree into `$(BepInExPath)\plugins\`, i.e. the live game install.
+2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png` into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`, and the README's screenshots (`images\*`) into its `images\`.
+3. Zips `NexusMods\Mod` into `NexusMods\Multiplayer-<Version>.zip` (6.3): the download for players, whose top level is the `BepInEx` folder, copied into the game folder as the README's setup guide says.
+4. Copies the plugin tree into `$(BepInExPath)\plugins\`, i.e. the live game install.
+
+**Not to be published while backlog 6.4 stands:** the package ships Photon's client DLLs, which Photon's current terms do not clearly allow (`../reference/PHOTON-LICENCE.md`).
 
 `BepInExPath` is `$(TOTSPath)\BepInEx\`.
 
@@ -69,4 +72,5 @@ The game must have BepInEx 5 and ModdingTools installed. `Decompiled/` is also g
 - `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The four library projects really are C# 7.3.
 - The version lives in the csproj (`<Version>`, which `Plugin.PLUGIN_VERSION` picks up through the generated `PluginInfo` class) and again, by hand, in `manifest.json` and `CHANGELOG.md`.
 - `manifest.json` has no `website_url` (the mod has no page yet) and cannot express the ModdingTools requirement beyond its description.
-- `TOTS_Multiplayer/LICENSE` (MIT, another project's copyright line) and `icon.png` were copied from other projects and still need replacing or confirming (`BACKLOG.md` 6.4).
+- `TOTS_Multiplayer/LICENSE` (MIT, another project's copyright line) and `icon.png` were copied from other projects and still need replacing or confirming (`LICENSE` is not in the package).
+- Photon's licence (`BACKLOG.md` 6.4, `../reference/PHOTON-LICENCE.md`): no express right to ship its client DLLs, and its SDK source (`Photon/`) must stay out of any public repository.
