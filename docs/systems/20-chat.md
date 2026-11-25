@@ -30,6 +30,6 @@
 ## Known gaps
 
 - Keyboard only; no IME.
-- No chat command beyond `!name` (5.5's kick is a separate item).
+- No chat command beyond `!name` (removing a player is the pause menu's Players panel, 5.5, which asks first).
 - A villager's bark next to a chat bubble was not seen (they are separate objects under the same bark UI; nothing ties them).
 - A wrapped bubble's lines sit a little low in their box.

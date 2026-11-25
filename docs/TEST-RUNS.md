@@ -2,6 +2,30 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 5.3 and 5.5: the Players panel and Remove, Photon, one machine
+
+Build of `f98d9bd` plus `PlayersPanel` and `HostPacketService.Remove` (deployed 02:48; the row's ping moved clear of Remove and the status cleared on a new question, deployed again 02:58). Saves backed up first (`20261126-024823-players-panel`). A (instance 1) loaded its latest save offline (`game_quickstart`) and was driven through its pause menu (`InGameCommon/KeyboardPause`, the Game Options tab and buttons with `ui_click`); B (instance 2) joined through the Multiplayer menu (`multiplayer_menu {press: join}`).
+
+| Step | Seen |
+|---|---|
+| A in no room: Game Options | The button reads Host Multiplayer; pressed, A hosts `E9E4B322` and is told so (5.8 unchanged). |
+| B joins; A and B: Game Options | The button reads **Players** on both. |
+| A presses Players (screenshot) | The panel over the pause menu: "Room E9E4B322 · 2 of 10 players", "You are the host. The others join with this room name. It is not listed publicly."; MrPlayer Tunnelly (Player) host · you 226 ms; Balbo Smallburrow (Player2) 223 ms with Remove. |
+| A: the pause menu's Back (`Lorebook/Back`) | The panel closes; the pause menu stays open on Game Options. |
+| B presses Players (screenshot) | "Hosted by MrPlayer Tunnelly (Player). Only the host can remove players."; B's row marked you; no Remove on either row. |
+| A: Remove on B's row (screenshot) | The question with Remove, Remove and block and Cancel, Cancel selected. Cancel: back to the list, nothing sent. |
+| A: Remove, Remove | B's row "leaving"; on B "the host has removed this player from the room 'E9E4B322'. Leaving it."; A: "Player2 has left the room after being removed (0.5 s)", 1 of 10 players. B's open Players panel closed itself and its button read Host Multiplayer; with the pause menu closed B showed the game's popup "The host has removed you from the room. You are now playing offline in a copy of their world." and could save (offline). |
+| B joins again (from inside the world) | Let in (a plain Remove), synced in 11.9 s. |
+| A: Remove and block on B | B removed and told again; A's blocked list holds B's user ID. |
+| B quits to the main menu and presses Join | Refused: "The host has removed you from "E9E4B322". You cannot join it again until they host it anew." in red in the Multiplayer menu; A: "Refusing Player2's join: they were removed from this room with block." |
+| A leaves the room and hosts again; B presses Join | No block in the new room; B joined. |
+| The rebuilt panel with a test bot as the second row (screenshot) | The ping clear of Remove. Removing the bot: it left in 0.5 s, no notice on A's screen. |
+| Errors | None from the mod in either log (only the harness's startup script errors and the expected refusal). |
+
+No save was written; the saves compared identical to the backup afterwards (18 of 18); A's config untouched.
+
+**Not seen:** the away, watching a cutscene and in bed marks; three or more players; a gamepad in the panel; a removed game that does not leave; Steam.
+
 ## 2026-11-26 — 1.12: the joiner's wardrobe, Photon, one machine
 
 Build of `d72bee9` plus `JoinerWardrobe`. Saves backed up first (`20261126-014159-1-12-joiner-wardrobe`). A (instance 1) loaded its latest save offline (Auto Continue) and hosted with `multiplayer_host`; that save holds a record of B's usual player ID, so B (instance 2) was given another player ID in its config for the run (a test aid, put back after) to be new to A's world. B's `Appearance Save` is an old autosave whose hobbit wears no shirt or trousers.

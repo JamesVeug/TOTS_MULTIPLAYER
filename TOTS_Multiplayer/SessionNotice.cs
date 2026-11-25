@@ -28,6 +28,8 @@ namespace Multiplayer;
 /// back in its room: "Reconnected. Your room is open again; the others need to join again."</item>
 /// <item><b>Hosting from inside a world</b> (5.8, the pause menu's Host Multiplayer, <see cref="LorebookHostButton"/>): that this
 /// world is open to others and the room name they join with, or why it could not be opened (<see cref="Tell"/>).</item>
+/// <item><b>Removed by the host</b> (5.5, the host's Players panel, <see cref="PlayersPanel"/>): "The host has removed you from
+/// the room. You are now playing offline in a copy of their world." (<see cref="TellRemoved"/>).</item>
 /// </list>
 /// A message with an OK button waits until the player is free in the world (the game's <c>InGameState</c> is the current
 /// state: no dialogue, menu, cutscene or night) and shows in the game's own modal (<c>ModalUI</c>, with a copy of the game's
@@ -50,6 +52,9 @@ public class SessionNotice : MonoBehaviour
 
         /// <summary>5.8: hosting from inside the world failed (the text says why).</summary>
         HostFailed,
+
+        /// <summary>5.5: the host removed this player from the room (the Players panel's Remove).</summary>
+        Removed,
     }
 
     public static string TextOf(Kind kind) => kind switch
@@ -61,6 +66,7 @@ public class SessionNotice : MonoBehaviour
         Kind.ResyncFailed => "Could not reload the host's world.\nYou are now playing offline in a copy of their world.",
         Kind.Hosting => "You are hosting this world.\nOther players can join it with its room name.",
         Kind.HostFailed => "Could not open this world to other players.",
+        Kind.Removed => "The host has removed you from the room.\nYou are now playing offline in a copy of their world.",
         _ => "",
     };
 
@@ -306,6 +312,18 @@ public class SessionNotice : MonoBehaviour
         }
 
         s_Instance.QueueInWorld(kind, why, text);
+    }
+
+    /// <summary>5.5: this game has left the room the host removed it from (<see cref="RealtimeService.HostPacketService"/>).</summary>
+    internal static void TellRemoved(string room)
+    {
+        if (s_Instance == null)
+        {
+            Debug.LogWarning("[SessionNotice] Removed not shown (no notice component)");
+            return;
+        }
+
+        s_Instance.QueueInWorld(Kind.Removed, $"the host removed this player from '{room}'");
     }
 
     private void QueueInWorld(Kind kind, string why, string text = null)

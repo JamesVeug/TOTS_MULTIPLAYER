@@ -21,6 +21,8 @@ This is how it is meant to work:
 2. The host presses **Host Game** on the main menu, checks the room name (and password), and picks **New Game**, **Continue** or **Load Game** there. A save opens the room as it loads; a new game once its opening (the first cutscenes and making your hobbit) is over. The host is told on screen when the room is open. The main menu's own Continue, New Game and Load Game play offline, as without the mod.
 3. Everyone else presses **Multiplayer** on the main menu, types the room name (or picks the room from **Open rooms**) and presses **Join**, and is sent the host's world.
 
+In the world, the pause menu's Game Options has **Players** while you are in a game together: the room name to give your friends, who is playing and their ping. The host can **Remove** a player there (their game carries on on its own); **Remove and block** also keeps them out until the host hosts again.
+
 If the mod cannot reach its servers, your save still loads and you play offline.
 
 ### Photon or Steam
@@ -58,4 +60,4 @@ In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings
 - Not shared yet: what a quest makes a villager do shows only as the host's game has it. Another player's fishing line and float are not shown. Each player's game does these on its own.
 - If the host quits, everyone else is left playing on their own in the world they had; join again once the host has loaded their save.
 - Tested with two players over Photon only. The Steam transport has not been tested.
-- Errors are only written to `BepInEx/LogOutput.log`; nothing is shown in the game.
+- Most problems are told on screen (a join that fails, the host leaving, a lost connection); the details are in `BepInEx/LogOutput.log`.

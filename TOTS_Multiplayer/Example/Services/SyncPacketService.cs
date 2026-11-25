@@ -496,6 +496,17 @@ namespace RealtimeService
                     }
                 }
 
+                // 5.5: a player the host removed with block is refused until the room ends, before anything else
+                if (HostPacketService.IsBlocked(obj.Packet.OriginalSender.UserID))
+                {
+                    const string blocked = "the host has removed you from this room";
+                    JoinsRefused++;
+                    LastRefusal = $"{obj.Packet.OriginalSender.Name}: {blocked}";
+                    LogWarning($"Refusing {obj.Packet.OriginalSender.Name}'s join: they were removed from this room with block.");
+                    m_RealtimeLayer.SendCustomPacket(PacketCodes.JoinRefused, new JoinRefusedNetworkEvent(obj.Packet, blocked, JoinRefusal.Blocked).Serialize(), obj.Packet.OriginalSender.ActorID);
+                    return;
+                }
+
                 // 5.9 part 2: the room's password first, so a player without it learns nothing about this game
                 Multiplayer.RoomPassword.Outcome password = Multiplayer.RoomPassword.Check(m_RealtimeLayer.CurrentRoom?.Name, proof);
                 if (password is Multiplayer.RoomPassword.Outcome.Missing or Multiplayer.RoomPassword.Outcome.Wrong)

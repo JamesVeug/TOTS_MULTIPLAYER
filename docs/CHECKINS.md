@@ -2,6 +2,10 @@
 
 The log of the 12-hourly scheduled check-ins (the `tots-session-checkin` task) and the sessions they start. Each run looks at the TOTS_Multiplayer sessions that are running, asks any whose context is too long to finish its task and stop, waits for them, then starts a triage session (log triage, backlog priorities, a soak test) and, after it, a session that continues the backlog. Those sessions add their own entries here. Newest entry at the top.
 
+## 2026-11-26 02:30–03:15 NZST — 5.3 and 5.5: the Players panel and Remove (the user: "Continue")
+
+On `fix/bugs`, priority row 14 (the rest of M5). **5.1 and 5.6 closed as done by earlier work** (decided by Claude, review): the install's random room name is the code the host sees and the joiner types; the session's messages are in the game's popup and the menus. **5.3 and 5.5 done, seen in game** with two instances on Photon (`TEST-RUNS.md` 2026-11-26, 5.3 and 5.5): in a room the pause menu's Host Multiplayer button reads **Players** and opens a panel with the room's name, every player (hobbit and room names, marks, ping) and, for the host, Remove after a question (Remove, or Remove and block until the host's room ends). Decisions marked "decided by Claude, review" in `BACKLOG.md` 5.3 and 5.5. Saves unchanged (18/18). Next in row 14: 5.7 (the Mods tab's settings), then BUG-45, BUG-49, M0 0.4.
+
 ## 2026-11-26 01:35–02:10 NZST — 1.12: the joiner's wardrobe (the user: "Joiners dont see the intro cutscene but are still giving the option to customize their hobbit")
 
 On `fix/bugs`. The user's answer to the open 1.12 question. A player joining a world they have no record in now gets the game's own wardrobe once free in it (`JoinerWardrobe`), starting from the look of their own save; closing it sends the look, and the host's record keeps it. Seen in game with two instances on Photon (`TEST-RUNS.md` 2026-11-26): the wardrobe opened 1.8 s after a new joiner's world loaded, its clothes reached the host, and a rejoin was not asked again. Decided by Claude, review (`BACKLOG.md` 1.12): the wardrobe rather than the opening's creator, no question first, no setting. Saves unchanged (18/18).

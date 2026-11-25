@@ -14,15 +14,18 @@ namespace Multiplayer;
 /// <summary>
 /// The pause menu's "Host Multiplayer" (BACKLOG 5.8): opens the world being played to other players without going back to
 /// the main menu, for a player who loaded it offline or one left alone by the host (4.3a). A copy of the Lorebook options
-/// page's Settings button, placed after Save Game, shown only while this game is in a world and in no room (and not joining
-/// or reconnecting). Pressing it closes the pause menu and creates the room named in the config (<c>Photon</c> / <c>Room
-/// Name</c>), as Continue does at a load and <c>multiplayer_host</c> does from inside a world: the game's item counter moves
-/// into the host's range above every ID of it in this world (<see cref="ItemIdRanges.OnHosting"/>), and every service starts
-/// as the host's. The player is told the room's name, or why it could not be created (<see cref="SessionNotice.Tell"/>).
+/// page's Settings button, placed after Save Game, shown as Host Multiplayer while this game is in a world and in no room (and
+/// not joining or reconnecting). Pressing it closes the pause menu and creates the room named in the config (<c>Photon</c> /
+/// <c>Room Name</c>), as Continue does at a load and <c>multiplayer_host</c> does from inside a world: the game's item counter
+/// moves into the host's range above every ID of it in this world (<see cref="ItemIdRanges.OnHosting"/>), and every service
+/// starts as the host's. The player is told the room's name, or why it could not be created (<see cref="SessionNotice.Tell"/>).
+/// While this game is in a room the same button reads <b>Players</b> and opens the list of the room's players over the pause
+/// menu (5.3, with the host's Remove, 5.5: <see cref="PlayersPanel"/>).
 /// </summary>
 public sealed class LorebookHostButton : MonoBehaviour
 {
     public const string Label = "Host Multiplayer";
+    public const string PlayersLabel = "Players";
 
     private LorebookOptions m_Options;
     private Button m_Button;
@@ -30,6 +33,8 @@ public sealed class LorebookHostButton : MonoBehaviour
     private Button m_Below;      // the button after it (Main Menu)
     private Navigation m_AboveNavigation;
     private Navigation m_BelowNavigation;
+    private TMP_Text[] m_Texts;
+    private string m_ShownLabel;
     private static bool s_Hosting;
 
     /// <summary>Times the button was pressed, and the outcome of the last press, for <c>multiplayer_status</c>.</summary>
@@ -41,6 +46,9 @@ public sealed class LorebookHostButton : MonoBehaviour
 
     /// <summary>Whether the button is shown now.</summary>
     public bool Shown => gameObject.activeSelf;
+
+    /// <summary>What it reads now: Host Multiplayer (in no room) or Players (in a room, 5.3).</summary>
+    public string ShownLabel => m_ShownLabel;
 
     /// <summary>Whether this game can host now: multiplayer on, in a world, in no room, not joining, hosting or reconnecting.</summary>
     public static bool CanHost(out string why)
@@ -100,10 +108,11 @@ public sealed class LorebookHostButton : MonoBehaviour
 
             m_Next = Time.unscaledTime + 0.5f;
             bool wasShown = Button.Shown;
+            string wasLabel = Button.ShownLabel;
             Button.Refresh();
-            if (Button.Shown != wasShown)
+            if (Button.Shown != wasShown || Button.ShownLabel != wasLabel)
             {
-                Debug.Log($"[LorebookHostButton] {(Button.Shown ? "Shown" : "Hidden")} while the page is open");
+                Debug.Log($"[LorebookHostButton] {(Button.Shown ? "Shown as " + Button.ShownLabel : "Hidden")} while the page is open");
             }
         }
     }
@@ -140,12 +149,15 @@ public sealed class LorebookHostButton : MonoBehaviour
             localized.enabled = false;
         }
 
-        foreach (TMP_Text text in copy.GetComponentsInChildren<TMP_Text>(true))
+        TMP_Text[] texts = copy.GetComponentsInChildren<TMP_Text>(true);
+        foreach (TMP_Text text in texts)
         {
             text.text = Label;
         }
 
         LorebookHostButton host = copy.AddComponent<LorebookHostButton>();
+        host.m_Texts = texts;
+        host.m_ShownLabel = Label;
         host.m_Options = options;
         host.m_Button = copy.GetComponent<Button>();
         host.m_Above = above;
@@ -171,11 +183,29 @@ public sealed class LorebookHostButton : MonoBehaviour
         }
     }
 
-    /// <summary>Shown only when this game can host; the gamepad's up and down go through it while it is.</summary>
+    /// <summary>
+    /// Shown as Host Multiplayer when this game can host, as Players when it is in a room (5.3); the gamepad's up and down go
+    /// through it while it is shown.
+    /// </summary>
     public void Refresh()
     {
-        bool show = CanHost(out _);
+        bool host = CanHost(out _);
+        bool players = !host && PlayersPanel.CanOpen(out _);
+        bool show = host || players;
         gameObject.SetActive(show);
+        string label = players ? PlayersLabel : Label;
+        if (label != m_ShownLabel && m_Texts != null)
+        {
+            m_ShownLabel = label;
+            foreach (TMP_Text text in m_Texts)
+            {
+                if (text != null)
+                {
+                    text.text = label;
+                }
+            }
+        }
+
         if (m_Button == null || m_Above == null)
         {
             return;
@@ -213,6 +243,13 @@ public sealed class LorebookHostButton : MonoBehaviour
     {
         if (!CanHost(out string why))
         {
+            // In a room: the list of its players (5.3)
+            if (PlayersPanel.CanOpen(out _))
+            {
+                PlayersPanel.Open(m_Options, "the pause menu's Players");
+                return;
+            }
+
             Debug.Log($"[LorebookHostButton] Pressed, but cannot host: {why}");
             Refresh();
             return;
