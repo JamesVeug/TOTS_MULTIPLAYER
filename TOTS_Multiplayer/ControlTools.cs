@@ -329,6 +329,8 @@ internal static partial class ControlTools
             saves = Safe(SavesReport),
             // The host leaving (4.3a) and drops (4.4): rooms that ended under this client, the message pending / shown, the banner, the log
             notices = Safe(SessionNotice.Report),
+            // A new game's world hosted once the game's opening is over (1.12): waiting, hosted, given up, and why
+            newGame = Safe(NewGameHosting.Report),
             // The network metre (5.10): its mode, whether it shows, its text, this game's ping as the transport measures it
             metre = Safe(NetworkMetre.Report),
             // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left

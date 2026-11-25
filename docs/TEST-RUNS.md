@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — 1.12: New Game hosts its world once the game's opening is over, Photon, one machine
+
+Build of `74a5433` plus 1.12 (one deploy for the run; a second changed only the hosting message's first line, "Your new world is open to other players." to "Your new world is now hosted.", and a log line, not seen in game). Saves backed up first (`20261125-202552-1-12-newgame`). First, offline on B, the game's own opening was watched: New Game → the intro cutscene (58 s, `Cutscene` state) → making the hobbit (`CharacterCustomisation`, three pages and a confirmation) → a second cutscene (about 90 s) → the quest `IntroCutscene` (`FFr_1544FD17`) complete and the player free at "A Warm Welcome" ("Talk to Orlo"), the FTUE still on (`IsFTUEComplete` false, the clock hidden and held). No moment in between is free.
+
+| Step | Seen |
+|---|---|
+| A: the multiplayer menu (screenshot) | Three host buttons in a row, Host: New Game, Host: Continue, Host: Load Game. |
+| A: Host: New Game | `newGame` phase `Waiting`, armed by "the multiplayer menu's Host: New Game"; no room. |
+| B joins A's room name during A's intro cutscene | Refused: "No room named "E9E4B322" is open. Check the name … A host who starts a new game opens the room once the game's opening is over." on B's menu (screenshot, three lines under the host buttons). |
+| A: the opening played through (both cutscenes in full) | `the opening is over (IntroCutscene complete, 265.4 s after the new game)`, hosting 1.0 s later, room `E9E4B322` 1.8 s after that; the game's popup "Your new world is open to other players. Other players can join it with the room name "E9E4B322"." (screenshot) over "A Warm Welcome". |
+| B: Join | Loaded A's world 17 s after pressing (`Synced`); both list the other, each sees the other's hobbit; the story's fingerprint the same on both (`7821C1F7…`), the FTUE on on both, the tracker "A Warm Welcome: Talk to Orlo" on both; A's clock held (01/01/1390 10:30, not running), B following it. B's `newGame` stayed `Idle` (a join is a load, not a new game). |
+| A talks to Orlo to the end of his dialogue | Both trackers "Enter your home", the same fingerprint (`C44FDE95…`); B applied 3 change lists (9 quest changes, 2 globals), no mismatch. |
+| B (A still hosting `E9E4B322`): quit, start again, the main menu's own **New Game**, both cutscenes skipped | Armed by "the main menu's New Game"; the opening over 32.8 s after it, hosting tried 1.0 s later and refused by Photon (32766); B's popup "Could not open this world to other players: a room named "E9E4B322" is open already. Change the room name in the Mods settings." (screenshot); B played on offline. |
+| Errors | None from the mod on either game (the expected 32758 of B's early join only). |
+
+Each new game wrote an autosave of its own at its start (three in the run), deleted with `save_discard_new`; the saves were then restored from the backup by hand (the harness's tools had dropped with both games closed), 18 of 18 files verified, and A's `Auto Continue Save`, switched off for the run, put back (the file identical).
+
+**Not seen:** a new game given up by going back to the main menu during its opening (the code's `Cancelled`), the pause menu's Host Multiplayer pressed during the opening, a joiner through the rest of the FTUE (A-01 carried its first step), Steam.
+
 ## 2026-11-25 — 5.4: chat, typed messages and speech bubbles, Photon, one machine
 
 Build of `35e1e13` plus 5.4 (five deploys: the first saw everything below but the long bubbles, the next four fixed a long bubble's wrapping and height). Saves backed up first (`20261125-192105-before-5_4-chat`); no world save was written. A hosted with Continue (05th Summer 1390, the home's bedroom), B ("Player2", Balbo Smallburrow) joined through the Multiplayer menu's Join; the hobbits 1.7–2.7 m apart. Keys and text typed with `multiplayer_test_chat_keys` (Input System keyboard events: the real path from the chat key to the send). 1921×1080 on both.
