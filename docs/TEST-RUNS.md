@@ -2,6 +2,18 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — BUG-50: the game's guide birds after a world load, Photon, one machine
+
+Build of `773c73e` plus `Patches/GuideBird_Patches.cs` (one deploy, then a rebuild with unused counters removed). Saves unchanged (no save written in either run).
+
+| Step | Seen |
+|---|---|
+| **Without this mod** (the `Multiplayer` plugin folder moved out of `plugins`; ModdingTools, TOTS_Control and the content mods kept) | A loaded a save (05th Summer 1390, the home): no exception. `POST /saves/load` (quit to the main menu as the Lorebook does, then load): 18 `NullReferenceException`s, all `Animator.SetInteger` in `NavigationBird.Initialise` from `GeneralPool.Get` in `NavigationIndicator.TurnOn` (from `NavigationTracker.ScriptUpdate`). The game's own: its static bird pool hands out birds destroyed with the earlier world. |
+| **With the fix**, the same load, quit and load | First load: nothing. Second: "[GuideBirds] 20 of the 20 guide birds were destroyed with an earlier world; the game's bird pool is made again (BUG-50)", no exception; a `NavigationBird(Clone)` out under `BirdPoolingManager`, 5 m from the player. |
+| **A client's forced join from inside a world** (A hosted from that world with `multiplayer_host`; B loaded the same save alone, then `multiplayer_join {force}`) | B synced 12.7 s after the join; its bird pool was made again the same way (the in-place load reloads `StreamingWorld` too); no guide-bird exception. B logged 981 other `NullReferenceException`s from its old world as it was replaced (963 `NPCDialogue.IsInDialogue` from `NPCMovement.LateUpdate`; `GrowthMedium.get_Medium` 6, `MysteryFishable` 6, `MapLocationRequester.Run` 4, `PinnedTaskTrackerUI` 1, `BuySellActivator` 1), all in the first seconds of the load: recorded as BUG-80. A logged no exception after its reload. |
+
+**Not seen:** the two smaller guards (an indicator before its graph node, a bird's stale turn) firing: neither happened in these loads; a 4.2 resync and a 4.4 reconnect (they load the same way as the forced join); Steam.
+
 ## 2026-11-25 — A-13: everyone goes to bed to end the day, Photon, one machine
 
 Build of `6129c6a` plus A-13 (one deploy). A hosts with Continue (05th Summer 1390), its `Everyone Goes To Bed` switched on through `multiplayer_configure`; B opens the multiplayer menu, ticks "Everyone goes to bed to end the day" (its own setting, which a client's game ignores) and joins. Saves backed up first (`20261125-113626-a13`), A's transport Photon with no test bot (as it was).

@@ -35,7 +35,7 @@ Written from a read-through of the source. Nothing here was verified in the runn
 ## Planning
 
 - [TEST-RUNS.md](TEST-RUNS.md) — what has been seen working in the running game, and what each run did not cover.
-- [BUGS.md](BUGS.md) — 11 open defects, with locations and suggested fixes, and one unexplained error seen in game (BUG-50). The 41 from the first review are fixed (mostly unverified in game).
+- [BUGS.md](BUGS.md) — the open defects (three, all low), with locations and suggested fixes, and what each fixed one was. The 41 from the first review are fixed (mostly unverified in game).
 - [BACKLOG.md](BACKLOG.md) — the ordered tasks toward the goal (two players playing a day together), one session each, with what to check in the game; then what comes after the goal, and the later milestones.
 - [CHECKINS.md](CHECKINS.md) — the log of the 12-hourly scheduled check-ins and the sessions they start.
 - [TESTING.md](TESTING.md) — how to run two copies of the game on one machine as host and client (seen working 2026-11-19), and the other test options.
