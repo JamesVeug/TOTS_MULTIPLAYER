@@ -235,64 +235,90 @@ internal static class Configs
     public static void InitializeConfigs(ConfigFile config)
     {
         m_ConfigFile = config;
-        
-        m_Multiplayer_Active = Bind("Multiplayer", "Active", true, 
-            "When turned on You'll be able to play online. When turned off all online functionality will be disabled. Requires reopening your game.");
 
-        // An enum entry: ModdingTools shows it as a dropdown in the Mods tab of the game's settings
-        m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Photon,
-            "Which network to play over. Photon uses Photon's servers and is the one the test bot works with. Steam uses Steam lobbies and Steam's relay network, and needs every player to have their own Steam account. Everyone in a session must pick the same one. Requires reopening your game.");
+        // BACKLOG 5.7: ModdingTools' Mods tab (in the game's settings) lists the entries in the order they are bound here,
+        // under the mod's name, each labelled with its key alone: it shows neither the section nor the description. So the
+        // order is the one a player needs them in (what a session needs first, then preferences, then what is set once,
+        // then development aids), and each key must read on its own. The descriptions are for this file and other
+        // config managers. Sections and keys are what installs already have, and what the test harness writes
+        // (Photon / Room Name, Photon / Player Name, Multiplayer / Transport, Debug / Spawn Test Bot); a renamed key
+        // takes its old value over (Migrate).
 
-        m_Multiplayer_PlayerId = Bind("Multiplayer", "Player Id", "",
-            "Photon only. Who you are to the worlds you join: the host's save keeps your hobbit under this ID. Made up automatically the first time; leave it alone. Every install needs its own, so never copy it to another copy of the game. Emptying it makes a new one, and you start as a new player in every world. On Steam your Steam account is used instead. Requires reopening your game.");
-        EnsurePlayerId();
+        m_Multiplayer_Active = Bind("Multiplayer", "Active", true,
+            "Turns the multiplayer on or off. Off: no connection to Photon or Steam, no Host Game or Multiplayer button on the main menu, no Host Multiplayer in the pause menu, and no chat or network panel; the game plays offline. Requires reopening your game.");
 
-        m_Multiplayer_AppearanceSave = Bind("Multiplayer", "Appearance Save", "",
-            "Which of your saves your hobbit looks like when you join someone else's game: its name in the game's save list (the save file's name without .tots). Leave it empty to look like the hobbit of the save Continue would load. Read each time you join.");
+        m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
+            "Your name in the multiplayer room, on Photon and on Steam: in the room's list of players (the Lorebook's Players tab), the list of open rooms and the logs. The name over your hobbit on the other players' screens is your hobbit's own name (change it at the wardrobe); this one shows there only until your hobbit's look has reached them. The Multiplayer menu's Your name is this setting. A change reaches the room a second after you stop typing.");
+        s_PlayerNameTyped = new AfterTyping(() =>
+        {
+            SendPlayerName();
+            RoomListings.Publish();
+        });
+        m_Photon_PlayerName.SettingChanged += (_, _) => s_PlayerNameTyped.Changed();
+
+        m_Photon_RoomName = Bind("Photon", "Room Name", "",
+            "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: Host Game (and the pause menu's Host Multiplayer) hosts a room with this name, and the players you tell it to type it in the Multiplayer menu to join you (the menu's Room name is this setting). Made up at random the first time; change it to any name you like. Leave it empty to have a new one made up.");
+        EnsureRoomName();
+
+        m_Photon_RoomPassword = Bind("Photon", "Room Password", "",
+            "The password of your multiplayer room, on Photon and on Steam. Leave it empty for none: anyone who knows the room name can join the world you host. With a password, a player who joins your world must type the same one; when you join someone else's world, type theirs here (or in the Multiplayer menu). It is kept in plain text in this settings file, so do not use a password you use anywhere else. Read each time someone joins.");
+        s_PasswordTyped = new AfterTyping(RoomListings.Publish);
+        m_Photon_RoomPassword.SettingChanged += (_, _) => s_PasswordTyped.Changed();
+
+        m_Photon_PublicRoom = Bind("Photon", "Public Room", false,
+            "On Photon and on Steam. On: the room you host is listed in the Multiplayer menu's list of open rooms (of your region, on Photon), with your name and whether it has a password, so players can pick it instead of typing its name. Off: only players you tell the room name can find it. Changes a room you host at once.");
+        m_Photon_PublicRoom.SettingChanged += (_, _) => RoomListings.Publish();
+
+        // The value is a display name from the regions table, not a Photon region code.
+        // A default that is not in the list makes BepInEx fall back to the first entry (Asia).
+        // Was "Fixed Region" (Photon's own name for it) until 5.7.
+        m_Photon_FixedRegion = Bind("Photon", "Region", DefaultRegionDisplayName,
+            "Photon only. Which region's server to play through. Rooms are per region, so everyone who plays together must pick the same one; a region close to all of you gives the best ping (the Multiplayer menu's Change region measures each one's). Changes at once when you are in no room; in a room, once you have left it.",
+            regions.Select(a=>a.DisplayName).ToArray());
+        Migrate(m_Photon_FixedRegion, "Photon", "Fixed Region");
+        m_Photon_FixedRegion.SettingChanged += (_, _) => RegionSwitch.ApplyConfigured("the region setting changed").Forget();
+
+        // A list of values: a dropdown in the Mods tab. Not a range: ModdingTools builds a range as a copy of the game's
+        // camera sensitivity slider and looks for a child named "Label" to write the key into, which that slider does not
+        // have, so the entry would read "Camera Sensitivity" (seen 2026-11-26). At most 10 (decided by Claude, review,
+        // 5.7): every hobbit's movement goes to every other game about 10 times a second through the host, so the room's
+        // traffic grows with the square of its players, and no more than two have played together yet. BepInEx makes a
+        // value not in the list the list's first; a saved value above the most becomes the most instead.
+        int? savedMaxPlayers = int.TryParse(Orphaned("Photon", "Max Players"), out int saved) ? saved : null;
+        m_Photon_MaxPlayers = m_ConfigFile.Bind("Photon", "Max Players", MaxPlayersLimit, new ConfigDescription(
+            $"The most players a room you host takes, you included, on Photon and on Steam: {MinPlayersLimit} to {MaxPlayersLimit}. Applies to the next room you host.",
+            new AcceptableValueList<int>(Enumerable.Range(MinPlayersLimit, MaxPlayersLimit - MinPlayersLimit + 1).ToArray())));
+        if (savedMaxPlayers > MaxPlayersLimit)
+        {
+            m_Photon_MaxPlayers.Value = MaxPlayersLimit;
+        }
+        m_Photon_MaxPlayers.SettingChanged += (_, _) => ApplyMaxPlayers();
+
+        m_Photon_EveryoneToBed = Bind("Photon", "Everyone Goes To Bed", false,
+            "On Photon and on Steam, for the world you host. Off: when you (the host) go to bed, the day ends for everyone, and the others sleep beside your bed. On: the day ends when every player has gone to bed, each in a bed of their own choosing; whoever is in bed first waits for the others. Either way, everyone falls asleep where they stand at midnight. Changes a world you host at once; when you join someone else's world, theirs applies.");
+
+        // 5.4: an enum entry, a dropdown in the Mods tab
+        m_Multiplayer_ChatKey = Bind("Multiplayer", "Chat Key", UnityEngine.InputSystem.Key.Enter,
+            "The key that opens the chat while you walk about in a multiplayer game: type your message, Enter sends it, Esc cancels. Your hobbit stands still while you type. Messages show in the bottom-left corner and in a speech bubble over the hobbit of whoever sent them, if you are close by.");
 
         // An enum entry: a dropdown in the Mods tab (5.10)
         m_Multiplayer_NetworkMetre = Bind("Multiplayer", "Network Metre", MetreMode.On,
             "What the small multiplayer panel in the top-right corner of the screen shows. Every choice shows your ping: how many milliseconds a message takes to go to the server and back (on Steam, to the host and back); lower is better. Off: only the ping. On: the ping, the room you are in and its number of players (or that you are offline), and who the host is. Full: everything, with every player's ping, for finding out what is wrong. Changes at once.");
         m_Multiplayer_NetworkMetre.SettingChanged += (_, _) => NetworkMetre.Refresh();
 
-        // 5.4: an enum entry, a dropdown in the Mods tab
-        m_Multiplayer_ChatKey = Bind("Multiplayer", "Chat Key", UnityEngine.InputSystem.Key.Enter,
-            "The key that opens the chat while you walk about in a multiplayer game: type your message, Enter sends it, Esc cancels. Your hobbit stands still while you type. Messages show in the bottom-left corner and in a speech bubble over the hobbit of whoever sent them, if you are close by.");
+        m_Multiplayer_AppearanceSave = Bind("Multiplayer", "Appearance Save", "",
+            "Which of your saves your hobbit looks like the first time you join someone else's world: its name in the game's save list (the save file's name without .tots). Leave it empty to look like the hobbit of the save Continue would load. The wardrobe then opens, so you can change your look there; in a world you have played in before, your hobbit looks as you left it. Read each time you join.");
 
-        // The settings below are in the Photon section for historical reasons. Player Name, Room Name and
-        // Max Players apply to both transports; renaming the section would throw away every player's values.
-
-        // The value is a display name from the regions table, not a Photon region code.
-        // A default that is not in the list makes BepInEx fall back to the first entry (Asia).
-        m_Photon_FixedRegion = Bind("Photon", "Fixed Region", DefaultRegionDisplayName,
-            "Photon only. Which region's server to play through. Rooms are per region, so everyone who plays together must pick the same one; a region close to all of you gives the best ping (the Multiplayer menu measures each region's ping). Takes effect at once when you are not in a room; in a room, once you have left it.",
-            regions.Select(a=>a.DisplayName).ToArray());
-        m_Photon_FixedRegion.SettingChanged += (_, _) => RegionSwitch.ApplyConfigured("the region setting changed").Forget();
-
-        m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
-            "Your name in the room, on Photon and on Steam: the room's player list and the logs. The name over your hobbit on the other players' screens is your hobbit's own name (change it at the wardrobe); this one shows there only until your hobbit's look has reached them.");
-
-        m_Photon_RoomName = Bind("Photon", "Room Name", "",
-            "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: loading a save hosts a room with this name, and the Multiplayer button joins the room with this name. Everyone who wants to play together must use the same name (and, on Photon, the same region). Leave it empty to have a random name generated.");
-        EnsureRoomName();
-
-        m_Photon_RoomPassword = Bind("Photon", "Room Password", "",
-            "The password of your multiplayer room, on Photon and on Steam. Leave it empty for none: anyone who knows the room name can join the world you host. With a password, a player who joins your world must type the same one; when you join someone else's world, type theirs here (or in the Multiplayer menu). It is kept in plain text in this settings file, so do not use a password you use anywhere else. Read each time someone joins.");
-
-        m_Photon_PublicRoom = Bind("Photon", "Public Room", false,
-            "On Photon and on Steam. On: the room you host is listed in the Multiplayer menu's list of open rooms (of your region, on Photon), with your name and whether it has a password, so players can pick it instead of typing its name. Off: only players you tell the room name can find it. Changes a room you host at once.");
-        m_Photon_PublicRoom.SettingChanged += (_, _) => RoomListings.Publish();
-        m_Photon_RoomPassword.SettingChanged += (_, _) => RoomListings.Publish();
-        m_Photon_PlayerName.SettingChanged += (_, _) => RoomListings.Publish();
-
-        m_Photon_EveryoneToBed = Bind("Photon", "Everyone Goes To Bed", false,
-            "On Photon and on Steam, for the world you host. Off: when you (the host) go to bed, the day ends for everyone, and the others sleep beside your bed. On: the day ends when every player has gone to bed, each in a bed of their own choosing; whoever is in bed first waits for the others. Either way, everyone falls asleep where they stand at midnight. Changes a world you host at once; when you join someone else's world, theirs applies.");
+        // An enum entry: ModdingTools shows it as a dropdown in the Mods tab of the game's settings
+        m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Photon,
+            "Which network to play over. Photon uses Photon's servers and is the one the test bot works with. Steam uses Steam lobbies and Steam's relay network, and needs every player to have their own Steam account. Everyone in a session must pick the same one. Requires reopening your game.");
 
         m_Photon_AppId = Bind("Photon", "App Id", "",
             "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");
 
-        m_Photon_MaxPlayers = Bind("Photon", "Max Players", 10,
-            "When you create a new room this is the maximum amount of players that can be in the room at once, on Photon and on Steam.");
+        m_Multiplayer_PlayerId = Bind("Multiplayer", "Player Id", "",
+            "Photon only. Who you are to the worlds you join: the host's save keeps your hobbit under this ID. Made up automatically the first time; leave it alone. Every install needs its own, so never copy it to another copy of the game. Emptying it makes a new one, and you start as a new player in every world. On Steam your Steam account is used instead. Requires reopening your game.");
+        EnsurePlayerId();
 
         m_Debug_TraceLogging = Bind("Debug", "Trace Logging", false,
             "For mod development. When turned on, the log gets detailed traces: every step of loading a save, the patched game code, the parts of each remote hobbit, and stack traces. Requires reopening your game.");
@@ -302,6 +328,129 @@ internal static class Configs
 
         m_Debug_HostStreamsForRemoteHobbits = Bind("Debug", "Host Streams For Remote Hobbits", true,
             "For mod development; leave it on. On: when you host, your game loads the world around every other player's hobbit, as it does around yours, so it has every place a player is in and decides what happens there. Off: your game loads only the world around your own hobbit (a test of the rules for places the host has not loaded). Applies to hobbits created after the change.");
+    }
+
+    /// <summary>The fewest and most players <c>Photon / Max Players</c> takes (5.7).</summary>
+    public const int MinPlayersLimit = 2;
+    public const int MaxPlayersLimit = 10;
+
+    private static AfterTyping s_PlayerNameTyped;
+    private static AfterTyping s_PasswordTyped;
+
+    /// <summary>
+    /// ModdingTools' Mods tab sets a text entry at every keystroke (its field's onValueChanged), so what a change sets off
+    /// (the name sent to the server, the room's listing) waits until the typing has stopped for a second (5.7).
+    /// </summary>
+    private sealed class AfterTyping
+    {
+        private readonly Action m_Apply;
+        private int m_Changes;
+
+        public AfterTyping(Action apply)
+        {
+            m_Apply = apply;
+        }
+
+        public void Changed()
+        {
+            Wait(++m_Changes).Forget();
+        }
+
+        private async UniTaskVoid Wait(int change)
+        {
+            await UniTask.Delay(TimeSpan.FromSeconds(1), ignoreTimeScale: true);
+            if (change != m_Changes)
+            {
+                return;
+            }
+
+            try
+            {
+                m_Apply();
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogException(e);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sends this player's name to the server (and the room, if in one), as the Multiplayer menu does; not connected, it is
+    /// used at the next connect.
+    /// </summary>
+    private static void SendPlayerName()
+    {
+        RealtimeService.Scripts.RealtimeManager manager = RealtimeService.Scripts.RealtimeManager.Instance;
+        if (!Multiplayer_Active || manager == null || manager.Connection == null)
+        {
+            return;
+        }
+
+        manager.Connection.SetPlayerDetails(NetworkManager.GetLocalPlayerProperties());
+    }
+
+    /// <summary>
+    /// The transport reads the most players from the live <c>RealtimeConfig</c> when it creates a room; it is copied from
+    /// this entry at start (<see cref="Plugin"/>), so a change made in game is copied there too.
+    /// </summary>
+    private static void ApplyMaxPlayers()
+    {
+        RealtimeService.Scripts.RealtimeManager manager = RealtimeService.Scripts.RealtimeManager.Instance;
+        if (manager != null && manager.RealtimeConfig != null)
+        {
+            manager.RealtimeConfig.MaxPlayers = m_Photon_MaxPlayers.Value;
+        }
+    }
+
+    /// <summary>
+    /// A key renamed: the value an install saved under the old one (still in the file, which BepInEx keeps as an orphaned
+    /// entry until something binds it) becomes the new entry's, and the old key leaves the file.
+    /// </summary>
+    private static void Migrate<T>(ConfigEntry<T> entry, string oldSection, string oldKey)
+    {
+        try
+        {
+            var orphans = OrphanedEntries();
+            ConfigDefinition old = new ConfigDefinition(oldSection, oldKey);
+            if (orphans == null || !orphans.TryGetValue(old, out string saved))
+            {
+                return;
+            }
+
+            orphans.Remove(old);
+            entry.SetSerializedValue(saved);
+            m_ConfigFile.Save();
+            UnityEngine.Debug.Log($"[Configs] {oldSection} / {oldKey} is now {entry.Definition.Section} / {entry.Definition.Key}: kept its value '{entry.GetSerializedValue()}'");
+        }
+        catch (Exception e)
+        {
+            UnityEngine.Debug.LogWarning($"[Configs] Could not take {oldSection} / {oldKey} over into {entry.Definition.Section} / {entry.Definition.Key}: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The values read from the file that nothing has bound yet (BepInEx's protected <c>ConfigFile.OrphanedEntries</c>):
+    /// before an entry is bound, its saved value as written, unchecked.
+    /// </summary>
+    private static System.Collections.Generic.Dictionary<ConfigDefinition, string> OrphanedEntries()
+    {
+        return HarmonyLib.AccessTools.Property(typeof(ConfigFile), "OrphanedEntries")?.GetValue(m_ConfigFile)
+            as System.Collections.Generic.Dictionary<ConfigDefinition, string>;
+    }
+
+    /// <summary>The value saved for an entry not bound yet, as written; null if none.</summary>
+    private static string Orphaned(string section, string key)
+    {
+        try
+        {
+            var orphans = OrphanedEntries();
+            return orphans != null && orphans.TryGetValue(new ConfigDefinition(section, key), out string saved) ? saved : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     // The default this entry had while it was unused. Every install had it, so it must not be used as a room name.

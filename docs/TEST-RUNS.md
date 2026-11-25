@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 5.7: the settings in the Mods tab, and BUG-81, Photon, one machine
+
+Build of `1fe14aa` with 5.7's changes (`Configs.cs`), deployed at 03:56, 03:58 and, with BUG-81's fix, 04:02. Instance 1 only, in its save (Auto Continue), alone; its config file backed up first and its values put back after (compared equal, the region key renamed).
+
+| Step | Seen |
+|---|---|
+| The Mods tab before (pause menu, Settings, Mods; the page's objects read with `multiplayer_ui_tree`) | All 17 entries under "Multiplayer v0.1.0", labelled by their keys only, in bind order (Active, Transport, Player Id, ... the Debug ones last); no descriptions. The widgets fade in: a screenshot at once shows an empty page. |
+| Start with `Fixed Region = Europe` in the file | `[Configs] Photon / Fixed Region is now Photon / Region: kept its value 'Europe'`; the file has `Region = Europe` and no `Fixed Region`; connected in Europe. |
+| The Mods tab after (screenshot, objects) | Active, Player Name, Room Name, ... in the new order; Region a dropdown on Europe, Max Players labelled and on 10. |
+| Max Players as a range (the first try) | The slider read "Camera Sensitivity", with no value: ModdingTools' slider looks for a child `Label` the game's slider lacks (`reference/MODDINGTOOLS.md`). Made a list (2 to 10), a dropdown: "Max Players", value 10. |
+| Start with `Max Players = 12` in the file | 10 (not the list's first, 2). |
+| `multiplayer_configure {maxPlayers: 4}`, then host | The room was made with 4 (`room.maxPlayers` 4): the entry's `SettingChanged` set the live `RealtimeConfig` (the control tool no longer does). `{maxPlayers: 11}` refused: "maxPlayers must be 2-10". |
+| `multiplayer_configure {playerName: "Player Two"}` while hosting | The name sent at once by the tool, then a second later once more and `[RoomListings] ... host 'Player Two'` once. |
+| BUG-81: a region change and a host with the pause menu open (time scale 0) | Before the fix, a region change then a host stalled after Photon's connect until the menu closed. After: `[RegionSwitch] Moving from USA, East to Europe` and `Connected in Europe` within seconds, then a room hosted, all at time scale 0. |
+| Errors | None of the mod's in the log. |
+
+**Not seen:** typing in the tab's text fields and picking from its dropdowns (the harness presses buttons only; `multiplayer_configure` sets the same entries); a second player in the room while the name changed.
+
 ## 2026-11-26 — 5.3 and 5.5 again: the Players tab in the Lorebook, Photon, one machine
 
 The user asked for the Players panel to be part of the Lorebook, a tab. Build of `6eee9e4` with the overlay panel replaced by `LorebookPlayersPage` (deployed several times at 03:00–03:30 while the copies of the game's parts were fitted, last at 03:29). Saves backed up before the first run (`20261126-024823-players-panel`). A (instance 1) loaded its save offline and hosted with `multiplayer_host`; a test bot was the second row while the look was fitted, then B (instance 2) joined through the Multiplayer menu.

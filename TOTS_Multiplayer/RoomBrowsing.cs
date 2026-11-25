@@ -63,7 +63,7 @@ public static class RoomListings
 
 /// <summary>
 /// BACKLOG 5.9 part 3: the Photon region. Rooms are per region, so a host and its players must be in the same one. The
-/// multiplayer menu (or the <c>Photon</c> / <c>Fixed Region</c> entry in the Mods tab) changes it without a restart: in no
+/// multiplayer menu (or the <c>Photon</c> / <c>Region</c> entry in the Mods tab) changes it without a restart: in no
 /// room the connection is closed and opened again in the new region; in a room the change waits until the game is in none
 /// (the next time the menu opens, or Host Multiplayer is pressed), since the room would be lost. Each region's ping is
 /// measured beside the connection (<see cref="IRegionPinger"/>).

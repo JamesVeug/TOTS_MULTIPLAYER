@@ -34,25 +34,25 @@ If the mod cannot reach its servers, your save still loads and you play offline.
 
 ## Settings
 
-In `BepInEx/config/TOTS.Multiplayer.cfg`, or the Mods tab of the game's settings screen.
+In the Mods tab of the game's settings screen (in the main menu, or the pause menu's Settings), under Multiplayer, in this order; or in `BepInEx/config/TOTS.Multiplayer.cfg`, where each has a longer description. The Mods tab shows each setting by its name alone (the part after the slash below).
 
 | Setting | What it does |
 |---|---|
-| Multiplayer / Active | Turn the online part of the mod off |
-| Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
-| Multiplayer / Network Metre | The small panel in the top-right corner. Every choice shows your ping (how many milliseconds a message takes to the server and back; lower is better). Off: the ping only. On (default): the ping, the room and its players, or that you are offline, and who the host is. Full: every player with their ping, for finding out what is wrong. Changes at once |
-| Multiplayer / Chat Key | The key that opens the chat (Enter by default; keyboard only). Type your message, Enter sends it, Esc cancels; your hobbit stands still while you type. Messages show in the bottom-left corner, and in a speech bubble over the sender's hobbit when you are close by. Changes at once |
-| Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
-| Photon / Fixed Region | Photon only: server region. Everyone in a session needs the same one. The Multiplayer menu's Change region shows each one's ping; a change applies at once when you are not in a room |
-| Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name |
-| Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with |
+| Multiplayer / Active | Turn the online part of the mod off. Needs a restart |
+| Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name. Also the Multiplayer menu's Your name |
+| Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with. Also the Multiplayer menu's Room name |
 | Photon / Room Password | Optional. When you host, everyone who joins must type this password; when you join, the host's password. Empty means none. Kept in plain text in the settings file, so do not reuse a real password |
 | Photon / Public Room | On: the room you host is listed in the Multiplayer menu's Open rooms. Off (default): only players who know the room name can find it |
+| Photon / Region | Photon only: server region. Everyone in a session needs the same one. The Multiplayer menu's Change region shows each one's ping; a change applies at once when you are not in a room (it was called Fixed Region; your choice is kept) |
+| Photon / Max Players | The most players the room you host takes, you included: 2 to 10. Applies to the next room you host |
 | Photon / Everyone Goes To Bed | Off (default): in the world you host, your bed ends the day for everyone, and the others sleep beside it. On: the day ends when every player has gone to bed, each in a bed of their own; whoever is in bed first waits, and the others are told. Changes at once, and the host's applies to everyone |
-| Photon / Max Players | Player limit of the room you host |
-| Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one |
-| Debug / Spawn Test Bot | For mod development. Photon only |
-| Debug / Trace Logging | For mod development: much more detail in the log |
+| Multiplayer / Chat Key | The key that opens the chat (Enter by default; keyboard only). Type your message, Enter sends it, Esc cancels; your hobbit stands still while you type. Messages show in the bottom-left corner, and in a speech bubble over the sender's hobbit when you are close by. Changes at once |
+| Multiplayer / Network Metre | The small panel in the top-right corner. Every choice shows your ping (how many milliseconds a message takes to the server and back; lower is better). Off: the ping only. On (default): the ping, the room and its players, or that you are offline, and who the host is. Full: every player with their ping, for finding out what is wrong. Changes at once |
+| Multiplayer / Appearance Save | Which of your saves your hobbit looks like the first time you join someone else's world (its name in the save list); empty means the save Continue would load. The wardrobe then opens so you can change your look |
+| Multiplayer / Transport | Photon or Steam. Everyone in a session needs the same one. Needs a restart |
+| Photon / App Id | Photon only, advanced: use your own Photon app instead of the shared one. Needs a restart |
+| Multiplayer / Player Id | Photon only: who you are to the worlds you join. Made for you on first start; leave it alone, and never copy it to another install |
+| Debug / Trace Logging, Spawn Test Bot, Host Streams For Remote Hobbits | For mod development; leave them as they are |
 
 ## Known limitations
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -128,9 +128,9 @@ internal static partial class ControlTools
             "checks the next joiner against it, a joiner offers it at its next join.\"}, " +
             "\"publicRoom\": {\"type\": \"boolean\", \"description\": \"Photon / Public Room (5.9 part 3): hosted rooms listed in the room list; a room hosted now changes at once.\"}, " +
             "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Photon / Everyone Goes To Bed (A-13): in a room this game hosts, the day ends when every player is in bed (true) or when the host goes to bed (false); a room hosted now changes at once.\"}, " +
-            "\"region\": {\"type\": \"string\", \"description\": \"Photon / Fixed Region by name or code (5.9 part 3): the connection moves there now when in no room, else once out of it.\"}, " +
+            "\"region\": {\"type\": \"string\", \"description\": \"Photon / Region by name or code (5.9 part 3): the connection moves there now when in no room, else once out of it.\"}, " +
             "\"networkMetre\": {\"type\": \"string\", \"enum\": [\"Off\", \"On\", \"Full\"], \"description\": \"Multiplayer / Network Metre (5.10): what the top-right panel shows (every mode the ping); applies at once. multiplayer_status metre reads it back.\"}, " +
-            "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (1-250), for rooms created from now on.\"}, " +
+            "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (2-10), for rooms created from now on.\"}, " +
             "\"appearanceSave\": {\"type\": \"string\", \"description\": \"Multiplayer / Appearance Save (G-08): the save (its name in " +
             "list_saves, without .tots) whose hobbit this player looks like when joining someone else's world; empty = the save Continue " +
             "would load. Read at each join. Refused if no such save can be read (empty is always taken).\"}, " +
@@ -1211,9 +1211,9 @@ internal static partial class ControlTools
             throw new ArgumentException("names cannot be empty");
         }
 
-        if (maxPlayers != null && (maxPlayers < 1 || maxPlayers > 250))
+        if (maxPlayers != null && (maxPlayers < Configs.MinPlayersLimit || maxPlayers > Configs.MaxPlayersLimit))
         {
-            throw new ArgumentException("maxPlayers must be 1-250");
+            throw new ArgumentException($"maxPlayers must be {Configs.MinPlayersLimit}-{Configs.MaxPlayersLimit}");
         }
 
         List<string> notes = new List<string>();
@@ -1276,12 +1276,8 @@ internal static partial class ControlTools
 
         if (maxPlayers != null)
         {
+            // Its SettingChanged copies it into the live RealtimeConfig, which the transport reads when it creates a room (5.7)
             Configs.Photon_MaxPlayers = maxPlayers.Value;
-            if (RealtimeManager.Instance != null && RealtimeManager.Instance.RealtimeConfig != null)
-            {
-                // The transport reads this object when it creates a room; it was copied from the config at startup
-                RealtimeManager.Instance.RealtimeConfig.MaxPlayers = maxPlayers.Value;
-            }
         }
 
         if (hostStreams != null)

@@ -20,9 +20,16 @@ Consequences for this plugin:
 
 ## Settings UI — `ModsSettingsSection.cs`, `MainMenuPatches.cs`
 
-ModdingTools adds a **Mods** tab to the game's settings screen. It walks `Chainloader.PluginInfos` and builds a widget for every BepInEx config entry of every loaded plugin: toggles for `bool`, sliders for `AcceptableValueRange<int|float>`, dropdowns for `AcceptableValueList<>` and enums, text fields for strings.
+ModdingTools adds a **Mods** tab to the game's settings screen (the main menu's and the pause menu's). It walks `Chainloader.PluginInfos` and builds a widget for every BepInEx config entry of every loaded plugin: toggles for `bool`, sliders for `AcceptableValueRange<int|float>`, dropdowns for `AcceptableValueList<>` and enums, text fields for strings and other numbers. Static methods marked `[ConfigButton("Label")]` become buttons.
 
-So this plugin's `Configs.cs` entries should already appear there without extra code (confirm in game). Static methods marked `[ConfigButton("Label")]` become buttons.
+Seen in game (5.7, `TEST-RUNS.md` 2026-11-26), and from its code:
+
+- One heading per plugin (its manifest's name and version, "Multiplayer v0.1.0"), plugins by name; under it **every** entry of the plugin's `Config`, in the order they were bound, with no section headings and nothing hidden.
+- Each widget is labelled with the entry's **key alone**; the description is never shown (the game's details panel is taken off the copied widgets). So `Configs.cs` binds in the order a player needs the entries and keys must read on their own (5.7).
+- A text field sets the entry at **every keystroke** (`onValueChanged`), so `SettingChanged` fires per character and the file is saved each time; `Configs` waits for the typing to stop for a second before what a change sets off (`AfterTyping`).
+- **A range slider's label is wrong:** an `AcceptableValueRange` widget is a copy of the game's camera sensitivity slider, and ModdingTools writes the key into a child named `Label`, which that slider does not have (its text is `Content/Text (TMP)`), so the entry reads "Camera Sensitivity" and shows no value. `Photon / Max Players` is therefore an `AcceptableValueList<int>` (a dropdown, whose label works). A ModdingTools defect.
+- The widgets fade in over a moment after the tab is opened; a screenshot taken at once shows the page empty.
+- The harness cannot press the tab's dropdowns, toggles or fields (`ui_click` presses `Button`s only); `multiplayer_configure` sets the same entries, so their `SettingChanged` runs as for a change in the tab.
 
 ## Auto-continue — `TOTS_ModdingTools/AutoContinueSavePatches.cs`
 

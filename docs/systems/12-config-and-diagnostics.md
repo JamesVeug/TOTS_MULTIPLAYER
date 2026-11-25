@@ -1,6 +1,6 @@
 # Configuration and diagnostics
 
-**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the network metre shows what the player's `Network Metre` setting asks for (5.10, seen in game 2026-11-25). Seen in game (`TEST-RUNS.md`): the entries in ModdingTools' Mods tab with `Transport` built as a dropdown, and the metre in each of its modes.
+**Status:** config binds correctly and every entry is used. Detailed traces are opt-in; the network metre shows what the player's `Network Metre` setting asks for (5.10, seen in game 2026-11-25). Seen in game (`TEST-RUNS.md`): the entries in ModdingTools' Mods tab in their order, with `Transport`, `Region`, `Max Players`, `Chat Key` and `Network Metre` built as dropdowns (5.7, 2026-11-26), and the metre in each of its modes.
 
 ## Key files
 
@@ -11,29 +11,37 @@
 
 ## Config entries (BepInEx config file)
 
+In the order they are bound, which is the order ModdingTools' Mods tab lists them (5.7, below):
+
 | Section / key | Default | Used? |
 |---|---|---|
-| `Multiplayer` / `Active` | `true` | Yes — `false` turns off the connection, the Multiplayer button and hosting on load |
-| `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
-| `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
-| `Multiplayer` / `Appearance Save` | empty | Yes, at each join: the save (its name in the save list, the file name without `.tots`) whose hobbit this player looks like in someone else's world; empty = the save Continue would load (G-08, `10-remote-players.md`, Appearance). Both transports |
-| `Multiplayer` / `Network Metre` | `On` | Yes, at every redraw of the metre (5.10): `Off` (the ping only), `On` (the ping, the room and its player count or "Offline", the host), `Full` (also the connection state, every player with their ping, a Photon client's estimated delay to the host, the test bots). An enum entry, so a dropdown in the Mods tab; a change applies at once (its `SettingChanged` redraws) |
-| `Multiplayer` / `Chat Key` | `Enter` | Yes, every frame (5.4): the key that opens the chat field while the player walks about in a room (`20-chat.md`). An Input System key, a dropdown in the Mods tab |
-| `Photon` / `Fixed Region` | `"USA, East"` | Yes, at every connect. A change moves the connection to the new region at once when the game is in no room, else once it is in none (5.9 part 3, `RegionSwitch`; `03-connection-and-rooms.md`, Regions). Photon only |
-| `Photon` / `Player Name` | `"Player"` | Yes, at connect. Both transports |
-| `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room hosted on load and the room the Multiplayer button joins. Both transports |
-| `Photon` / `Room Password` | empty (none) | Yes, at each join (5.9 part 2): the password the room this game hosts asks every joiner for, and the one this game offers when it joins; empty for none. Kept in plain text. Both transports (`06-network-services.md`, The room password) |
+| `Multiplayer` / `Active` | `true` | Yes — `false` turns off the connection, the Host Game and Multiplayer buttons, the pause menu's Host Multiplayer, the chat and the metre. Read at start |
+| `Photon` / `Player Name` | `"Player"` | Yes, at connect, and sent to the server (and room) a second after a change stops (`Configs.AfterTyping`, 5.7); also the Multiplayer menu's Your name. Both transports |
+| `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room Host Game (and Host Multiplayer) hosts; the Multiplayer menu's Room name, the room it joins. Both transports |
+| `Photon` / `Room Password` | empty (none) | Yes, at each join (5.9 part 2): the password the room this game hosts asks every joiner for, and the one this game offers when it joins; empty for none. Kept in plain text. A change updates a hosted room's listing a second after it stops. Both transports (`06-network-services.md`, The room password) |
 | `Photon` / `Public Room` | `false` | Yes (5.9 part 3): the rooms this game hosts are listed in the room list of their region (public) or found by name only (private); a room hosted now changes at once (`03-connection-and-rooms.md`, Public rooms and the room list). Both transports |
+| `Photon` / `Region` | `"USA, East"` | Yes, at every connect. A change moves the connection to the new region at once when the game is in no room, else once it is in none (5.9 part 3, `RegionSwitch`; `03-connection-and-rooms.md`, Regions). Photon only. `Fixed Region` until 5.7: an install's value under the old key is taken over and the old key removed (`Configs.Migrate`) |
+| `Photon` / `Max Players` | `10` | Yes, when creating a room: 2 to 10, a list (a dropdown in the Mods tab); a saved value above 10 becomes 10. A change reaches the live `RealtimeConfig` at once (5.7; it was read only at start). Both transports. At most 10 (decided by Claude, review): every hobbit's movement goes to every other game about 10 times a second through the host |
 | `Photon` / `Everyone Goes To Bed` | `false` | Yes (A-13): in a room this game hosts, the day ends when every player is in bed (G-19's rule) instead of when the host goes to bed (G-23's); the host's clock carries it to every game, so a client's own setting does nothing; a room hosted now changes at once (`15-clock-and-weather.md`, The night). Also the Multiplayer menu's toggle. Both transports |
+| `Multiplayer` / `Chat Key` | `Enter` | Yes, every frame (5.4): the key that opens the chat field while the player walks about in a room (`20-chat.md`). An Input System key, a dropdown in the Mods tab |
+| `Multiplayer` / `Network Metre` | `On` | Yes, at every redraw of the metre (5.10): `Off` (the ping only), `On` (the ping, the room and its player count or "Offline", the host), `Full` (also the connection state, every player with their ping, a Photon client's estimated delay to the host, the test bots). An enum entry, so a dropdown in the Mods tab; a change applies at once (its `SettingChanged` redraws) |
+| `Multiplayer` / `Appearance Save` | empty | Yes, at each join: the save (its name in the save list, the file name without `.tots`) whose hobbit this player looks like in a world it has not been in; empty = the save Continue would load (G-08, `10-remote-players.md`, Appearance); the wardrobe then opens (1.12). Both transports |
+| `Multiplayer` / `Transport` | `Photon` | Yes, read once at plugin start: `Photon` or `Steam` (see `02-transport-layer.md`) |
 | `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start. Photon only |
-| `Photon` / `Max Players` | `10` | Yes, when creating a room. Both transports |
-| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |
+| `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
 | `Debug` / `Trace Logging` | `false` | Yes — switches the detailed traces below on |
+| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |
 | `Debug` / `Host Streams For Remote Hobbits` | `true` | Yes, when a remote hobbit is created, on the host only: `false` stops the host loading areas around remote hobbits (a test aid for areas the host has not loaded; `14-authority-and-areas.md`). Clients never stream for remote hobbits |
 
-`Transport` is an enum entry (`Configs.TransportType`), which ModdingTools' Mods tab shows as a dropdown in the game's settings. The network layer is built once at plugin start, so a change takes effect when the game is next started; `Plugin.ActiveTransport` is the one actually in use. `Player Name`, `Room Name` and `Max Players` stay in the `Photon` section although both transports use them: renaming the section would discard every install's values, including its room name.
+`Transport` is an enum entry (`Configs.TransportType`), which ModdingTools' Mods tab shows as a dropdown in the game's settings. The network layer is built once at plugin start, so a change takes effect when the game is next started; `Plugin.ActiveTransport` is the one actually in use. `Player Name`, `Room Name`, `Max Players` and the other room settings stay in the `Photon` section although both transports use them: installs have their values there, and the test harness writes `Photon` / `Room Name` and `Photon` / `Player Name` (and `Multiplayer` / `Transport`, `Debug` / `Spawn Test Bot`) by those names.
 
-`Fixed Region` is restricted to the display names in the `regions` table (`Configs.PhotonRegions`, 18 since `ru` and `rue` were added in 5.9 part 3) and mapped to a Photon region code.
+### The Mods tab (5.7)
+
+ModdingTools lists every entry under "Multiplayer v<version>", in the order `Configs.InitializeConfigs` binds them, each labelled with its **key alone** (no section, no description: `reference/MODDINGTOOLS.md`, Settings UI). So the entries are bound in the order a player needs them: the switch, then what a session needs (name, room, password, public, region, max players, the night's rule), then preferences (chat key, metre, appearance), then what is set once (transport, App Id, player ID), then the development aids; and each key reads on its own (`Fixed Region` became `Region`). Every entry is shown, the development ones too: ModdingTools has no way to hide one. Descriptions are for the file (and other config managers) and say when a change applies.
+
+A change made in the tab applies as the descriptions say: what a text entry sets off (the name sent to the server, a hosted room's listing) waits until the typing has stopped for a second, since the tab sets the entry at every keystroke; `Max Players` reaches the live `RealtimeConfig`; a region change made from the pause menu (the game paused) completes there (BUG-81). A key renamed keeps an install's value: `Configs.Migrate` reads it from BepInEx's orphaned entries (the file's values nothing has bound) and removes the old key.
+
+`Region` is restricted to the display names in the `regions` table (`Configs.PhotonRegions`, 18 since `ru` and `rue` were added in 5.9 part 3) and mapped to a Photon region code.
 
 `Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with 1-second empty-room and player TTLs. Commented-out properties in `Configs.cs` show the TTLs were meant to be configurable.
 
@@ -57,6 +65,6 @@ Runtime output goes to `$(TOTSPath)\BepInEx\LogOutput.log`.
 
 ## Known issues
 
-- Installs that ran an older build have `Fixed Region = Asia` in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
+- Installs that ran an older build have `Fixed Region = Asia` (now `Region`) in their config file: the old default (`"us"`) was not in the acceptable-values list, so BepInEx stored the first entry instead. The corrected default only applies to a fresh config; everyone in a session must pick the same region.
 - The metre sits above the game's own menus and modals (as before 5.10); in its corner nothing of the game's was seen under it (the world, the Lorebook, the host-left notice, the main menu). The game's photo mode was not checked.
 - Unless `Photon` / `App Id` is set, every install shares the built-in Photon app and its concurrent-user allowance.

@@ -219,7 +219,9 @@ namespace RealtimeService.Scripts.PhotonService {
 
         /// <summary>
         /// Polls until isWaiting returns false. Returns false if OperationTimeoutSeconds passed first,
-        /// so a callback that never comes cannot hang the caller.
+        /// so a callback that never comes cannot hang the caller. Polls in real time: the game's time stands still while it
+        /// is paused (its pause menu in no room), and an operation started then (a region change in the Mods tab) must still
+        /// end (BUG-81).
         /// </summary>
         private static async UniTask<bool> WaitForCallback(Func<bool> isWaiting)
         {
@@ -231,7 +233,7 @@ namespace RealtimeService.Scripts.PhotonService {
                     return false;
                 }
 
-                await UniTask.Delay(100);
+                await UniTask.Delay(100, ignoreTimeScale: true);
             }
 
             return true;
