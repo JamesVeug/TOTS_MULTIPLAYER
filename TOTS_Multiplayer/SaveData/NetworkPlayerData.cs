@@ -220,9 +220,21 @@ public class NetworkPlayerData
         PlayerManager.PlayerData gamePlayerData = PlayerManager.Instance.m_PlayerData;
         try
         {
-            ISaveGameSystem playerManagerSaveSystem = PlayerManager.Instance;
+            // The game's version readers, not its ReadSaveGame: that one also makes and names the game's player from
+            // the record, which only PlayerManager_Patches' transpiler stops, and a record is read without it too (a
+            // save file read with the multiplayer off, multiplayer_save_contents; BUG-45)
             int playerVersion = reader.ReadInt32();
-            playerManagerSaveSystem.ReadSaveGame(context, reader, playerVersion); // Just creates m_PlayerData
+            switch (playerVersion)
+            {
+                case 1:
+                    PlayerManager.Instance.ReadVersionV1(reader);
+                    break;
+                case 2:
+                    PlayerManager.Instance.ReadVersionV2(reader);
+                    break;
+                default:
+                    throw new System.IO.InvalidDataException($"a player record of PlayerManager version {playerVersion}, which this mod cannot read");
+            }
 
             // Keep what was read before the field is restored
             PlayerData = PlayerManager.Instance.m_PlayerData;

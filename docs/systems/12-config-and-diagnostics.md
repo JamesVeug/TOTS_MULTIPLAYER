@@ -15,7 +15,7 @@ In the order they are bound, which is the order ModdingTools' Mods tab lists the
 
 | Section / key | Default | Used? |
 |---|---|---|
-| `Multiplayer` / `Active` | `true` | Yes — `false` turns off the connection, the Host Game and Multiplayer buttons, the pause menu's Host Multiplayer, the chat and the metre. Read at start |
+| `Multiplayer` / `Active` | `true` | Yes, read at start (`Configs.Multiplayer_Active`; the setting now is `Multiplayer_ActiveAfterRestart`, the status's `activeAfterRestart` when it differs). `false`: no patch is applied (BUG-45), so there is no Host Game or Multiplayer button, no Host Multiplayer, no save system of the mod; the connection is not made; the chat and the metre are hidden. The game plays, loads and saves as without the mod, keeping the mod's save block as it read it |
 | `Photon` / `Player Name` | `"Player"` | Yes, at connect, and sent to the server (and room) a second after a change stops (`Configs.AfterTyping`, 5.7); also the Multiplayer menu's Your name. Both transports |
 | `Photon` / `Room Name` | empty, then a generated 8-character name | Yes — the room Host Game (and Host Multiplayer) hosts; the Multiplayer menu's Room name, the room it joins. Both transports |
 | `Photon` / `Room Password` | empty (none) | Yes, at each join (5.9 part 2): the password the room this game hosts asks every joiner for, and the one this game offers when it joins; empty for none. Kept in plain text. A change updates a hosted room's listing a second after it stops. Both transports (`06-network-services.md`, The room password) |

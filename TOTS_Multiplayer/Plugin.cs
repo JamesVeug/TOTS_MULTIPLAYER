@@ -50,8 +50,19 @@ internal class Plugin : BaseUnityPlugin
         Logger.LogInfo("Loading TOTS Multiplayer...");
         
         Configs.InitializeConfigs(Config);
-        
-        harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly, PLUGIN_GUID);
+
+        // BUG-45: with the multiplayer off the mod takes no part in the game. Its patches are what put it into the game
+        // (the player made by its save system, its save block, its buttons, the item ID ranges...), so none is applied: the
+        // game loads and saves as without the mod, and keeps the mod's save block as it read it (a block no system claims
+        // is written back unchanged). The rest below stays: it is idle offline (NetworkManager does not connect).
+        if (Configs.Multiplayer_Active)
+        {
+            harmony = Harmony.CreateAndPatchAll(typeof(Plugin).Assembly, PLUGIN_GUID);
+        }
+        else
+        {
+            Logger.LogInfo("Multiplayer / Active is off: no patch applied, so the game plays as it does without this mod. Turn it on and reopen the game to play together.");
+        }
 
         // Must happen before the NetworkEventDispatcher is added: its Awake builds the NetworkEvents<T> fan-out from this list
         NetworkEventDispatcher.RegisterNetworkEvents(typeof(NetworkEventDispatcher).Assembly);
@@ -123,7 +134,10 @@ internal class Plugin : BaseUnityPlugin
         TotS.PlayerManager.PlayerChanged += PlayerManagerOnPlayerChanged;
         
         GameEvents<LoadingWorldCompletedEvent>.Listen(OnWorldLoaded);
-        GameEvents<TotS.Events.TutorialViewedEvent>.Listen(PlayerProgress.OnTutorialViewed); // A-11: tutorials are each player's
+        if (Configs.Multiplayer_Active)
+        {
+            GameEvents<TotS.Events.TutorialViewedEvent>.Listen(PlayerProgress.OnTutorialViewed); // A-11: tutorials are each player's
+        }
         
         Logger.LogInfo("Loaded TOTS Multiplayer!");
     }

@@ -102,7 +102,6 @@ The `multiplayer_host` and `multiplayer_leave` control tools host and leave a ro
 ## Known issues
 
 - When Photon is unreachable, Host Game's Continue and Load Game appear to do nothing for up to 10 seconds before the save loads (then the failure is told in the world).
-- BUG-45 — `Multiplayer` / `Active` only switches off the network side. The save-data patches (`PlayerManager_Patches`, the extra save system) still run.
 - A new game hosted with Host Game opens its room only once the game's opening is over (1.12): a friend who presses Join at once is told there is no such room and has to try again a few minutes later.
 - A private room's name is its invitation: anyone who knows it (and uses the same region and Photon app) can join, unless it has a password (5.9 part 2). A public room is in every room list of its region (5.9 part 3). There is no friend invite. Two players hosting under the same name clash: the second one's room is refused and they play offline.
 - The room list shows the mod's version only; another game build or other mods are found by the join's own check (4.9).

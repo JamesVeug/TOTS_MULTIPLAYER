@@ -79,15 +79,17 @@ internal static class Configs
         }
     }
     
-    public static bool Multiplayer_Active
-    {
-        get => m_Multiplayer_Active.Value;
-        set
-        {
-            m_Multiplayer_Active.Value = value;
-            Plugin.Instance.Config.Save();
-        }
-    }
+    /// <summary>
+    /// The multiplayer is on: the setting as it was when the game started (BUG-45). Off, <see cref="Plugin"/> applies none of
+    /// the mod's patches, so a change takes effect when the game is next started, as the setting says;
+    /// <see cref="Multiplayer_ActiveAfterRestart"/> is the setting now.
+    /// </summary>
+    public static bool Multiplayer_Active => s_ActiveAtStart;
+
+    /// <summary>The <c>Multiplayer / Active</c> setting now, which the next start uses.</summary>
+    public static bool Multiplayer_ActiveAfterRestart => m_Multiplayer_Active.Value;
+
+    private static bool s_ActiveAtStart;
 
 
 
@@ -245,7 +247,8 @@ internal static class Configs
         // takes its old value over (Migrate).
 
         m_Multiplayer_Active = Bind("Multiplayer", "Active", true,
-            "Turns the multiplayer on or off. Off: no connection to Photon or Steam, no Host Game or Multiplayer button on the main menu, no Host Multiplayer in the pause menu, and no chat or network panel; the game plays offline. Requires reopening your game.");
+            "Turns the multiplayer on or off. Off: the mod takes no part in the game, which plays as it does without the mod: no connection to Photon or Steam, no Host Game or Multiplayer button on the main menu, no Host Multiplayer in the pause menu, no chat or network panel, and nothing of the mod in loading or saving (what the save keeps of other players, from a world played together, stays in it as it was). Requires reopening your game.");
+        s_ActiveAtStart = m_Multiplayer_Active.Value;
 
         m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
             "Your name in the multiplayer room, on Photon and on Steam: in the room's list of players (the Lorebook's Players tab), the list of open rooms and the logs. The name over your hobbit on the other players' screens is your hobbit's own name (change it at the wardrobe); this one shows there only until your hobbit's look has reached them. The Multiplayer menu's Your name is this setting. A change reaches the room a second after you stop typing.");

@@ -2,6 +2,19 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — BUG-45: Multiplayer / Active off, one machine
+
+Build of `ca4834c` with BUG-45's changes, deployed at 04:08 and 04:14. Instance 1 alone, its save (Auto Continue). Saves backed up first (`20261126-040841-bug45-active-off`) and restored after each run (the checkpoints written deleted); `Active` put back to `true`.
+
+| Step | Seen |
+|---|---|
+| Start with `Active = false` | `Multiplayer / Active is off: no patch applied, so the game plays as it does without this mod`; "Not connecting"; the world loaded with the host's own hobbit (MrPlayer Tunnelly, at its saved place); none of the mod's save or player lines; no exception. |
+| `multiplayer_save_contents` (first build) | It renamed the live hobbit after the second record (Balbo Smallburrow, a checkpoint then named after it): a record's player block was read with the game's `ReadSaveGame`, which without the transpiler also makes and names the player. Now read with `ReadVersionV2`: the name stayed MrPlayer Tunnelly. |
+| A checkpoint with it off | The new save's `NetworkPlayerSaveData` block byte for byte the old one's (28,596 bytes); its records equal; the same block set. |
+| `Active = true`, Continue (that checkpoint) | The host's hobbit MrPlayer Tunnelly; both records read (B's: 200 coins, its place); `multiplayer_host` hosted; no exception. |
+
+**Not seen:** a joiner reading the records with the direct reader (the same reader, called from the same place); Steam.
+
 ## 2026-11-26 — 5.7: the settings in the Mods tab, and BUG-81, Photon, one machine
 
 Build of `1fe14aa` with 5.7's changes (`Configs.cs`), deployed at 03:56, 03:58 and, with BUG-81's fix, 04:02. Instance 1 only, in its save (Auto Continue), alone; its config file backed up first and its values put back after (compared equal, the region key renamed).

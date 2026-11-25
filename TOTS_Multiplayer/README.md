@@ -38,7 +38,7 @@ In the Mods tab of the game's settings screen (in the main menu, or the pause me
 
 | Setting | What it does |
 |---|---|
-| Multiplayer / Active | Turn the online part of the mod off. Needs a restart |
+| Multiplayer / Active | Turn the mod off: the game then plays as it does without it (what your saves keep of the other players stays in them). Needs a restart |
 | Photon / Player Name | Your name in the room (the player list, the logs). The name over your hobbit is your hobbit's own name. Also the Multiplayer menu's Your name |
 | Photon / Room Name | The room you host and the room you join. Generated for you; share it with the people you want to play with. Also the Multiplayer menu's Room name |
 | Photon / Room Password | Optional. When you host, everyone who joins must type this password; when you join, the host's password. Empty means none. Kept in plain text in the settings file, so do not reuse a real password |

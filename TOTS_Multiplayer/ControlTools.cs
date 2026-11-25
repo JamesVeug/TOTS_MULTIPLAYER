@@ -264,6 +264,7 @@ internal static partial class ControlTools
         {
             version = Plugin.PLUGIN_VERSION,
             active = Configs.Multiplayer_Active,
+            activeAfterRestart = Configs.Multiplayer_ActiveAfterRestart != Configs.Multiplayer_Active ? Configs.Multiplayer_ActiveAfterRestart : (bool?)null, // BUG-45: Active is read at start
             transport = Plugin.ActiveTransport.ToString(),
             // The config names another transport: it takes over at the next game start
             transportAfterRestart = Configs.Multiplayer_Transport != Plugin.ActiveTransport ? Configs.Multiplayer_Transport.ToString() : null,
