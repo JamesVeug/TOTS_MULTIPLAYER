@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A BepInEx 5 plugin (`UnofficialPatch.dll`, GUID `TOTS.UnofficialPatch`) that fixes defects in the game *Tales of the Shire* itself: errors the unmodded game throws, and behaviour it evidently did not mean. It adds no features and changes no game rules.
+A BepInEx 5 plugin (`UnofficialPatch.dll`, GUID `TOTS.UnofficialPatch`) that improves the game *Tales of the Shire* itself: fixes for its defects (errors the unmodded game throws, behaviour it evidently did not mean), and changes or additions to it. Nothing multiplayer.
 
 It lives inside the TOTS_Multiplayer repository for now and will move to its own repository: it must stay independent of everything outside this folder. No reference to the multiplayer projects (`TOTS_Multiplayer`, `RealtimeService`, the service layers) or to ModdingTools, and they none to it. A game defect found while working on the multiplayer belongs here, with its fix removed from the multiplayer.
 
@@ -26,8 +26,8 @@ dotnet build UnofficialPatch.sln                                 # build AND dep
 
 ## Conventions
 
-- **Every change to the game is noted in `UnofficialPatch/README.md`** (its Fixes table: the area, what the player saw, what the fix does), in the same change as the code: a new patch, a patch that changes what it does, or one removed. The README is player-facing (it ships in the package), so it must always list exactly what this mod changes in the game. Add a `CHANGELOG.md` line too.
-
+- **Every change to the game is noted in `UnofficialPatch/README.md`**, in the same change as the code: a new patch, a patch that changes what it does, or one removed. The README is player-facing (it ships in the package), so it must always list exactly what this mod changes in the game. Its "Changes to the game" has three bullet lists: **What's new** (something the game did not have), **What's changed** (game behaviour made different on purpose), **Bug fixes**. One short, plain bullet per change, said to a player (no class or method names). Every bullet is relative to the game without any mods, never to an earlier version of this mod: when a patch changes, rewrite its bullet; an empty list says "Nothing yet."
+- `CHANGELOG.md` is the version history: under each version, the same three lists, holding only what that version changed, with short bullets too.
 - One file per game area, `Patches/<Area>_Patches.cs`, static `[HarmonyPatch]` classes applied in bulk by `Plugin.Awake`.
 - Read the game's code before writing a patch: ILSpy output is in the multiplayer repository's `Decompiled/` (git-ignored, copyrighted: never commit it or copy game code here). For a transpiler, check real IL.
 - Prefer fixing the cause over hiding the error. Silence an error only when it is harmless and the cause cannot be reached.

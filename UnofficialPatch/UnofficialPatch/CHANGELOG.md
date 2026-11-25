@@ -2,4 +2,15 @@
 
 ## 0.1.0
 
-- Guide birds: no more `NullReferenceException`s in `NavigationBird` after loading a save a second time in one session (a Lorebook load, or quitting to the main menu and continuing). The game's bird pool kept birds destroyed with the earlier world; it is now made again. Also guarded: a signpost before its path is known, and a bird flying in for a turn the path no longer takes.
+### What's new
+
+- Nothing.
+
+### What's changed
+
+- Nothing.
+
+### Bug fixes
+
+- Guide birds no longer throw errors, or go missing from signposts, after loading a save a second time in one session.
+- Guide birds no longer throw rare errors when a signpost loads early or the path changes mid-flight.

@@ -5,7 +5,7 @@
         <LangVersion>latest</LangVersion>
         <AssemblyName>UnofficialPatch</AssemblyName>
         <RootNamespace>UnofficialPatch</RootNamespace>
-        <Description>Fixes for defects in Tales of the Shire</Description>
+        <Description>Improvements to Tales of the Shire</Description>
         <!-- The one place the plugin's version is set. Plugin reads it through the generated PluginInfo class. Keep manifest.json and CHANGELOG.md in step by hand. -->
         <Version>0.1.0</Version>
         <BepInExPluginGuid>TOTS.UnofficialPatch</BepInExPluginGuid>
