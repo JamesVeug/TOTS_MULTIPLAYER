@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-25 — 1.12: Host Game, the main menu as unmodded, Photon, one machine
+
+Build of `53b66c4` plus Host Game (TOTS_MCP `8584773` for the last check). Saves checked identical to the backup `20261125-202552-1-12-newgame` first. A (instance 1, ModdingTools' `Auto Continue Save` on), B (instance 2, off).
+
+| Step | Seen |
+|---|---|
+| A starts | ModdingTools' Auto Continue loaded A's latest save **offline**: no room, no notice, `newGame` `Idle`. |
+| B's main menu (screenshot) | Continue, New Game, Load Game, **Host Game**, **Multiplayer**, Settings, Credits, Quit. |
+| B: Host Game (screenshot) | "Host Game": Your name, Room name, Password, the note, the two host toggles, **New Game / Continue / Load Game** in a row; on the right "Your room" (how the others join, what each button does, the main menu's own buttons offline) and the region line with Change region. |
+| B: Host Game's Load Game (screenshot) | The game's Load Game page with a band at the top: "Host Game: the save you pick is opened to other players as the room "E9E4B322"." (`loadPageHosts` true). |
+| Back (gamepad B), then the main menu's own Load Game | Band gone, `loadPageHosts` false on the plain page. |
+| B: Host Game → Load Game → the first save (gamepad A) | "hosting room 'E9E4B322' for the save about to load (the Host Game menu's Load Game)", the room 2 s after the pick, the world 14 s after; once free, the game's popup "You are hosting this world. Other players can join it with the room name "E9E4B322"." |
+| A joins from inside its offline world (`multiplayer_join {force}`) | Through the main menu (BUG-80's way), synced 15 s after the join; each lists the other, B the host. |
+| B quit (A told "The host has left…"), B started again: Host Game → New Game, both cutscenes skipped (a test aid) | Armed by "the Host Game menu's New Game"; the opening over 32.1 s after it, hosted 1.0 s later, "Your new world is now hosted. Other players can join it with the room name "E9E4B322"." |
+| A joins B's new world | Synced in 16 s; the story's fingerprint the same on both (`7821C1F7…`), the FTUE on on both. |
+| The harness's `save_load {name, host: true}` on A (TOTS_Control rebuilt) | "quit to the main menu …, then Host Game's Load Game page → its button": A hosted "E9E4B322" with the popup. |
+| Errors | None from the mod; B logged "m_Director destroyed!" twice at each cutscene skipped directly (the test aid), A "FMOD failed to initialize the output device" after a Windows audio device change. |
+
+B's new game wrote an autosave (deleted with `save_discard_new`); the saves were then restored by hand, 18 of 18 verified, and compared identical after the last check.
+
+**Not seen:** the bridge's `game_quickstart` hosting after Continue (built; this session's bridge was older), a hosted Continue that fails (its message), Host Game with no save (Continue greyed), Steam.
+
 ## 2026-11-25 — 1.12: New Game hosting its world once the game's opening is over (taken out again), Photon, one machine
 
 **Taken out the same day at the user's request** (`BACKLOG.md` 1.12): a new game starts offline; to host it the player saves it and hosts it from the main menu's multiplayer menu (Host: Continue, Host: Load Game). The code below was reverted; what the run saw of the game's own opening still holds.

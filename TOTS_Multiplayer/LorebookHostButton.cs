@@ -229,7 +229,8 @@ public sealed class LorebookHostButton : MonoBehaviour
     }
 
     /// <summary>Creates the configured room from inside this world and tells the player how it went.</summary>
-    public static async UniTask<Result> HostHere(string why)
+    /// <param name="headline">The message's first line on success (default: "You are hosting this world.").</param>
+    public static async UniTask<Result> HostHere(string why, string headline = null)
     {
         RealtimeManager manager = RealtimeManager.Instance;
         string room = Configs.Photon_RoomName;
@@ -251,25 +252,35 @@ public sealed class LorebookHostButton : MonoBehaviour
             s_Hosting = false;
         }
 
+        LastOutcome = result.Successful ? $"hosting '{manager.CurrentRoom?.Name ?? room}'" : $"failed: {result.ErrorCode} {result.Message}";
+        TellOutcome(result, why, headline);
+        return result;
+    }
+
+    /// <summary>
+    /// Tells the player, once free in the world, how hosting went: the room's name to give the others, or why it could not be
+    /// made (and that Host Multiplayer tries again). Also the Host Game menu's Continue and Load Game, once the world loads.
+    /// </summary>
+    public static void TellOutcome(Result result, string why, string headline = null)
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        string room = Configs.Photon_RoomName;
         if (result.Successful)
         {
-            string name = manager.CurrentRoom?.Name ?? room;
-            LastOutcome = $"hosting '{name}'";
-            Debug.Log($"[LorebookHostButton] Hosting room '{name}'");
+            string name = manager?.CurrentRoom?.Name ?? room;
+            Debug.Log($"[LorebookHostButton] Hosting room '{name}' ({why})");
             SessionNotice.Tell(SessionNotice.Kind.Hosting,
-                $"You are hosting this world.\nOther players can join it with the room name \"{name}\"" +
+                $"{headline ?? "You are hosting this world."}\nOther players can join it with the room name \"{name}\"" +
                 (RoomPassword.IsSet ? " and your room password." : ".") +
                 (Configs.Photon_PublicRoom ? "\nIt is listed in the Multiplayer menu's list of open rooms." : ""), $"hosting '{name}' ({why})");
         }
         else
         {
-            string reason = Reason(result);
-            LastOutcome = $"failed: {result.ErrorCode} {result.Message}";
-            Debug.LogWarning($"[LorebookHostButton] Could not host room '{room}': {result.ErrorCode}: {result.Message}");
-            SessionNotice.Tell(SessionNotice.Kind.HostFailed, $"Could not open this world to other players:\n{reason}", $"hosting '{room}' failed ({why})");
+            Debug.LogWarning($"[LorebookHostButton] Could not host room '{room}' ({why}): {result.ErrorCode}: {result.Message}");
+            SessionNotice.Tell(SessionNotice.Kind.HostFailed,
+                $"Could not open this world to other players:\n{Reason(result)}\nYou are playing offline. Host Multiplayer in the pause menu's Game Options tries again.",
+                $"hosting '{room}' failed ({why})");
         }
-
-        return result;
     }
 
     // The failure in words (Photon's codes for the common ones)
@@ -278,7 +289,7 @@ public sealed class LorebookHostButton : MonoBehaviour
         switch (result.ErrorCode)
         {
             case 32766:
-                return $"a room named \"{Configs.Photon_RoomName}\" is open already. Change the room name in the Mods settings.";
+                return $"a room named \"{Configs.Photon_RoomName}\" is open already. Change the room name in the Host Game menu or the Mods settings.";
             case 32762:
             case 32757:
                 return "the network service is full. Try again later.";

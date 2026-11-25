@@ -11,9 +11,11 @@ internal static partial class ControlTools
     private static void RegisterMenu(Action<IDictionary<string, object>> addTool)
     {
         Add(addTool, "menu",
-            "The main menu's multiplayer menu (5.9): with open, opens it as the main menu's Multiplayer button does; name, room and password put " +
-            "text into its fields as the player would type it (password \"\" empties it: no password); press presses one of its buttons (join, " +
-            "continue = Host: Continue, load = Host: Load Game, back). Answers whether it is open, the fields (the password only as whether it " +
+            "The main menu's multiplayer menu (5.9): with open, opens it as the main menu's Multiplayer button does (joining), or with open and " +
+            "host as its Host Game button does (1.12: the room's options and New Game, Continue, Load Game, hosted); name, room and password put " +
+            "text into its fields as the player would type it (password \"\" empties it: no password); press presses one of its buttons (join in " +
+            "the Multiplayer menu; newgame, continue, load in Host Game; back). Answers also its mode, whether the Load Game page open now " +
+            "hosts the save picked (loadPageHosts) and that page's band (loadPageHint). Answers whether it is open, the fields (the password only as whether it " +
             "has text and whether the cursor is in it), the status line (and whether it is an error) and whether it is busy. A join's " +
             "outcome comes later: call again (or poll) for the status. 5.9 part 3: pickRoom picks an open room from the list as its row " +
             "does (fills the room name and joins, or asks for the password); public sets List my room publicly; page moves the list a " +
@@ -24,10 +26,11 @@ internal static partial class ControlTools
             (Func<string, string>)MenuTool,
             "{\"type\": \"object\", \"properties\": {" +
             "\"open\": {\"type\": \"boolean\", \"description\": \"Open the menu (main menu only).\"}, " +
+            "\"host\": {\"type\": \"boolean\", \"description\": \"With open: the Host Game menu instead of the Multiplayer button's (1.12).\"}, " +
             "\"name\": {\"type\": \"string\", \"description\": \"Text for the Your name field.\"}, " +
             "\"room\": {\"type\": \"string\", \"description\": \"Text for the Room name field.\"}, " +
             "\"password\": {\"type\": \"string\", \"description\": \"Text for the Password field (5.9 part 2; empty: none).\"}, " +
-            "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press.\"}, " +
+            "\"press\": {\"type\": \"string\", \"enum\": [\"join\", \"newgame\", \"continue\", \"load\", \"back\"], \"description\": \"A button to press (join: the Multiplayer menu; newgame, continue, load: Host Game).\"}, " +
             "\"pickRoom\": {\"type\": \"string\", \"description\": \"An open room's name: picks its row in the list (5.9 part 3).\"}, " +
             "\"public\": {\"type\": \"boolean\", \"description\": \"List my room publicly when I host (the Public Room setting).\"}, " +
             "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Everyone goes to bed to end the day, when I host (A-13, the Everyone Goes To Bed setting).\"}, " +
@@ -48,7 +51,7 @@ internal static partial class ControlTools
                 throw new InvalidOperationException($"not in the main menu ({WorldState()})");
             }
 
-            menu = MultiplayerMenu.Open(FrontEndMainMenuPagePatches.MainMenuPage);
+            menu = MultiplayerMenu.Open(FrontEndMainMenuPagePatches.MainMenuPage, Bool(args, "host") ? MultiplayerMenu.Mode.Host : MultiplayerMenu.Mode.Join);
         }
 
         string name = Str(args, "name");
@@ -81,10 +84,11 @@ internal static partial class ControlTools
         {
             case null: break;
             case "join": menu.PressJoin(); break;
+            case "newgame": menu.PressHostNewGame(); break;
             case "continue": menu.PressHostContinue(); break;
             case "load": menu.PressHostLoad(); break;
             case "back": menu.PressBack(); break;
-            default: throw new ArgumentException("press: join, continue, load or back");
+            default: throw new ArgumentException("press: join, newgame, continue, load or back");
         }
 
         menu = MultiplayerMenu.Current;
@@ -93,6 +97,9 @@ internal static partial class ControlTools
         return Json(new
         {
             open = menu != null,
+            mode = menu?.CurrentMode.ToString(),
+            loadPageHosts = FrontEndMainMenuPagePatches.HostingLoadPageOpen,
+            loadPageHint = HostLoadPageHint.Text,
             name = menu?.NameText,
             room = menu?.RoomText,
             hasPassword = menu != null && menu.HasPasswordText,

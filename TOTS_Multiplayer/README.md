@@ -18,7 +18,7 @@ Extract the zip into the game folder (the one with `TotS.exe` in it), so that `B
 This is how it is meant to work:
 
 1. Everyone uses the same **Transport** and, on Photon, the same region (the Multiplayer menu's **Change region**, which shows each region's ping). The room name is the invitation: anyone who has it can join, unless the host also sets a **Room Password**, which every player who joins must then type too. A host who ticks **List my room publicly** shows up in everyone's list of open rooms instead. A host who ticks **Everyone goes to bed to end the day** waits for every player to go to bed before the day ends, instead of ending it for everyone with their own bed.
-2. The host loads a save with **Continue** or **Load Game**. That opens the room. A **New Game** starts offline: play it until the game has saved (or save it), then host it from the Multiplayer menu with **Host: Continue** or **Host: Load Game**.
+2. The host presses **Host Game** on the main menu, checks the room name (and password), and picks **New Game**, **Continue** or **Load Game** there. A save opens the room as it loads; a new game once its opening (the first cutscenes and making your hobbit) is over. The host is told on screen when the room is open. The main menu's own Continue, New Game and Load Game play offline, as without the mod.
 3. Everyone else presses **Multiplayer** on the main menu, types the room name (or picks the room from **Open rooms**) and presses **Join**, and is sent the host's world.
 
 If the mod cannot reach its servers, your save still loads and you play offline.
