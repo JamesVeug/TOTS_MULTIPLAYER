@@ -12,7 +12,9 @@ For players: [`TOTS_Multiplayer/README.md`](TOTS_Multiplayer/README.md) is the g
 |---|---|
 | `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and the networking framework (under `Example/`) |
 | `PhotonServiceLayer/` | Photon implementation of the transport interface |
-| `SteamServiceLayer/` | Steam implementation of the transport interface (lobbies and Steam's relay network) |
+| `SteamServiceLayer/` | Steam implementation of the transport interface (lobbies and Steam's relay network), the default |
+| `DirectServiceLayer/` | Direct implementation: the players' games connect to the host's address over UDP (LiteNetLib), no service |
+| `HostRelayLayer/` | The host-relay protocol Steam and Direct share: the host keeps the room and forwards packets |
 | `RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
 | `Photon/` | Vendored Photon Realtime SDK |
 | `docs/` | Documentation: one page per system, known bugs, backlog, design alternatives |

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Steamworks;
 using Steamworks.Data;
+using RealtimeService.Scripts.HostRelay;
 
 namespace RealtimeService.Scripts.SteamLayer
 {
@@ -82,7 +83,7 @@ namespace RealtimeService.Scripts.SteamLayer
         public void SetHostedRoomListing(HostedRoomListing listing)
         {
             m_HostedListing = listing != null ? listing.Copy() : new HostedRoomListing();
-            if (m_HasLobby && m_Role == Role.Host)
+            if (m_HasLobby && IsHostRole)
             {
                 ApplyHostedListing(m_Lobby);
             }
@@ -137,8 +138,8 @@ namespace RealtimeService.Scripts.SteamLayer
                     return;
                 }
 
-                string protocol = SteamWire.ProtocolVersion.ToString();
-                string localUserID = SteamClient.SteamId.ToString();
+                string protocol = RelayWire.ProtocolVersion.ToString();
+                string localUserID = LocalUserID;
                 List<RoomListing> listed = new List<RoomListing>();
                 foreach (Lobby lobby in request.Result ?? new Lobby[0])
                 {

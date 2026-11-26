@@ -1,12 +1,12 @@
-namespace RealtimeService.Scripts.SteamLayer
+namespace RealtimeService.Scripts.HostRelay
 {
     /// <summary>
     /// First byte of every frame exchanged between a client and the host.
     /// Clients only ever talk to the host; the host forwards what is meant for other clients.
     /// </summary>
-    internal enum SteamMessageType : byte
+    internal enum RelayMessageType : byte
     {
-        /// <summary>Client to host, once, right after connecting: protocol version and the player's details.</summary>
+        /// <summary>Client to host, once, right after connecting: protocol version, the player's user ID and details.</summary>
         Hello = 1,
         /// <summary>Host to a client it accepted: the client's actor ID, the room and everyone in it.</summary>
         Welcome = 2,
@@ -29,32 +29,32 @@ namespace RealtimeService.Scripts.SteamLayer
     }
 
     /// <summary>Who a client's game packet is for.</summary>
-    internal enum SteamRouteMode : byte
+    internal enum RelayRouteMode : byte
     {
         Targets = 0,
         Others = 1,
         Everyone = 2,
     }
 
-    internal static class SteamWire
+    public static class RelayWire
     {
-        /// <summary>Raised whenever the frames below change shape. A host refuses a client with a different number.</summary>
-        public const int ProtocolVersion = 1;
+        /// <summary>
+        /// Raised whenever the frames below change shape. A host refuses a client with a different number.
+        /// 2 (6.5): the Hello carries the player's user ID, for a transport that cannot vouch for who is connecting.
+        /// </summary>
+        public const int ProtocolVersion = 2;
 
-        // First byte of every Steam message: is it a whole frame, or one piece of a frame too large for one message?
+        // First byte of every transport message: is it a whole frame, or one piece of a frame too large for one message?
         public const byte Whole = 0;
         public const byte FragmentMore = 1;
         public const byte FragmentLast = 2;
-
-        /// <summary>
-        /// Largest piece of a frame put in one Steam message. Steam refuses messages over 512 KB
-        /// (k_cbMaxSteamNetworkingSocketsMessageSizeSend), and a whole save can be larger than that.
-        /// </summary>
-        public const int MaxChunkSize = 256 * 1024;
 
         /// <summary>A peer that sends a frame larger than this is dropped rather than buffered without limit.</summary>
         public const int MaxFrameSize = 64 * 1024 * 1024;
 
         public const int MaxNameLength = 64;
+
+        /// <summary>A user ID claimed in a Hello longer than this is refused.</summary>
+        public const int MaxUserIDLength = 128;
     }
 }

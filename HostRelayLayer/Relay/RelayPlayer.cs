@@ -1,16 +1,16 @@
-namespace RealtimeService.Scripts.SteamLayer
+namespace RealtimeService.Scripts.HostRelay
 {
-    public class SteamPlayer : IPlayer
+    public class RelayPlayer : IPlayer
     {
         public int UniqueID { get; }
 
-        /// <summary>The player's Steam ID as text. The same for a player in every session.</summary>
+        /// <summary>Who the player is, as text: their Steam ID on Steam, their install's player ID on Direct. The same for a player in every session.</summary>
         public string UserID { get; }
 
         /// <summary>Handed out by the host when the player enters the room. Never reused within a room.</summary>
         public int ActorID { get; }
 
-        /// <summary>Steam rooms have no inactive players: a player whose connection drops has left.</summary>
+        /// <summary>A relay room has no inactive players: a player whose connection drops has left.</summary>
         public bool IsActive { get { return true; } }
 
         public string Name
@@ -27,11 +27,11 @@ namespace RealtimeService.Scripts.SteamLayer
 
         public IRealtimePlayerProperties Properties { get { return m_Properties; } }
 
-        internal SteamPlayerProperties SteamProperties { get { return m_Properties; } }
+        internal RelayPlayerProperties RelayProperties { get { return m_Properties; } }
 
-        private readonly SteamPlayerProperties m_Properties = new SteamPlayerProperties();
+        private readonly RelayPlayerProperties m_Properties = new RelayPlayerProperties();
 
-        public SteamPlayer(int actorID, int uniqueID, string userID, bool isHost, bool isLocal, IRealtimePlayerProperties shared)
+        public RelayPlayer(int actorID, int uniqueID, string userID, bool isHost, bool isLocal, IRealtimePlayerProperties shared)
         {
             ActorID = actorID;
             UniqueID = uniqueID;

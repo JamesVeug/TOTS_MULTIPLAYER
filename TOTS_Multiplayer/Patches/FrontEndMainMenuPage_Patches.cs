@@ -114,8 +114,10 @@ public static class FrontEndMainMenuPagePatches
                 // Forget the name again, or a later reconnect would try to rejoin (and create) this room
                 RealtimeManager.Instance.Connection.SetRoomToAutoJoin(null);
                 Debug.LogError($"Multiplayer: couldn't join room '{roomName}': {result.ErrorCode}: {result.Message}. " +
-                               "The host must be hosting (the main menu's Host Game), and use the same Multiplayer / Transport and Photon / Room Name as you" +
-                               (Plugin.ActiveTransport == Configs.TransportType.Photon ? ", and the same region." : "."));
+                               "The host must be hosting (the main menu's Host Game), and use the same Multiplayer / Transport as you" +
+                               (Plugin.ActiveTransport == Configs.TransportType.Direct ? " (Direct: join with the host's address and port)."
+                                   : Plugin.ActiveTransport == Configs.TransportType.Photon ? ", Photon / Room Name and region."
+                                   : " and Photon / Room Name."));
                 return result;
             }
 

@@ -1,26 +1,22 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Text;
 using RealtimeService.Scenes;
-using Steamworks;
-using Steamworks.Data;
-using SteamResult = Steamworks.Result;
 
-namespace RealtimeService.Scripts.SteamLayer
+namespace RealtimeService.Scripts.HostRelay
 {
-    // Game packets, and how frames travel as Steam messages.
+    // Game packets, and how frames travel as transport messages.
     //
     // A game packet has the same layout as on the Photon layer:
     //   [packet code: 1 byte][sequence ID: int32][original sender actor ID: int32][payload]
     //
-    // A frame is one message type byte (SteamMessageType) and its body. A game packet travels in a
-    // Route frame from a client to the host and in a Deliver frame from the host to a client.
+    // A frame is one message type byte (RelayMessageType) and its body. A game packet travels in a Route frame from a
+    // client to the host and in a Deliver frame from the host to a client.
     //
-    // A Steam message is one marker byte and a frame, or a piece of one: frames over MaxChunkSize are
-    // cut up, because Steam refuses messages over 512 KB and a whole save can be larger.
-    public partial class SteamService
+    // A transport message is one marker byte and a frame, or a piece of one: frames over MaxChunkSize are cut up (Steam
+    // refuses messages over 512 KB, and a whole save can be larger).
+    public abstract partial class HostRelayService
     {
         // 1 byte packet code + 4 byte sequence ID + 4 byte original sender actor ID
         private const int PacketHeaderSize = 9;
@@ -65,11 +61,11 @@ namespace RealtimeService.Scripts.SteamLayer
                 Log("Sending packet with code: " + code + " to actor ID(s): " + string.Join(", ", actorIDs));
             }
 
-            if (m_Role != Role.Host)
+            if (m_Role != RelayRole.Host)
             {
-                SendFrame(m_HostPeer, BuildFrame(SteamMessageType.Route, writer =>
+                SendFrame(m_HostPeer, BuildFrame(RelayMessageType.Route, writer =>
                 {
-                    writer.Write((byte)SteamRouteMode.Targets);
+                    writer.Write((byte)RelayRouteMode.Targets);
                     writer.Write((byte)actorIDs.Length);
                     for (int i = 0; i < actorIDs.Length; i++)
                     {
@@ -89,7 +85,7 @@ namespace RealtimeService.Scripts.SteamLayer
                     continue;
                 }
 
-                Peer target = FindPeerByActorID(actorIDs[i]);
+                RelayPeer target = FindPeerByActorID(actorIDs[i]);
                 if (target == null)
                 {
                     LogError("Player with Actor ID " + actorIDs[i] + " not found in the room.");
@@ -119,11 +115,11 @@ namespace RealtimeService.Scripts.SteamLayer
                 Log("Broadcasting packet with code: " + code);
             }
 
-            if (m_Role != Role.Host)
+            if (m_Role != RelayRole.Host)
             {
                 // The host sends it back as well when it is meant for everyone
-                SteamRouteMode mode = includeLocalPlayer ? SteamRouteMode.Everyone : SteamRouteMode.Others;
-                SendFrame(m_HostPeer, BuildFrame(SteamMessageType.Route, writer =>
+                RelayRouteMode mode = includeLocalPlayer ? RelayRouteMode.Everyone : RelayRouteMode.Others;
+                SendFrame(m_HostPeer, BuildFrame(RelayMessageType.Route, writer =>
                 {
                     writer.Write((byte)mode);
                     writer.Write(packet);
@@ -152,19 +148,19 @@ namespace RealtimeService.Scripts.SteamLayer
 
             byte[] packet = Pack(code, 0, originallyFromActorID, data);
 
-            if (m_Role != Role.Host)
+            if (m_Role != RelayRole.Host)
             {
                 // Through the host, like every packet from a client. The host passes it on reliably if it is not
                 // the only target; a client sends movement to the host alone, which relays it itself.
-                byte[] frame = BuildFrame(SteamMessageType.Route, writer =>
+                byte[] frame = BuildFrame(RelayMessageType.Route, writer =>
                 {
                     if (actorIDs == null)
                     {
-                        writer.Write((byte)SteamRouteMode.Others);
+                        writer.Write((byte)RelayRouteMode.Others);
                     }
                     else
                     {
-                        writer.Write((byte)SteamRouteMode.Targets);
+                        writer.Write((byte)RelayRouteMode.Targets);
                         writer.Write((byte)actorIDs.Length);
                         for (int i = 0; i < actorIDs.Length; i++)
                         {
@@ -179,14 +175,14 @@ namespace RealtimeService.Scripts.SteamLayer
             }
 
             byte[] deliver = BuildDeliver(m_LocalPlayer.ActorID, packet);
-            foreach (Peer peer in m_Peers.Values)
+            foreach (RelayPeer peer in m_Peers.Values)
             {
-                if (peer.Player == null)
+                if (peer.RoomPlayer == null)
                 {
                     continue;
                 }
 
-                if (actorIDs != null && Array.IndexOf(actorIDs, peer.Player.ActorID) < 0)
+                if (actorIDs != null && Array.IndexOf(actorIDs, peer.RoomPlayer.ActorID) < 0)
                 {
                     continue;
                 }
@@ -196,43 +192,43 @@ namespace RealtimeService.Scripts.SteamLayer
         }
 
         /// <summary>
-        /// Hands one small frame to Steam unreliably, past the reliable outbox: if Steam does not take it now it is
+        /// Hands one small frame to the transport unreliably, past the reliable outbox: if it is not taken now it is
         /// dropped. A frame too large for one message goes reliably instead, since only whole messages may be lost.
         /// </summary>
-        private void SendUnreliableFrame(Peer peer, byte[] frame, PacketCodes code)
+        private void SendUnreliableFrame(RelayPeer peer, byte[] frame, PacketCodes code)
         {
-            if (peer == null || peer.Connection.Id == 0)
+            if (peer == null)
             {
                 return;
             }
 
-            if (frame.Length > SteamWire.MaxChunkSize)
+            if (frame.Length > MaxChunkSize)
             {
                 SendFrame(peer, frame);
                 return;
             }
 
             byte[] whole = new byte[frame.Length + 1];
-            whole[0] = SteamWire.Whole;
+            whole[0] = RelayWire.Whole;
             Buffer.BlockCopy(frame, 0, whole, 1, frame.Length);
 
-            SteamResult result;
+            RelaySendStatus status;
             try
             {
-                result = peer.Connection.SendMessage(whole, SendType.Unreliable | SendType.NoNagle);
+                status = TransportSend(peer, whole, false);
             }
             catch (Exception e)
             {
-                result = SteamResult.Fail;
+                status = RelaySendStatus.Failed;
                 if (FrequentPackets.ShouldLog(code))
                 {
-                    LogWarning("Could not hand an unreliable message to Steam: " + e.Message);
+                    LogWarning("Could not hand an unreliable message to the transport: " + e.Message);
                 }
             }
 
-            if (result != SteamResult.OK && FrequentPackets.ShouldLog(code))
+            if (status != RelaySendStatus.Sent && FrequentPackets.ShouldLog(code))
             {
-                LogWarning("Steam did not take an unreliable " + code + " packet (" + result + ").");
+                LogWarning("The transport did not take an unreliable " + code + " packet (" + status + ").");
             }
         }
 
@@ -279,8 +275,8 @@ namespace RealtimeService.Scripts.SteamLayer
 
         /// <summary>Hands a game packet to the packet listeners.</summary>
         /// <param name="senderActorID">
-        /// Who sent it. On the host this comes from the connection the packet arrived on; on a client
-        /// from the host, who is trusted. It never comes from the packet itself.
+        /// Who sent it. On the host this comes from the connection the packet arrived on; on a client from the host, who
+        /// is trusted. It never comes from the packet itself.
         /// </param>
         private void DispatchPacket(int senderActorID, byte[] packetBytes)
         {
@@ -307,9 +303,9 @@ namespace RealtimeService.Scripts.SteamLayer
                 return;
             }
 
-            // Only the host relays packets on behalf of other players, so the original-sender field is
-            // honoured only on packets the host sent. From anyone else the packet is attributed to the
-            // player who sent it, whatever the header claims.
+            // Only the host relays packets on behalf of other players, so the original-sender field is honoured only on
+            // packets the host sent. From anyone else the packet is attributed to the player who sent it, whatever the
+            // header claims.
             IPlayer originalSender = sender;
             if (middleManActorID != 0 && middleManActorID != senderActorID)
             {
@@ -345,7 +341,7 @@ namespace RealtimeService.Scripts.SteamLayer
 
         #region Frames
 
-        private static byte[] BuildFrame(SteamMessageType type, Action<BinaryWriter> writeBody)
+        private static byte[] BuildFrame(RelayMessageType type, Action<BinaryWriter> writeBody)
         {
             using (MemoryStream stream = new MemoryStream())
             using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8))
@@ -364,31 +360,32 @@ namespace RealtimeService.Scripts.SteamLayer
         private static byte[] BuildDeliver(int senderActorID, byte[] packet)
         {
             byte[] frame = new byte[1 + 4 + packet.Length];
-            frame[0] = (byte)SteamMessageType.Deliver;
+            frame[0] = (byte)RelayMessageType.Deliver;
             WriteInt32(frame, 1, senderActorID);
             Buffer.BlockCopy(packet, 0, frame, 5, packet.Length);
             return frame;
         }
 
-        /// <summary>Turns a frame into the Steam messages that carry it: one, or several pieces for a large frame.</summary>
-        private static byte[][] ToWire(byte[] frame)
+        /// <summary>Turns a frame into the transport messages that carry it: one, or several pieces for a large frame.</summary>
+        private byte[][] ToWire(byte[] frame)
         {
-            if (frame.Length <= SteamWire.MaxChunkSize)
+            int chunk = MaxChunkSize;
+            if (frame.Length <= chunk)
             {
                 byte[] whole = new byte[frame.Length + 1];
-                whole[0] = SteamWire.Whole;
+                whole[0] = RelayWire.Whole;
                 Buffer.BlockCopy(frame, 0, whole, 1, frame.Length);
                 return new[] { whole };
             }
 
-            int pieces = (frame.Length + SteamWire.MaxChunkSize - 1) / SteamWire.MaxChunkSize;
+            int pieces = (frame.Length + chunk - 1) / chunk;
             byte[][] wire = new byte[pieces][];
             for (int i = 0; i < pieces; i++)
             {
-                int offset = i * SteamWire.MaxChunkSize;
-                int count = Math.Min(SteamWire.MaxChunkSize, frame.Length - offset);
+                int offset = i * chunk;
+                int count = Math.Min(chunk, frame.Length - offset);
                 byte[] piece = new byte[count + 1];
-                piece[0] = i == pieces - 1 ? SteamWire.FragmentLast : SteamWire.FragmentMore;
+                piece[0] = i == pieces - 1 ? RelayWire.FragmentLast : RelayWire.FragmentMore;
                 Buffer.BlockCopy(frame, offset, piece, 1, count);
                 wire[i] = piece;
             }
@@ -396,7 +393,7 @@ namespace RealtimeService.Scripts.SteamLayer
             return wire;
         }
 
-        private static void Enqueue(Peer peer, byte[][] wire)
+        private static void Enqueue(RelayPeer peer, byte[][] wire)
         {
             for (int i = 0; i < wire.Length; i++)
             {
@@ -404,7 +401,7 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        private void SendFrame(Peer peer, byte[] frame)
+        private void SendFrame(RelayPeer peer, byte[] frame)
         {
             if (peer == null)
             {
@@ -416,12 +413,12 @@ namespace RealtimeService.Scripts.SteamLayer
         }
 
         /// <summary>Host: sends a frame to every client that is in the room.</summary>
-        private void BroadcastFrame(byte[] frame, Peer except)
+        private void BroadcastFrame(byte[] frame, RelayPeer except)
         {
             byte[][] wire = null;
-            foreach (Peer peer in m_Peers.Values)
+            foreach (RelayPeer peer in m_Peers.Values)
             {
-                if (peer == except || peer.Player == null)
+                if (peer == except || peer.RoomPlayer == null)
                 {
                     continue;
                 }
@@ -436,37 +433,37 @@ namespace RealtimeService.Scripts.SteamLayer
         }
 
         /// <summary>
-        /// Hands queued messages to Steam, oldest first, until Steam's send buffer is full.
-        /// What does not fit stays queued for the next Update, so a transfer of any size gets through in order.
+        /// Hands queued messages to the transport, oldest first, until its send buffer is full. What does not fit stays
+        /// queued for the next Update, so a transfer of any size gets through in order.
         /// </summary>
-        private void Flush(Peer peer)
+        private void Flush(RelayPeer peer)
         {
             while (peer.Outbox.Count > 0)
             {
-                SteamResult result;
+                RelaySendStatus status;
                 try
                 {
-                    result = peer.Connection.SendMessage(peer.Outbox.Peek(), SendType.Reliable);
+                    status = TransportSend(peer, peer.Outbox.Peek(), true);
                 }
                 catch (Exception e)
                 {
-                    LogError("Could not hand a message to Steam: " + e.Message + ". Dropping " + peer.Outbox.Count + " queued message(s) for that connection.");
+                    LogError("Could not hand a message to the transport: " + e.Message + ". Dropping " + peer.Outbox.Count + " queued message(s) for " + peer.Label + ".");
                     peer.Outbox.Clear();
                     return;
                 }
 
-                if (result == SteamResult.OK)
+                if (status == RelaySendStatus.Sent)
                 {
                     peer.Outbox.Dequeue();
                     continue;
                 }
 
-                if (result == SteamResult.LimitExceeded)
+                if (status == RelaySendStatus.Full)
                 {
                     return; // send buffer full
                 }
 
-                LogError("Steam refused a message (" + result + "). Dropping " + peer.Outbox.Count + " queued message(s) for that connection.");
+                LogError("The transport refused a message. Dropping " + peer.Outbox.Count + " queued message(s) for " + peer.Label + ".");
                 peer.Outbox.Clear();
                 return;
             }
@@ -474,9 +471,9 @@ namespace RealtimeService.Scripts.SteamLayer
 
         private void FlushOutboxes()
         {
-            if (m_Role == Role.Host)
+            if (m_Role == RelayRole.Host)
             {
-                foreach (Peer peer in m_Peers.Values)
+                foreach (RelayPeer peer in m_Peers.Values)
                 {
                     Flush(peer);
                 }
@@ -487,27 +484,40 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        /// <summary>One Steam message arrived on a connection: a whole frame, or one more piece of one.</summary>
-        private void ReceiveWire(Peer peer, IntPtr data, int size)
+        /// <summary>
+        /// For the transport: one message arrived on a connection (a whole frame, or one more piece of one). The buffer is
+        /// not kept.
+        /// </summary>
+        protected void PeerReceived(RelayPeer peer, byte[] buffer, int offset, int size)
         {
-            if (size < 1)
+            if (peer == null || size < 1)
             {
                 return;
             }
 
-            byte[] buffer = new byte[size];
-            Marshal.Copy(data, buffer, 0, size);
-
-            byte marker = buffer[0];
-            if (marker == SteamWire.Whole)
+            try
             {
-                HandleFrame(peer, buffer, 1, size - 1);
+                ReceiveWire(peer, buffer, offset, size);
+            }
+            catch (Exception e)
+            {
+                // Must not escape into the transport: it could lose the rest of the messages it is handing over
+                LogError("Error while handling a message from " + peer.Label + ": " + e);
+            }
+        }
+
+        private void ReceiveWire(RelayPeer peer, byte[] buffer, int offset, int size)
+        {
+            byte marker = buffer[offset];
+            if (marker == RelayWire.Whole)
+            {
+                HandleFrame(peer, buffer, offset + 1, size - 1);
                 return;
             }
 
-            if (marker != SteamWire.FragmentMore && marker != SteamWire.FragmentLast)
+            if (marker != RelayWire.FragmentMore && marker != RelayWire.FragmentLast)
             {
-                LogWarning("Ignoring a Steam message with an unknown marker byte: " + marker);
+                LogWarning("Ignoring a message with an unknown marker byte: " + marker);
                 return;
             }
 
@@ -516,11 +526,11 @@ namespace RealtimeService.Scripts.SteamLayer
                 peer.Partial = new MemoryStream();
             }
 
-            if (peer.Partial.Length + size - 1 > SteamWire.MaxFrameSize)
+            if (peer.Partial.Length + size - 1 > RelayWire.MaxFrameSize)
             {
                 peer.Partial = null;
-                LogError("A message of more than " + SteamWire.MaxFrameSize + " bytes is arriving. Closing that connection.");
-                if (m_Role == Role.Host)
+                LogError("A message of more than " + RelayWire.MaxFrameSize + " bytes is arriving. Closing that connection.");
+                if (m_Role == RelayRole.Host)
                 {
                     DropPeer(peer, "Message too large");
                 }
@@ -531,8 +541,8 @@ namespace RealtimeService.Scripts.SteamLayer
                 return;
             }
 
-            peer.Partial.Write(buffer, 1, size - 1);
-            if (marker == SteamWire.FragmentLast)
+            peer.Partial.Write(buffer, offset + 1, size - 1);
+            if (marker == RelayWire.FragmentLast)
             {
                 byte[] frame = peer.Partial.ToArray();
                 peer.Partial = null;
@@ -540,18 +550,18 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        private void HandleFrame(Peer peer, byte[] buffer, int offset, int count)
+        private void HandleFrame(RelayPeer peer, byte[] buffer, int offset, int count)
         {
             if (count < 1)
             {
                 return;
             }
 
-            SteamMessageType type = (SteamMessageType)buffer[offset];
+            RelayMessageType type = (RelayMessageType)buffer[offset];
             using (MemoryStream stream = new MemoryStream(buffer, offset + 1, count - 1, false))
             using (BinaryReader reader = new BinaryReader(stream, Encoding.UTF8))
             {
-                if (m_Role == Role.Host)
+                if (m_Role == RelayRole.Host)
                 {
                     HostHandleFrame(peer, type, reader);
                 }

@@ -64,6 +64,8 @@ internal static class PerfProbe
                     assemblies.Add(typeof(Plugin).Assembly);
                     AddByName(assemblies, "PhotonServiceLayer");
                     AddByName(assemblies, "SteamServiceLayer");
+                    AddByName(assemblies, "HostRelayLayer");
+                    AddByName(assemblies, "DirectServiceLayer");
                     AddByName(assemblies, "Photon");
                     break;
                 case "game":

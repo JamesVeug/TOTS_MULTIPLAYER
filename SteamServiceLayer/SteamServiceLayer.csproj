@@ -16,6 +16,8 @@
 
     <ItemGroup>
         <ProjectReference Include="..\RealtimeService\RealtimeService.csproj" />
+        <!-- The host-relay protocol this layer carries over Steam (6.5) -->
+        <ProjectReference Include="..\HostRelayLayer\HostRelayLayer.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -2,40 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
+using RealtimeService.Scripts.HostRelay;
 using RealtimeService.Service;
 using Steamworks;
 using Steamworks.Data;
 
 namespace RealtimeService.Scripts.SteamLayer
 {
+    // Connecting, and creating and joining rooms through Steam lobbies. Leaving, and everything once in a room, is the
+    // relay's (HostRelayService).
     public partial class SteamService
     {
-        // Result.ErrorCode values this layer reports. A failure that a retry cannot cure (no such room, the name is taken,
-        // no Steam) is a Result.PermanentFailure, which RealtimeConnectionController does not retry.
-        public const int ErrorRoomNotFound = 1;
-        public const int ErrorRoomNameTaken = 2;
-        public const int ErrorJoinRefused = 3;
-        public const int ErrorTimedOut = 4;
-
         // Lobby data. The lobby exists so that a room can be found by name, and a public one in a room list (5.9 part 3,
         // SteamService.Browsing.cs); nothing else is kept in it.
         private const string LobbyKeyRoom = "tots_mp_room";
         private const string LobbyKeyHost = "tots_mp_host";
         private const string LobbyKeyProtocol = "tots_mp_protocol";
 
-        // How long an operation waits for Steam before it is reported as failed
-        private const float OperationTimeoutSeconds = 30f;
-
         private Lobby m_Lobby;
         private bool m_HasLobby;
-
-        // True while a create or join is running, so that a second one cannot start on top of it
-        private bool m_RoomOperationRunning;
-
-        // Client: the join that is waiting for the host's answer
-        private bool m_Joining;
-        private bool m_JoinFinished;
-        private Result m_JoinResult;
 
         private sealed class LobbySearch
         {
@@ -46,36 +31,10 @@ namespace RealtimeService.Scripts.SteamLayer
         }
 
         /// <summary>
-        /// Polls until isWaiting returns false. Returns false if the timeout passed first,
-        /// so an answer that never comes cannot hang the caller.
+        /// Steam has no server of ours to connect to. This waits for the game to finish starting Steam and warms up the
+        /// relay network, so that the first room does not pay for it.
         /// </summary>
-        private static async UniTask<bool> WaitWhile(Func<bool> isWaiting)
-        {
-            float deadline = UnityEngine.Time.realtimeSinceStartup + OperationTimeoutSeconds;
-            while (isWaiting())
-            {
-                if (UnityEngine.Time.realtimeSinceStartup > deadline)
-                {
-                    return false;
-                }
-
-                // Unscaled: a paused game (time scale 0) must not stall a join
-                await UniTask.Delay(100, true);
-            }
-
-            return true;
-        }
-
-        private static Result TimedOut(string operation)
-        {
-            return Result.Failure(ErrorTimedOut, "Timed out after " + OperationTimeoutSeconds + " seconds waiting for Steam to answer: " + operation);
-        }
-
-        /// <summary>
-        /// Steam has no server of ours to connect to. This waits for the game to finish starting Steam
-        /// and warms up the relay network, so that the first room does not pay for it.
-        /// </summary>
-        public async UniTask<Result> ConnectToServer()
+        public override async UniTask<Result> ConnectToServer()
         {
             if (IsConnected)
             {
@@ -112,33 +71,8 @@ namespace RealtimeService.Scripts.SteamLayer
             return Result.Success;
         }
 
-        public UniTask<Result> Disconnect()
-        {
-            if (!m_Connected)
-            {
-                LogWarning("Not connected, nothing to disconnect from.");
-                return UniTask.FromResult(Result.Success);
-            }
-
-            if (m_CurrentRoom != null)
-            {
-                LeaveCurrentRoom();
-            }
-            else if (m_Role != Role.None)
-            {
-                // A join that has not finished
-                FinishJoin(Result.Failure(-1, "Disconnected while joining."));
-                CloseRoomTransport();
-            }
-
-            m_Connected = false;
-            Log("Disconnected.");
-            NotifyConnectionChanged(ConnectionResult.Disconnected(ConnectionResult.Reason.ManualDisconnection, string.Empty));
-            return UniTask.FromResult(Result.Success);
-        }
-
         /// <param name="roomName">Name for the room; a random one when null or empty. Fails if the name is taken.</param>
-        public async UniTask<Result> CreateRoom(string roomName = null)
+        public override async UniTask<Result> CreateRoom(string roomName = null)
         {
             Result ready = CheckReadyForRoom("create a room");
             if (!ready)
@@ -162,21 +96,14 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        /// <summary>Steam rooms are only ever joined by name, so there is never a random room to join.</summary>
-        public UniTask<Result> JoinRandomRoom()
-        {
-            LogWarning("Joining a random room is not supported on Steam: rooms are joined by name.");
-            return UniTask.FromResult(Result.PermanentFailure(ErrorRoomNotFound, "No room to join: Steam rooms are joined by name."));
-        }
-
-        public async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
+        public override async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
         {
             if (string.IsNullOrEmpty(roomName))
             {
                 return Result.Failure(-1, "No room name to join.");
             }
 
-            if (m_CurrentRoom != null && m_CurrentRoom.Name == roomName)
+            if (CurrentRoom != null && CurrentRoom.Name == roomName)
             {
                 // Already there
                 return Result.Success;
@@ -246,40 +173,6 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        public UniTask<Result> LeaveRoom(bool becomeInactive = false)
-        {
-            if (m_CurrentRoom == null)
-            {
-                LogWarning("Not in a room to leave.");
-                return UniTask.FromResult(Result.Failure(-1, "Not in a room to leave."));
-            }
-
-            Log("Leaving room...");
-            LeaveCurrentRoom();
-            return UniTask.FromResult(Result.Success);
-        }
-
-        private Result CheckReadyForRoom(string operation)
-        {
-            if (!IsConnected)
-            {
-                LogError("Cannot " + operation + ", not connected to Steam.");
-                return Result.Failure(-1, "Not connected to server.");
-            }
-
-            if (m_CurrentRoom != null)
-            {
-                return Result.Failure(-1, "Cannot " + operation + " while in room '" + m_CurrentRoom.Name + "'. Leave it first.");
-            }
-
-            if (m_RoomOperationRunning || m_Role != Role.None)
-            {
-                return Result.Failure(-1, "Cannot " + operation + ": another room is still being created or joined.");
-            }
-
-            return Result.Success;
-        }
-
         private async UniTask<Result> CreateRoomCore(string roomName, bool failIfNameTaken)
         {
             if (string.IsNullOrEmpty(roomName))
@@ -341,33 +234,18 @@ namespace RealtimeService.Scripts.SteamLayer
             m_HostLink = link;
             m_Lobby = lobby;
             m_HasLobby = true;
-            m_Role = Role.Host;
 
-            ClearRoomState();
-            string localUserID = SteamClient.SteamId.ToString();
-            SteamPlayer host = new SteamPlayer(m_NextActorID++, GetOrAssignUniqueID(localUserID), localUserID, true, true, LocalPropertiesForRoom());
-            AddPlayer(host);
+            HostBeginRoom(roomName, maxPlayers);
 
-            SteamRoomProperties properties = new SteamRoomProperties();
-            properties.Name = roomName;
-            properties.MaxPlayers = maxPlayers;
-            properties.PlayerCount = 1;
-            properties.IsOpen = true;
-            properties.IsVisible = false; // found by name only
-            properties.MasterClientId = host.ActorID;
-            m_CurrentRoom = new SteamRoom(roomName, m_ActivePlayers, properties);
-
-            lobby.SetData(LobbyKeyHost, localUserID);
-            lobby.SetData(LobbyKeyProtocol, SteamWire.ProtocolVersion.ToString());
+            lobby.SetData(LobbyKeyHost, LocalUserID);
+            lobby.SetData(LobbyKeyProtocol, RelayWire.ProtocolVersion.ToString());
             lobby.SetData(LobbyKeyRoom, roomName);
             ApplyHostedListing(lobby); // public or private, and what a room list shows (5.9 part 3)
             lobby.SetJoinable(true);
 
             Log("Created room: " + roomName + " (lobby " + lobby.Id + ", up to " + maxPlayers + " players)");
 
-            NotifyRoomStatusChanged(RoomChangeType.Created);
-            NotifyPlayerListChanged();
-            NotifyRoomStatusChanged(RoomChangeType.Joined);
+            HostRoomReady();
             return Result.Success;
         }
 
@@ -412,8 +290,8 @@ namespace RealtimeService.Scripts.SteamLayer
                 return search;
             }
 
-            string protocol = SteamWire.ProtocolVersion.ToString();
-            string localUserID = SteamClient.SteamId.ToString();
+            string protocol = RelayWire.ProtocolVersion.ToString();
+            string localUserID = LocalUserID;
             for (int i = 0; i < lobbies.Length; i++)
             {
                 // Checked again here: the name must match exactly
@@ -472,10 +350,6 @@ namespace RealtimeService.Scripts.SteamLayer
 
             m_Lobby = lobby;
             m_HasLobby = true;
-            m_Role = Role.Client;
-            m_Joining = true;
-            m_JoinFinished = false;
-            m_JoinResult = default(Result);
 
             Log("Connecting to the host of room: " + roomName);
             ClientLink link = new ClientLink(this);
@@ -485,141 +359,16 @@ namespace RealtimeService.Scripts.SteamLayer
             }
             catch (Exception e)
             {
-                m_Joining = false;
-                CloseRoomTransport();
+                CloseRoomTransport(); // leaves the lobby
                 return Result.Failure(-1, "Could not open a Steam relay connection: " + e.Message);
             }
 
             m_ClientLink = link;
-            m_HostPeer = new Peer();
-            m_HostPeer.Connection = m_HostConnection.Connection;
-            m_HostPeer.SteamId = hostId;
+            Connection connection = m_HostConnection.Connection;
+            ClientBeginJoin(connection.Id, connection, "the host (Steam user " + hostId + ")");
 
             // ClientOnConnected sends the Hello; the host's Welcome (or anything going wrong) finishes the join
-            bool joinAnswered = await WaitWhile(() => !m_JoinFinished);
-            m_Joining = false;
-
-            if (!joinAnswered)
-            {
-                CloseRoomTransport();
-                return TimedOut("join room " + roomName);
-            }
-
-            if (!m_JoinResult)
-            {
-                // Nothing to do if the room was already closed (Disconnect during the join)
-                if (m_Role == Role.Client && m_CurrentRoom == null)
-                {
-                    CloseRoomTransport();
-                }
-                return m_JoinResult;
-            }
-
-            if (m_CurrentRoom == null)
-            {
-                // The Welcome arrived, and the connection dropped before this method got to run again
-                return Result.Failure(ErrorJoinRefused, "Lost the connection to the host right after joining room '" + roomName + "'.");
-            }
-
-            return Result.Success;
-        }
-
-        private void FinishJoin(Result result)
-        {
-            if (!m_Joining || m_JoinFinished)
-            {
-                return;
-            }
-
-            m_JoinResult = result;
-            m_JoinFinished = true;
-        }
-
-        /// <summary>The local player's name and colour as they go into a room. The name falls back to the Steam name.</summary>
-        private SteamPlayerProperties LocalPropertiesForRoom()
-        {
-            SteamPlayerProperties properties = new SteamPlayerProperties();
-            properties.CopySharedFrom(m_LocalProperties);
-            if (string.IsNullOrEmpty(properties.Name))
-            {
-                properties.Name = SteamClient.Name;
-            }
-
-            return properties;
-        }
-
-        /// <summary>Leaves the room this player is in and tells the listeners.</summary>
-        private void LeaveCurrentRoom()
-        {
-            CloseRoomTransport();
-            ClearRoomState();
-            m_CurrentRoom = null;
-
-            Log("Left room.");
-            NotifyRoomStatusChanged(RoomChangeType.Left);
-        }
-
-        /// <summary>Closes the connections and leaves the lobby. Does not touch the player list or tell anyone.</summary>
-        private void CloseRoomTransport()
-        {
-            bool steamValid = SteamClient.IsValid;
-
-            if (m_Role == Role.Host)
-            {
-                if (steamValid && m_HasLobby)
-                {
-                    // So that nobody finds the room while Steam is still closing the lobby
-                    m_Lobby.SetJoinable(false);
-                    m_Lobby.DeleteData(LobbyKeyRoom);
-                }
-
-                if (steamValid)
-                {
-                    foreach (Peer peer in m_Peers.Values)
-                    {
-                        peer.Connection.Close(true, 0, "The host left the room");
-                    }
-                }
-                m_Peers.Clear();
-
-                if (m_Socket != null && steamValid)
-                {
-                    m_Socket.Close();
-                }
-            }
-            else if (m_Role == Role.Client)
-            {
-                if (m_HostConnection != null && steamValid)
-                {
-                    m_HostConnection.Close(true, 0, "Left the room");
-                }
-            }
-
-            m_Socket = null;
-            m_HostLink = null;
-            m_HostConnection = null;
-            m_ClientLink = null;
-            m_HostPeer = null;
-
-            if (m_HasLobby && steamValid)
-            {
-                m_Lobby.Leave();
-            }
-
-            m_HasLobby = false;
-            m_Role = Role.None;
-            m_LocalInbox.Clear();
-        }
-
-        private void ClearRoomState()
-        {
-            m_AllPlayers.Clear();
-            m_ActivePlayers.Clear();
-            m_HostPlayer = null;
-            m_NextActorID = 1;
-            m_NextUniqueID = 1;
-            m_UserIDToUniqueID.Clear();
-            m_LastPublishedPing = -1000;
+            return await ClientAwaitWelcome(roomName);
         }
     }
 }

@@ -1,63 +1,37 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using RealtimeService.Service;
-using Steamworks;
-using Steamworks.Data;
 
-// UnityEngine is not imported here: its type names would clash with the Steam wrapper's.
-
-namespace RealtimeService.Scripts.SteamLayer
+namespace RealtimeService.Scripts.HostRelay
 {
     /// <summary>
-    /// IRealtimeLayer over Steam, using the Facepunch.Steamworks wrapper the game ships and initialises.
+    /// IRealtimeLayer for transports with no server of their own (backlog 6.5): one player's game hosts the room.
     ///
-    /// A room is a Steam lobby plus one relayed connection from every client to the host:
-    /// - The lobby only makes the room findable. Its data holds the room name and the host's Steam ID.
-    /// - The connections carry everything else. The host hands out actor IDs, tells everyone who is in
-    ///   the room, and forwards packets that one client sends to another.
+    /// Every client has one connection, to the host. The host hands out actor IDs, tells everyone who is in the room, and
+    /// forwards the packets one client sends to another. How connections are made and how a room is found is the
+    /// transport's (SteamService: a Steam lobby and Steam's relay network; DirectService: an address and UDP), through the
+    /// abstract Transport members; everything else is here.
     ///
-    /// Split over several files: Rooms (connect, create, join, leave), Host and Client (what each side
-    /// does with what arrives), Packets (game packets and the bytes on the wire).
+    /// Split over several files: Rooms (create, join, leave, the shared parts), Host and Client (what each side does with
+    /// what arrives), Packets (game packets and the bytes on the wire).
     /// </summary>
-    public partial class SteamService : UnityEngine.MonoBehaviour, IRealtimeLayer
+    public abstract partial class HostRelayService : UnityEngine.MonoBehaviour, IRealtimeLayer
     {
         private static int TOTAL_SERVICES = 0;
 
-        private enum Role
+        protected enum RelayRole
         {
             None,
             Host,
             Client
         }
 
-        /// <summary>One Steam connection: on the host one per client, on a client the one to the host.</summary>
-        private sealed class Peer
-        {
-            public Connection Connection;
-            public SteamId SteamId;
-
-            /// <summary>Host only: null until the client's Hello has been accepted.</summary>
-            public SteamPlayer Player;
-
-            /// <summary>Host only: when a client that has not said Hello is given up on.</summary>
-            public float HelloDeadline;
-
-            /// <summary>Messages Steam has not taken yet, oldest first.</summary>
-            public readonly Queue<byte[]> Outbox = new Queue<byte[]>();
-
-            /// <summary>The pieces received so far of a frame that came in more than one message.</summary>
-            public MemoryStream Partial;
-        }
-
         public int InstanceID { get { return m_InstanceID; } }
 
-        /// <summary>
-        /// There is no server to connect to: "connected" means Steam is running and ConnectToServer was called.
-        /// </summary>
-        public bool IsConnected { get { return m_Connected && SteamClient.IsValid; } }
+        /// <summary>There is no server to connect to: "connected" means the transport is ready and ConnectToServer was called.</summary>
+        public virtual bool IsConnected { get { return m_Connected && TransportValid; } }
 
-        public bool LocalPlayerIsHost { get { return m_CurrentRoom != null && m_Role == Role.Host; } }
+        public bool LocalPlayerIsHost { get { return m_CurrentRoom != null && m_Role == RelayRole.Host; } }
         public int LocalPlayerActorID { get { return m_CurrentRoom != null && m_LocalPlayer != null ? m_LocalPlayer.ActorID : -1; } }
         public bool HasJoinedRoom { get { return m_CurrentRoom != null; } }
         public List<IPlayer> ActivePlayers { get { return m_ActivePlayers; } }
@@ -70,33 +44,104 @@ namespace RealtimeService.Scripts.SteamLayer
         private readonly List<IRoomChangedListener> m_RoomChangedListeners = new List<IRoomChangedListener>();
 
         private int m_InstanceID;
-        private RealtimeConfig m_Config;
-        private bool m_Connected;
-        private Role m_Role = Role.None;
+        protected RealtimeConfig m_Config;
+        protected bool m_Connected;
+        protected RelayRole m_Role = RelayRole.None;
 
-        private SteamRoom m_CurrentRoom;
+        private RelayRoom m_CurrentRoom;
         private readonly List<IPlayer> m_ActivePlayers = new List<IPlayer>();
         // Unique ID -> player, including players who have left this room
         private readonly Dictionary<int, IPlayer> m_AllPlayers = new Dictionary<int, IPlayer>();
-        private SteamPlayer m_LocalPlayer;
-        private SteamPlayer m_HostPlayer;
+        private RelayPlayer m_LocalPlayer;
+        private RelayPlayer m_HostPlayer;
 
         // The local player's name and colour, kept for the next room
-        private readonly SteamPlayerProperties m_LocalProperties = new SteamPlayerProperties();
+        private readonly RelayPlayerProperties m_LocalProperties = new RelayPlayerProperties();
 
-        private void Awake()
+        // The user ID the game gave this player (Configs' Player Id), for a transport that has no identity of its own
+        private string m_LocalUserIDClaim;
+
+        #region What a transport supplies
+
+        /// <summary>The name logs start with ("SteamService").</summary>
+        protected abstract string LayerName { get; }
+
+        /// <summary>The transport can be used now (Steam: running).</summary>
+        protected abstract bool TransportValid { get; }
+
+        /// <summary>
+        /// From Update while in a room or joining: hand over what has arrived, on the main thread, through the Host and
+        /// Client hooks (HostPeerConnected, PeerReceived, ClientConnectedToHost...).
+        /// </summary>
+        protected abstract void TransportReceive();
+
+        /// <summary>Hands one message to the transport for a peer, reliably (in order) or not.</summary>
+        protected abstract RelaySendStatus TransportSend(RelayPeer peer, byte[] message, bool reliable);
+
+        /// <summary>Closes one connection. <paramref name="linger"/>: let what was sent arrive before it closes.</summary>
+        protected abstract void TransportClosePeer(RelayPeer peer, string reason, bool linger);
+
+        /// <summary>The round trip to a peer in milliseconds, as the transport measures it; -1 when unknown.</summary>
+        protected abstract long TransportPing(RelayPeer peer);
+
+        /// <summary>
+        /// The room's transport is done with: its connections were closed already. Close the listening socket or client,
+        /// and stop being findable (leave the lobby). Also called when a create or join gives up before a room existed.
+        /// </summary>
+        protected abstract void TransportCloseRoom(bool wasHost);
+
+        /// <summary>This player's user ID in the room: the transport's own (the Steam ID) or <see cref="LocalUserIDClaim"/>.</summary>
+        protected abstract string LocalUserID { get; }
+
+        /// <summary>The host is about to close the room: stop new players from finding it (before its connections close).</summary>
+        protected virtual void TransportHideRoom()
+        {
+        }
+
+        /// <summary>The name a player with none goes into a room with.</summary>
+        protected virtual string LocalDefaultName { get { return "Player"; } }
+
+        /// <summary>Largest piece of a frame put in one transport message.</summary>
+        protected virtual int MaxChunkSize { get { return 256 * 1024; } }
+
+        /// <summary>The most players a room may have on this transport.</summary>
+        protected virtual int MaxPlayersCap { get { return 250; } }
+
+        /// <summary>The host changed its room's player limit or open state (Steam: tells its lobby).</summary>
+        protected virtual void OnHostedRoomPropertiesChanged(RelayRoomProperties changed)
+        {
+        }
+
+        /// <summary>From every Update, in a room or not, after the queued callbacks ran (a room list's refresh).</summary>
+        protected virtual void OnServiceUpdate()
+        {
+        }
+
+        #endregion
+
+        /// <summary>The user ID the game set for this player (SetLocalPlayerDetails), or null.</summary>
+        protected string LocalUserIDClaim { get { return m_LocalUserIDClaim; } }
+
+        protected bool IsHostRole { get { return m_Role == RelayRole.Host; } }
+        protected bool IsClientRole { get { return m_Role == RelayRole.Client; } }
+        protected bool HasRole { get { return m_Role != RelayRole.None; } }
+
+        /// <summary>Hosting a room now (not just setting one up).</summary>
+        protected bool IsHosting { get { return m_Role == RelayRole.Host && m_CurrentRoom != null; } }
+
+        protected virtual void Awake()
         {
             m_InstanceID = ++TOTAL_SERVICES;
         }
 
-        // Steam reports connections opening and closing from the wrapper's own callback loop. Those
-        // reports are queued and run from Update, after the messages that arrived before them, so that
-        // everything this layer does happens on Unity's main thread and in a known order.
+        // Some transports report connections opening and closing from their own callback loop. Those reports are queued
+        // and run from Update, after the messages that arrived before them, so that everything this layer does happens on
+        // Unity's main thread and in a known order.
         private readonly object m_CallbackLock = new object();
         private readonly List<Action> m_PendingCallbacks = new List<Action>();
         private readonly List<Action> m_RunningCallbacks = new List<Action>();
 
-        private void Post(Action callback)
+        protected void Post(Action callback)
         {
             lock (m_CallbackLock)
             {
@@ -125,42 +170,39 @@ namespace RealtimeService.Scripts.SteamLayer
                 }
                 catch (Exception e)
                 {
-                    LogError("Error in a Steam connection callback: " + e);
+                    LogError("Error in a connection callback: " + e);
                 }
             }
             m_RunningCallbacks.Clear();
         }
 
-        private void Update()
+        protected virtual void Update()
         {
-            if (m_Role != Role.None && SteamClient.IsValid)
+            if (m_Role != RelayRole.None && TransportValid)
             {
                 try
                 {
-                    // Runs HostOnMessage / ClientOnMessage for everything that has arrived
-                    if (m_Role == Role.Host)
-                    {
-                        if (m_Socket != null)
-                        {
-                            m_Socket.Receive();
-                        }
-                    }
-                    else if (m_HostConnection != null)
-                    {
-                        m_HostConnection.Receive();
-                    }
+                    TransportReceive();
                 }
                 catch (Exception e)
                 {
-                    LogError("Error while receiving from Steam: " + e);
+                    LogError("Error while receiving: " + e);
                 }
             }
 
             // Also when not in a room: late reports from a room that was left must not pile up
             RunPendingCallbacks();
-            ServiceBrowsing(); // 5.9 part 3, SteamService.Browsing.cs
 
-            if (m_Role == Role.None || !SteamClient.IsValid)
+            try
+            {
+                OnServiceUpdate();
+            }
+            catch (Exception e)
+            {
+                LogError("Error in the layer's update: " + e);
+            }
+
+            if (m_Role == RelayRole.None || !TransportValid)
             {
                 return;
             }
@@ -168,19 +210,19 @@ namespace RealtimeService.Scripts.SteamLayer
             DeliverLocalPackets();
             FlushOutboxes();
 
-            if (m_Role == Role.Host)
+            if (m_Role == RelayRole.Host)
             {
                 DropSilentPeers();
             }
-            else if (m_Role == Role.Client)
+            else if (m_Role == RelayRole.Client)
             {
                 PublishPing();
             }
         }
 
-        private void OnDestroy()
+        protected virtual void OnDestroy()
         {
-            if (m_Role == Role.None)
+            if (m_Role == RelayRole.None)
             {
                 return;
             }
@@ -191,7 +233,7 @@ namespace RealtimeService.Scripts.SteamLayer
             }
             catch (Exception e)
             {
-                LogWarning("Error while closing the Steam room: " + e.Message);
+                LogWarning("Error while closing the room: " + e.Message);
             }
         }
 
@@ -231,14 +273,20 @@ namespace RealtimeService.Scripts.SteamLayer
         }
 
         /// <summary>
-        /// Sets the local player's name and colour. In a room the change goes through the host,
-        /// who tells everyone (this player included).
+        /// Sets the local player's name and colour (and keeps the user ID it carries for the next room). In a room the
+        /// change goes through the host, who tells everyone (this player included).
         /// </summary>
         public void SetLocalPlayerDetails(IRealtimePlayerProperties properties)
         {
             if (properties == null)
             {
                 return;
+            }
+
+            string userID;
+            if (properties.TryGetProperty(PlayerPropertyTypes.UserID, out userID) && !string.IsNullOrWhiteSpace(userID))
+            {
+                m_LocalUserIDClaim = userID.Trim();
             }
 
             m_LocalProperties.CopySharedFrom(properties);
@@ -248,20 +296,20 @@ namespace RealtimeService.Scripts.SteamLayer
                 return;
             }
 
-            SteamPlayerProperties changed = new SteamPlayerProperties();
+            RelayPlayerProperties changed = new RelayPlayerProperties();
             changed.CopySharedFrom(properties);
             if (!changed.HasAnyShared)
             {
                 return;
             }
 
-            if (m_Role == Role.Host)
+            if (m_Role == RelayRole.Host)
             {
                 ApplyPlayerProperties(m_LocalPlayer, changed);
             }
             else
             {
-                SendFrame(m_HostPeer, BuildFrame(SteamMessageType.SetProperties, changed.WriteShared));
+                SendFrame(m_HostPeer, BuildFrame(RelayMessageType.SetProperties, changed.WriteShared));
             }
         }
 
@@ -274,9 +322,9 @@ namespace RealtimeService.Scripts.SteamLayer
                 return;
             }
 
-            if (m_Role != Role.Host)
+            if (m_Role != RelayRole.Host)
             {
-                LogWarning("Only the host can change a Steam room's properties.");
+                LogWarning("Only the host can change the room's properties.");
                 return;
             }
 
@@ -285,7 +333,7 @@ namespace RealtimeService.Scripts.SteamLayer
                 return;
             }
 
-            SteamRoomProperties changed = new SteamRoomProperties();
+            RelayRoomProperties changed = new RelayRoomProperties();
             if (properties.HasMaxPlayers)
             {
                 changed.MaxPlayers = ClampMaxPlayers(properties.MaxPlayers);
@@ -297,31 +345,28 @@ namespace RealtimeService.Scripts.SteamLayer
 
             if (!changed.HasMaxPlayers && !changed.HasIsOpen)
             {
-                LogWarning("A Steam room only has a player limit and an open/closed state to change.");
+                LogWarning("A relayed room only has a player limit and an open/closed state to change.");
                 return;
             }
 
             ApplyRoomProperties(changed);
 
-            if (m_HasLobby && SteamClient.IsValid)
+            try
             {
-                if (changed.HasMaxPlayers)
-                {
-                    m_Lobby.MaxMembers = changed.MaxPlayers;
-                }
-                if (changed.HasIsOpen)
-                {
-                    m_Lobby.SetJoinable(changed.IsOpen);
-                }
+                OnHostedRoomPropertiesChanged(changed);
+            }
+            catch (Exception e)
+            {
+                LogWarning("Could not pass the room's change on to the transport: " + e.Message);
             }
 
-            BroadcastFrame(BuildFrame(SteamMessageType.RoomProperties, writer => WriteRoomProperties(writer, changed)), null);
+            BroadcastFrame(BuildFrame(RelayMessageType.RoomProperties, writer => WriteRoomProperties(writer, changed)), null);
             NotifyRoomPropertiesChanged(changed);
         }
 
-        private void ApplyRoomProperties(SteamRoomProperties changed)
+        private void ApplyRoomProperties(RelayRoomProperties changed)
         {
-            SteamRoomProperties room = m_CurrentRoom.SteamProperties;
+            RelayRoomProperties room = m_CurrentRoom.RelayProperties;
             if (changed.HasMaxPlayers)
             {
                 room.MaxPlayers = changed.MaxPlayers;
@@ -332,23 +377,22 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        private int ClampMaxPlayers(int maxPlayers)
+        protected int ClampMaxPlayers(int maxPlayers)
         {
-            // 250 is the most members a Steam lobby can have
             if (maxPlayers < 1)
             {
                 return 1;
             }
 
-            return maxPlayers > 250 ? 250 : maxPlayers;
+            return maxPlayers > MaxPlayersCap ? MaxPlayersCap : maxPlayers;
         }
 
-        private SteamPlayer FindActivePlayer(int actorID)
+        private RelayPlayer FindActivePlayer(int actorID)
         {
-            return GetPlayerByActorID(actorID) as SteamPlayer;
+            return GetPlayerByActorID(actorID) as RelayPlayer;
         }
 
-        private void AddPlayer(SteamPlayer player)
+        private void AddPlayer(RelayPlayer player)
         {
             m_AllPlayers[player.UniqueID] = player;
             m_ActivePlayers.Add(player);
@@ -434,7 +478,7 @@ namespace RealtimeService.Scripts.SteamLayer
 
         // Listeners are walked by index: one of them may add or remove a listener while being called.
 
-        private void NotifyConnectionChanged(ConnectionResult result)
+        protected void NotifyConnectionChanged(ConnectionResult result)
         {
             for (int i = 0; i < m_ConnectionChangedListeners.Count; i++)
             {
@@ -442,7 +486,7 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        private void NotifyRoomStatusChanged(RoomChangeType change)
+        protected void NotifyRoomStatusChanged(RoomChangeType change)
         {
             for (int i = 0; i < m_RoomChangedListeners.Count; i++)
             {
@@ -450,7 +494,7 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        private void NotifyRoomPropertiesChanged(SteamRoomProperties changed)
+        private void NotifyRoomPropertiesChanged(RelayRoomProperties changed)
         {
             for (int i = 0; i < m_RoomChangedListeners.Count; i++)
             {
@@ -458,7 +502,7 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        private void NotifyPlayerListChanged()
+        protected void NotifyPlayerListChanged()
         {
             for (int i = 0; i < m_PlayerChangedListeners.Count; i++)
             {
@@ -490,7 +534,7 @@ namespace RealtimeService.Scripts.SteamLayer
             {
                 return;
             }
-            UnityEngine.Debug.Log("[SteamService][" + m_InstanceID + "] " + message, this);
+            UnityEngine.Debug.Log("[" + LayerName + "][" + m_InstanceID + "] " + message, this);
         }
 
         public void LogWarning(string message)
@@ -499,7 +543,7 @@ namespace RealtimeService.Scripts.SteamLayer
             {
                 return;
             }
-            UnityEngine.Debug.LogWarning("[SteamService][" + m_InstanceID + "] " + message, this);
+            UnityEngine.Debug.LogWarning("[" + LayerName + "][" + m_InstanceID + "] " + message, this);
         }
 
         public void LogError(string message)
@@ -508,7 +552,7 @@ namespace RealtimeService.Scripts.SteamLayer
             {
                 return;
             }
-            UnityEngine.Debug.LogError("[SteamService][" + m_InstanceID + "] " + message, this);
+            UnityEngine.Debug.LogError("[" + LayerName + "][" + m_InstanceID + "] " + message, this);
         }
     }
 }

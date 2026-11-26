@@ -100,6 +100,11 @@ internal static class Configs
 
         /// <summary>Steam lobbies and Steam's relay network, the default. Every player needs their own Steam account.</summary>
         Steam,
+        /// <summary>
+        /// Backlog 6.5: the players' games connect straight to the host's (UDP, LiteNetLib), by its address and
+        /// <see cref="Direct_Port"/>; no service. On the internet the host forwards the port.
+        /// </summary>
+        Direct,
         /// <summary>Photon's cloud servers, for testing: two copies of the game on one machine, the test bot.</summary>
         Photon
     }
@@ -108,7 +113,32 @@ internal static class Configs
     /// The transport chosen in the config. The network layer is built once, when the plugin starts,
     /// so code that asks "what are we running on" must use <see cref="Plugin.ActiveTransport"/> instead.
     /// </summary>
-    public static TransportType Multiplayer_Transport => m_Multiplayer_Transport.Value;
+    public static TransportType Multiplayer_Transport => TransportOverride ?? m_Multiplayer_Transport.Value;
+
+    /// <summary>
+    /// TEST AID (6.5): a transport given on the game's command line (<c>--multiplayer-transport Direct</c>), which wins over
+    /// the setting for this run without changing it, so a test harness can start a copy on any transport. Null without one.
+    /// </summary>
+    public static TransportType? TransportOverride
+    {
+        get
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (string.Equals(args[i], "--multiplayer-transport", StringComparison.OrdinalIgnoreCase)
+                    && Enum.TryParse(args[i + 1], true, out TransportType transport))
+                {
+                    return transport;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>The port a game hosting over the Direct transport listens on (6.5). Read when a room is created.</summary>
+    public static int Direct_Port => m_Direct_Port.Value is > 0 and < 65536 ? m_Direct_Port.Value : 7777;
 
     /// <summary>
     /// This install's player ID: the user ID it connects to Photon with, generated once and kept in the config,
@@ -176,6 +206,7 @@ internal static class Configs
     private static ConfigEntry<bool> m_Multiplayer_Active;
     private static ConfigEntry<TransportType> m_Multiplayer_Transport;
     private static ConfigEntry<string> m_Multiplayer_PlayerId;
+    private static ConfigEntry<int> m_Direct_Port;
     private static ConfigEntry<string> m_Multiplayer_AppearanceSave;
     private static ConfigEntry<MetreMode> m_Multiplayer_NetworkMetre;
     private static ConfigEntry<UnityEngine.InputSystem.Key> m_Multiplayer_ChatKey;
@@ -310,7 +341,12 @@ internal static class Configs
         // shipping its SDK in a public mod). Only a fresh settings file takes the default: an install that has the entry
         // keeps its value.
         m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Steam,
-            "Which network to play over. Steam (the default) uses Steam lobbies and Steam's relay network: every player needs their own Steam account, and nothing else to set up. Photon uses Photon's servers and is for testing the mod (two copies of the game on one computer, the test bot). Everyone in a session must pick the same one. Requires reopening your game.");
+            "Which network to play over. Steam (the default) uses Steam lobbies and Steam's relay network: every player needs their own Steam account, and nothing else to set up. Direct connects the players' games straight to the host's computer, with no service in between: the others join with the host's address (on the same home network, or over the internet once the host's router passes the Port setting's port to the host's computer). Photon uses Photon's servers and is for testing the mod (two copies of the game on one computer, the test bot). Everyone in a session must pick the same one. Requires reopening your game.");
+
+        // 6.5: a number entry (a text field in the Mods tab: a value range would be a slider ModdingTools mislabels)
+        m_Direct_Port = Bind("Direct", "Port", 7777,
+            "Direct only. The port a world you host listens on, 1 to 65535 (7777 unless you change it). The others join with your address and this port, like 192.168.1.20:7777 (the port can be left out when it is 7777). To be joined over the internet, your router must forward this port (UDP) to your computer. Applies to the next room you host.");
+        m_Direct_Port.SettingChanged += (_, _) => ApplyDirectPort();
 
         // Photon only, so with the Photon settings below the network's (it was the sixth entry, 5.7, while Photon was the
         // default). The value is a display name from the regions table, not a Photon region code. A default that is not in
@@ -325,7 +361,7 @@ internal static class Configs
             "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");
 
         m_Multiplayer_PlayerId = Bind("Multiplayer", "Player Id", "",
-            "Photon only. Who you are to the worlds you join: the host's save keeps your hobbit under this ID. Made up automatically the first time; leave it alone. Every install needs its own, so never copy it to another copy of the game. Emptying it makes a new one, and you start as a new player in every world. On Steam your Steam account is used instead. Requires reopening your game.");
+            "Photon and Direct. Who you are to the worlds you join: the host's save keeps your hobbit under this ID. Made up automatically the first time; leave it alone. Every install needs its own, so never copy it to another copy of the game. Emptying it makes a new one, and you start as a new player in every world. On Steam your Steam account is used instead. Requires reopening your game.");
         EnsurePlayerId();
 
         m_Debug_TraceLogging = Bind("Debug", "Trace Logging", false,
@@ -408,6 +444,16 @@ internal static class Configs
         if (manager != null && manager.RealtimeConfig != null)
         {
             manager.RealtimeConfig.MaxPlayers = m_Photon_MaxPlayers.Value;
+        }
+    }
+
+    /// <summary>As <see cref="ApplyMaxPlayers"/>, for the Direct transport's port (6.5): the next room hosted listens on it.</summary>
+    private static void ApplyDirectPort()
+    {
+        RealtimeService.Scripts.RealtimeManager manager = RealtimeService.Scripts.RealtimeManager.Instance;
+        if (manager != null && manager.RealtimeConfig != null)
+        {
+            manager.RealtimeConfig.Port = Direct_Port;
         }
     }
 

@@ -1,24 +1,24 @@
 using System.Collections.Generic;
 
-namespace RealtimeService.Scripts.SteamLayer
+namespace RealtimeService.Scripts.HostRelay
 {
-    public class SteamRoom : IRoom
+    public class RelayRoom : IRoom
     {
         public string Name { get; }
         public List<IPlayer> Players { get; }
-        public IRealtimeRoomProperties Properties { get { return SteamProperties; } }
+        public IRealtimeRoomProperties Properties { get { return RelayProperties; } }
 
-        internal SteamRoomProperties SteamProperties { get; }
+        internal RelayRoomProperties RelayProperties { get; }
 
-        public SteamRoom(string name, List<IPlayer> players, SteamRoomProperties properties)
+        public RelayRoom(string name, List<IPlayer> players, RelayRoomProperties properties)
         {
             Name = name;
             Players = players;
-            SteamProperties = properties;
+            RelayProperties = properties;
         }
     }
 
-    public class SteamRoomProperties : IRealtimeRoomProperties
+    public class RelayRoomProperties : IRealtimeRoomProperties
     {
         private string m_Name;
         private int m_PlayerCount;

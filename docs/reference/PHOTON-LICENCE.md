@@ -2,7 +2,7 @@
 
 Checked 2026-11-26 by Claude, from Exit Games' published terms. **Not legal advice.**
 
-**Decided by the user, 2026-11-26:** options 3 and 4 below (Steam is the default transport, and the direct layer, 6.5, is built), and Photon is kept for testing (two copies on one machine, the test bot). Photon is still in the build and in the package as the testing choice, so a public release that ships it still carries the risk below: before one, either ask Exit Games (option 1) or leave Photon out of the package (option 2).
+**Decided by the user, 2026-11-26:** options 3 and 4 below (Steam is the default transport, and the direct layer, 6.5, is built: done the same day, `systems/02-transport-layer.md`, Direct), and Photon is kept for testing (two copies on one machine, the test bot). Photon is still in the build and in the package as the testing choice, so a public release that ships it still carries the risk below: before one, either ask Exit Games (option 1) or leave Photon out of the package (option 2).
 
 ## What the mod uses and ships
 

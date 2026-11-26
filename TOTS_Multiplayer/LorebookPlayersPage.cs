@@ -797,7 +797,8 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
             roomTitle = ChatWindow.Escape(room.Name);
             roomText = $"{rows.Count} of {room.MaxPlayers} players. " +
                        (host
-                           ? "The others join with this room name" + (RoomPassword.IsSet ? " and your password" : "") + "." +
+                           ? (Plugin.ActiveTransport == Configs.TransportType.Direct ? "The others join with this address" : "The others join with this room name") +
+                             (RoomPassword.IsSet ? " and your password" : "") + "." +
                              (Configs.Photon_PublicRoom ? " It is listed in the open rooms." : "")
                            : "Hosted by " + (hostRow != null ? hostRow.Label : "?") + ". Only the host can remove players.");
         }

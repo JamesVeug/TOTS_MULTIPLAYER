@@ -23,6 +23,7 @@ The harness (TOTS_Control and the TOTS_MCP bridge, see `systems/13-control-tools
 A run (bridge tools):
 
 1. `save_backup` (both copies share the save folder).
+   - **Another transport for a run** (6.5): start each copy with `game_launch {instance, arguments: "--multiplayer-transport Direct"}` (or `Steam`, `Photon`); the command line wins over the setting for that run and changes nothing in the config. On Direct, A's room is named by its address (`multiplayer_status` `room.name`) and B joins it by that, or by `127.0.0.1`.
 2. `game_transport {transport: "Photon", bot: false}`: A's `Transport` to Photon and its test bot off, the old values remembered.
 3. `game_quickstart`: A starts, Continue loads A's latest save, and the bridge hosts the room with `multiplayer_host` (since the mod's 1.12 the main menu's Continue, and ModdingTools' Auto Continue, load offline; only the Host Game menu hosts. A bridge built before TOTS_MCP `8584773` does not host: call `mod_call {tool: "multiplayer_host"}` on A after it). To host through the menu as a player does: `multiplayer_menu {open: true, host: true, press: "continue"}` (or `"load"`, then pick the save; or `save_load {name, host: true}`).
 4. `game_launch {instance: 2}`: B starts and is selected. Then `game_quickstart {join_multiplayer: true}`: B presses the Multiplayer button and the multiplayer menu's Join (5.9; a bridge built before 2026-11-22 22:15 presses only the button: then `ui_click {text: "Join"}`), joins A's room and loads A's world.

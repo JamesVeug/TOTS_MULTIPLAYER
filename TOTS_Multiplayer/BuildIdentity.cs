@@ -29,7 +29,7 @@ public sealed class BuildIdentity
 {
     private const byte Format = 1;
 
-    private static readonly string[] ModAssemblies = { "Multiplayer", "RealtimeService", "PhotonServiceLayer", "SteamServiceLayer", "Photon" };
+    private static readonly string[] ModAssemblies = { "Multiplayer", "RealtimeService", "PhotonServiceLayer", "SteamServiceLayer", "HostRelayLayer", "DirectServiceLayer", "Photon" };
 
     // Development tools players do not have, so a difference in them means nothing
     private static readonly string[] IgnoredPluginNames = { "TOTS_Control" };

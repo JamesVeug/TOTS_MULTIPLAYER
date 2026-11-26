@@ -270,7 +270,8 @@ public sealed class LorebookHostButton : MonoBehaviour
             string name = manager?.CurrentRoom?.Name ?? room;
             Debug.Log($"[LorebookHostButton] Hosting room '{name}' ({why})");
             SessionNotice.Tell(SessionNotice.Kind.Hosting,
-                $"{headline ?? "You are hosting this world."}\nOther players can join it with the room name \"{name}\"" +
+                $"{headline ?? "You are hosting this world."}\nOther players can join it with " +
+                (Plugin.ActiveTransport == Configs.TransportType.Direct ? $"your address \"{name}\"" : $"the room name \"{name}\"") +
                 (RoomPassword.IsSet ? " and your room password." : ".") +
                 (Configs.Photon_PublicRoom ? "\nIt is listed in the Multiplayer menu's list of open rooms." : ""), $"hosting '{name}' ({why})");
         }

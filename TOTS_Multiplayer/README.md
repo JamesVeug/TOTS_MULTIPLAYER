@@ -122,7 +122,9 @@ You can change your name, the room name and the password in the Host Game and Mu
 | **Chat Key** | The key that opens the chat while you play. Enter, unless you change it. |
 | **Network Metre** | The small box in the top-right corner. **On** (the usual) shows the room, who hosts it, and your **ping** once you have joined someone (how long a message takes to reach the host and come back, in thousandths of a second; lower is better). **Off** shows only the ping, **Full** every player's, for finding out what is wrong. |
 | **Appearance Save** | The first time you join a friend's world, your hobbit looks like the hobbit in one of your own saves. Empty means the save the main menu's Continue would load; or type the name of a save as the save list shows it. |
-| Everything below Appearance Save | For people making the mod. **Leave them as they are.** The first, **Transport**, must say **Steam** for everyone: its other choice is for testing the mod, and the settings after it (Region, App Id, Player Id and the rest) only matter for that. |
+| **Transport** | How the games reach each other. **Steam** (the usual): through Steam, nothing to set up. **Direct**: straight to the host's computer, see [Playing without Steam (Direct)](#playing-without-steam-direct). Everyone in a room must pick the same one. Its third choice is for testing the mod. Restart the game after changing it. |
+| **Port** | Only for Direct: the number the host's computer listens on, 7777 unless you change it. |
+| Everything below Port | For people making the mod. **Leave them as they are.** **Player Id** is how a host's world recognises you on Direct: never copy it to another computer. |
 
 Changes apply at once, except **Active**, which needs a restart.
 
@@ -191,6 +193,21 @@ The host's save keeps everything that is yours in their world: your backpack, co
 - **To come back**, join again with the same room name once the host is playing.
 - **When the host leaves**, everyone else sees "The host has left. You are now playing offline in a copy of their world." You can carry on in that copy on your own, and even save it as one of your own saves, but it is now separate from the host's world: what you do there does not reach them. To play together again, go back to the main menu and join once the host is back.
 - **If your internet drops**, "Connection lost. Reconnecting…" shows at the top of the screen, and the game tries to get you back for a minute. If it does, the host's world loads again and you carry on. If it can't, you are told so and carry on on your own in a copy of the world.
+
+### Playing without Steam (Direct)
+
+Instead of going through Steam, the games can connect straight to the host's computer. This works best when everyone is **on the same home network** (the same Wi-Fi or router). It needs nothing from Steam except the game.
+
+1. Everyone sets **Transport** to **Direct** in the Mods settings and restarts the game.
+2. The host hosts as usual (Host Game, or Host Multiplayer in the pause menu). The message then shows the host's **address**, something like `192.168.1.20:7777`. The Players tab shows it too.
+3. On the same home network: the others press **Multiplayer** and pick the host's room from **Open rooms** (if the host ticked **List my room publicly**), or type the address in **Host address** and press **Join**.
+
+Over the internet it takes two more things from the host, and some knowledge of their router:
+
+- The router must pass **port 7777** (the **Port** setting) to the host's computer, for the kind called **UDP**. Routers call this **port forwarding**; the router's manual or its maker's website explains how.
+- The host's address on the internet is not the one the message shows. The host can find it by searching "what is my IP" on the web, and give it with the port, like `203.0.113.5:7777`.
+
+If you are not sure about any of this, use Steam: it needs none of it.
 
 ### The day and the night
 
@@ -264,6 +281,7 @@ None of these should harm your saves, but you may notice them.
 - **Gifts are backpack items only**: no coins.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
+- **On Direct, anyone who can reach your computer and knows your address can try to join.** Set a **Room Password** when you host over the internet.
 - **Playing together over Steam is new.** Hosting has been tried, and the room shows up for others, but two players on two computers joining each other over Steam has not been tried yet. If joining does not work for you, please tell us (see [Reporting a problem](#reporting-a-problem)).
 
 ---
@@ -275,7 +293,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **A new host when the host leaves**, so the others can carry on together in the shared world.
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
-- **Playing without any outside server**, the players' games connecting straight to each other.
+- **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (being looked into).
 
 ---
@@ -296,6 +314,8 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 | other mods differ | One of you has a mod the other doesn't have, or another version of it. Everyone needs exactly the same mods. |
 | The host has removed you from "…" | The host blocked you. You can join again once they host anew. |
 | Not connected to Steam | Check that Steam is running and online (not in offline mode), then try again. |
+| no answer from that address (Direct) | Check the address with the host, that they are hosting, and that you both chose Direct. Over the internet, the host's router must forward the port (see [Playing without Steam (Direct)](#playing-without-steam-direct)). |
+| Could not open port 7777 (Direct, when hosting) | Another program, or another copy of the game, uses that port. Close it, or change **Port**. |
 
 **It is slow or jumpy.** Look at the **ping** in the top-right corner of each joined player's screen: it is how long their messages take to reach the host and back. The host's internet connection matters most, since every message goes through the host's game: the player with the steadiest connection makes the best host. Closing downloads and video streams on the host's computer helps.
 

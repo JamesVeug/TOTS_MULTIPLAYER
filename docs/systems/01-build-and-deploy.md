@@ -4,7 +4,7 @@
 
 ## Key files
 
-- `TOTS_Multiplayer.sln` — five projects.
+- `TOTS_Multiplayer.sln` — seven projects (`HostRelayLayer` and `DirectServiceLayer` since 6.5, 2026-11-26).
 - `Directory.Build.props` → imports `Directory.Path.props`, which defines `TOTSPath` (game install folder).
 - `NuGet.Config` — adds the BepInEx NuGet feed.
 - `TOTS_Multiplayer/TOTS_Multiplayer.csproj` — plugin, `Deploy` target.
@@ -32,7 +32,7 @@ Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `
 Runs after every build of `TOTS_Multiplayer`:
 
 1. Deletes `bin\<Config>\net48\NexusMods\`.
-2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png` into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`, and the README's screenshots (`images\*`) into its `images\`.
+2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `HostRelayLayer.dll`, `DirectServiceLayer.dll`, `LiteNetLib.dll` (NuGet, copied into `DirectServiceLayer`'s bin by `CopyLocalLockFileAssemblies`), `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png`, `THIRD-PARTY-NOTICES.txt` (LiteNetLib's MIT licence) into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`, and the README's screenshots (`images\*`) into its `images\`.
 3. Zips `NexusMods\Mod` into `NexusMods\Multiplayer-<Version>.zip` (6.3): the download for players, whose top level is the `BepInEx` folder, copied into the game folder as the README's setup guide says.
 4. Copies the plugin tree into `$(BepInExPath)\plugins\`, i.e. the live game install.
 
@@ -69,7 +69,7 @@ The game must have BepInEx 5 and ModdingTools installed. `Decompiled/` is also g
 
 ## Known issues
 
-- `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The four library projects really are C# 7.3.
+- `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The six library projects really are C# 7.3.
 - The version lives in the csproj (`<Version>`, which `Plugin.PLUGIN_VERSION` picks up through the generated `PluginInfo` class) and again, by hand, in `manifest.json` and `CHANGELOG.md`.
 - `manifest.json` has no `website_url` (the mod has no page yet) and cannot express the ModdingTools requirement beyond its description.
 - `TOTS_Multiplayer/LICENSE` (MIT, another project's copyright line) and `icon.png` were copied from other projects and still need replacing or confirming (`LICENSE` is not in the package).

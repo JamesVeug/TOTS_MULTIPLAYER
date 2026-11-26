@@ -1,6 +1,6 @@
 # Transport layer
 
-**Status:** two transports, chosen with the `Multiplayer` / `Transport` config entry; **Steam is the default and Photon is for testing** (the user, 2026-11-26, after the Photon licence check, `../reference/PHOTON-LICENCE.md`). Photon: connect, create/join room and custom packets are wired, with results and timeouts reported; everything in `TEST-RUNS.md` up to 2026-11-26 ran on it (two copies on one machine, test bots). Steam: **hosting alone seen on 2026-11-26** (one machine: the connection, a lobby created and closed, the Players tab, the room list's search, a join of a room nobody hosts refused); a client joining has never run: it needs two Steam accounts that own the game, on two machines (1.13). A third, direct layer is backlog 6.5.
+**Status:** two transports, chosen with the `Multiplayer` / `Transport` config entry; **Steam is the default and Photon is for testing** (the user, 2026-11-26, after the Photon licence check, `../reference/PHOTON-LICENCE.md`). Photon: connect, create/join room and custom packets are wired, with results and timeouts reported; everything in `TEST-RUNS.md` up to 2026-11-26 ran on it (two copies on one machine, test bots). Steam: **hosting alone seen on 2026-11-26** (one machine: the connection, a lobby created and closed, the Players tab, the room list's search, a join of a room nobody hosts refused); a client joining has never run: it needs two Steam accounts that own the game, on two machines (1.13). **Direct** (6.5, 2026-11-26): no service, the players' games connect to the host's address over UDP; **seen working on 2026-11-26** with two copies on one machine (the join and the host's world, movement, chat, the local network's room list, a rejoin by address, the host leaving, a wrong address). Steam and Direct share one host-relay protocol (`HostRelayLayer`), so Direct's runs also exercise most of a Steam client's code.
 
 ## Key files
 
@@ -8,8 +8,9 @@
 - `RealtimeService/.../Service/` — `IPlayer`, `IRoom`, `Packet`, `PacketCodes`, `Authority`, `Result`, `ConnectionResult`, `RealtimeConfig`, listener interfaces.
 - `PhotonServiceLayer/Photon/PhotonService.cs` — Photon implementation.
 - `PhotonServiceLayer/Photon/PhotonPingServer.cs`, `PhotonPlayer.cs`, `PhotonRoom.cs`, `Photon*Properties.cs`, `MyLoadBalancingClient.cs`.
-- `SteamServiceLayer/Steam/SteamService*.cs` — Steam implementation, one partial class over five files (core, `Rooms`, `Host`, `Client`, `Packets`).
-- `SteamServiceLayer/Steam/SteamPlayer.cs`, `SteamRoom.cs`, `SteamPlayerProperties.cs`, `SteamWire.cs`.
+- `HostRelayLayer/Relay/HostRelayService*.cs` — the host-relay protocol shared by Steam and Direct (6.5): an abstract `IRealtimeLayer` over five files (core, `Rooms`, `Host`, `Client`, `Packets`); `RelayPeer.cs`, `RelayPlayer.cs`, `RelayRoom.cs`, `RelayPlayerProperties.cs`, `RelayWire.cs`. Moved out of the Steam layer on 2026-11-26.
+- `SteamServiceLayer/Steam/SteamService*.cs` — Steam on top of it: `Transport` (Steam's connections), `Rooms` (lobbies), `Browsing`.
+- `DirectServiceLayer/Direct/DirectService*.cs` — Direct on top of it, with LiteNetLib 1.3.1 (MIT, NuGet; shipped with the mod, `THIRD-PARTY-NOTICES.txt`): `DirectService.cs` (connections, create, join), `Browsing` (the local network's rooms).
 - `RealtimeService/.../Mock/MockRealtimeService.cs`, `MockRelayServer.cs` — in-memory implementation, not wired into the plugin.
 - `Photon/` — vendored Photon Realtime SDK.
 
@@ -19,18 +20,19 @@
 
 Every operation answers with a `Result`. A layer makes one attempt per call; whether to ask again is up to `RealtimeConnectionController` (`03-connection-and-rooms.md`), which does not retry a failure the layer returned as `Result.PermanentFailure` (`IsPermanent`): one that asking again a second later would only get again, such as a room that does not exist. A new transport should mark its own such failures.
 
-`Plugin.CreateRealtimeManager` reads `Multiplayer` / `Transport` once and puts either a `PhotonService` or a `SteamService` on the child object. The choice is kept in `Plugin.ActiveTransport` and cannot change until the game restarts: the setting (a dropdown in the Mods tab of the game's settings) only takes effect at the next start. Everyone in a session must use the same transport; a Photon room and a Steam room with the same name are unrelated.
+`Plugin.CreateRealtimeManager` reads `Multiplayer` / `Transport` once (or the test aid `--multiplayer-transport <name>` on the game's command line, which wins for that run, 6.5) and puts a `SteamService`, a `DirectService` or a `PhotonService` on the child object. The choice is kept in `Plugin.ActiveTransport` and cannot change until the game restarts: the setting (a dropdown in the Mods tab of the game's settings) only takes effect at the next start. Everyone in a session must use the same transport; a Photon room and a Steam room with the same name are unrelated.
 
-| | Photon | Steam |
-|---|---|---|
-| Needs | nothing beyond the mod | the game started through Steam; one Steam account per player |
-| Room | Photon room, joined by name | Steam lobby found by name, plus a relayed connection to the host |
-| Who relays | Photon's server | the host |
-| `UserID` | the install's `Multiplayer` / `Player Id`: stable | the Steam ID: stable |
-| Test bot | yes | no (one Steam identity per process) |
-| Host leaves | the room ends for everyone: Photon picks a new master client, and every client takes that as the host leaving and leaves the room (BUG-65, seen 2026-11-19) | the room ends for everyone |
-| Limits | shared app: user cap, message size and rate | 512 KB per Steam message, handled by splitting |
-| Join snapshot | deflated and sent in 16 KB pieces above the transport (`SnapshotTransfer`); seen 2026-11-19 | the same pieces, untested |
+| | Photon (testing) | Steam (default) | Direct |
+|---|---|---|---|
+| Needs | nothing beyond the mod | the game started through Steam; one Steam account per player | the host's address; over the internet the host forwards `Direct` / `Port` (UDP) |
+| Room | Photon room, joined by name | Steam lobby found by name, plus a relayed connection to the host | named by the host's address (`192.168.1.20:7777`), joined by it |
+| Who relays | Photon's server | the host (over Steam's relay network) | the host |
+| `UserID` | the install's `Multiplayer` / `Player Id`: stable | the Steam ID: stable, vouched for by Steam | the install's `Multiplayer` / `Player Id`, as the client claims it (nothing vouches for it) |
+| Room list | the region's public rooms | public lobbies worldwide | public rooms of the local network (a broadcast) |
+| Test bot | yes | no (one Steam identity per process) | not yet (the bot is built on `PhotonService`) |
+| Host leaves | the room ends for everyone: Photon picks a new master client, and every client takes that as the host leaving and leaves the room (BUG-65, seen 2026-11-19) | the room ends for everyone | the room ends for everyone (seen 2026-11-26) |
+| Limits | shared app: user cap, message size and rate | 512 KB per Steam message, handled by splitting | none of a service's |
+| Join snapshot | deflated and sent in 16 KB pieces above the transport (`SnapshotTransfer`); seen 2026-11-19 | the same pieces | the same pieces; seen 2026-11-26 (synced 11.5-11.7 s after the join) |
 
 ## Photon
 
@@ -81,6 +83,42 @@ This game's own round trip, for the network metre (5.10), is read live through t
 
 `PhotonPingServer` calls `PhotonService.Ping()` once per second while in a room. `Ping` reads the transport's own round-trip time (`LoadBalancingPeer.RoundTripTime`) and writes it into the local player's `PING` custom property, which Photon broadcasts as a property change, but only when it has moved by 10 ms or more since the last value published. No event is sent; the `PING` event code is still recognised and ignored.
 
+## The host-relay protocol (Steam and Direct)
+
+`HostRelayService` (`HostRelayLayer`, C# 7.3) is the `IRealtimeLayer` of every transport that has no server of its own: one player's game hosts. It was the inside of the Steam layer until 6.5 moved it out with its behaviour unchanged (its `Hello` gained one field, below), so that Direct, which can be tested with two copies on one machine, runs the same host and client code a Steam room does. A transport derives from it and supplies only its connections and how a room is found, through a few members: `TransportReceive` (hand over what arrived, from `Update`), `TransportSend` (one message, reliably or not: `Sent`, `Full`, `Failed`), `TransportClosePeer`, `TransportPing`, `TransportCloseRoom`, `LocalUserID`. It reports connections with `HostAddPeer` / `HostPeerConnected` / `HostPeerDisconnected` / `PeerReceived` on the host and `ClientBeginJoin` / `ClientConnectedToHost` / `ClientHostDisconnected` / `ClientAwaitWelcome` on a client, and starts a hosted room with `HostBeginRoom` / `HostRoomReady`.
+
+### Host and clients
+
+The host owns the room's state and tells the clients:
+
+- **Actor IDs** are handed out by the host, starting at 1 for itself, never reused within a room. **Unique IDs** are kept per user ID, so a player who comes back gets the same one. **`UserID`**: the transport's word for who is connecting when it has one (Steam: the connection's authenticated Steam ID, never what a client says); otherwise the user ID the client's `Hello` claims (Direct). A claim equal to the host's own user ID is refused (two copies sharing one settings file).
+- A client's `Hello` carries the protocol version, its user ID (protocol 2, 6.5) and its name and colour. A different protocol is refused by name. The host answers `Welcome` (the client's actor ID, the room, every player) and sends `PlayerJoined` to the others. A client that connects and says nothing for 15 s is dropped. A second connection from a user already in the room replaces the first.
+- When a client's connection closes, the host removes the player and sends `PlayerLeft`. When the host's connection closes, a client leaves the room (`RoomChangeType.Left`): **there is no host migration**.
+- Name, colour and ping changes go to the host (`SetProperties`), who applies them and tells everyone, the sender included (`PlayerProperties`). Only the host can change room properties; of those only the player limit and open/closed exist.
+- A client measures its ping to the host from the transport's own connection once a second and publishes it when it has moved by 10 ms or more.
+
+### Wire format
+
+Game packets have the same 9-byte header as on Photon. Around them:
+
+```
+Transport message  [marker: 0 whole | 1 piece, more follow | 2 last piece][frame, or a piece of one]
+Frame              [RelayMessageType][body]
+Hello              client -> host   [protocol: int32 = 2][user ID: string][name, colour, ping]
+Route              client -> host   [mode: targets | others | everyone][count + actor IDs, for targets][game packet]
+Deliver            host -> client   [sender actor ID: int32][game packet]
+```
+
+- A client sends every game packet to the host as `Route`. The host forwards it as `Deliver`, stamped with the actor ID of the connection it arrived on, and processes it itself when it is among the recipients. So `Packet.Sender` is as trustworthy as on Photon, with the host in the role of Photon's server; the original-sender header is still honoured only on packets the host sent.
+- A packet the local player sends to themselves is queued and handed over on the next `Update`.
+- Frames over 256 KB (`MaxChunkSize`) are split into pieces and reassembled. Messages on a connection are reliable and ordered, so the pieces need no numbering. A frame over 64 MB gets its sender dropped.
+- Each connection has an outbox. When the transport's send buffer is full (`Full`) the rest waits for the next `Update`, so a transfer of any size goes through in order. The join snapshot no longer needs this: since G-03 it is deflated and sent in pieces of at most 16 KB above the transport (`06-network-services.md`, Join handshake), so its pieces are never split here.
+- Unreliable packets (movement) go past the outbox: if the transport does not take one now, it is dropped.
+
+### Threading
+
+`Update` asks the transport for what arrived (`TransportReceive`), then runs the connection reports a transport queued with `Post` (Steam's callbacks come from the wrapper's loop), after the messages, so listeners are only ever called on the main thread.
+
 ## Steam
 
 `SteamService` uses the Facepunch.Steamworks wrapper (2.4.1) that the game ships in `TotS_Data\Managed` and initialises itself (`TotS/PublishingPlatforms/Steam/SteamManager.cs`). The project references that DLL; nothing of Steam's is redistributed. The game does not use Steam networking or lobbies, so nothing collides. Everything runs under the game's own Steam app ID.
@@ -88,57 +126,40 @@ This game's own round trip, for the network metre (5.10), is read live through t
 A room is two things:
 
 - **A lobby**, which only makes the room findable. It is created `Invisible` (returned by searches, not shown to friends) and carries three data keys: `tots_mp_room` (the room name), `tots_mp_host` (the host's Steam ID) and `tots_mp_protocol`.
-- **One relayed connection from each client to the host** (`SteamNetworkingSockets.CreateRelaySocket` / `ConnectRelay`), which carries everything else. Clients never connect to each other.
+- **One relayed connection from each client to the host** (`SteamNetworkingSockets.CreateRelaySocket` / `ConnectRelay`), which carries the relay protocol. Clients never connect to each other.
 
 ### Operations
 
 - **`ConnectToServer`** — there is no server. It waits (up to 30 s) for the game to finish starting Steam, calls `InitRelayNetworkAccess` so the first room does not pay for the relay warm-up, and reports "connected". `IsConnected` is that flag plus `SteamClient.IsValid`. The layer never reports an unrequested disconnect, so `RealtimeConnectionController`'s reconnect/rejoin path does not run on Steam.
-- **`CreateRoom`** — searches for a lobby with the same name and fails if one exists (lobby names are not unique, and two rooms with one name would split joiners); creates the lobby; opens the listen socket; only then writes the lobby data, so a room cannot be found before it answers. The host is actor 1.
-- **`JoinRoom`** — searches lobbies worldwide for the name and protocol, enters the lobby, reads the host's Steam ID from its data and connects. On connecting it sends `Hello`; the join completes when the host's `Welcome` arrives, and fails on `Refuse`, a closed connection or 30 s without an answer. `RoomChangeType.Joined` is raised from the `Welcome`, with the host connection up, which is what `SyncPacketService` needs.
+- **`CreateRoom`** — searches for a lobby with the same name and fails if one exists (lobby names are not unique, and two rooms with one name would split joiners); creates the lobby; opens the listen socket; only then writes the lobby data, so a room cannot be found before it answers. The host is actor 1. Seen 2026-11-26 (`TEST-RUNS.md`).
+- **`JoinRoom`** — searches lobbies worldwide for the name and protocol, enters the lobby, reads the host's Steam ID from its data and connects. On connecting it sends `Hello`; the join completes when the host's `Welcome` arrives, and fails on `Refuse`, a closed connection or 30 s without an answer. `RoomChangeType.Joined` is raised from the `Welcome`, with the host connection up, which is what `SyncPacketService` needs. Only the refusal of a room nobody hosts has been seen.
 - **`LeaveRoom`** — closes the connections and leaves the lobby. A host first makes the lobby unjoinable and removes its name.
 - **`JoinRandomRoom`** — always fails: rooms are joined by name.
 - **Permanent failures** (`Result.PermanentFailure`, not retried by the controller): no room with that name (or only one of another mod version, or the player's own), a name already taken, a room hosted by this Steam account, and Steam not running.
 - Lobbies hosted by the local Steam account are ignored by both searches. Steam's list can show a room for a short while after its host left it, and a host re-loading a save would otherwise be told the name is taken.
 
-### Host and clients
+## Direct
 
-The host owns the room's state and tells the clients:
+`DirectService` (6.5) carries the relay protocol over UDP with LiteNetLib (`NetManager`, reliable-ordered and unreliable delivery, its own round-trip time). No service, no account, no quota.
 
-- **Actor IDs** are handed out by the host, starting at 1 for itself, never reused within a room. **Unique IDs** are kept per Steam ID, so a player who comes back gets the same one. **`UserID`** is the Steam ID as text, taken from the connection's authenticated identity, never from what a client says.
-- A client's `Hello` carries the protocol version and its name and colour. The host answers `Welcome` (the client's actor ID, the room, every player) and sends `PlayerJoined` to the others. A client that connects and says nothing for 15 s is dropped. A second connection from a Steam account already in the room replaces the first.
-- When a client's connection closes, the host removes the player and sends `PlayerLeft`. When the host's connection closes, a client leaves the room (`RoomChangeType.Left`): **there is no host migration**.
-- Name, colour and ping changes go to the host (`SetProperties`), who applies them and tells everyone, the sender included (`PlayerProperties`). Only the host can change room properties; of those only the player limit and open/closed exist.
-- A client measures its ping to the host from Steam's own connection status once a second and publishes it when it has moved by 10 ms or more.
-
-### Wire format
-
-Game packets have the same 9-byte header as on Photon. Around them:
-
-```
-Steam message   [marker: 0 whole | 1 piece, more follow | 2 last piece][frame, or a piece of one]
-Frame           [SteamMessageType][body]
-Route           client -> host   [mode: targets | others | everyone][count + actor IDs, for targets][game packet]
-Deliver         host -> client   [sender actor ID: int32][game packet]
-```
-
-- A client sends every game packet to the host as `Route`. The host forwards it as `Deliver`, stamped with the actor ID of the connection it arrived on, and processes it itself when it is among the recipients. So `Packet.Sender` is as trustworthy as on Photon, with the host in the role of Photon's server; the original-sender header is still honoured only on packets the host sent.
-- A packet the local player sends to themselves is queued and handed over on the next `Update`.
-- Frames over 256 KB are split into pieces and reassembled, because Steam refuses messages over 512 KB. Messages on a connection are reliable and ordered, so the pieces need no numbering. A frame over 64 MB gets its sender dropped.
-- Each connection has an outbox. When Steam's send buffer is full (`LimitExceeded`) the rest waits for the next `Update`, so a transfer of any size goes through in order. The join snapshot no longer needs this: since G-03 it is deflated and sent in pieces of at most 16 KB above the transport, on both layers (`06-network-services.md`, Join handshake), so its pieces are never split here.
-
-### Threading
-
-Messages are read in `SteamService.Update` (`SocketManager.Receive` / `ConnectionManager.Receive`). Connection opened/closed reports come from the wrapper's callback loop; they are queued and run from `Update`, after the messages, so listeners are only ever called on the main thread.
+- **`ConnectToServer`** — nothing to connect to: ready at once.
+- **`CreateRoom`** — listens on `Direct` / `Port` (7777; `RealtimeConfig.Port`). The room is **named by the host's address** on its network and the port (`DirectService.LocalAddress`: an IPv4 address of an adapter that is up, one with a gateway first; `127.0.0.1` with none), whatever name was asked for: that is what the others type, and what a rejoin after a drop asks for. A port in use is a permanent failure that says so. Connections must carry the key `TOTS.Multiplayer.Direct`; anything else knocking on the port is turned away (a different mod version is told why by the `Hello`'s protocol check instead).
+- **`JoinRoom`** — the name is the host's address: `host`, `host:port` or `[ipv6]:port` (`TryParseAddress`; the default port when none is given). LiteNetLib tries for about 5 s; no answer, a refusal, an unknown name or an unreachable network is a permanent failure with the reason in words ("no answer from that address. Check the address, that the host is hosting, and on the internet that the host's port is open"); seen 2026-11-26, failed in 6 s.
+- **Room list** (`IRoomBrowser`, `DirectService.Browsing.cs`) — the local network's public rooms: a browsing game broadcasts `TOTSMP?` to the hosting port every 2 s (and asks `127.0.0.1` too, for a second copy on the same computer); a game hosting a public room answers `TOTSMP!` with its listing (players, limit, open, the listing's values). A room is listed under the address its answer came from, and dropped 6.5 s after its last answer. A host on another port, or beyond a router, is not found: it is joined by its address.
+- **Closing** — a refusal's connection closes 1 s after it is sent, so the reason arrives first; leaving stops the `NetManager`, which tells every connection.
+- **Identity** — nothing vouches for a client's user ID: it is the install's `Multiplayer` / `Player Id` as the client claims it. Anyone who can reach the port and knows a player's ID could take their place in the host's save records; a room password (5.9 part 2) is the guard.
 
 ## Extension points
 
-- A transport is a `MonoBehaviour : IRealtimeLayer` placed on the child object in `Plugin.CreateRealtimeManager`, plus a value in `Configs.TransportType`.
+- A transport is a `MonoBehaviour : IRealtimeLayer` placed on the child object in `Plugin.CreateRealtimeManager`, plus a value in `Configs.TransportType`. One with no server of its own derives from `HostRelayService` and supplies only its connections (Steam and Direct are the examples).
+- Direct over the internet without a forwarded port needs NAT punch-through (LiteNetLib's `NatPunchModule`, with a rendezvous server someone runs) or UPnP: not done.
 - Steam invites and "Join game" (F-57) need `SteamFriends.OnGameLobbyJoinRequested` handled and a join by lobby ID; the lobby would also have to be `FriendsOnly` or `Public`.
 - `MockRealtimeService` is the only layer that dispatches network-object callbacks.
 
 ## Known issues
 
-- A Steam client has never run (hosting alone was seen on 2026-11-26). The first things to check with two accounts: that an `Invisible` lobby is returned by the name search, that the relayed connection opens, and how long a real save takes to arrive.
+- A Steam client has never run (hosting alone was seen on 2026-11-26; the relay protocol it would run was seen on Direct the same day). The first things to check with two accounts: that an `Invisible` lobby is returned by the name search, that the relayed connection opens, and how long a real save takes to arrive.
+- Direct: the reconnect after a drop (4.4) rejoins by the room's name, the host's address, but has not been seen (the drop test aid is Photon's); a test bot cannot join a Direct room yet; the host's address is its local network's, so a player joining over the internet must be given the host's public address by hand (the host can look it up with any "what is my IP" site) and the port forwarded.
 - Steam: a room's name is not a secret. Anyone running the mod could list the lobbies of the game's app ID and read it.
 - Steam: `PlayerTtl` / rejoin-as-the-same-actor does not exist; a player who drops comes back as a new actor (with the same `UserID` and unique ID).
 

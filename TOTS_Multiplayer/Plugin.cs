@@ -8,6 +8,7 @@ using RealtimeService.Scenes;
 using RealtimeService.Scripts;
 using RealtimeService.Scripts.PhotonService;
 using RealtimeService.Scripts.SteamLayer;
+using RealtimeService.Scripts.DirectLayer;
 using TOTS_ModdingTools;
 using TotS;
 using TotS.Events;
@@ -214,6 +215,12 @@ internal class Plugin : BaseUnityPlugin
             layer.name = "SteamService";
             layer.AddComponent<SteamService>();
         }
+        else if (ActiveTransport == Configs.TransportType.Direct)
+        {
+            // 6.5: no service; the host listens on Direct / Port, the others connect to its address
+            layer.name = "DirectService";
+            layer.AddComponent<DirectService>();
+        }
         else
         {
             layer.name = "PhotonService";
@@ -239,6 +246,7 @@ internal class Plugin : BaseUnityPlugin
         config.EmptyRoomTTL = 1;
         config.PlayerTTL = 1;
         config.MaxPlayers = Configs.Photon_MaxPlayers;
+        config.Port = Configs.Direct_Port;
         manager.SetRealtimeConfig(config);
         
         

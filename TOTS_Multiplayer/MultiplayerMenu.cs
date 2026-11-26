@@ -394,7 +394,8 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
         if (room.Length == 0)
         {
-            SetStatus("Type a room name: the host chooses it, and everyone joins with the same name.", error: true);
+            SetStatus(OnDirect ? "Type the host's address, like 192.168.1.20 (the host's Players tab shows it)."
+                : "Type a room name: the host chooses it, and everyone joins with the same name.", error: true);
             return false;
         }
 
@@ -631,6 +632,9 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
     private static bool OnPhoton => Plugin.ActiveTransport == Configs.TransportType.Photon;
 
+    // 6.5: a room is joined by the host's address, and the room list is the local network's
+    private static bool OnDirect => Plugin.ActiveTransport == Configs.TransportType.Direct;
+
     // Keeps the layer's list going while the game is in no room, and shows it
     private void TickRoomList()
     {
@@ -661,7 +665,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
         RealtimeManager manager = RealtimeManager.Instance;
         IRoomBrowser browser = RoomListings.Browser;
-        string where = OnPhoton ? $"in {Configs.Photon_FixedRegion.DisplayName}" : "on Steam";
+        string where = OnPhoton ? $"in {Configs.Photon_FixedRegion.DisplayName}" : OnDirect ? "on your local network" : "on Steam";
         m_ListHint.text = $"Public rooms {where}. Pick one to join it.";
 
         int pages = Math.Max(1, (m_Rooms.Count + RowsPerPage - 1) / RowsPerPage);
@@ -703,7 +707,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         }
         else if (!manager.Layer.IsConnected)
         {
-            note = OnPhoton ? "Not connected to the network yet." : "Not connected to Steam yet.";
+            note = OnPhoton ? "Not connected to the network yet." : OnDirect ? "Not ready yet." : "Not connected to Steam yet.";
         }
         else if (manager.HasJoinedRoom)
         {
@@ -978,8 +982,14 @@ public sealed class MultiplayerMenu : MonoBehaviour
         // The left column: who and where, then Join (the Multiplayer button) or the room's options and the three ways to host
         Text(p, "NameLabel", "Your name", 28f, new Vector2(Left - 270f, 290f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
         m_Name = Field(p, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(Left + 100f, 290f), 32);
-        Text(p, "RoomLabel", "Room name", 28f, new Vector2(Left - 270f, 220f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Room = Field(p, "RoomField", Configs.Photon_RoomName, host ? "Your room's name" : "The host's room name", new Vector2(Left + 100f, 220f), 40);
+        TextMeshProUGUI roomLabel = Text(p, "RoomLabel", OnDirect && !host ? "Host address" : "Room name", 28f, new Vector2(Left - 270f, 220f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Room = Field(p, "RoomField", Configs.Photon_RoomName, host ? "Your room's name" : OnDirect ? "Like 192.168.1.20" : "The host's room name", new Vector2(Left + 100f, 220f), 40);
+        if (OnDirect && host)
+        {
+            // 6.5: a direct room is named by the host's address, so the hosting game has no name to choose
+            roomLabel.gameObject.SetActive(false);
+            m_Room.gameObject.SetActive(false);
+        }
         Text(p, "PasswordLabel", "Password", 28f, new Vector2(Left - 270f, 150f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
         m_Password = Field(p, "PasswordField", Configs.Photon_RoomPassword, "None", new Vector2(Left + 100f, 150f), 64, password: true);
         m_Note = Text(p, "Note", NoteText(m_Mode), 20f, new Vector2(Left, 65f), new Vector2(790f, 80f), FontStyles.Italic);
@@ -1065,7 +1075,9 @@ public sealed class MultiplayerMenu : MonoBehaviour
         Transform info = m_ListArea.transform;
         Text(info, "HostTitle", "Your room", 32f, new Vector2(Right, 300f), new Vector2(760f, 50f), FontStyles.Bold);
         Text(info, "HostText",
-            "The others join with the Multiplayer button on their main menu, the room name and, if you set one, the password. " +
+            (OnDirect
+                ? "The others join with the Multiplayer button on their main menu, your address (shown once you host) and, if you set one, the password. "
+                : "The others join with the Multiplayer button on their main menu, the room name and, if you set one, the password. ") +
             "With \"List my room publicly\" on, they can pick your room from their list of open rooms instead.\n\n" +
             "New Game: your new world is opened to them once the game's opening (the first cutscenes and making your hobbit) is over.\n\n" +
             "Continue loads your latest save, Load Game lets you pick one; either is opened to them as it loads.\n\n" +
@@ -1129,7 +1141,9 @@ public sealed class MultiplayerMenu : MonoBehaviour
         }
         else
         {
-            Text(list, "Region", "Steam lists rooms from everywhere.", 22f, new Vector2(Right, -310f), new Vector2(760f, 52f), FontStyles.Italic);
+            Text(list, "Region", OnDirect
+                    ? $"Only rooms on your local network (port {Configs.Direct_Port}) are listed: join others by their address."
+                    : "Steam lists rooms from everywhere.", 22f, new Vector2(Right, -310f), new Vector2(760f, 52f), FontStyles.Italic);
         }
     }
 
@@ -1177,13 +1191,17 @@ public sealed class MultiplayerMenu : MonoBehaviour
     {
         if (mode == Mode.Host)
         {
-            return (OnPhoton ? "Over Photon: everyone must use the same region (bottom right)." : "Over Steam: the others join with your room name.") +
+            return (OnPhoton ? "Over Photon: everyone must use the same region (bottom right)."
+                       : OnDirect ? $"Direct: the others join with your address. Over the internet, your router must forward port {Configs.Direct_Port} (UDP)."
+                       : "Over Steam: the others join with your room name.") +
                    "\nThe password is optional: players who join must type the same one.";
         }
 
         string transport = OnPhoton
             ? "Over Photon: everyone must use the same region (bottom right)."
-            : "Over Steam: join with the room name the host chose, or pick a public room.";
+            : OnDirect
+                ? "Direct: type the host's address, or pick a room on your local network."
+                : "Over Steam: join with the room name the host chose, or pick a public room.";
         return transport + "\nThe password is optional: type the host's if they set one. To host, use Host Game on the main menu.";
     }
 

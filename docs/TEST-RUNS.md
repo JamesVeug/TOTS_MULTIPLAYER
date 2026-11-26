@@ -2,6 +2,29 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 6.5: the Direct transport, two copies on one machine
+
+Build of `79a44ad` with 6.5 (the host-relay protocol moved out of the Steam layer, `DirectService` over LiteNetLib), deployed at 13:58. Both copies started with `--multiplayer-transport Direct` (`game_launch {arguments}`), instance 1's own setting left at Photon. A: instance 1, its save (Auto Continue, offline), then `multiplayer_host`; B: instance 2 at its main menu. Saves backed up first (`20261126-140106-direct-layer`); afterwards every save and `UserPrefs.dat` byte-identical to the backup.
+
+| Step | Seen |
+|---|---|
+| Start | Both: `Multiplayer transport: Direct`, "Direct connections ready: rooms hosted here listen on port 7777." |
+| A hosts | Room `192.168.68.108:7777` (its address on the network and the port), 1/10; `Public Room` turned on |
+| B's Multiplayer menu | "Host address" label, the Direct texts; **Open rooms: "192.168.68.108:7777 (host: Player) 1/10"**, found by the local network broadcast |
+| B picks the room | "Joining "192.168.68.108:7777"…", the host's world loaded, **synced 11.7 s after the join**; both games list Player (actor 1, host) and Player2 (actor 2); each shows one remote hobbit; movement sent and received both ways (unreliable over UDP); B's metre "Ping 0 ms, Room 192.168.68.108:7777 (2/10), Host: Player" |
+| Chat from B | On A: "Hello over Direct" from Player2, shown under B's hobbit name (Balbo Smallburrow: B's player ID is the one of its earlier Photon runs, so A's save record of it was used) |
+| B walks 1.5 m | A shows B's hobbit at B's place (0.75, -61.22) |
+| A leaves the room | B at once: "The host has left. You are now playing offline in a copy of their world." (the game's popup) |
+| B joins 127.0.0.1:7778 | Failed after 6 s, not retried: "Could not connect to the host of the room: no answer from that address. Check the address, that the host is hosting, and on the internet that the host's port is open (forwarded on their router)" |
+| A hosts again; B joins "127.0.0.1" from its world | Default port; joined the room `192.168.68.108:7777`, B's world replaced by the host's, synced 11.5 s after the join |
+| B leaves | A: one player, no remote hobbit; B's record kept, at its last place |
+
+Then Steam again on the same build (instance 1 alone, `--multiplayer-transport Steam`; backup `20261126-140910-steam-recheck`, saves identical afterwards): connected, `Created room: E9E4B322 (lobby ..., up to 10 players)`, the Players tab's one row (the Steam ID), left, and a join of a room nobody hosts refused by name: the refactor kept what was seen of Steam earlier that day.
+
+No exception from the relay, Direct or LiteNetLib in either log. Two of the texts fixed after the run (the room list's footnote on Direct, the join failure's log line) are compiled, not seen.
+
+Not seen: a test bot on Direct, a drop and reconnect, a password, a removal, two machines, the goal's whole run (world actions other than chat).
+
 ## 2026-11-26 — the Steam transport's first run: hosting alone, one machine
 
 Build of `10a3550` with Steam as the default transport (the user's choice after 6.4), deployed at 13:37. Instance 1 alone, switched to Steam with `game_transport` and back to Photon afterwards; its save (Auto Continue). Saves backed up first (`20261126-133843-steam-host-alone`); afterwards every save and `UserPrefs.dat` byte-identical to the backup. **The first time the Steam layer has run at all.**

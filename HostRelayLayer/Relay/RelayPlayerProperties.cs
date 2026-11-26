@@ -1,13 +1,13 @@
 using System.IO;
 using UnityEngine;
 
-namespace RealtimeService.Scripts.SteamLayer
+namespace RealtimeService.Scripts.HostRelay
 {
     /// <summary>
     /// A set of player properties in which each one is either set or absent, so the same class serves
     /// as a player's full state and as "only what changed".
     /// </summary>
-    public class SteamPlayerProperties : IRealtimePlayerProperties
+    public class RelayPlayerProperties : IRealtimePlayerProperties
     {
         private string m_Name;
         private bool m_HasName;
@@ -223,16 +223,16 @@ namespace RealtimeService.Scripts.SteamLayer
             }
         }
 
-        internal static SteamPlayerProperties ReadShared(BinaryReader reader)
+        internal static RelayPlayerProperties ReadShared(BinaryReader reader)
         {
-            SteamPlayerProperties properties = new SteamPlayerProperties();
+            RelayPlayerProperties properties = new RelayPlayerProperties();
             byte flags = reader.ReadByte();
             if ((flags & FlagName) != 0)
             {
                 string name = reader.ReadString();
-                if (name.Length > SteamWire.MaxNameLength)
+                if (name.Length > RelayWire.MaxNameLength)
                 {
-                    name = name.Substring(0, SteamWire.MaxNameLength);
+                    name = name.Substring(0, RelayWire.MaxNameLength);
                 }
                 properties.Name = name;
             }
