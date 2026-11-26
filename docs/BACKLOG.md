@@ -684,6 +684,11 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
     - They are kept in the record and sent in the inventory message.
     - A player new to the world starts with the game's new-game ones (`InitialInventory`).
     - Tool upgrades stay the household's unlocks: every game repeats them and upgrades its own player's tools (A-11).
+    - **What a far-along world would otherwise block** (`22-homes.md`, section 6):
+      - **Tools:** at a player's first join their game makes the tool of every tool key the world holds (`ToolUpgrades.DoUnlocked`), in their range. A new game's Tools are empty, and the starting tools come from the opening tale.
+      - **Story recipes:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. These are the opening tale's four and the Bywater Dish; a story reward otherwise goes to the acting player only (A-01).
+      - **Friendship recipes:** the 113 friendship-level recipes need nothing; each player's own friendship gives them.
+    - **Done means, added:** B joins a world whose host has every tool upgrade and has finished the opening tale, and has every tool and the five story recipes.
   - **Records:** each player's home in their record on the host, under a save block version. It holds:
     - `HouseInterior`'s buffer, and `HouseInterior_Room03`'s once unlocked;
     - every placed item inside the homestead (`DecorationManager.HomesteadBoundary`), furniture, garden beds, plants and outdoor decorations, as G-18's places;

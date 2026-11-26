@@ -179,7 +179,49 @@ The user's decisions (2026-11-26, 2026-11-27): the owner sets who may edit their
 - **A player with no home lives in the host's.** The host's setting applies there, so with the default ("Only me") a joiner edits nothing until they make or bring a home of their own.
 - **Who decides:** the host (or, from A-18c, the home's deciding game) checks the home's setting in every editing action and refuses a player who may not edit. That player's game puts the item back (G-18's refusal).
 
-## 6. Size, and a smaller first step
+## 6. Tools and recipes for a player new to a far-along world (decision 7)
+
+The user asked (2026-11-27) how the game gives tools and recipes in single player, and whether a world the host has played far would stop a new player getting them once they are each player's own. This was read in the code, and the game's data was read in the running game (the test save, offline, with `multiplayer_acquisition` and `multiplayer_shops {database: true}`, read-only tools added for this).
+
+**Tools come only through unlocks.**
+- **The game has 10 tool unlocks** (`ToolUpgrades`, each a key and the tool it makes, replacing the one before):
+  - the watering can at 3 levels;
+  - the rod at 5 levels;
+  - the shovel;
+  - the lantern.
+- **A new game's Tools inventory is empty.** Each tool comes from a reward that unlocks its key:
+
+  | Tool | Reward | Whose |
+  |---|---|---|
+  | Small watering can, shovel, beginner rod | The opening tale's rewards (`Reward_MTV_Part_Of_Seeds`, `Reward_MTV_Completion_Gardening`, `Reward_MTV_Completion_Fishing`) | The story's |
+  | Watering cans 2 and 3 | Nefi's friendship milestones (`Reward_RNE2`, `RNE3`) | Each player's friendship |
+  | Rods 2 to 5 | Fishing club levels 2 to 5 | Each player's clubs |
+  | Lantern | Foraging club level 2 | Each player's clubs |
+
+- **No shop sells a tool**, and no reward gives one as an item.
+- **The household's unlocks** (A-11): an unlock on any game is repeated on every game, and each game's `ToolUpgrades` makes the tool for its own player. So one player's upgrade gives every player's game the tool, a new player's included, once that game has the key.
+- **The gap:** a player new to the world arrives with every key already in the world and an empty Tools inventory. The opening tale will not run again, so without help they would have no tools at all.
+- **The fix:**
+  - At a player's first join their game makes the tool of every tool key the world holds, as the game's `ToolUpgrades.DoUnlocked` does, in their range.
+  - **Not blocked** after that.
+  - The consequence: a new player starts with every upgrade the household has.
+
+**Recipes come from rewards; no shop sells one.** Of the game's 121 recipes, matched by item type (a recipe and its meal share a name):
+
+| Recipes | Only from | Blocked for a new player? |
+|---|---|---|
+| 113 | Friendship level rewards (`Reward_<villager>_Level_<n>`, 15 villagers) | **No.** Friendship is each player's (A-03). A level's reward is queued whenever that player's friendship reaches the level (`RelationshipManager.QueueLevelRewards`), with no record of it being given before. A new player earns each one again by raising their own friendship. Shared meals are a repeatable source (A-08 gives everyone at the table the guests' friendship). Whether enough repeatable friendship exists to reach every villager's last level was not checked |
+| 1 | The Foraging club | **No:** each player's own clubs |
+| 5 | The story:<br>• the opening tale: Crispy Fish Pie, Tuckborough Pikelets, Cool Taters and Beans, Very Good Fish Cakes;<br>• the Bywater tale: The Bywater Dish | **Yes.** A story reward goes once, to the acting player (A-01). The other players never get it, and a player who joins later never does either. **Fix:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. This is the same rule as decision 5's gift for every player |
+| 2 | Nothing: Lembas Bread, Silky Porridge with Tangy Rhubarb (in the test save from its start) | **No:** a new game's own |
+
+**Found on the way: the tailor (a defect today, BUG-85).**
+- 85 of the 497 shop stock entries are offered only while not owned (`ShopStockHandler.CheckIfOwnedCondition`). All 85 are Nora Smallburrow's garments.
+- The stock is the host's (A-04), so the check reads the host's Wardrobe. But the Wardrobe is each player's (G-14).
+- So a garment the host owns is never offered to anyone, while another player's garments do not stop it.
+- The same stock check gates items by the shopkeeper's friendship with the host (`CheckRelationshipRange`), not with the buyer.
+
+## 7. Size, and a smaller first step
 
 | Task | What | Sessions |
 |---|---|---|
@@ -211,7 +253,10 @@ The user's decisions (2026-11-26, 2026-11-27): the owner sets who may edit their
 4. **The outside:** the outside walls, the inside, the garden and the rest are each home's: the whole homestead.
 5. **The tales' letters:** "A", after the explanation below: first, on their own (A-18a). Taken as the same answer, review: a letter's gift goes to every player who opens their copy (i).
 6. **Who may edit:** "Only me", "Everyone" and chosen players.
-7. **The tools and the recipes:** "A", after the explanation below: each player's own, like the backpack.
+7. **The tools and the recipes:** "A", after the explanation below: each player's own, like the backpack. The user then asked whether a far-along world would stop a new player getting them: section 6.
+   - Tools: not blocked once a new player's game makes the tools of the world's unlocks.
+   - 5 story recipes: blocked unless a story reward's recipe goes to every player.
+   - The tailor: blocked today (BUG-85).
 
 **The explanations the user asked for (decision 5) or that decision 2 raised (decision 7):**
 
@@ -241,4 +286,4 @@ Also recommended, not asked: each player sleeps in their own home's bed.
 - The bed: `PlayerSleepController.GetWakeUpLocation`, `BedSpawnPointProvider`, `DayTransitionTrigger`.
 - The tab: `MailboxUIScreen` (`DisplayState`, `OnCycleCategoryLeft/Right`, `m_ModeSelectorUI`), `ModeSelectorUI.m_ModeButtons`, `ModeSelectorButton`.
 - The kitchen and meals: `CookingManager.m_CurrentCookingController`, `SharedMealLocation.m_ChairNPCPairs`, `QuestCostsManager.m_PlayerHomeLocationConfig`.
-- The eggs, tools and recipes: `SpawnCountOverrideOnePerUnlockedChicken`, `PlayerHandManager`, `ToolUpgrades`.
+- The eggs, tools and recipes: `SpawnCountOverrideOnePerUnlockedChicken`, `PlayerHandManager`, `ToolUpgrades` (`DoUnlocked`, `CheckAllUnlocked`), `RewardsDatabase.RewardsLevel` (`m_UnlockIDs`, `RewardItems`), `RelationshipManager.QueueLevelRewards`, `RewardsManager.QueueReward`, `ShopStockHandler` (`CheckIfOwnedCondition`, `CheckRelationshipRange`).

@@ -33,11 +33,26 @@ internal static partial class ControlTools
             "The shops' stock (A-04, BUG-63): every shop of this game's ShopStockHandler with its refresh date, days since its restock, " +
             "item count, prices and a fingerprint of its items and prices (equal on two games = the same stock), and its goods by type and " +
             "quality (count, price). In a shared world the stock is the host's: only the host restocks, every other game takes the host's. " +
-            "shop: only that shop (its ID, or part of it). ids: also list every item ID. Read only.",
+            "shop: only that shop (its ID, or part of it). ids: also list every item ID. database: instead, the game's shop stock database " +
+            "(what each shop may stock: its owner, the item and its kind, the unlock it needs, whether it is offered only while not owned, " +
+            "the shopkeeper's friendship range, the season chances), filtered by kind (recipe, tool) or item. Read only.",
             (Func<string, string>)ShopsTool,
             "{\"type\": \"object\", \"properties\": {" +
-            "\"shop\": {\"type\": \"string\", \"description\": \"Only this shop (its ID or part of it).\"}, " +
-            "\"ids\": {\"type\": \"boolean\", \"description\": \"List every stock item's ID.\"}}}",
+            "\"shop\": {\"type\": \"string\", \"description\": \"Only this shop (its ID or part of it); with database, its owner's ID or part of it.\"}, " +
+            "\"ids\": {\"type\": \"boolean\", \"description\": \"List every stock item's ID.\"}, " +
+            "\"database\": {\"type\": \"boolean\", \"description\": \"List the shop stock database instead of the stock.\"}, " +
+            "\"kind\": {\"type\": \"string\", \"enum\": [\"recipe\", \"tool\", \"other\"], \"description\": \"With database: only items of this kind.\"}, " +
+            "\"item\": {\"type\": \"string\", \"description\": \"With database: only items whose name or ID contains this.\"}}}",
+            readOnly: true);
+
+        Add(addTool, "acquisition",
+            "How the game gives recipes and tools (A-18's check of what a player new to a world can still come by): every reward of the " +
+            "rewards database that gives an item of the kind (matched by item type, not by name: a recipe and its meal share a name), or " +
+            "unlocks a tool upgrade's key, with its items, unlocks and loot tables; the tool upgrades (unlock key, old and new tool, starting " +
+            "tool); and the shop stock entries of the kind. kind: recipe or tool. Read only.",
+            (Func<string, string>)AcquisitionTool,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"kind\": {\"type\": \"string\", \"enum\": [\"recipe\", \"tool\"], \"description\": \"Recipes (default) or tools.\"}}}",
             readOnly: true);
 
         Add(addTool, "test_buy",
@@ -117,6 +132,11 @@ internal static partial class ControlTools
             throw new InvalidOperationException("no world loaded (no shops)");
         }
 
+        if (Bool(args, "database"))
+        {
+            return ShopDatabaseReport(Str(args, "shop"), Str(args, "kind"), Str(args, "item"));
+        }
+
         bool ids = Bool(args, "ids");
         GameInventoryManager.TryGetInstance(out GameInventoryManager manager);
         List<object> shops = MatchShops(Str(args, "shop")).Select(s => (object)new
@@ -148,6 +168,132 @@ internal static partial class ControlTools
             coins = manager?.PlayerCurrency,
             coinsHeld = ShopBuyHandler.Held,
             shops,
+        });
+    }
+
+    /// <summary>The game's shop stock database: what each shop may stock and on what conditions (read by A-18's check of how tools and recipes are come by).</summary>
+    private static string ShopDatabaseReport(string owner, string kind, string item)
+    {
+        static string NameOfType(ItemType type)
+        {
+            try
+            {
+                string name = type.DisplayName();
+                return string.IsNullOrEmpty(name) ? type.name : name;
+            }
+            catch (Exception)
+            {
+                return type.name;
+            }
+        }
+
+        static string KindOf(ItemType type)
+        {
+            if (type.HasAspect<TotS.RecipeAspect>())
+            {
+                return "recipe";
+            }
+
+            return type.TryGetAspect(out StorageAspect storage) && storage.ValidInventories != null && storage.ValidInventories.Contains("Tools") ? "tool" : "other";
+        }
+
+        var entries = ShopSync.Handler.m_ShopStockDatabase.Entries
+            .Where(e => e?.ItemType != null)
+            .Where(e => string.IsNullOrWhiteSpace(owner) || Simplify(e.OwnerID).Contains(Simplify(owner)))
+            .Where(e => string.IsNullOrWhiteSpace(kind) || KindOf(e.ItemType) == kind.Trim().ToLowerInvariant())
+            .Where(e => string.IsNullOrWhiteSpace(item) || Simplify(NameOfType(e.ItemType) + e.ItemType.name).Contains(Simplify(item)))
+            .Select(e =>
+            {
+                TotS.Data.ShopStockEntryData data = e.ShopStockEntryData;
+                return new
+                {
+                    owner = e.OwnerID,
+                    item = NameOfType(e.ItemType),
+                    id = e.ItemType.name,
+                    kind = KindOf(e.ItemType),
+                    unlock = string.IsNullOrEmpty(data.UnlockID) ? null : data.UnlockID,
+                    onlyIfNotOwned = data.ConditionOnlyIfNotOwned,
+                    friendship = $"{data.m_MinRelationshipLevel}-{data.m_MaxRelationshipLevel}",
+                    seasons = data.m_SeasonalChances?.Select(c => $"{c.Season} {c.Chance:0.##}").ToList(),
+                };
+            }).ToList();
+
+        return Json(new
+        {
+            total = entries.Count,
+            onlyIfNotOwned = entries.Count(e => e.onlyIfNotOwned),
+            byKind = entries.GroupBy(e => e.kind).ToDictionary(g => g.Key, g => g.Count()),
+            entries,
+        });
+    }
+
+    private static string ItemTypeName(ItemType type)
+    {
+        try
+        {
+            string name = type.DisplayName();
+            return string.IsNullOrEmpty(name) ? type.name : name;
+        }
+        catch (Exception)
+        {
+            return type.name;
+        }
+    }
+
+    private static string ItemKind(ItemType type)
+    {
+        if (type.HasAspect<TotS.RecipeAspect>())
+        {
+            return "recipe";
+        }
+
+        return type.TryGetAspect(out StorageAspect storage) && storage.ValidInventories != null && storage.ValidInventories.Contains("Tools") ? "tool" : "other";
+    }
+
+    private static string AcquisitionTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string kind = (Str(args, "kind") ?? "recipe").Trim().ToLowerInvariant();
+        if (kind != "recipe" && kind != "tool")
+        {
+            throw new ArgumentException("kind: recipe or tool");
+        }
+
+        if (!Singleton<TotS.RewardsManager>.Exists || !GameInventoryManager.TryGetInstance(out GameInventoryManager inventories))
+        {
+            throw new InvalidOperationException("no world loaded");
+        }
+
+        TotS.Inventory.ToolUpgrade[] upgrades = inventories.ToolUpgrades != null ? inventories.ToolUpgrades.Upgrades : new TotS.Inventory.ToolUpgrade[0];
+        HashSet<string> toolKeys = new HashSet<string>(upgrades.Where(u => u != null && !string.IsNullOrEmpty(u.UnlockKey)).Select(u => u.UnlockKey));
+        var rewards = Singleton<TotS.RewardsManager>.Instance.m_Database.Entries
+            .Where(r => r != null)
+            .Where(r => (r.RewardItems ?? new TotS.Data.RewardsDatabase.ItemReward[0]).Any(i => i?.ItemType != null && ItemKind(i.ItemType) == kind) ||
+                        (kind == "tool" && (r.UnlockIDs ?? new string[0]).Any(toolKeys.Contains)))
+            .Select(r => new
+            {
+                reward = r.m_RewardID,
+                items = (r.RewardItems ?? new TotS.Data.RewardsDatabase.ItemReward[0]).Where(i => i?.ItemType != null)
+                    .Select(i => new { id = i.ItemType.name, name = ItemTypeName(i.ItemType), kind = ItemKind(i.ItemType) }).ToList(),
+                unlocks = r.UnlockIDs,
+                lootTables = r.m_LootTableIDs != null && r.m_LootTableIDs.Length > 0 ? r.m_LootTableIDs : null,
+            }).ToList();
+
+        return Json(new
+        {
+            kind,
+            rewards,
+            toolUpgrades = kind == "tool"
+                ? upgrades.Where(u => u != null).Select(u => new
+                {
+                    key = u.UnlockKey,
+                    from = u.OldToolItem != null ? u.OldToolItem.name : null,
+                    to = u.NewToolItem != null ? u.NewToolItem.name : null,
+                    starting = u.StartingTool,
+                }).ToList()
+                : null,
+            shopEntries = ShopSync.Handler?.m_ShopStockDatabase.Entries.Where(e => e?.ItemType != null && ItemKind(e.ItemType) == kind)
+                .Select(e => new { owner = e.OwnerID, id = e.ItemType.name, onlyIfNotOwned = e.ShopStockEntryData.ConditionOnlyIfNotOwned }).ToList(),
         });
     }
 
