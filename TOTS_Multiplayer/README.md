@@ -132,6 +132,40 @@ Changes apply at once, except **Active**, which needs a restart.
 
 ## 3. Playing together
 
+### Ways to connect
+
+The **Transport** setting (in the Mods tab) picks how the games reach each other. Everyone in a room must pick the same one, and the game must be restarted after changing it. In every case **one of the players' games is the host**: there is no separate server program to run, and the world lives in the host's save.
+
+| | **Steam** (the usual) | **Direct** | **Photon** (for testing) |
+|---|---|---|---|
+| How messages travel | Each player's game to the host's, passed on by Steam's own network | Each player's game straight to the host's computer | Every message through Photon's internet server, then on to the host |
+| Ping you can expect | About your internet route to the host, plus a little for Steam's network | The fastest: a few ms on the same home network; over the internet, your route to the host | Your trip to Photon's server **plus** the host's trip to it (seen: 210 ms from New Zealand to the US server, so the other hobbits showed about 0.4 s behind) |
+| Same home network, without going out to the internet? | No: Steam must be online, even when you are in the same house | **Yes**: the messages stay inside your home | No: always through Photon's server |
+| Friends elsewhere? | Yes, nothing to set up | Yes, but the host must set up their router (below) | Yes |
+| Setup | None | On a home network, none; over the internet, a router setting | Everyone picks the same **Region** |
+| Finding the room | Its name, or the list of public rooms | The host's address, or the list of rooms on your home network | Its name, or the region's public rooms |
+| Tried so far | Hosting only: two players joining over Steam on two computers has not been tried yet | Two copies of the game on one computer: joining, walking, chat, leaving | Everything in this guide |
+
+**Which one?** Playing in the same house: **Direct**, the quickest, with nothing to set up. Friends elsewhere: **Steam**. **Photon** is for the people making the mod: use it only if they ask you to help test.
+
+#### What the ping means for you
+
+**Ping** is the time a message takes to reach the host and come back, in thousandths of a second (ms). It shows in the top-right corner while you play together, and for every player in the pause menu's **Players** tab. On Steam and Direct the host has no ping of their own (the host's game is the one everybody else measures against); on Photon it is the host's trip to Photon's server.
+
+- **Under 100 ms**: it feels instant.
+- **100 to 250 ms**: the other hobbits trail a little behind where their players are, and things the host's game confirms (a pick in a place the host decides, a purchase, an item from the pantry) take a moment.
+- **Over 300 ms**: slower, but still playable: this is a calm game, and nothing needs quick reactions.
+
+The other hobbits are always shown a sixth of a second behind, on purpose, so that their walking looks smooth; the villagers a third of a second.
+
+#### Good to know
+
+- **Choose the right host.** The host's game runs the villagers, the animals, the clock and the story for everyone, and every message goes through it. The player with the steadiest internet connection (a cable is better than Wi-Fi) and the stronger computer makes the best host.
+- **Internet use is small.** The host sends each other player a few kilobytes a second (about 1.5 when the village is quiet, up to about 5 with many animals about); a player who joined sends far less. When someone joins, the host also sends its world once (well under a megabyte).
+- **Direct and your firewall.** The first time you host on Direct, Windows may ask whether to let the game use your network. Choose **Allow**, at least for private networks, or the others cannot reach you.
+- **Your address on Direct.** Give it only to the people you want to play with, and set a **Room Password** when you host over the internet.
+- **Untried, but may help:** a "virtual home network" program (one that puts your friends' computers on a private network with yours over the internet) should let Direct work between houses without a router setting: everyone joins it, then uses the host's address on it. Nobody has tried this with the mod yet.
+
 ### Hosting: opening your world to your friends
 
 1. On the main menu, press **Host Game**.
@@ -196,7 +230,7 @@ The host's save keeps everything that is yours in their world: your backpack, co
 
 ### Playing without Steam (Direct)
 
-Instead of going through Steam, the games can connect straight to the host's computer. This works best when everyone is **on the same home network** (the same Wi-Fi or router). It needs nothing from Steam except the game.
+Instead of going through Steam, the games can connect straight to the host's computer (see [Ways to connect](#ways-to-connect)). This works best when everyone is **on the same home network** (the same Wi-Fi or router). It needs nothing from Steam except the game.
 
 1. Everyone sets **Transport** to **Direct** in the Mods settings and restarts the game.
 2. The host hosts as usual (Host Game, or Host Multiplayer in the pause menu). The message then shows the host's **address**, something like `192.168.1.20:7777`. The Players tab shows it too.
