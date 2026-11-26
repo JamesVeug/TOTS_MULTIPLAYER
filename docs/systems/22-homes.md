@@ -15,8 +15,8 @@
   - A room unlocked opens in every home.
   - A player joining has no home until they make a new one, or bring one from a save of theirs, at the letterbox.
   - The edit choices are "Only me", "Everyone" and chosen players.
-
-Still open: the tales' letters (decision 5, explained below) and the tools and recipes (decision 7, raised by decision 2).
+  - Then, "A" to decisions 5 and 7: the tales' letters reach every player first, before the homes; each player's tools and recipes are their own.
+  - Taken as the user's "A" too, review: a letter's gift goes to every player who opens their copy.
 
 **The idea:** one village, but each player has a homestead of their own in the same place, laid over the game's one: the house inside and out, the garden, and the stores. A player chooses whose home to see at the letterbox; each game shows one home at a time.
 
@@ -36,7 +36,7 @@ Still open: the tales' letters (decision 5, explained below) and the tools and r
   - **The garden:** a home's garden must grow while nobody shows it. The game grows a bed only while it is placed in the world. When a bed is taken out, the game empties its water and forgets its day (`GrowthMediumAspect.Instance.ContextChanged`), so hiding a garden with the game's calls would spoil it (section 3).
   - **Rules still needed:** the night (G-23's beds), the kitchen (A-06's one cook per kitchen), a shared meal at home (A-08), the eggs and a player's first home each need one.
 - **Recommendation (decided by Claude, review):** worth doing, as six tasks (about ten sessions):
-  1. The tales' letters (decision 5, still open).
+  1. The tales' letters (the user's decision 5: first).
   2. Homes kept and visited, with a new home made at the letterbox and editing only where the host shows.
   3. Bringing a home from a save.
   4. Editing in any home.
@@ -72,7 +72,7 @@ Read in the code and seen in the running game (`multiplayer_styling`, `world_str
 | `HouseInterior_Room03` | A second overlay scene, loaded once its room is unlocked; no buffer in the test save | Yes, as `HouseInterior` (not seen: the room was locked) |
 | The rooms (renovations) and the garden's parts | Unlock keys in `UnlockManager`:<br>• Rooms: `DECORATION_AREA_House_UnlockArea_01..05`, bought at a `HomeProgressionWall` for coins or given by a quest (`QuestUnlockHomeArea`). `DecorationAreaManager` applies them when `HouseInterior` loads.<br>• Garden parts: `GARDEN_AREA_starter`, `Unlock_Garden_Area_2..5` (`GardenAreaUnlockController`) | **No, the household's** (the user, 2026-11-27): a room or garden part unlocked by anyone opens in every home (A-11's unlocks, as now) |
 | Storage (the furniture's store), pantry, chicken trough | `InventoryManager`'s household inventories, no scene (G-15) | **Yes, every one** (the user, 2026-11-27: everything per home) |
-| Tools and Recipes | Household inventories today, used away from the home:<br>• Tools: the watering can, the fishing rod and the rest a hobbit holds (`PlayerHandManager` takes them from it; `ToolUpgrades` swaps an upgrade into it).<br>• Recipes: the recipes known (the cooking screen's list, the encyclopedia) | **Decision 7** (open) |
+| Tools and Recipes | Household inventories today, used away from the home:<br>• Tools: the watering can, the fishing rod and the rest a hobbit holds (`PlayerHandManager` takes them from it; `ToolUpgrades` swaps an upgrade into it).<br>• Recipes: the recipes known (the cooking screen's list, the encyclopedia) | **Each player's own**, like the backpack (the user, 2026-11-27, decision 7). Upgrades stay the household's unlocks, repeated on every game, each upgrading its own player's tools |
 | Quest items | The household's Quest inventory (A-01) | No: the story's |
 | The chickens and their eggs | The chickens come with unlocks. An egg spawner makes one egg per unlocked chicken, each from an item of the chicken trough (`SpawnCountOverrideOnePerUnlockedChicken`) | The chickens in every home (unlocks); each home's eggs from its own trough (A-18e) |
 | Kitchen, pantry shelf, letter desk, wardrobe, mailbox, fireplace | Fixed objects of the scenes, the same in every home. The kitchen is one `CookingController` (`CookingManager.m_CurrentCookingController`) | Fixed; the kitchen needs a rule (section 3) |
@@ -159,7 +159,7 @@ Nothing in the game reads `HouseInterior`'s buffer by name. Only two parts of th
   - A real tab would also say who is in the room, offer a player with no home Make a new home and Bring my home from a save (a list of their saves), and keep the game's controller navigation.
   - The spike's rows are selectable, but the game's grid scrolling is not used.
 - **The teleport to the letterbox** (the user's decision): every home's letterbox is the same letterbox, where the player already stands when choosing, so the switch moves nobody. The rule matters only if a home is ever chosen elsewhere.
-- **The letters:** the letterbox already shows each game's own player's letters (A-05), whichever home it shows. The tales' letters are decision 5 (open).
+- **The letters:** the letterbox already shows each game's own player's letters (A-05), whichever home it shows. The tales' letters reach every player, before the homes (decision 5, A-18a).
 
 ## 5. Who may change a home
 
@@ -183,8 +183,8 @@ The user's decisions (2026-11-26, 2026-11-27): the owner sets who may edit their
 
 | Task | What | Sessions |
 |---|---|---|
-| A-18a | The tales' letters in every player's letterbox (independent of homes; decision 5 open) | 1 |
-| A-18b | Several homesteads in the host's save, each game showing the one its player chose at the letterbox's People tab:<br>• records; saving the host's own home in the game's blocks;<br>• a player with no home, and Make a new home (the game's starting homestead);<br>• the stores per home;<br>• hidden homes' gardens growing;<br>• serving a home; which home each player shows;<br>• hobbits hidden inside other homesteads; the map marker.<br>Editing only in a home the host shows | 3 |
+| A-18a | The tales' letters in every player's letterbox, a gift to each player who opens their copy (independent of homes; decision 5) | 1 |
+| A-18b | Several homesteads in the host's save, each game showing the one its player chose at the letterbox's People tab:<br>• the Tools and Recipes each player's own (decision 7);<br>• records; saving the host's own home in the game's blocks;<br>• a player with no home, and Make a new home (the game's starting homestead);<br>• the stores per home;<br>• hidden homes' gardens growing;<br>• serving a home; which home each player shows;<br>• hobbits hidden inside other homesteads; the map marker.<br>Editing only in a home the host shows | 3 |
 | A-18f | Bring my home from a save: read a save of the player's own, its homestead's items made anew in their range | 2 |
 | A-18c | Editing in any home: a home as an area, decided by the first player showing it, snapshots to the host, decorating, styling, gardening and the stores keyed by home | 2 |
 | A-18d | Who may edit: the three choices in the mail tab, the host's default, refusals | 1-2 |
@@ -209,10 +209,11 @@ The user's decisions (2026-11-26, 2026-11-27): the owner sets who may edit their
 2. **The stores:** everything per home. The Storage, the pantry and the chicken trough are each home's.
 3. **The rooms:** a room, or a part of the garden, unlocked by anyone opens in every home.
 4. **The outside:** the outside walls, the inside, the garden and the rest are each home's: the whole homestead.
-5. *(open, below)*
+5. **The tales' letters:** "A", after the explanation below: first, on their own (A-18a). Taken as the same answer, review: a letter's gift goes to every player who opens their copy (i).
 6. **Who may edit:** "Only me", "Everyone" and chosen players.
+7. **The tools and the recipes:** "A", after the explanation below: each player's own, like the backpack.
 
-**Open:**
+**The explanations the user asked for (decision 5) or that decision 2 raised (decision 7):**
 
 5. **The tales' letters.**
    - **What they are:** some story steps send the player a letter (a quest step's `QuestBehaviourSendMail`). Seen: `Mail_HHI_Intro_Hobs_1`, which opens a tale after a day's wait. The story sends each once for the household (its "sent" count is a step counter, the household's, A-01).

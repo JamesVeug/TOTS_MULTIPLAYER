@@ -74,9 +74,9 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 15c | ~~4.11 A shared world played alone, then hosted again: do the other players keep their records?~~ (added by the user 2026-11-26; **done 2026-11-26, seen in game**: yes, with the multiplayer on, off and the mod removed; nothing needed fixing) | A host who plays alone between sessions could lose the others' things |
 | 16 | 6.7 Investigate a headless server (added by the user 2026-11-25 with no priority given; **written 2026-11-26, the user to read it**: `systems/21-headless-server.md`, the spike seen in game) | Players could join a world with no player hosting it |
 | 17 | 6.9 A headless server (added 2026-11-26 from 6.7's recommendation, six sessions; **placed after 13b by Claude, review**: 13b needs two of its changes; the user to decide whether to do it at all) | A world that does not depend on one player hosting it |
-| 18 | ~~A-18 A home for each player in one world, chosen at the letterbox: the investigation~~ (added by the user 2026-11-26 with no priority given; **placed after the open work by Claude, move it if it should come sooner**; **investigated 2026-11-27, two spikes seen in game**: `systems/22-homes.md`; the user's decisions taken 2026-11-27 except two, there; the work is A-18a to A-18f below) | Each player could keep and decorate a home of their own |
-| 18a | A-18a The tales' letters in every player's letterbox (from A-18; **placed first by Claude**, independent of homes; **needs the user's decision 5**, open) | The user's letterbox rule (A-18); today a tale's letter reaches one player |
-| 18b | A-18b Several homesteads, each game showing the one its player chose at the letterbox; a new home made there (needs the user's decision 7, open) | The first step players see |
+| 18 | ~~A-18 A home for each player in one world, chosen at the letterbox: the investigation~~ (added by the user 2026-11-26 with no priority given; **placed after the open work by Claude, move it if it should come sooner**; **investigated 2026-11-27, two spikes seen in game**: `systems/22-homes.md`; the user's decisions taken 2026-11-27, there; the work is A-18a to A-18f below) | Each player could keep and decorate a home of their own |
+| 18a | A-18a The tales' letters in every player's letterbox (from A-18; **placed first by Claude**, independent of homes; first, the user's decision 5) | The user's letterbox rule (A-18); today a tale's letter reaches one player |
+| 18b | A-18b Several homesteads, each game showing the one its player chose at the letterbox; a new home made there; each player's tools and recipes their own (the user's decision 7) | The first step players see |
 | 18f | A-18f Bring my home from a save (**placed after A-18b by Claude**) | The user's decision 1: a player's first home brought from a save of theirs |
 | 18c | A-18c Editing in any home: a home as an area | A player decorates or gardens at their own home while the host is elsewhere |
 | 18d | A-18d Who may edit a home | The user's edit rule (A-18) |
@@ -653,8 +653,8 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
   - **The rooms:** a room unlocked opens in every home.
   - **The outside:** the outside walls, the inside and the garden are each home's (the whole homestead).
   - **Who may edit:** "Only me", "Everyone" and chosen players.
-  - **The tales' letters:** the user asked for more information; it is explained in `22-homes.md`, decision 5, still open.
-  - **New and open:** decision 7, the tools and the recipes. The user's "everything per home" would make them change as a player switches homes.
+  - **The tales' letters** (after the explanation in `22-homes.md`, decision 5): "A", first, before the homes (A-18a); a letter's gift to every player who opens their copy (taken as the same answer, review).
+  - **The tools and the recipes** (decision 7, raised by "everything per home"): "A", each player's own, like the backpack (A-18b).
 - **Added 2026-11-26 at the user's request** ("look at a single save keeping multiple hobbit homes overlayed over the current one that can be accessed by a player using some interaction to switch which home they want to visit"). An investigation first: it ends in a design and a recommendation, then the work.
 - **The idea:** one world, one village, but each player has a home of their own in the same place: the home's interior (and perhaps its garden and grounds) exists once per player, laid over the one the game has. A player chooses whose home to visit **at the home's letterbox, on a tab of its screen listing the people** (decided by the user, 2026-11-26: the letterbox, not the door), and sees that home: its furniture, styling, stores. Today the home is one, the household's (G-18 decorating, A-12 styling, G-15 storage).
 - **Questions:**
@@ -667,19 +667,23 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 - **Needs:** none to investigate; the work after G-12, G-18, A-12 (done). **Done means (the investigation):** the design written (a page under `docs/systems/` or `ALTERNATIVES.md`) with each question answered from the game's code and a spike where one tells (two copies, `TESTING.md`: the home's scene loaded with a second buffer on one game; the letterbox screen with a tab of this mod's), the user's decisions asked for, and the follow-up tasks added here.
 
 ### A-18a — The tales' letters in every player's letterbox
-- **From A-18** (the user's decision, 2026-11-26: the letterbox shows the player's own letters and the tales' letters). Independent of homes; placed first by Claude. **Needs:** the user's decision 5 (`22-homes.md`: first or with the homes, and a letter's gift to every player or the first claim).
+- **From A-18** (the user's decision, 2026-11-26: the letterbox shows the player's own letters and the tales' letters). Independent of homes. **First, before the homes** (the user's decision 5, 2026-11-27: "A"). **A letter's gift goes to every player who opens their copy** (taken as the same answer, review).
 - **Today:** a quest step's letter (`QuestBehaviourSendMail.QuestUpdated`) is queued only on the game of the player whose action moved the story (A-01's acting player, BUG-78), so the other players never get it.
 - **The work:**
   - Every player's letterbox gets the tale's letter: each game queues it for its own player, and a player who is away gets it in their record (A-05).
-  - A letter's gift goes as decision 5 says. Its household items go to the claimer's home's stores once homes are each player's (A-18b), and to the household's once before that (A-05's `StorageMove` op `Add`, not repeated per copy).
+  - **A letter's gift:** each player gets the personal items when they open their own copy. Its household items go to the household once (A-05's `StorageMove` op `Add`, not repeated per copy) until homes are each player's; then each claimer's go to their own home's stores (A-18b).
   - A letter the story sends again (a reset) is not doubled.
 - **Game:** `QuestBehaviourSendMail`, `MailManager`, `RewardsLevel`. **Authority:** the host (the story's change list says which letter); each player's mailbox their own (A-05).
 - **Done means:** with two copies, a story step by B sends its letter to A's and B's letterboxes the next morning; a step while B is away reaches B at its next join; claiming on both gives each player the personal items once and the household's items once. Seen.
 
 ### A-18b — Several homesteads, each game showing the one its player chose
-- **From A-18** (`22-homes.md`; the user's decisions 1 to 4, 2026-11-27: a home is the whole homestead, the house inside and out and the garden; every store in it is the home's; a room or garden part unlocked opens in every home; a player joining has no home until they choose at the letterbox). **Needs:** the user's decision 7 (the tools and the recipes).
+- **From A-18** (`22-homes.md`; the user's decisions 1 to 4, 2026-11-27: a home is the whole homestead, the house inside and out and the garden; every store in it is the home's; a room or garden part unlocked opens in every home; a player joining has no home until they choose at the letterbox; decision 7: each player's tools and recipes are their own).
 - **First question:** how a hidden home's items are kept. The game grows a garden bed only while it is placed in the world, and empties a bed taken out (`GrowthMediumAspect.Instance.ContextChanged`). So a hidden bed is kept as placed (its context and its date listener), and a save loaded without the mod must still be sound.
 - **The work:**
+  - **Tools and Recipes become each player's own**, as G-14's backpack:
+    - They are kept in the record and sent in the inventory message.
+    - A player new to the world starts with the game's new-game ones (`InitialInventory`).
+    - Tool upgrades stay the household's unlocks: every game repeats them and upgrades its own player's tools (A-11).
   - **Records:** each player's home in their record on the host, under a save block version. It holds:
     - `HouseInterior`'s buffer, and `HouseInterior_Room03`'s once unlocked;
     - every placed item inside the homestead (`DecorationManager.HomesteadBoundary`), furniture, garden beds, plants and outdoor decorations, as G-18's places;
