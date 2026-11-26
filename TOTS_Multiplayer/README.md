@@ -262,6 +262,7 @@ The host's save keeps everything that is yours in their world: your backpack, co
 
 - **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual.
 - **To come back**, join again with the same room name once the host is playing.
+- **Your things wait for you in the host's world**, where you left them: your backpack, coins, letters, clubs, friendships and the rest. That stays true if the host plays the world on their own in between, saves it, or even plays it without this mod.
 - **When the host leaves**, everyone else sees "The host has left. You are now playing offline in a copy of their world." You can carry on in that copy on your own, and even save it as one of your own saves, but it is now separate from the host's world: what you do there does not reach them. To play together again, go back to the main menu and join once the host is back.
 - **If your internet drops**, "Connection lost. Reconnecting…" shows at the top of the screen, and the game tries to get you back for a minute. If it does, the host's world loads again and you carry on. If it can't, you are told so and carry on on your own in a copy of the world.
 

@@ -12,8 +12,9 @@ namespace Multiplayer;
 /// Unity's <c>-batchmode</c> (no window) and perhaps <c>-nographics</c> (no GPU device). Nothing here acts in a game a player
 /// starts normally: every part checks <see cref="Application.isBatchMode"/>, the GPU device, or an argument of its own.
 /// <list type="bullet">
-/// <item><c>--multiplayer-host</c> on the command line: once a world has loaded (ModdingTools' Auto Continue loads the latest
-/// save with no one at the menu), the configured room is hosted as the pause menu's Host Multiplayer does.</item>
+/// <item><c>--multiplayer-host</c> on the command line: once the first world of this start has loaded (ModdingTools' Auto
+/// Continue loads the latest save with no one at the menu), the configured room is hosted as the pause menu's Host Multiplayer
+/// does. A later load stays offline.</item>
 /// <item>In batch mode the frame rate is capped (<c>--multiplayer-server-fps N</c>, default 30): with no window there is no
 /// vertical sync, and the game ran at about 260 frames a second on five cores.</item>
 /// <item>The game's own parts that cannot run there are skipped (<c>Patches/HeadlessServer_Patches.cs</c>).</item>
@@ -84,7 +85,12 @@ public static class HeadlessServer
         Application.targetFrameRate = ServerFps;
     }
 
-    private static void OnWorldLoaded(LoadingWorldCompletedEvent _) => HostNow().Forget();
+    /// <summary>The first world this start loads only: a later load (another save, a return to the menu) stays offline.</summary>
+    private static void OnWorldLoaded(LoadingWorldCompletedEvent _)
+    {
+        GameEvents<LoadingWorldCompletedEvent>.Ignore(OnWorldLoaded);
+        HostNow().Forget();
+    }
 
     /// <summary>
     /// Hosts once the game counts itself in the world: the load's completed event comes a frame or more before that, when

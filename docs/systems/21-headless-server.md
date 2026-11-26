@@ -16,7 +16,7 @@
 
 | Part | What it does | Why |
 |---|---|---|
-| `--multiplayer-host` | Once a world has loaded and the game counts itself in it, hosts the configured room as the pause menu's Host Multiplayer does (`LorebookHostButton.HostHere`). With ModdingTools' `Auto Continue Save` the copy loads its latest save and hosts with nobody at the menu. | Q2: starting unattended. The load's completed event comes before the game's state is in-world, so it waits for `CanHost` (at most 60 s). |
+| `--multiplayer-host` | Once the first world of this start has loaded and the game counts itself in it (a later load stays offline), hosts the configured room as the pause menu's Host Multiplayer does (`LorebookHostButton.HostHere`). With ModdingTools' `Auto Continue Save` the copy loads its latest save and hosts with nobody at the menu. | Q2: starting unattended. The load's completed event comes before the game's state is in-world, so it waits for `CanHost` (at most 60 s). |
 | Frame cap | In batch mode, `vSyncCount` 0 and `Application.targetFrameRate` = `--multiplayer-server-fps N` (default 30), kept after the game's own changes (`GraphicsQualityManager.SetTargetFrameRate` postfix). | With no window there is no vertical sync: 259 frames a second on about five cores. |
 | No shader warm-up | With no GPU device, `LoadingWorldGameState.UpdateActive` is let through without warming the loading screen's shader variants. | They never warm up without a device: the load waited for ever ("Warming up shaders..." every frame). |
 | No camera shortcuts | In batch mode with no keyboard, `CameraSettings.Update` is skipped. | It reads `Keyboard.current` every frame: a NullReferenceException and its stack every frame, about 1 MB of log a minute. |

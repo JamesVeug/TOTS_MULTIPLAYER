@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 4.11: a shared world played alone, then hosted again, Direct, two copies on one machine
+
+Build of `15435e6` (then with `--multiplayer-host` hosting at the first world load only). A (instance 1) and B (instance 2) on Direct; saves backed up first (`20261126-222739-4_11`), A's config copied; every save written discarded, the backup restored (verified; the nights' autosaves had rotated four old ones out, put back), A's config byte-identical and the plugin's folder back afterwards. B's record compared with `multiplayer_save_contents` (every fingerprint, the inventory and the item IDs' places), B's own state on its game with `multiplayer_progress` and `multiplayer_status`.
+
+| Step | Seen |
+|---|---|
+| A hosts, B joins and gets its own things | 3 carrots (4294967439-441), 277 coins, a letter delivered, Gardening XP 60, Old Noakes level 6, Joy in its wheel, an outfit, a photo, a pass-out; A's save S1 holds them, the carrots in B's record and in the `ItemManager` block |
+| First try at "offline" | Not offline: the spike's `--multiplayer-host` hosted again at `save_load` (it hosted at every world load). Fixed (the first world of a start only) and redone |
+| **Multiplayer on:** A loads S1 offline (`inRoom` false), 2 carrots (IDs 2213-2214), a night (autosave), a save | B's record in that save: every field and item the same as S1 |
+| A hosts that world (`multiplayer_host`), B joins | Synced 11.9 s; B: 277 coins, the 3 carrots with the same IDs, both letters, Gardening 60 XP, Old Noakes 6, the journal and every personal block the same; only the day's baselines new (a new date, BUG-84's rule); where it stood |
+| **`Active` off** (A's config): A loads its last save, 2 carrots, a night, a save (S3) | The game's own counter in B's range: the carrots 4294967442-443. B's record in S3: every field and item the same |
+| `Active` on, A hosts S3, B joins | B complete as above; B's counter at 4294967686 (past about 240 items A's night made in B's range); a new carrot on B got 4294967686. A's save S4 |
+| **Mod removed** (the plugin's folder out of `plugins`; `multiplayer.installed` false): A loads S4, 2 carrots (4294967687-688), a night, a save (S5) | Folder back: B's record in S5 the same as in S4, every field and item |
+| A hosts S5, B joins | B complete (4 carrots now, as in S4); its counter at 4294967923 |
+| Logs | No exception from this mod |
+
+Not run: the other way round (a client's copy hosted later; read in the code, `BACKLOG.md` 4.11), Photon or Steam (the records do not depend on the transport).
+
 ## 2026-11-26 — BUG-84: the rest of each player's own state, Direct, two copies on one machine
 
 Build of `8142743` with `PlayerPersonal` (eight more progress blocks) and the test aid `multiplayer_test_personal`. A (instance 1) started with `--multiplayer-transport Direct --multiplayer-host` (its latest save, hosted by itself); B (instance 2) on Direct, joined by `127.0.0.1`. B's record in that save had no such blocks. Saves backed up first (`20261126-221458-bug-84`); the two saves A wrote discarded and the backup restored afterwards (verified).
