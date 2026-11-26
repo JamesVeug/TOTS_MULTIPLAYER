@@ -32,7 +32,8 @@ internal static partial class ControlTools
         Add(addTool, "shops",
             "The shops' stock (A-04, BUG-63): every shop of this game's ShopStockHandler with its refresh date, days since its restock, " +
             "item count, prices and a fingerprint of its items and prices (equal on two games = the same stock), and its goods by type and " +
-            "quality (count, price). In a shared world the stock is the host's: only the host restocks, every other game takes the host's. " +
+            "quality (count, price; hiddenHere: offered only while not owned and owned by this game's player, so left out of this game's " +
+            "shop page, BUG-85). In a shared world the stock is the host's: only the host restocks, every other game takes the host's. " +
             "shop: only that shop (its ID, or part of it). ids: also list every item ID. database: instead, the game's shop stock database " +
             "(what each shop may stock: its owner, the item and its kind, the unlock it needs, whether it is offered only while not owned, " +
             "the shopkeeper's friendship range, the season chances), filtered by kind (recipe, tool) or item. Read only.",
@@ -55,6 +56,14 @@ internal static partial class ControlTools
             "\"kind\": {\"type\": \"string\", \"enum\": [\"recipe\", \"tool\"], \"description\": \"Recipes (default) or tools.\"}}}",
             readOnly: true);
 
+        Add(addTool, "test_restock",
+            "TEST AID (BUG-85, A-04): restock every shop now with the game's debug restock (ShopStockHandler.ResetAllShopStockDebug), " +
+            "as a date change would at each shop's refresh: on the host of a shared world it is announced to every game; a client in a " +
+            "shared world skips it (the stock is the host's). Answers with each shop's item count and fingerprint and the owned-goods " +
+            "counts (multiplayer_status worldActions.shops.ownedGoods).",
+            (Func<string, string>)TestRestockTool,
+            "{\"type\": \"object\", \"properties\": {}}");
+
         Add(addTool, "test_buy",
             "TEST AID (A-04): buy stock items from a shop without its screen, as the buy page's confirm would (the first count items of one " +
             "kind and quality in the shop's stock, at the shop's price), now or at a set wall-clock moment, so two games can buy the same " +
@@ -69,6 +78,26 @@ internal static partial class ControlTools
             "\"count\": {\"type\": \"number\", \"description\": \"How many (default 1).\"}, " +
             "\"at\": {\"type\": \"number\", \"description\": \"When: Unix time in milliseconds (UTC). Default: now (or after delay).\"}, " +
             "\"delay\": {\"type\": \"number\", \"description\": \"Seconds from now (when at is not given).\"}}, \"required\": [\"item\"]}");
+    }
+
+    private static string TestRestockTool(string argsJson)
+    {
+        TotS.BuySell.ShopStockHandler handler = ShopSync.Handler;
+        if (handler == null)
+        {
+            throw new InvalidOperationException("no world loaded (no shops)");
+        }
+
+        int before = ShopRestockHandler.RestocksHere;
+        int skipped = ShopRestockHandler.SkippedHere;
+        handler.ResetAllShopStockDebug();
+        return Json(new
+        {
+            restocked = ShopRestockHandler.RestocksHere - before,
+            skippedHere = ShopRestockHandler.SkippedHere > skipped,
+            ownedGoods = new { ShopOwned.StockedForOthers, ShopOwned.LastStockedFor },
+            shops = ShopSync.Stocks.ToDictionary(st => st.ShopsDatabaseEntry.ShopID, st => $"{st.ShopInventory.Count} {ShopSync.Fingerprint(st)}"),
+        });
     }
 
     private static int QualityOf(Item item) => item != null && item.TryGetAspect(out QualityAspect.Instance quality) ? quality.Quality : 0;
@@ -116,6 +145,16 @@ internal static partial class ControlTools
             // Items of replaced stock that nothing held, destroyed (the game never does)
             oldItemsDestroyed = ShopRestockHandler.OldItemsDestroyed,
         },
+        // Goods offered only while not owned (BUG-85): entries this game stocked because another player lacks them, and the
+        // times its shop page left out an item its own player owns (once per item each time the page's list is rebuilt)
+        ownedGoods = new
+        {
+            multiplayerWorld = ShopOwned.MultiplayerWorld,
+            stockedForOthers = ShopOwned.StockedForOthers,
+            lastStockedFor = ShopOwned.LastStockedFor,
+            hiddenOnPage = ShopOwned.HiddenOnPage,
+            lastHidden = ShopOwned.LastHidden,
+        },
         // Each shop's item count and fingerprint (multiplayer_shops has the goods)
         shops = ShopSync.Stocks.ToDictionary(s => s.ShopsDatabaseEntry.ShopID, s => $"{s.ShopInventory.Count} {ShopSync.Fingerprint(s)}"),
         tests = s_TestBuys.Select(t => new
@@ -157,6 +196,8 @@ internal static partial class ControlTools
                     count = g.Count(),
                     price = ShopSync.Handler.GetStockCost(s.ShopsDatabaseEntry.ShopID, g.First()),
                     into = ShopSync.DefaultInventoryOf(g.First()),
+                    // Owned by this game's player and offered only while not owned: left out of its shop page (BUG-85)
+                    hiddenHere = ShopOwned.HiddenHere(s, g.First()) ? true : (bool?)null,
                     ids = ids ? g.Select(i => (ulong)i.ID).ToList() : null,
                 }).ToList(),
         }).ToList();

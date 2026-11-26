@@ -317,7 +317,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 - **Your backpack, clothes, seeds, gardening things and coins are your own.** The first time you join a world you start with what a new game gives.
 - **The household's storage and pantry are shared**: what one player puts in or takes out, everyone sees.
 - **Gifts**: stand next to another player, open your backpack and choose an item: the hint reads "Give to" and their name. Only backpack items can be given (not coins).
-- **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the shared storage. The shops restock once a night, for everyone.
+- **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the shared storage. The shops restock once a night, for everyone. The tailor offers each player the clothes they do not have yet: clothes you already own are not shown to you.
 - **Mail**: your letters are your own; furniture from a letter goes into the shared storage.
 
 **The home**

@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-27 — BUG-85: the tailor's garments for each player, Direct, two copies on one machine
+
+Build of `5acc997` with `ShopOwned` and the test aid `multiplayer_test_restock`. A (instance 1) on Direct, its latest save, which holds a record of B (`a500b49…`, from earlier runs) with B's mirrored wardrobe; B (instance 2) on Direct, joined by `127.0.0.1`. Saves backed up first (`20261127-124055-bug85-tailor`); no save was written (checked, the folder identical to the backup afterwards).
+
+| Step | Seen |
+|---|---|
+| A offline: neither player owns any of the tailor's 85 only-if-not-owned garments (the starting clothes are not among them) | A buys Simple Brown Shirt and Practical Brown Blouse (`test_buy`) |
+| A offline: `test_restock` | Both garments stocked again (`stockedForOthers` 2: "this player owns it, player a500b49… does not"; the game alone would not stock them); `multiplayer_shops` marks both `hiddenHere` |
+| A opens the tailor's screen (`shop_open`) | 37 cells of the 39 goods: the two garments A owns left out |
+| A hosts, B joins | The same 39 goods and fingerprint on both games; hidden on A's page the two, on B's none |
+| B buys Simple Brown Shirt (`test_buy`) | Sold by A in the usual round; A's mirror of B's wardrobe 139 → 140 |
+| A: `test_restock` | Simple Brown Shirt (both own it) not stocked; Practical Brown Blouse (B lacks it) stocked; 38 goods, the same fingerprint on both; hidden on A's page the blouse, on B's none |
+| B buys Yellow Flower Field Skirt, A restocks | The skirt stocked again (A lacks it, the game's own rule); hidden on B's page only, the blouse on A's only |
+| B walks to the tailor and opens the screen | 37 cells of the 38 goods: the skirt left out, the blouse shown |
+| Logs | No exception on either game |
+
 ## 2026-11-27 — A-18: a home switched on one game, spikes, one copy
 
 Build of `4f6892c` with the spikes' test aids (`HomeSpike.cs`, `MailboxPeopleTab.cs`; `systems/22-homes.md`). One copy (instance 1), the user's latest save, offline (Continue: the network metre said "Offline: in no room"). Saves backed up first (`20261126-234700-a18-spike`); no save was written (checked, the backup's folder identical afterwards).

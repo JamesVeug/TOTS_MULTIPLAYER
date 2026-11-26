@@ -215,7 +215,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 | 5 | The story:<br>• the opening tale: Crispy Fish Pie, Tuckborough Pikelets, Cool Taters and Beans, Very Good Fish Cakes;<br>• the Bywater tale: The Bywater Dish | **Yes.** A story reward goes once, to the acting player (A-01). The other players never get it, and a player who joins later never does either. **Fix:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. This is the same rule as decision 5's gift for every player |
 | 2 | Nothing: Lembas Bread, Silky Porridge with Tangy Rhubarb (in the test save from its start) | **No:** a new game's own |
 
-**Found on the way: the tailor (a defect today, BUG-85).**
+**Found on the way: the tailor (BUG-85, fixed 2026-11-27: the host now stocks a garment while any player lacks it, and each player's shop page leaves out what they own; the friendship range is BUG-86).**
 - 85 of the 497 shop stock entries are offered only while not owned (`ShopStockHandler.CheckIfOwnedCondition`). All 85 are Nora Smallburrow's garments.
 - The stock is the host's (A-04), so the check reads the host's Wardrobe. But the Wardrobe is each player's (G-14).
 - So a garment the host owns is never offered to anyone, while another player's garments do not stop it.
@@ -256,7 +256,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 7. **The tools and the recipes:** "A", after the explanation below: each player's own, like the backpack. The user then asked whether a far-along world would stop a new player getting them: section 6.
    - Tools: not blocked once a new player's game makes the tools of the world's unlocks.
    - 5 story recipes: blocked unless a story reward's recipe goes to every player.
-   - The tailor: blocked today (BUG-85).
+   - The tailor: was blocked (BUG-85); fixed 2026-11-27.
 
 **The explanations the user asked for (decision 5) or that decision 2 raised (decision 7):**
 

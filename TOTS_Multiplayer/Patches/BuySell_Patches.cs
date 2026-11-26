@@ -106,6 +106,32 @@ public static class BuySell_Patches
     }
 
     /// <summary>
+    /// A restock's test of one stock entry: an entry offered only while not owned is stocked while any player of the world
+    /// lacks it, not only this game's player (BUG-85, <see cref="ShopOwned"/>).
+    /// </summary>
+    [HarmonyPatch(typeof(ShopStock), nameof(ShopStock.CheckShopStockEntryValid))]
+    [HarmonyPrefix]
+    public static bool BeforeEntryValid(TotS.Data.ShopStockDatabase.ShopStockDatabaseEntry stockEntry, ref bool __result)
+    {
+        bool? valid = ShopOwned.EntryValid(stockEntry);
+        if (valid == null)
+        {
+            return true;
+        }
+
+        __result = valid.Value;
+        return false;
+    }
+
+    /// <summary>The shop screen's stock: in a multiplayer world, without the goods this game's player owns (BUG-85).</summary>
+    [HarmonyPatch(typeof(ShopStockHandler), nameof(ShopStockHandler.GetShopStock))]
+    [HarmonyPostfix]
+    public static void AfterGetShopStock(ShopStockHandler __instance, string shopID, ref ItemIndex __result)
+    {
+        __result = ShopOwned.OwnPage(__instance, shopID, __result);
+    }
+
+    /// <summary>
     /// The game removes bought items from the stock (at once, or after the sold-out animation). One the stock no longer
     /// holds (taken out meanwhile by another player's purchase or the host's restock) would throw in the game's
     /// <c>ItemStore.Remove</c>: skipped.

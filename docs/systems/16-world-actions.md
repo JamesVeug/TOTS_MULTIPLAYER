@@ -189,9 +189,16 @@ Seen (`TEST-RUNS.md`, G-18): B placed a chair from storage (take 0.55 s, place 0
 - **The old stock:** the game clears a restocked shop's items from its store but never destroys them (about 240 items a night, in every save, single player too). In a shared world the host and every copy destroy the old items nothing holds (no inventory, no record, not shown, in no shop), so restocks no longer grow the save and the join snapshot.
 - The game's removal of bought stock (at once, or after the sold-out animation) skips an item no longer in the store instead of throwing.
 
+**Goods offered only while not owned** (BUG-85, `ShopOwned`; patches on `ShopStock.CheckShopStockEntryValid` and `ShopStockHandler.GetShopStock`): 85 of the game's 497 shop stock entries, all the tailor's (Nora Smallburrow's) garments, are stocked at a restock only while the restocking game's player owns no item of that type in its inventories (`CheckIfOwnedCondition`, the Wardrobe). Only the host restocks and each wardrobe is its player's, so:
+- **The host stocks such an entry while any player of the world lacks it:** the host itself, or a player with a record in its world, in the room or away, by the record's mirror (G-14) of their personal inventories; an item in a household inventory the type may go into is everyone's. The game's other tests (friendship, season chance, unlock) run as the game runs them, in its order. A world with no other player's record is left to the game.
+- **Every game's shop page leaves out what its own player owns** (the game's own check, on that game): the screen's stock (`GetShopStock`) is the same store with a filter, so it follows the stock's changes. A good is shown while any entry of its type in that shop would stock it for this player. This applies in a shared world and offline in a world with other players' records (where the host may have stocked goods for them).
+- **The friendship range** of an entry is still the host's (BUG-86, a decision).
+
+Seen (`TEST-RUNS.md` 2026-11-27, BUG-85): offline, two garments the host had just bought restocked for the away client; with that client joined, the same 38 goods on both games, a garment both owned no longer stocked, one only the client lacked hidden on the host's screen only, one only the client owned hidden on the client's screen only.
+
 Seen (`TEST-RUNS.md`, A-04): B's screen purchase (545 ms), furniture into the Storage on both games, the last item bought by both at once (the host won, B refused and kept its coins), B first, a stale transaction on the host buying the part left, B's sale; after two shared nights every shop's stock equal on both games, B's own-range items not growing and the host's restocks replacing the old stock.
 
-**Not seen:** purchases into the wardrobe or seed bag, `noRoom`, a timed-out purchase answered late, the debug restock, a client in a shop when the host's restock arrives, more than one client, Steam. **Not done:** NPC trades (`TradingHandler`) stay each player's (G-14's mirror follows); each player's "new goods" badges and records of what they bought are their own.
+**Not seen:** purchases into the seed bag, `noRoom`, a timed-out purchase answered late, the debug restock, a client in a shop when the host's restock arrives, more than one client, Steam. **Not done:** NPC trades (`TradingHandler`) stay each player's (G-14's mirror follows); each player's "new goods" badges and records of what they bought are their own.
 
 ## Home styling (A-12)
 
