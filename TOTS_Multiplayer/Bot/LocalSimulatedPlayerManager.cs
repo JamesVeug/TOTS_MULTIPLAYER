@@ -4,6 +4,7 @@ using Photon.Realtime;
 using RealtimeService;
 using RealtimeService.Scripts;
 using RealtimeService.Scripts.PhotonService;
+using RealtimeService.Scripts.DirectLayer;
 using UnityEngine;
 
 namespace Multiplayer
@@ -51,11 +52,22 @@ namespace Multiplayer
             SimulatedBackgroundService backgroundService = go.AddComponent<SimulatedBackgroundService>();
 
 
-            GameObject service = new GameObject("PhotonService");
+            // The bot's own transport, the same kind as this game's: a Photon connection of its own, or on Direct (6.5) a
+            // connection to the host's address like any joiner's. Never Steam: a process has one Steam identity.
+            GameObject service = new GameObject();
             service.transform.SetParent(go.transform);
-            ConnectionHandler handler = service.AddComponent<ConnectionHandler>();
-            PhotonService photonService = service.AddComponent<PhotonService>();
-            PhotonPingServer ping = service.AddComponent<PhotonPingServer>();
+            if (Plugin.ActiveTransport == Configs.TransportType.Direct)
+            {
+                service.name = "DirectService";
+                service.AddComponent<DirectService>();
+            }
+            else
+            {
+                service.name = "PhotonService";
+                service.AddComponent<ConnectionHandler>();
+                service.AddComponent<PhotonService>();
+                service.AddComponent<PhotonPingServer>();
+            }
 
             p.gameObject.SetActive(true);
             p.RealtimeConfig = RealtimeManager.Instance.RealtimeConfig;

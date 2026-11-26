@@ -147,7 +147,8 @@ namespace RealtimeService.Scripts.SteamLayer
                         reason = "No room named '" + roomName + "' was found.";
                     }
                     LogError(reason);
-                    return Result.PermanentFailure(ErrorRoomNotFound, reason);
+                    // After a drop Steam may not list the host's room until this game is back online
+                    return RetryableWhileRejoining(roomName, Result.PermanentFailure(ErrorRoomNotFound, reason));
                 }
 
                 // Normally one. More than one means two hosts picked the same name at the same moment.

@@ -8,6 +8,7 @@ using Newtonsoft.Json.Linq;
 using RealtimeService;
 using RealtimeService.Events;
 using RealtimeService.Scripts;
+using RealtimeService.Scripts.DirectLayer;
 using TotS;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -83,12 +84,14 @@ internal static partial class ControlTools
             "\"kind\": {\"type\": \"string\", \"enum\": [\"hostLeft\", \"gaveUp\", \"hostGaveUp\", \"roomOpenAgain\"], \"description\": \"For queue (default hostLeft).\"}}}");
 
         Add(addTool, "test_drop",
-            "TEST AID (4.4, Photon only): drop this game's connection as a network failure would. Every packet of the connection is lost " +
-            "(Photon's SimulateConnectionLoss), so Photon times the client out (about 10 s) and the automatic recovery starts; every " +
-            "connect fails until 'seconds' have passed from now, as with no network. The status's 'recovery' shows how it goes.",
+            "TEST AID (4.4, Photon and Direct): drop this game's connection as a network failure would. On Photon every packet of the " +
+            "connection is lost (Photon's SimulateConnectionLoss), so Photon times the client out (about 10 s); on Direct a client's socket " +
+            "closes without a word, so the host times it out (10 s) and this game notices after the same time. Then the automatic recovery " +
+            "starts; every connect or join fails until 'seconds' have passed from now, as with no network. The status's 'recovery' shows how it goes.",
             (Func<string, string>)TestDrop,
             "{\"type\": \"object\", \"properties\": {" +
-            "\"seconds\": {\"type\": \"number\", \"description\": \"How long the network stays away, from now (0-300; the drop itself takes about 10 s to be noticed).\"}}, " +
+            "\"seconds\": {\"type\": \"number\", \"description\": \"How long the network stays away, from now (0-300; the drop itself takes about 10 s to be noticed).\"}, " +
+            "\"noticeSeconds\": {\"type\": \"number\", \"description\": \"Direct only: when this game notices its drop (0-60; default the 10 s timeout). Less lets it come back before the host has noticed, as after a socket error.\"}}, " +
             "\"required\": [\"seconds\"]}");
 
         Add(addTool, "test_build",
@@ -153,8 +156,9 @@ internal static partial class ControlTools
             "\"last\": {\"type\": \"integer\", \"description\": \"Return only the last this many messages of the history (default: all).\"}}}");
 
         Add(addTool, "bot_spawn",
-            "TEST AID: add a simulated second player (a bot with its own Photon connection, in this game process) and have it join the room. " +
-            "The host then makes a hobbit for it. Photon transport only. Answers once the bot has joined.",
+            "TEST AID: add a simulated second player (a bot with its own connection, in this game process) and have it join the room. " +
+            "The host then makes a hobbit for it. Photon and Direct transports (on Direct it connects to the room's address), not Steam. " +
+            "Answers once the bot has joined.",
             (Func<string, Task<string>>)BotSpawn,
             "{\"type\": \"object\", \"properties\": {" +
             "\"room\": {\"type\": \"string\", \"description\": \"Room to join (default: the room this player is in).\"}, " +
@@ -450,19 +454,39 @@ internal static partial class ControlTools
 
         RealtimeManager manager = RealtimeManager.Instance ?? throw new InvalidOperationException("no RealtimeManager");
         RealtimeService.Scripts.PhotonService.PhotonService photon = manager.GetComponentInChildren<RealtimeService.Scripts.PhotonService.PhotonService>();
-        if (photon == null)
+        if (photon != null)
         {
-            throw new InvalidOperationException($"the drop test aid needs the Photon transport (this session runs on {Plugin.ActiveTransport})");
+            bool dropped = photon.SimulateDrop((float)seconds);
+            return Json(new
+            {
+                dropped,
+                note = dropped ? "every packet is lost now; Photon notices in about 10 s and the recovery starts (status recovery)" : "not connected: only the outage is set (connects fail until it ends)",
+                outageSecondsLeft = Math.Round(photon.SimulatedOutageSecondsLeft, 1),
+                recovery = RecoveryReport(),
+            });
         }
 
-        bool dropped = photon.SimulateDrop((float)seconds);
-        return Json(new
+        DirectService direct = manager.GetComponentInChildren<DirectService>();
+        if (direct != null)
         {
-            dropped,
-            note = dropped ? "every packet is lost now; Photon notices in about 10 s and the recovery starts (status recovery)" : "not connected: only the outage is set (connects fail until it ends)",
-            outageSecondsLeft = Math.Round(photon.SimulatedOutageSecondsLeft, 1),
-            recovery = RecoveryReport(),
-        });
+            double? notice = Number(args, "noticeSeconds");
+            if (notice != null && (notice < 0 || notice > 60))
+            {
+                throw new ArgumentException("'noticeSeconds' must be 0-60");
+            }
+
+            bool dropped = direct.SimulateDrop((float)seconds, notice != null ? (float)notice.Value : -1f);
+            return Json(new
+            {
+                dropped,
+                note = dropped ? "the connection's socket closed without a word: the host times this player out in about 10 s, this game notices then and the recovery starts (status recovery)"
+                    : "no client in a room: only the outage is set (joins get no answer until it ends)",
+                outageSecondsLeft = Math.Round(direct.SimulatedOutageSecondsLeft, 1),
+                recovery = RecoveryReport(),
+            });
+        }
+
+        throw new InvalidOperationException($"the drop test aid needs the Photon or Direct transport (this session runs on {Plugin.ActiveTransport})");
     }
 
     private static object RecoveryReport()
@@ -474,6 +498,7 @@ internal static partial class ControlTools
         }
 
         RealtimeService.Scripts.PhotonService.PhotonService photon = RealtimeManager.Instance.GetComponentInChildren<RealtimeService.Scripts.PhotonService.PhotonService>();
+        DirectService direct = RealtimeManager.Instance.GetComponentInChildren<DirectService>();
         return new
         {
             recovering = connection.IsRecovering,
@@ -490,7 +515,7 @@ internal static partial class ControlTools
             rejoiningAsClient = connection.RejoiningAsClient,
             roomName = connection.RoomName,
             previousRoomName = connection.PreviousRoomName,
-            simulatedOutageSecondsLeft = photon != null ? Math.Round(photon.SimulatedOutageSecondsLeft, 1) : 0,
+            simulatedOutageSecondsLeft = photon != null ? Math.Round(photon.SimulatedOutageSecondsLeft, 1) : direct != null ? Math.Round(direct.SimulatedOutageSecondsLeft, 1) : 0,
         };
     }
 
@@ -1569,10 +1594,10 @@ internal static partial class ControlTools
     {
         JObject args = Args(argsJson);
         RealtimeManager manager = Network();
-        if (Plugin.ActiveTransport != Configs.TransportType.Photon)
+        if (!Plugin.TestBotPossible)
         {
-            throw new InvalidOperationException($"the test bot needs the Photon transport (this session runs on {Plugin.ActiveTransport}): " +
-                                                "a process has one Steam identity. Set Multiplayer / Transport to Photon and restart the game");
+            throw new InvalidOperationException($"the test bot needs the Photon or Direct transport (this session runs on {Plugin.ActiveTransport}): " +
+                                                "a process has one Steam identity. Set Multiplayer / Transport to Direct or Photon and restart the game");
         }
 
         string roomName = Str(args, "room")?.Trim();

@@ -215,7 +215,9 @@ namespace RealtimeService.Scripts.SteamLayer
         {
             if (IsCurrentClientLink(link))
             {
-                ClientHostDisconnected(info.State + " / " + info.EndReason);
+                // ClosedByPeer: the host closed it (left the room). ProblemDetectedLocally: the connection died (a timeout,
+                // the network gone), so the game tries to get back in (BACKLOG 4.4)
+                ClientHostDisconnected(info.State + " / " + info.EndReason, false, info.State == ConnectionState.ProblemDetectedLocally);
             }
         }
 

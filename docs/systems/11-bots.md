@@ -1,6 +1,6 @@
 # Simulated players (bots)
 
-**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_move` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second Photon connection with the real client. A bot can walk a hobbit of its own: it sends the movement packets a player's game sends, so the host shows it moving. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19); walking a circle, points, a far point, warps and stopping, seen moving on the host (2026-11-19, H-02); two bots claiming one area at once, the first claim to reach the host granted (2026-11-19, G-11).
+**Status:** opt-in debugging aid (`Debug` / `Spawn Test Bot`, off by default, or the `multiplayer_bot_spawn` / `multiplayer_bot_move` / `multiplayer_bot_remove` control tools). Bots connect and join; they share the process, the game's singletons and a second connection (Photon, or Direct's to the room's address) with the real client. A bot can walk a hobbit of its own: it sends the movement packets a player's game sends, so the host shows it moving. **Photon transport only.** Seen working in game (`TEST-RUNS.md`): spawn on world load, connect, join, sync (2026-11-15); spawn and removal through the control tools (2026-11-19); walking a circle, points, a far point, warps and stopping, seen moving on the host (2026-11-19, H-02); two bots claiming one area at once, the first claim to reach the host granted (2026-11-19, G-11).
 
 ## Key files
 
@@ -43,9 +43,9 @@ Because `NetworkEvents<T>` is a process-wide static bus, the `Simulated*` subcla
 
 `SimulatedSaveGameManagerService.SnapshotWorld` sends an empty world, which the joiner refuses (a bot never hosts: it only joins its own game's room and leaves when the host does; BUG-49: it used to send the newest save file from disk, header and all, which `SyncFile` cannot read). Its `SyncUsingPacketDataFromHost` discards the world the host sends: a bot shares the host's process and `SaveGameManager`, so it must never load anything. It is always ready to take a world and loads none, so a bot's join handshake finishes as soon as every service has its snapshot.
 
-A bot always uses its own `PhotonService`, so it can only join a Photon room. On the Steam transport `Plugin.OnWorldLoaded` logs a warning and spawns nothing: a process has one Steam identity, and a Steam room needs one per player. To test with a bot, set `Multiplayer` / `Transport` to `Photon` and restart the game.
+A bot has a transport of its own, of the game's kind (`LocalSimulatedPlayerManager.Create`): a `PhotonService` on Photon, a `DirectService` on Direct (6.5), which connects to the room's address like any joiner (seen 2026-11-26: Bot_1 joined a Direct room, the host made its hobbit, and its 126 movement packets arrived, none late). On the Steam transport `Plugin.OnWorldLoaded` logs a warning and spawns nothing (`Plugin.TestBotPossible`): a process has one Steam identity, and a Steam room needs one per player. To test with a bot, set `Multiplayer` / `Transport` to `Direct` or `Photon` and restart the game.
 
-With `Debug` / `Spawn Test Bot` on and the Photon transport active, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
+With `Debug` / `Spawn Test Bot` on and the Photon or Direct transport active, `Plugin.OnWorldLoaded` creates one bot the first time a world finishes loading while the client is in a room, and has it join that room. It is not moved if the client later hosts a different room. `NetworkMetre` lists bots and their state.
 
 ## Walking (H-02)
 

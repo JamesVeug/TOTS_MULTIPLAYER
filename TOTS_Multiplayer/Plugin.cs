@@ -44,6 +44,9 @@ internal class Plugin : BaseUnityPlugin
     /// </summary>
     public static Configs.TransportType ActiveTransport { get; private set; }
 
+    /// <summary>A test bot (a second client in this process) can join on Photon and Direct, not on Steam (one Steam identity a process).</summary>
+    public static bool TestBotPossible => ActiveTransport != Configs.TransportType.Steam;
+
     private Harmony harmony;
 
 
@@ -155,12 +158,12 @@ internal class Plugin : BaseUnityPlugin
             return;
         }
 
-        // The bot is a second client in this process with its own Photon connection. It cannot join a
-        // Steam room: a process has one Steam identity, and a Steam room needs one per player.
-        if (ActiveTransport != Configs.TransportType.Photon)
+        // The bot is a second client in this process with its own connection (Photon, or Direct's to the host's address).
+        // It cannot join a Steam room: a process has one Steam identity, and a Steam room needs one per player.
+        if (!TestBotPossible)
         {
-            Logger.LogWarning($"Not spawning the test bot: it only works on the Photon transport, and this session runs on {ActiveTransport}. " +
-                              "Set Multiplayer / Transport to Photon and restart the game to use it.");
+            Logger.LogWarning($"Not spawning the test bot: it works on the Photon and Direct transports, and this session runs on {ActiveTransport}. " +
+                              "Set Multiplayer / Transport to Direct or Photon and restart the game to use it.");
             return;
         }
 

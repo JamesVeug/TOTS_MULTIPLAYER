@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 6.5's follow-up: a test bot on Direct, a client's drop and reconnect (BUG-83), two copies on one machine
+
+Build of `0aa0ab0` with the bot's `DirectService`, the host-relay drop handling (BUG-83) and the drop test aid on Direct. Both copies started with `--multiplayer-transport Direct`; A (instance 1) hosted `192.168.68.108:7777` from its save, B (instance 2) joined by `127.0.0.1:7777`.
+
+| Step | Seen |
+|---|---|
+| A alone, `multiplayer_bot_spawn` | Bot_1 joined (`b6d7…-bot1`, actor 2), the host made its hobbit beside A's |
+| `multiplayer_bot_move {circle: radius 4, 2 laps}` | The bot sent 126 movement packets, A's remote hobbit got 126, none late, 0.03 s since the last, 0.125 s buffered; the hobbit walked the circle on A |
+| B joins | Synced 11.5 s after the join |
+| B: `multiplayer_test_drop {seconds: 20}` | B's socket closed without a word. At 10 s A: "Player Player2 (actor 2) disconnected: the connection timed out" (LiteNetLib's own timeout); B: "Lost the connection to the host (the connection timed out (test aid)). Leaving the room; the game will try to get back in.", `Connection changed: False, Reason: ClientTimeout`, recovery started, the banner "Connection lost. Reconnecting…"; no "host has left" notice (`roomsEnded` 0) |
+| The outage | Tries 1 and 2 got no answer ("no answer from that address…", not taken as the room gone); try 3 joined as actor 3: `Recovery ended: Rejoined after 3 tries and 14.7 s`, "Reconnected. Loading the host's world…", B's world reloaded and synced (11.7 s), the banner hidden once loaded |
+| A leaves the room (clean) | B: `roomsEnded` 1, the host-left notice, no recovery (unchanged) |
+| A hosts again with Max Players 2, B joins, `multiplayer_bot_spawn` on A | A: "Refusing …: The room is full." at the bot's `Hello` (first build: retried twice; the second build: "Request failed (permanent, not retried): [3] The room is full.") |
+| Full room, B: `multiplayer_test_drop {seconds: 0}` | A noticed first (its timeout counts from B's last packet); B rejoined at the first try in 0.2 s |
+| Full room, B: `multiplayer_test_drop {seconds: 0, noticeSeconds: 1}` (second build) | B back 1 s after the drop, before A noticed: A "User a500… connected again. Dropping their earlier connection.", "Player Player2 joined as actor 3"; the room 2 of 2, B synced |
+| Logs | No exception on either game in the whole run |
+
+**Not seen:** Steam's half of BUG-83 (a Steam client needs a second account, 1.13); a drop longer than the recovery's 60 s on Direct (Photon's was seen 2026-11-22: the same controller code); two machines.
+
 ## 2026-11-26 — 6.8: Steam's on-screen keyboard and the menu on a gamepad, Photon, one machine
 
 Build of `7fcb0f5` with 6.8 (`SteamTextInput`, the menu's navigation fix BUG-82), deployed at 14:52. Instance 1 alone on Windows (not a Steam Deck, Steam not in Big Picture mode), its save by Auto Continue; the harness's virtual gamepad.

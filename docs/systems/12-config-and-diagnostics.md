@@ -31,7 +31,7 @@ In the order they are bound, which is the order ModdingTools' Mods tab lists the
 | `Photon` / `App Id` | empty (use the built-in app) | Yes, read once at plugin start. Photon only |
 | `Multiplayer` / `Player Id` | empty, then a generated GUID | Yes, at connect: the user ID Photon connects with, the key of the player's save data. Photon only (Steam uses the Steam ID) |
 | `Debug` / `Trace Logging` | `false` | Yes — switches the detailed traces below on |
-| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon transport only (see `11-bots.md`) |
+| `Debug` / `Spawn Test Bot` | `false` | Yes, when a world finishes loading, on the Photon and Direct transports (see `11-bots.md`) |
 | `Debug` / `Host Streams For Remote Hobbits` | `true` | Yes, when a remote hobbit is created, on the host only: `false` stops the host loading areas around remote hobbits (a test aid for areas the host has not loaded; `14-authority-and-areas.md`). Clients never stream for remote hobbits |
 
 `Transport` is an enum entry (`Configs.TransportType`), which ModdingTools' Mods tab shows as a dropdown in the game's settings. The network layer is built once at plugin start, so a change takes effect when the game is next started; `Plugin.ActiveTransport` is the one actually in use. `Player Name`, `Room Name`, `Max Players` and the other room settings stay in the `Photon` section although both transports use them: installs have their values there, and the test harness writes `Photon` / `Room Name` and `Photon` / `Player Name` (and `Multiplayer` / `Transport`, `Debug` / `Spawn Test Bot`) by those names.
