@@ -5,6 +5,7 @@
 ### What's new
 
 - All food can be placed in decorate mode, not just meals.
+- The main menu shows the Continue save's place at its time of day: a picture taken as it saved, or one of 25 recorded places.
 
 ### What's changed
 

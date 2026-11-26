@@ -10,3 +10,5 @@ obj/
 
 # Per-machine game path
 Directory.Path.props
+Tools/MenuBackgrounds/previews/
+__pycache__/

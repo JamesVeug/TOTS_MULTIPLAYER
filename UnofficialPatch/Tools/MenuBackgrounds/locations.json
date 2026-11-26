@@ -1,0 +1,32 @@
+{
+ "times": [["dawn", 7, 0], ["morning", 10, 30], ["afternoon", 15, 0], ["evening", 19, 0], ["night", 22, 30]],
+ "size": [1600, 900],
+ "quality": 78,
+ "locations": [
+  {"slug": "pond", "name": "Old Ruby's Pond", "player": [-11.08, 4.06, -29.54], "camera": [-6.6, 6.6, -29.5, 268, 15]},
+  {"slug": "bywater-sign", "name": "The Bywater Sign", "player": [-0.63, 5.27, -9.55], "camera": [3.6, 8.36, -9.51, 269.5, 14.0]},
+  {"slug": "orlo-home", "name": "Orlo's Home", "player": [-33.62, 8.97, -28.24], "camera": [-29.4, 12.09, -28.21, 269.5, 14.0]},
+  {"slug": "lookout-hill", "name": "Lookout Hill", "player": [-48.84, 15.31, -28.24], "camera": [-47.0, 17.3, -33.0, 45.0, 8.0]},
+  {"slug": "east-road", "name": "The Great East Road", "player": [20.84, 5.53, -4.38], "camera": [25.03, 8.7, -4.34, 269.6, 14.0]},
+  {"slug": "ivy-bush", "name": "The Ivy Bush Inn", "player": [17.94, 3.19, 12.87], "camera": [22.11, 6.38, 12.9, 269.6, 14.0]},
+  {"slug": "village-square", "name": "The Village Square", "player": [-13.22, 4.04, 21.68], "camera": [-9.06, 7.25, 21.71, 269.6, 14.0]},
+  {"slug": "cotton-farm", "name": "Cotton Farm", "player": [-3.16, 9.85, -98.12], "camera": [-6.58, 13.68, -96.97, 108.6, 12.0]},
+  {"slug": "willow-workshop", "name": "Willow's Workshop", "player": [46.24, 12.46, -78.96], "camera": [42.85, 16.31, -77.82, 108.6, 12.0]},
+  {"slug": "green-dragon", "name": "The Green Dragon", "player": [-36.51, 5.86, 42.55], "camera": [-36.51, 9.06, 42.55, 90.0, 10.0]},
+  {"slug": "stone-bridge", "name": "The Stone Bridge", "player": [40.13, 5.42, 9.12], "camera": [36.78, 9.31, 10.25, 108.7, 12.0]},
+  {"slug": "ladles-jetty", "name": "Ladle's Jetty", "player": [-10.47, 1.1, 52.27], "camera": [-13.79, 5.0, 53.39, 108.7, 12.0]},
+  {"slug": "noakes-smial", "name": "Old Noakes' Smial", "player": [49.09, 1.66, 27.44], "camera": [45.79, 5.58, 28.56, 108.7, 12.0]},
+  {"slug": "secret-swamp", "name": "The Secret Swamp", "player": [23.01, 0.7, 39.0], "camera": [19.73, 4.64, 40.11, 108.7, 12.0]},
+  {"slug": "moomas-island", "name": "Mooma's Island", "player": [-27.82, 1.97, 67.97], "camera": [-27.82, 5.17, 67.97, 0.0, 10.0]},
+  {"slug": "sandyman-mill", "name": "Sandyman's Mill", "player": [-60.62, 4.61, 64.47], "camera": [-60.62, 7.81, 64.47, 270.0, 10.0]},
+  {"slug": "delphinium-tree", "name": "Delphinium's Tree", "player": [89.35, 10.93, -39.99], "camera": [89.35, 14.13, -39.99, 90.0, 10.0]},
+  {"slug": "three-farthing", "name": "Three-Farthing Stone", "player": [87.66, 12.34, -2.99], "camera": [87.66, 15.54, -2.99, 270.0, 10.0]},
+  {"slug": "stone-tower", "name": "Old Stone Tower", "player": [-124.47, 7.15, -2.94], "camera": [-124.47, 10.35, -2.94, 270.0, 10.0]},
+  {"slug": "orchard", "name": "Day Dreamer's Orchard", "player": [-141.75, 11.15, 35.63], "camera": [-141.75, 14.35, 35.63, 180.0, 10.0]},
+  {"slug": "forest", "name": "The Forest", "player": [118.59, 12.4, -74.46], "camera": [118.59, 15.6, -74.46, 180.0, 10.0]},
+  {"slug": "forest-glade", "name": "Forest Glade", "player": [143.54, 13.72, -56.52], "camera": [143.54, 16.92, -56.52, 270.0, 10.0]},
+  {"slug": "farm-pond", "name": "Cotton Farm Pond", "player": [27.73, 3.84, -131.73], "camera": [27.73, 7.04, -131.73, 270.0, 10.0]},
+  {"slug": "home-garden", "name": "Home (garden)", "player": [6.5, 9.52, -60.5], "camera": [14.0, 13.5, -58.0, 250.0, 14.0]},
+  {"slug": "home-inside", "name": "Home (inside)", "player": [2.77, 9.46, -60.88], "camera": [-1.2, 10.7, -59.0, 262.0, 8.0], "interior": {"area": "HomeInteriorAreaId", "scan": [-14, -80, 10, -48, 10.0, 0.5], "floor": [9.3, 9.8], "extraBoxes": [[0.5, -64.6, 4.3, -59.3]], "note": "the bedroom: its area detector is a mesh the scan cannot test"}}
+ ]
+}

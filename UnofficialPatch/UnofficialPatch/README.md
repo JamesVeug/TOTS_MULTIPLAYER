@@ -9,6 +9,7 @@ Everything this mod changes, compared with the game without any mods.
 ### What's new
 
 - All food can be placed around the home in decorate mode, not just meals: ingredients, fish, cheeses, jams and seasonings, from the backpack or pantry.
+- The main menu shows the place your Continue save was made, at its time of day, slowly zooming, instead of always the mill: a picture of the view taken as the game saved (without hobbits, animals or the guide bird), or, for saves made before, the nearest of 25 places around Bywater and your home recorded at dawn, morning, afternoon, evening and night. Settings, in the Mods tab or the config file: `Main Menu` / `Place Background` turns all of it off; `Picture Each Save` stops the pictures of each save.
 
 ### What's changed
 
@@ -26,3 +27,5 @@ Install BepInEx 5, then copy the `UnofficialPatch` folder into `BepInEx\plugins\
 ## Removing the mod
 
 Put away any food you placed (other than meals) first: without the mod it disappears from the save.
+
+The pictures of your saves are kept in `AppData\LocalLow\WetaWorkshop\TotS\UnofficialPatch\` in your user folder; delete that folder too.
