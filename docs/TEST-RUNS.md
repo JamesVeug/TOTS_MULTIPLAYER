@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — the Steam transport's first run: hosting alone, one machine
+
+Build of `10a3550` with Steam as the default transport (the user's choice after 6.4), deployed at 13:37. Instance 1 alone, switched to Steam with `game_transport` and back to Photon afterwards; its save (Auto Continue). Saves backed up first (`20261126-133843-steam-host-alone`); afterwards every save and `UserPrefs.dat` byte-identical to the backup. **The first time the Steam layer has run at all.**
+
+| Step | Seen |
+|---|---|
+| Start on Steam | `Connected to Steam!` (the layer waits for the game's own Steam start); the metre "Offline: in no room", no ping out of a room |
+| Host Multiplayer (pause menu) | `Creating room: E9E4B322`, `Created room: E9E4B322 (lobby 109775241334458460, up to 10 players)`, every service synced; the game's popup with the room name; the metre "Hosting, Room E9E4B322 (1/10), You are the host" |
+| Lorebook, Players tab | One row, the user ID the Steam ID (`76561197960696535`), "Ping: not known" for the host (Steam has no server to measure against) |
+| `multiplayer_leave` | Left the room; the area table started again |
+| Main menu, Host Game, Multiplayer | The Steam texts ("Over Steam: the others join with your room name", "Public rooms on Steam", "Steam lists rooms from everywhere"); no region line or Change region; the room list's lobby search answered "No public rooms on Steam right now" |
+| Join "E9E4B322" (nobody hosting) | "Could not join "E9E4B322": No room named 'E9E4B322' was found." (the left lobby was gone) |
+| Main menu Continue | Loaded offline, Host Multiplayer in the pause menu |
+
+The README's screenshots were retaken in this run (Steam's menus and metre). Seen on the way: after leaving a room in the world, the Lorebook kept its Players tab until it was opened again (the tab is added when the Lorebook is set up).
+
+Not seen: anything with a second player (it needs a second Steam account on another machine, 1.13), a public lobby found by another game, a password on Steam, a drop and recovery on Steam.
+
 ## 2026-11-26 — 6.6 and 6.3: the players' README's screenshots, the package, Photon, one machine
 
 Build of `cffb459` (6.6's screenshots), then with 6.3's changes deployed at 12:39. Instance 1 alone, its save (Auto Continue was on, so the game went straight into it, offline). Saves backed up first (`20261126-122859-readme-screenshots`); afterwards every save and `UserPrefs.dat` byte-identical to the backup.

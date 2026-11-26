@@ -96,10 +96,12 @@ internal static class Configs
     /// <summary>The network a session runs over. Every player in a session must use the same one.</summary>
     public enum TransportType
     {
-        /// <summary>Photon's cloud servers. Works without Steam, and is what the test bot uses.</summary>
-        Photon,
-        /// <summary>Steam lobbies and Steam's relay network. Every player needs their own Steam account.</summary>
-        Steam
+        // Listed in the Mods tab's dropdown in this order; stored by name, so the order can change.
+
+        /// <summary>Steam lobbies and Steam's relay network, the default. Every player needs their own Steam account.</summary>
+        Steam,
+        /// <summary>Photon's cloud servers, for testing: two copies of the game on one machine, the test bot.</summary>
+        Photon
     }
 
     /// <summary>
@@ -272,15 +274,6 @@ internal static class Configs
             "On Photon and on Steam. On: the room you host is listed in the Multiplayer menu's list of open rooms (of your region, on Photon), with your name and whether it has a password, so players can pick it instead of typing its name. Off: only players you tell the room name can find it. Changes a room you host at once.");
         m_Photon_PublicRoom.SettingChanged += (_, _) => RoomListings.Publish();
 
-        // The value is a display name from the regions table, not a Photon region code.
-        // A default that is not in the list makes BepInEx fall back to the first entry (Asia).
-        // Was "Fixed Region" (Photon's own name for it) until 5.7.
-        m_Photon_FixedRegion = Bind("Photon", "Region", DefaultRegionDisplayName,
-            "Photon only. Which region's server to play through. Rooms are per region, so everyone who plays together must pick the same one; a region close to all of you gives the best ping (the Multiplayer menu's Change region measures each one's). Changes at once when you are in no room; in a room, once you have left it.",
-            regions.Select(a=>a.DisplayName).ToArray());
-        Migrate(m_Photon_FixedRegion, "Photon", "Fixed Region");
-        m_Photon_FixedRegion.SettingChanged += (_, _) => RegionSwitch.ApplyConfigured("the region setting changed").Forget();
-
         // A list of values: a dropdown in the Mods tab. Not a range: ModdingTools builds a range as a copy of the game's
         // camera sensitivity slider and looks for a child named "Label" to write the key into, which that slider does not
         // have, so the entry would read "Camera Sensitivity" (seen 2026-11-26). At most 10 (decided by Claude, review,
@@ -312,9 +305,21 @@ internal static class Configs
         m_Multiplayer_AppearanceSave = Bind("Multiplayer", "Appearance Save", "",
             "Which of your saves your hobbit looks like the first time you join someone else's world: its name in the game's save list (the save file's name without .tots). Leave it empty to look like the hobbit of the save Continue would load. The wardrobe then opens, so you can change your look there; in a world you have played in before, your hobbit looks as you left it. Read each time you join.");
 
-        // An enum entry: ModdingTools shows it as a dropdown in the Mods tab of the game's settings
-        m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Photon,
-            "Which network to play over. Photon uses Photon's servers and is the one the test bot works with. Steam uses Steam lobbies and Steam's relay network, and needs every player to have their own Steam account. Everyone in a session must pick the same one. Requires reopening your game.");
+        // An enum entry: ModdingTools shows it as a dropdown in the Mods tab of the game's settings. Steam by default and
+        // Photon for testing (the user, 2026-11-26, after the Photon licence check, 6.4: Photon's terms do not clearly allow
+        // shipping its SDK in a public mod). Only a fresh settings file takes the default: an install that has the entry
+        // keeps its value.
+        m_Multiplayer_Transport = Bind("Multiplayer", "Transport", TransportType.Steam,
+            "Which network to play over. Steam (the default) uses Steam lobbies and Steam's relay network: every player needs their own Steam account, and nothing else to set up. Photon uses Photon's servers and is for testing the mod (two copies of the game on one computer, the test bot). Everyone in a session must pick the same one. Requires reopening your game.");
+
+        // Photon only, so with the Photon settings below the network's (it was the sixth entry, 5.7, while Photon was the
+        // default). The value is a display name from the regions table, not a Photon region code. A default that is not in
+        // the list makes BepInEx fall back to the first entry (Asia). Was "Fixed Region" (Photon's own name for it) until 5.7.
+        m_Photon_FixedRegion = Bind("Photon", "Region", DefaultRegionDisplayName,
+            "Photon only. Which region's server to play through. Rooms are per region, so everyone who plays together must pick the same one; a region close to all of you gives the best ping (the Multiplayer menu's Change region measures each one's). Changes at once when you are in no room; in a room, once you have left it.",
+            regions.Select(a=>a.DisplayName).ToArray());
+        Migrate(m_Photon_FixedRegion, "Photon", "Fixed Region");
+        m_Photon_FixedRegion.SettingChanged += (_, _) => RegionSwitch.ApplyConfigured("the region setting changed").Forget();
 
         m_Photon_AppId = Bind("Photon", "App Id", "",
             "Photon only. Advanced. Your own Photon Realtime App Id. Leave empty to use the one built into the mod, which every player shares. All players in a session must use the same App Id. Requires reopening your game.");

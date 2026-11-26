@@ -27,7 +27,7 @@ A few words this guide uses:
 
 ### What everyone needs
 
-- **Tales of the Shire on Steam**, on a Windows PC, each player with their own copy.
+- **Tales of the Shire on Steam**, on a Windows PC, each player with their own copy and their own Steam account. The mod plays together through Steam, so there is nothing else to sign up for.
 - **The same version of everything.** Every player needs the same version of the game, of this mod and of every other mod they use. The game refuses to let someone join when anything differs. Steam updates the game by itself, so this usually means: everyone installs the same download of this mod, and nobody has an extra mod the others don't have.
 - **A friend to play with**, and a way to tell each other the room name (a message, a call).
 - **An internet connection.** You don't need to open anything on your router.
@@ -92,9 +92,9 @@ The first two come from **Nexus Mods**, a website for game mods. It asks you to 
 
 Start the game from Steam as usual. The first start with mods takes a little longer.
 
-The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner shows your **Ping** (how long a message takes to reach the internet servers the mod uses and come back, in thousandths of a second; lower is better).
+The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner says **Offline: in no room** (while you play together it shows the room and how fast your connection to the host is).
 
-![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Ping 208 ms, Offline: in no room".](images/main-menu.jpg)
+![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Offline: in no room".](images/main-menu.jpg)
 
 If you don't see them:
 
@@ -117,13 +117,12 @@ You can change your name, the room name and the password in the Host Game and Mu
 | **Room Name** | The room you host, or the room you join. One is made up for you; you can change it to anything. |
 | **Room Password** | Optional. If you host with a password, everyone who joins must type it. Leave it empty for none. It is kept in a plain text file on your computer, so don't use a password you use anywhere else. |
 | **Public Room** | Ticked: the room you host shows in everyone's list of open rooms, so anyone can find it. Unticked (the usual): only people who know the room name can find it. |
-| **Region** | Which part of the world's servers you play through. **Everyone who plays together must pick the same one.** The **Change region** button in the Host Game and Multiplayer menus shows how fast each one is for you. |
 | **Max Players** | The most players a room you host can have, you included: 2 to 10. |
 | **Everyone Goes To Bed** | Unticked (the usual): in a world you host, your bed ends the day for everyone. Ticked: the day ends when every player has gone to bed. See [The day and the night](#the-day-and-the-night). |
 | **Chat Key** | The key that opens the chat while you play. Enter, unless you change it. |
-| **Network Metre** | The small box in the top-right corner. **Off** shows only your ping, **On** (the usual) also the room and who hosts it, **Full** every player's ping, for finding out what is wrong. |
+| **Network Metre** | The small box in the top-right corner. **On** (the usual) shows the room, who hosts it, and your **ping** once you have joined someone (how long a message takes to reach the host and come back, in thousandths of a second; lower is better). **Off** shows only the ping, **Full** every player's, for finding out what is wrong. |
 | **Appearance Save** | The first time you join a friend's world, your hobbit looks like the hobbit in one of your own saves. Empty means the save the main menu's Continue would load; or type the name of a save as the save list shows it. |
-| Everything below Appearance Save | For people making the mod, or set once for you. **Leave them as they are.** One lets you play over Steam's own network instead of the usual servers: that has never been tried, so don't pick it. **Player Id** is how a host's world recognises you: never copy it to another computer. |
+| Everything below Appearance Save | For people making the mod. **Leave them as they are.** The first, **Transport**, must say **Steam** for everyone: its other choice is for testing the mod, and the settings after it (Region, App Id, Player Id and the rest) only matter for that. |
 
 Changes apply at once, except **Active**, which needs a restart.
 
@@ -135,7 +134,7 @@ Changes apply at once, except **Active**, which needs a restart.
 
 1. On the main menu, press **Host Game**.
 
-   ![The Host Game menu: Your name, Room name and Password fields, two tick boxes ("List my room publicly when I host" and "Everyone goes to bed to end the day"), the New Game, Continue and Load Game buttons, and on the right an explanation, the region and a Change region button.](images/host-game-menu.jpg)
+   ![The Host Game menu: Your name, Room name and Password fields, two tick boxes ("List my room publicly when I host" and "Everyone goes to bed to end the day"), the New Game, Continue and Load Game buttons, and on the right an explanation.](images/host-game-menu.jpg)
 
 2. Check **Your name** and the **Room name**. Choose a room name only your friends will guess, or keep the one made up for you. If you like, type a **Password**.
 3. Tick **List my room publicly when I host** if you want anyone to be able to find your room, and **Everyone goes to bed to end the day** if you want that rule (see [The day and the night](#the-day-and-the-night)).
@@ -157,11 +156,10 @@ The main menu's own **Continue**, **New Game** and **Load Game** play on your ow
 1. Wait until your friend says they are in their world and gives you the room name.
 2. On the main menu, press **Multiplayer**.
 
-   ![The Multiplayer menu: Your name, Room name and Password fields and a Join button; on the right, a list of open rooms (empty here: "No public rooms in USA, East right now"), the region and a Change region button.](images/multiplayer-menu.jpg)
+   ![The Multiplayer menu: Your name, Room name and Password fields and a Join button; on the right, a list of open rooms (empty here: "No public rooms on Steam right now").](images/multiplayer-menu.jpg)
 
 3. Type **Your name** and the host's **Room name** exactly as they gave it. If they set a password, type it in **Password**.
-4. Make sure the **Region** at the bottom right is the same as the host's. If not, press **Change region** and pick theirs.
-5. Press **Join**. The menu says "Joined. Waiting for the host's world…" and then the host's world loads, as when you load a save. A big world can take a little while.
+4. Press **Join**. The menu says "Joined. Waiting for the host's world…" and then the host's world loads, as when you load a save. A big world can take a little while.
 
 Instead of typing a room name, you can pick a room from **Open rooms** on the right, if its host made it public.
 
@@ -173,9 +171,9 @@ If the join does not work, the menu says why, and you can try again at once. See
 
 - **Seeing each other.** The other players' hobbits walk, run and work in the world with their own looks, and their hobbit's name floats above them. The map shows where they are.
 - **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type.
-- **Who is playing.** The pause menu has a **Players** tab (after Game Options) while you play together. It shows the room name to give your friends, everyone who is playing, and how fast their connection is (their ping).
+- **Who is playing.** The pause menu has a **Players** tab (after Game Options) while you play together. It shows the room name to give your friends, everyone who is playing, and how fast each joined player's connection to the host is (their ping).
 
-  ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping, and "Host · you".](images/players-tab.jpg)
+  ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping ("not known" for the host, who has no one to measure it against), and "Host · you".](images/players-tab.jpg)
 
 - **Removing a player (the host only).** In the Players tab, pick the player and press **Remove**. You can choose **Remove** (they can join again) or **Remove and block** (they can't join again until you host again). Their game tells them and carries on on its own.
 
@@ -266,8 +264,7 @@ None of these should harm your saves, but you may notice them.
 - **Gifts are backpack items only**: no coins.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
-- **The mod uses servers shared by everyone who plays it.** If a great many people play at once, joining may be refused for a while.
-- **Playing over Steam's own network has never been tried.** Leave that setting as it is.
+- **Playing together over Steam is new.** Hosting has been tried, and the room shows up for others, but two players on two computers joining each other over Steam has not been tried yet. If joining does not work for you, please tell us (see [Reporting a problem](#reporting-a-problem)).
 
 ---
 
@@ -276,7 +273,7 @@ None of these should harm your saves, but you may notice them.
 There are no dates: this is made in spare time. Ideas being worked on or looked into:
 
 - **A new host when the host leaves**, so the others can carry on together in the shared world.
-- **Trying the Steam option** with real players on different computers.
+- **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Playing without any outside server**, the players' games connecting straight to each other.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (being looked into).
@@ -291,16 +288,16 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 
 | The menu says | What to do |
 |---|---|
-| No room named "…" is open | Check the room name with the host, letter by letter. Check that they have pressed Host Game (or Host Multiplayer) and are in their world, and that you both have the same **Region**. With a new game, wait until the host's opening is over. |
+| No room named "…" was found | Check the room name with the host, letter by letter (capitals count). Check that they have pressed Host Game (or Host Multiplayer) and are in their world. With a new game, wait until the host's opening is over. |
 | The room "…" needs a password / Wrong password | Ask the host for the password, type it in **Password** and press **Join** again. |
 | The room "…" is full | The host can raise **Max Players** in the Mods settings and host again. |
 | … runs version … of the mod and you have … / the Multiplayer mod differs | You and the host have different versions of this mod. Both install the same download. |
 | the game differs | One of you has an older version of the game. Let Steam update it (restart Steam if needed). |
 | other mods differ | One of you has a mod the other doesn't have, or another version of it. Everyone needs exactly the same mods. |
 | The host has removed you from "…" | The host blocked you. You can join again once they host anew. |
-| Not connected to the network | Check your internet connection, then try again. |
+| Not connected to Steam | Check that Steam is running and online (not in offline mode), then try again. |
 
-**It is slow or jumpy.** Look at the **Ping** in the top-right corner of each player's screen. If it is high for some of you, pick a region nearer to all of you: **Change region** in the Host Game and Multiplayer menus shows each region's ping, and everyone must move to the same one.
+**It is slow or jumpy.** Look at the **ping** in the top-right corner of each joined player's screen: it is how long their messages take to reach the host and back. The host's internet connection matters most, since every message goes through the host's game: the player with the steadiest connection makes the best host. Closing downloads and video streams on the host's computer helps.
 
 **My hobbit looks wrong in a friend's world.** Change it at the wardrobe in their world, or set **Appearance Save** to the save whose hobbit you want, before joining a world for the first time.
 

@@ -1,6 +1,6 @@
 # Transport layer
 
-**Status:** two transports, chosen with the `Multiplayer` / `Transport` config entry. Photon (default): connect, create/join room and custom packets are wired, with results and timeouts reported; seen working in game for a host and a bot (`TEST-RUNS.md`), failure paths and timeouts untested. Steam: written and compiling, **never run**; it needs two Steam accounts that own the game to try.
+**Status:** two transports, chosen with the `Multiplayer` / `Transport` config entry; **Steam is the default and Photon is for testing** (the user, 2026-11-26, after the Photon licence check, `../reference/PHOTON-LICENCE.md`). Photon: connect, create/join room and custom packets are wired, with results and timeouts reported; everything in `TEST-RUNS.md` up to 2026-11-26 ran on it (two copies on one machine, test bots). Steam: **hosting alone seen on 2026-11-26** (one machine: the connection, a lobby created and closed, the Players tab, the room list's search, a join of a room nobody hosts refused); a client joining has never run: it needs two Steam accounts that own the game, on two machines (1.13). A third, direct layer is backlog 6.5.
 
 ## Key files
 
@@ -138,7 +138,7 @@ Messages are read in `SteamService.Update` (`SocketManager.Receive` / `Connectio
 
 ## Known issues
 
-- The Steam transport has never been run. The first things to check with two accounts: that an `Invisible` lobby is returned by the name search, that the relayed connection opens, and how long a real save takes to arrive.
+- A Steam client has never run (hosting alone was seen on 2026-11-26). The first things to check with two accounts: that an `Invisible` lobby is returned by the name search, that the relayed connection opens, and how long a real save takes to arrive.
 - Steam: a room's name is not a secret. Anyone running the mod could list the lobbies of the game's app ID and read it.
 - Steam: `PlayerTtl` / rejoin-as-the-same-actor does not exist; a player who drops comes back as a new actor (with the same `UserID` and unique ID).
 
