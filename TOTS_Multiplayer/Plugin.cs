@@ -124,7 +124,8 @@ internal class Plugin : BaseUnityPlugin
         gameObject.AddComponent<NewGameHosting>(); // 1.12: Host Game's New Game is hosted once the game's opening is over
         gameObject.AddComponent<JoinerWardrobe>(); // 1.12: a player new to the world they joined gets the wardrobe
         HostResync.Init(); // 4.2: a client that misses some of the host's packets reloads the host's world
-        
+        HeadlessServer.Init(); // 6.7 spike: batch mode's frame cap, and --multiplayer-host
+
         GameObject networkMetre = new GameObject("NetworkMetre");
         networkMetre.transform.SetParent(transform);
         networkMetre.AddComponent<NetworkMetre>();

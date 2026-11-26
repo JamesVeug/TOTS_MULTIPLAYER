@@ -10,7 +10,9 @@ Paths are relative to the repo root. `Example/…` means `TOTS_Multiplayer/Examp
 
 ## Summary
 
-None open. A new one goes in a table here: ID, severity, area, one line.
+| ID | Severity | Area | One-line |
+|---|---|---|---|
+| BUG-84 | Low | Save data / records | A client's emote wheel, saved outfits and pinned tasks are the host's, and its own changes to them are not kept |
 
 ---
 
@@ -30,7 +32,10 @@ None open.
 
 ## Low
 
-None open.
+### BUG-84 — A client's emote wheel, saved outfits and pinned tasks are the host's, and its own changes to them are not kept
+`SaveData/NetworkPlayerData.cs`, `PlayerProgress.cs` · Verified against game code (found by 6.7's read-through, 2026-11-26; not seen in game). Some of what the game keeps for "the player" is a block of the world save of its own, and a client's record (G-21) carries none of them: the emote wheel (`EmoteManager.WriteSaveGame`, `EmoteLoadout`), the saved outfits (`CharacterCustomisationManager`, `m_SavedOutfits`), the pinned tasks and tracked steps (`TaskTrackerManager`), and smaller ones (the day summary's activity, `PlayerDailyActivityTracker`; the UI's "new" badges, `NewBadgeHandler`; emotes played, photos taken and play time, `MiscReferenceDataLookup`). A joiner reads them from the host's world, so it gets the host's; what it changes during the session is never sent (a client never saves, G-20), so its next join gives it the host's again. A record's equipped tool index is also the host's (the game's `PlayerManager` writer reads it from `PlayerHandManager`, `PlayerManager.cs` around line 509). The tools themselves (`PlayerHandManager`'s slots) are the household's by design.
+
+**Fix:** more of A-11's progress blocks (`PlayerProgress`, the inventory message's block list, a new block name each, no format change): write each system's block on the client with the game's writer, keep it in the record, and on a join read the record's with the game's reader once the system has read the host's (as `TryApplyOwnProgress` does for clubs and tutorials). A player new to the world keeps the game's defaults (an empty outfit list, the default wheel). The equipped tool index: write the record's own after the game's writer.
 
 ---
 

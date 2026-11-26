@@ -342,6 +342,18 @@ internal static partial class ControlTools
             joinerWardrobe = Safe(JoinerWardrobe.Report),
             // The network metre (5.10): its mode, whether it shows, its text, this game's ping as the transport measures it
             metre = Safe(NetworkMetre.Report),
+            // The headless server spike (6.7): batch mode, a GPU device or none, the frame cap, --multiplayer-host's outcome
+            headless = Safe(() => new
+            {
+                batchMode = HeadlessServer.BatchMode,
+                noGraphics = HeadlessServer.NoGraphics,
+                graphicsDevice = SystemInfo.graphicsDeviceType.ToString(),
+                targetFrameRate = Application.targetFrameRate,
+                vSyncCount = QualitySettings.vSyncCount,
+                hostOnLoad = HeadlessServer.HostOnLoad,
+                hosted = HeadlessServer.Hosted,
+                lastHostOutcome = HeadlessServer.LastHostOutcome,
+            }),
             // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left
             recovery = Safe(RecoveryReport),
             // A client's reload of the host's world after a gap in the host's packets (4.2)

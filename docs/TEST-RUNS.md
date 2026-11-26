@@ -2,6 +2,26 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 6.7: a headless server spike, Direct, two copies on one machine
+
+Builds of `4ad0bdb`, then with the spike's test aid (`HeadlessServer.cs`; `systems/21-headless-server.md`). A (instance 1) started by the harness with Steam's launch environment and Unity's batch-mode arguments, ModdingTools' `Auto Continue Save` on (it loads the latest save); B (instance 2) normal; both `--multiplayer-transport Direct`. Saves backed up first (`20261126-213729-headless-spike`); the one save A wrote discarded and the backup restored afterwards (verified).
+
+| Step | Seen |
+|---|---|
+| A: `-batchmode -nographics`, no test aid | The control server answered, the world's 17 scenes and the player loaded, then `WorldLoading` for 240 s: "Warming up shaders..." every frame (`LoadingWorldGameState` waits for the loading screen's shader variants, which never warm up without a GPU device). Errors every frame: `CameraSettings.Update` NullReferenceException (no keyboard), `WindGenerator.LateUpdate` "Kernel 'CSMain' not found", "Invalid pass number (0) for Graphics.Blit (Material "Internal/BlendLightmapColours")". 4.0 GB working set, 1.7 cores, log 9.7 MB in 5 min |
+| A: `-batchmode` (a GPU device, no window) | In the world in 27 s. Uncapped: 259 fps, 3.9 ms a frame, 4.9 cores; 5.8 GB working set, 10.2 GB private, 3.9 GB of GPU memory. `CameraSettings` throws every frame (no keyboard; 25,500 in the run) |
+| A hosts (`multiplayer_host`), B joins by `127.0.0.1` | Room `192.168.68.108:7777`; B synced 11.6 s after the join; B shows A's hobbit with its look and name tag, first at the place of an old record of A's own user ID in the save, moved to A's real place by A's first idle movement packet within a second (a joiner places the host's hobbit before its first packet: by design) |
+| A: `-batchmode -nographics` with the test aid (first build) | In the world in 29 s (warm-up skipped), 30 fps (the cap), 4.9 ms of main thread a frame, 1.5 cores, 4.2 GB working set, 4.5 GB private, no GPU memory. `--multiplayer-host` refused: "not in a world" (the load's completed event comes before the game counts itself in the world) |
+| A: the same, second build (`--multiplayer-host` waits for the world) | Hosted `192.168.68.108:7777` by itself about 30 s after starting ("Hosting room ... (--multiplayer-host on the command line)") |
+| B joins A | Synced 9.7 s after the join; A's villagers on B driven by A; Orlo and Rosie walked 10.6 m and 13.9 m in 20 s on A (the NavMesh without a GPU) |
+| A, after hosting | **Held in `ModalUI` for the whole run** by this mod's own "You are hosting this world" notice (`SessionNotice`), which nothing can close there: `modal_advance` found no button on it (no rendered UI). A's clock vote was off ("Player2 is roaming" ran the clock). `ToolTipImage.Update` threw every frame meanwhile (it reads the mouse) |
+| A: `multiplayer_test_save {allowHost}` | Save #1 written with B in the room: B's inventory collected in 0.77 s, 2 player records |
+| A with B in the room, 10 s | 30 fps, 6.3 ms of main thread a frame (at most 37 ms), 4.3 GB working set; sent 1.9 KB/s (background villagers and animals 1.2 KB/s, villagers 0.45 KB/s, world action results 0.18 KB/s) |
+| A: `multiplayer_look` | UMA never finished a hobbit without a GPU device: A's own and B's hobbit with their slots built, `meshDirty`, no renderers |
+| Logs, last run | The lightmap blit about 13 a second, `ToolTipImage` while the modal was up, one `ButoRenderFeature` exception; nothing from this mod |
+
+Not done: a night on the server (the day summary waits for its Continue, `TESTING.md`; the harness's day tools press it, so they cannot show it), a start from Steam's launch options, two machines, a cutscene or a shared meal with the server's hobbit.
+
 ## 2026-11-26 — 4.7: dispatch through delegates, Direct, two copies on one machine
 
 Build of `fcf8ef1` with 4.7 (`PacketCallback` delegates, compiled event constructors). Both copies on Direct; A hosted, B joined by `127.0.0.1:7777`, a bot on A walked a 5 m circle.
