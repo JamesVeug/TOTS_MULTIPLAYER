@@ -2,8 +2,11 @@ using HarmonyLib;
 using TotS;
 using TotS.Clubs;
 using TotS.Clubs.Missions;
+using TotS.Customisation;
+using TotS.DateTime;
 using TotS.Scripts.DLC;
 using TotS.Tutorialisation;
+using TotS.UI;
 using TotS.Unlock;
 
 namespace Multiplayer;
@@ -61,6 +64,45 @@ public static class Progress_Patches
     [HarmonyPatch(typeof(TutorialManager), nameof(TutorialManager.PostReadSaveGame))]
     [HarmonyPostfix]
     private static void TutorialManager_PostRead_Postfix() => Read(PlayerProgress.TutorialsKey);
+
+    // ---- BUG-84: the rest of the player's own (PlayerPersonal)
+
+    /// <summary>The emote wheel as the game's prefab has it, before any read: a player new to a world gets it.</summary>
+    [HarmonyPatch(typeof(EmoteManager), "OnEnable")]
+    [HarmonyPrefix]
+    private static void EmoteManager_OnEnable_Prefix(EmoteManager __instance) => PlayerPersonal.NoteDefaultEmotes(__instance);
+
+    [HarmonyPatch(typeof(EmoteManager), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void EmoteManager_PostRead_Postfix() => Read(PlayerPersonal.EmotesKey);
+
+    [HarmonyPatch(typeof(CharacterCustomisationManager), nameof(CharacterCustomisationManager.PostReadSaveGame))]
+    [HarmonyPostfix]
+    private static void Outfits_PostRead_Postfix() => Read(PlayerPersonal.OutfitsKey);
+
+    [HarmonyPatch(typeof(TaskTrackerManager), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void TaskTracker_PostRead_Postfix() => Read(PlayerPersonal.PinnedTaskKey);
+
+    [HarmonyPatch(typeof(PlayerDailyActivityTracker), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void DayActivity_PostRead_Postfix() => Read(PlayerPersonal.DayActivityKey);
+
+    [HarmonyPatch(typeof(NewBadgeHandler), nameof(NewBadgeHandler.PostReadSaveGame))]
+    [HarmonyPostfix]
+    private static void Badges_PostRead_Postfix() => Read(PlayerPersonal.BadgesKey);
+
+    [HarmonyPatch(typeof(MiscReferenceDataLookup), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void Misc_PostRead_Postfix() => Read(PlayerPersonal.MiscKey);
+
+    [HarmonyPatch(typeof(SharedMealReferenceDataLookup), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void Meals_PostRead_Postfix() => Read(PlayerPersonal.MealsKey);
+
+    [HarmonyPatch(typeof(DateTimeManager), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void Clock_PostRead_Postfix() => Read(PlayerPersonal.PassOutsKey);
 }
 
 /// <summary>Unlocks (backlog A-11, <see cref="UnlockSync"/>): the household's, told to every game.</summary>

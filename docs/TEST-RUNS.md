@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — BUG-84: the rest of each player's own state, Direct, two copies on one machine
+
+Build of `8142743` with `PlayerPersonal` (eight more progress blocks) and the test aid `multiplayer_test_personal`. A (instance 1) started with `--multiplayer-transport Direct --multiplayer-host` (its latest save, hosted by itself); B (instance 2) on Direct, joined by `127.0.0.1`. B's record in that save had no such blocks. Saves backed up first (`20261126-221458-bug-84`); the two saves A wrote discarded and the backup restored afterwards (verified).
+
+| Step | Seen |
+|---|---|
+| A's hosting notice | `modal_advance` does not know this mod's popup (it reported a decision with no buttons, in a windowed game too); `ui_click {text: "OK"}` closed it |
+| A: `test_personal {emoteSlot: 6, emote: Laughter, saveOutfit, photo}` | A's own: the wheel with Laughter in slot 6, 1 saved outfit, 1 photo; already 315 badges, 1 shared meal, 2 pass-outs, the main tale pinned |
+| B joins | Synced 11.6 s. Every one of the 15 blocks in place (`multiplayer_progress` `ownInPlace.applied`); B's log: "has no Emotes in this world ... the game's own wheel" (no Laughter), no outfit (the host's had 1), no badge (315), no emote played or photo (1, 1), no shared meal (1), never passed out (2), "the day starts now" (its own baselines, a fingerprint unlike A's); nothing pinned, then the main tale pinned by the game |
+| B: `test_personal {emoteSlot: 7, emote: Joy, saveOutfit, photo, passOuts: 1, pin: none}` | Within 7 s A's record of B had the same eight fingerprints as B's own (Joy in slot 7, `pinned 0`, `passed out 1`) |
+| B leaves and joins again (from its world) | Synced 11.9 s; the Joy wheel, 1 outfit, 1 photo, 1 pass-out and the day's baselines (from today, the same fingerprint) back; the pin: the main tale (B had unpinned; the game pins the main tale when nothing is) |
+| B pins a side quest (`100000200007c7d`), A's record has it, B rejoins | The main tale pinned again: the game pins the main tale over a pin its read leaves unresolved, as its trackers are rebuilt |
+| A alone, offline: pins the same side quest, saves, loads that save (`save_load`) | The main tale pinned after the load: the game's own load does the same (the mod takes no part in an offline load's pin) |
+| A writes a save with B in the room (`test_save`), `save_contents` | B's record carries its eight blocks with the fingerprints above; A's collected B's inventory in 0.58 s |
+| Logs | No exception from this mod on either game |
+
 ## 2026-11-26 — 6.7: a headless server spike, Direct, two copies on one machine
 
 Builds of `4ad0bdb`, then with the spike's test aid (`HeadlessServer.cs`; `systems/21-headless-server.md`). A (instance 1) started by the harness with Steam's launch environment and Unity's batch-mode arguments, ModdingTools' `Auto Continue Save` on (it loads the latest save); B (instance 2) normal; both `--multiplayer-transport Direct`. Saves backed up first (`20261126-213729-headless-spike`); the one save A wrote discarded and the backup restored afterwards (verified).
@@ -14,7 +30,7 @@ Builds of `4ad0bdb`, then with the spike's test aid (`HeadlessServer.cs`; `syste
 | A: `-batchmode -nographics` with the test aid (first build) | In the world in 29 s (warm-up skipped), 30 fps (the cap), 4.9 ms of main thread a frame, 1.5 cores, 4.2 GB working set, 4.5 GB private, no GPU memory. `--multiplayer-host` refused: "not in a world" (the load's completed event comes before the game counts itself in the world) |
 | A: the same, second build (`--multiplayer-host` waits for the world) | Hosted `192.168.68.108:7777` by itself about 30 s after starting ("Hosting room ... (--multiplayer-host on the command line)") |
 | B joins A | Synced 9.7 s after the join; A's villagers on B driven by A; Orlo and Rosie walked 10.6 m and 13.9 m in 20 s on A (the NavMesh without a GPU) |
-| A, after hosting | **Held in `ModalUI` for the whole run** by this mod's own "You are hosting this world" notice (`SessionNotice`), which nothing can close there: `modal_advance` found no button on it (no rendered UI). A's clock vote was off ("Player2 is roaming" ran the clock). `ToolTipImage.Update` threw every frame meanwhile (it reads the mouse) |
+| A, after hosting | **Held in `ModalUI` for the whole run** by this mod's own "You are hosting this world" notice (`SessionNotice`), which nobody presses on a server: `modal_advance` found no button on it (it does not know this popup in a windowed game either, the BUG-84 run above; `ui_click` was not tried here). A's clock vote was off ("Player2 is roaming" ran the clock). `ToolTipImage.Update` threw every frame meanwhile (it reads the mouse) |
 | A: `multiplayer_test_save {allowHost}` | Save #1 written with B in the room: B's inventory collected in 0.77 s, 2 player records |
 | A with B in the room, 10 s | 30 fps, 6.3 ms of main thread a frame (at most 37 ms), 4.3 GB working set; sent 1.9 KB/s (background villagers and animals 1.2 KB/s, villagers 0.45 KB/s, world action results 0.18 KB/s) |
 | A: `multiplayer_look` | UMA never finished a hobbit without a GPU device: A's own and B's hobbit with their slots built, `meshDirty`, no renderers |

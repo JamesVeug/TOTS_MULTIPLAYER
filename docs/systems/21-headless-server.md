@@ -37,7 +37,7 @@ Seen (instance 1 on the user's machine, an RTX 4070 and 32 GB; the latest save; 
 What works without a GPU device: world streaming (17 scenes, the client's area claims), the NavMesh (villagers walked 10-14 m in 20 s on the server, shown on the client as the server's), physics as far as the hobbits and villagers need it, the clock, world actions (fishing shadows decided for the client), the save. What does not:
 
 - **UMA never finishes a hobbit** (`multiplayer_look`: slots built, `meshDirty`, no renderers). Nothing on a server needs a hobbit's mesh: looks are sent and saved as recipes (BUG-71's `ReadRecordLook`). Not checked: anything that needs a built skeleton (a seat at a shared meal's table, a warp's animation).
-- **UI input:** with no mouse, keyboard or rendered UI, nothing can press a button. The harness could not find the buttons of an open modal either. See 3, the modals.
+- **UI input:** with no mouse or keyboard nobody can press a button on the server itself. (The harness's `modal_advance` did not close this mod's hosting notice there, but it does not know that popup in a windowed game either; `ui_click {text: "OK"}` closes it in a windowed game, not tried on the headless copy.) See 3, the modals.
 - **Log noise left:** the lightmap blit (about 13 lines a second) and, while a modal is open, `ToolTipImage.Update` (it reads the mouse) every frame. A server mode would skip both or filter them.
 - **Not checked:** audio (it played no part), cutscene directors (no cutscene ran), the game's thumbnail for a save (the save was written; its picture was not looked at).
 
@@ -53,7 +53,7 @@ Without `-nographics` (a GPU device and no window) costs about three times the m
 
 Read in the code (a read-through, file and line references in the 2026-11-26 notes below), with two things seen:
 
-- **Seen: the mod's own modal holds the server.** `--multiplayer-host` tells "You are hosting this world" in the game's modal (`SessionNotice`, 4.3a's style). Nobody can close it, so the server stayed in `ModalUI` for the whole run: its own clock vote was off (the clock ran because the client was roaming: "Player2 is roaming"), and a night would have waited behind it (`ClockService.Night`: a busy host goes into its night once back in the world). **A server must never show a modal:** every notice to the log instead, and nothing that waits for input.
+- **Seen: the mod's own modal holds the server.** `--multiplayer-host` tells "You are hosting this world" in the game's modal (`SessionNotice`, 4.3a's style). Nobody presses it on a server, so the server stayed in `ModalUI` for the whole run: its own clock vote was off (the clock ran because the client was roaming: "Player2 is roaming"), and a night would have waited behind it (`ClockService.Night`: a busy host goes into its night once back in the world). **A server must never show a modal:** every notice to the log instead, and nothing that waits for input.
 - **Seen: a joiner places the host's hobbit before its first movement packet** where the world's record for the host's user ID says, or at the spawn point; the first packet (within a second, idle or not) moves it. Harmless, and the same for any host.
 
 The places that take the host to be a player, and what each does on a server:
@@ -80,7 +80,7 @@ On a server every player has a record (G-21). What a client's record carries (`N
 Gaps:
 
 1. **A former host's record is almost empty.** The host's own state lives in the game's systems, not in its record: its record (when it has one, from an earlier join) holds only the `PlayerManager` block (seen in the spike: the record for the host's own user ID had no inventory). A player who has hosted a world and then joins its server would find the new-game inventory, an empty mailbox, fresh clubs and friendship. A move of a world onto a server must first fill the host's record from the game (`PlayerInventory.FromGame`, `FishingCounters.FromGame`, `PlayerMail.FromGame`, `PlayerProgress.FromGame` already capture it). 13b's host migration needs the same.
-2. **Some personal state is in no record at all:** the emote wheel, saved outfits, pinned tasks and some counters. Clients get the host's today: **BUG-84**.
+2. **Some personal state was in no record at all:** the emote wheel, saved outfits, pinned quest and some counters, so clients got the host's: **BUG-84**, fixed the same day (eight more blocks, `09-world-sync-and-save-data.md` section 4, which lists every save system by owner).
 
 ## 5. Running it without a screen
 
@@ -107,7 +107,7 @@ Six sessions, in this order (task 6.9 in `BACKLOG.md`):
 2. **The host is not a player:** the server's hobbit left out on every client (no hobbit, tag, marker, Players-tab row), no movement or look sent; no clock vote; out of the bed count, story cutscenes, meal seating and gifts; the dummy parked.
 3. **Ending the day:** A-13's rule without the server, the pass-out; whether an empty server stops its clock.
 4. **The acting player:** a client in the room acts for the steps the host acts for today, else the step waits; the starter of each quest saved.
-5. **Records:** a world's host moved into a record (gap 1, shared with 13b); BUG-84's blocks.
+5. **Records:** a world's host moved into a record (gap 1, shared with 13b), all of `PlayerProgress`'s blocks included (BUG-84's since 2026-11-26).
 6. **Administration:** admin chat commands (status, save, remove and block, password, shutdown), saves on a timer and at shutdown.
 
 Then G-22's goal run with a server on Direct and two clients, a night, the server's save, a restart and both clients' rejoin.

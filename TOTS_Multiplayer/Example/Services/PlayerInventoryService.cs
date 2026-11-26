@@ -346,7 +346,7 @@ namespace RealtimeService
 
             m_ProgressChangesSeen = Multiplayer.PlayerProgress.Changes;
             m_NextProgressCheck = now + ProgressCheckSeconds;
-            string current = Multiplayer.PlayerProgress.FromGame()?.Fingerprint();
+            string current = Multiplayer.PlayerProgress.FromGame(toSend: true)?.Fingerprint();
             return current != null && current != m_SentProgress;
         }
 
@@ -512,7 +512,7 @@ namespace RealtimeService
                     update.Mail = PlayerMail.FromGame(); // A-05: only when it changed
                 }
 
-                Multiplayer.PlayerProgress progress = Multiplayer.PlayerProgress.AllApplied ? Multiplayer.PlayerProgress.FromGame() : null;
+                Multiplayer.PlayerProgress progress = Multiplayer.PlayerProgress.AllApplied ? Multiplayer.PlayerProgress.FromGame(toSend: true) : null;
                 string progressPrint = progress?.Fingerprint();
                 if (progress != null && (m_NeedFull || progressPrint != m_SentProgress))
                 {
@@ -680,7 +680,8 @@ namespace RealtimeService
 
             if (update.Progress != null)
             {
-                data.Progress = update.Progress; // A-11: the player's own clubs, missions and tutorials
+                // A-11: the player's own clubs, missions and tutorials; BUG-84: a block the message lacks stays the record's
+                data.Progress = data.HasProgress ? Multiplayer.PlayerProgress.MergedInto(data.Progress, update.Progress) : update.Progress;
                 data.HasProgress = true;
             }
 

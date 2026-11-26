@@ -47,12 +47,19 @@ public sealed class PlayerProgress
     /// rewards go in after the friendship, whose read may queue a level's reward). A record written before A-03 lacks them:
     /// the player is new to those (the block list names its blocks, so the format did not change).
     /// </summary>
-    public static readonly string[] Keys =
+    public static readonly string[] CoreKeys =
     {
         ClubsKey, MissionsKey, TutorialsKey,
         PlayerRelationships.RelationshipsKey, PlayerRelationships.KnownInfoKey, PlayerRelationships.DialogueRewardsKey,
         JournalKey,
     };
+
+    /// <summary>
+    /// Every block a record keeps: <see cref="CoreKeys"/>, then the rest of the player's own state (BUG-84,
+    /// <see cref="PlayerPersonal"/>: the emote wheel, outfits, pinned quest, day's baselines, badges, emotes played and photos,
+    /// shared meals, pass-outs). A record written before BUG-84 lacks the latter: the player is new to those.
+    /// </summary>
+    public static readonly string[] Keys = CoreKeys.Concat(PlayerPersonal.Keys).ToArray();
 
     public sealed class Block
     {
@@ -109,18 +116,27 @@ public sealed class PlayerProgress
         {
             s_Applied.Remove(PlayerRelationships.DialogueRewardsKey); // its read may have queued the host's levels' rewards
         }
+
+        if (key == PlayerRelationships.RelationshipsKey || key == ClubsKey)
+        {
+            s_Applied.Remove(PlayerPersonal.DayActivityKey); // the day's baselines are taken from these
+        }
     }
 
     /// <summary>Whether this player's block of that key can go in now: the waiting rewards only after the friendship.</summary>
     public static bool CanApply(string key) =>
-        key != PlayerRelationships.DialogueRewardsKey || s_Applied.Contains(PlayerRelationships.RelationshipsKey);
+        (key != PlayerRelationships.DialogueRewardsKey || s_Applied.Contains(PlayerRelationships.RelationshipsKey)) && PlayerPersonal.CanApply(key);
 
     public static bool IsApplied(string key) => s_Applied.Contains(key);
 
     public static void MarkApplied(string key) => s_Applied.Add(key);
 
-    /// <summary>A client has put its own progress in place of the host's for all three systems: only then is it sent.</summary>
-    public static bool AllApplied => Keys.All(s_Applied.Contains);
+    /// <summary>
+    /// A client has put its own in place of the host's for every one of <see cref="CoreKeys"/>: only then is its progress sent.
+    /// A <see cref="PlayerPersonal"/> block goes with it once that one is in too (<see cref="FromGame"/>); until then the host
+    /// keeps the record's (<see cref="MergedInto"/>).
+    /// </summary>
+    public static bool AllApplied => CoreKeys.All(s_Applied.Contains);
 
     public static IReadOnlyCollection<string> AppliedKeys => s_Applied;
 
@@ -151,7 +167,7 @@ public sealed class PlayerProgress
             case JournalKey:
                 return Journal();
             default:
-                return PlayerRelationships.SystemFor(key);
+                return PlayerPersonal.IsKey(key) ? PlayerPersonal.SystemFor(key) : PlayerRelationships.SystemFor(key);
         }
     }
 
@@ -194,6 +210,11 @@ public sealed class PlayerProgress
             return PlayerRelationships.BlockFromGame(key);
         }
 
+        if (PlayerPersonal.IsKey(key))
+        {
+            return PlayerPersonal.BlockFromGame(key);
+        }
+
         ISaveGameSystem system = SystemFor(key);
         if (system == null)
         {
@@ -209,11 +230,14 @@ public sealed class PlayerProgress
         return new Block { Key = key, Version = system.GetSystemVersion, Data = stream.ToArray() };
     }
 
-    /// <summary>This game's own progress (all three blocks), or null without a world.</summary>
-    public static PlayerProgress FromGame()
+    /// <summary>
+    /// This game's own progress, or null without a world. <paramref name="toSend"/>: a client's message, so a
+    /// <see cref="PlayerPersonal"/> block only once this player's own is in (until then its system holds the host's).
+    /// </summary>
+    public static PlayerProgress FromGame(bool toSend = false)
     {
         PlayerProgress progress = new PlayerProgress();
-        foreach (string key in Keys)
+        foreach (string key in CoreKeys)
         {
             Block block = BlockFromGame(key);
             if (block == null)
@@ -224,7 +248,38 @@ public sealed class PlayerProgress
             progress.Blocks.Add(block);
         }
 
+        foreach (string key in PlayerPersonal.Keys)
+        {
+            if (toSend && !IsApplied(key))
+            {
+                continue;
+            }
+
+            Block block = BlockFromGame(key);
+            if (block != null)
+            {
+                progress.Blocks.Add(block);
+            }
+        }
+
         return progress;
+    }
+
+    /// <summary>
+    /// The host's record after a client's message: the message's blocks, and the record's own for any key the message left out
+    /// (a block not sent yet because it is not in on that game, or a game without that system).
+    /// </summary>
+    public static PlayerProgress MergedInto(PlayerProgress record, PlayerProgress update)
+    {
+        if (record == null || update == null)
+        {
+            return update ?? record;
+        }
+
+        PlayerProgress merged = new PlayerProgress();
+        merged.Blocks.AddRange(update.Blocks);
+        merged.Blocks.AddRange(record.Blocks.Where(b => update.Get(b.Key) == null));
+        return merged;
     }
 
     /// <summary>
@@ -237,6 +292,11 @@ public sealed class PlayerProgress
         if (IsRelationshipKey(key))
         {
             return PlayerRelationships.Apply(key, block);
+        }
+
+        if (PlayerPersonal.IsKey(key))
+        {
+            return PlayerPersonal.Apply(key, block);
         }
 
         ISaveGameSystem system = SystemFor(key) ?? throw new InvalidOperationException("no " + key);
@@ -343,6 +403,11 @@ public sealed class PlayerProgress
         if (IsRelationshipKey(key))
         {
             return PlayerRelationships.Summary(key);
+        }
+
+        if (PlayerPersonal.IsKey(key))
+        {
+            return PlayerPersonal.Summary(key);
         }
 
         switch (SystemFor(key))
@@ -492,6 +557,7 @@ public sealed class PlayerProgress
             tutorialsFingerprint = Fingerprint(TutorialsKey),
             relationships = PlayerRelationships.Describe(this),
             journal = Get(JournalKey) is Block journal ? new { items = JournalItems(journal), fingerprint = Fingerprint(JournalKey) } : null,
+            personal = PlayerPersonal.Describe(this), // BUG-84
             bytes = Blocks.Sum(b => b.Data.Length),
         };
     }
@@ -507,6 +573,7 @@ public sealed class PlayerProgress
         int waiting = PlayerRelationships.RewardsIn(Get(PlayerRelationships.DialogueRewardsKey)).Length;
         return $"clubs {clubs}; {claimed} mission(s) claimed; tutorials {Fingerprint(TutorialsKey)}; " +
                $"{friends} villager(s) above the start level (friendship {Fingerprint(PlayerRelationships.RelationshipsKey)}); {waiting} reward(s) waiting in dialogue" +
-               (Get(JournalKey) is Block journal ? $"; journal {JournalItems(journal)} item(s) ({Fingerprint(JournalKey)})" : "");
+               (Get(JournalKey) is Block journal ? $"; journal {JournalItems(journal)} item(s) ({Fingerprint(JournalKey)})" : "") +
+               $"; personal {string.Join(", ", PlayerPersonal.Keys.Where(k => Get(k) != null).Select(k => k + " " + Fingerprint(k).Substring(0, 6)))}";
     }
 }

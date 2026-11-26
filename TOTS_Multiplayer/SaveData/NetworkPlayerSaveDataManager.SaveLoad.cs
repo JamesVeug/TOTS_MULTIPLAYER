@@ -182,10 +182,11 @@ public partial class NetworkPlayerSaveDataManager
             Debug.Log(block != null
                 ? $"[NetworkPlayerSaveDataManager] This player's {key} from the host's record ({when}): {applied}."
                 : $"[NetworkPlayerSaveDataManager] This player has no {key} in this world ({when}): {applied}.");
-            if (key == PlayerRelationships.RelationshipsKey)
+            // A block that waits for this one goes in now if its system has read: the rewards waiting in dialogue after the
+            // friendship, whose read may have queued the host's (A-03); the day's baselines after the clubs and friendship (BUG-84)
+            foreach (string next in PlayerProgress.Keys)
             {
-                // A-03: the rewards waiting in dialogue go in after the friendship, whose read may have queued the host's
-                TryApplyOwnProgress(PlayerRelationships.DialogueRewardsKey, when);
+                TryApplyOwnProgress(next, when);
             }
         }
         catch (Exception e)

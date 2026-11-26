@@ -47,7 +47,118 @@ internal static partial class ControlTools
             "{\"type\": \"object\", \"properties\": {" +
             "\"club\": {\"type\": \"string\", \"enum\": [\"gardening\", \"fishing\", \"cooking\", \"foraging\"]}, " +
             "\"index\": {\"type\": \"number\", \"description\": \"The board's mission (default 0).\"}}, \"required\": [\"club\"]}");
+
+        Add(addTool, "test_personal",
+            "TEST AID (BUG-84): change this game's own state of the kinds each player keeps in their record (PlayerPersonal), as the " +
+            "game's own screens would: emoteSlot + emote (put the first emote whose name contains this text in that wheel slot, 0-7), " +
+            "saveOutfit (save the hobbit's current outfit, as the wardrobe's Save does), pin (pin the tracked quest with this Articy " +
+            "ID in hex, or \"none\"), photo (count a photo taken), passOuts (set how often the player has passed out). Answers what " +
+            "each now holds (multiplayer_progress personal). In a shared world a client's reach its record on the host with its next " +
+            "inventory message (within 5 s).",
+            (Func<string, string>)TestPersonalTool,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"emoteSlot\": {\"type\": \"number\"}, \"emote\": {\"type\": \"string\"}, " +
+            "\"saveOutfit\": {\"type\": \"boolean\"}, \"pin\": {\"type\": \"string\"}, " +
+            "\"photo\": {\"type\": \"boolean\"}, \"passOuts\": {\"type\": \"number\"}}}");
     }
+
+    private static string TestPersonalTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        List<string> done = new List<string>();
+        int? slot = Int(args, "emoteSlot");
+        string emoteName = Str(args, "emote");
+        if (slot != null || emoteName != null)
+        {
+            if (!Singleton<EmoteManager>.TryGetInstance(out EmoteManager emotes) || emotes == null)
+            {
+                throw new InvalidOperationException("no EmoteManager");
+            }
+
+            if (slot == null || slot < 0 || slot >= emotes.m_EmoteLoadout.Length || string.IsNullOrEmpty(emoteName))
+            {
+                throw new ArgumentException($"emoteSlot 0-{emotes.m_EmoteLoadout.Length - 1} and emote are both needed");
+            }
+
+            EmoteItemType emote = emotes.AllEmotes.FirstOrDefault(e => e != null && e.name.IndexOf(emoteName, StringComparison.OrdinalIgnoreCase) >= 0)
+                                  ?? throw new ArgumentException("no emote named like " + emoteName + ": " + string.Join(", ", emotes.AllEmotes.Where(e => e != null).Select(e => e.name)));
+            emotes.m_EmoteLoadout[slot.Value] = emote;
+            done.Add($"slot {slot} = {emote.name}");
+        }
+
+        if (Bool(args, "saveOutfit"))
+        {
+            if (!Singleton<TotS.Customisation.CharacterCustomisationManager>.TryGetInstance(out TotS.Customisation.CharacterCustomisationManager outfits) || outfits == null)
+            {
+                throw new InvalidOperationException("no CharacterCustomisationManager");
+            }
+
+            outfits.SaveOutfit(outfits.m_CharacterRebuilder.GetCurrentOutfit());
+            done.Add("outfit saved");
+        }
+
+        string pin = Str(args, "pin");
+        if (pin != null)
+        {
+            if (!Singleton<TaskTrackerManager>.TryGetInstance(out TaskTrackerManager tracker) || tracker == null)
+            {
+                throw new InvalidOperationException("no TaskTrackerManager");
+            }
+
+            if (pin.Trim().Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                tracker.SetPinnedQuest(null);
+                done.Add("unpinned");
+            }
+            else
+            {
+                ulong id = Convert.ToUInt64(pin.Trim().Replace("0x", ""), 16);
+                if (!tracker.m_AllTrackers.TryGetValue(id, out TaskTrackerManager.QuestTracker found) || !(found is TaskTrackerManager.RootQuestTracker root))
+                {
+                    throw new ArgumentException("no tracked quest " + pin + "; tracked: " +
+                                                string.Join(", ", tracker.m_AllTrackers.Values.OfType<TaskTrackerManager.RootQuestTracker>().Select(r => r.ArticyID.ToString("x"))));
+                }
+
+                tracker.SetPinnedQuest(root);
+                done.Add($"pinned {id:x}");
+            }
+        }
+
+        if (Bool(args, "photo"))
+        {
+            if (!Singleton<TotS.Data.LookUpManager>.TryGetInstance(out TotS.Data.LookUpManager lookups) || lookups == null ||
+                !lookups.TryGetLookUpTableOfType(out MiscReferenceDataLookup misc) || misc == null)
+            {
+                throw new InvalidOperationException("no MiscReferenceDataLookup");
+            }
+
+            misc.PhotoTaken();
+            done.Add("photo counted");
+        }
+
+        int? passOuts = Int(args, "passOuts");
+        if (passOuts != null)
+        {
+            if (!Singleton<TotS.DateTime.DateTimeManager>.TryGetInstance(out TotS.DateTime.DateTimeManager clock) || clock?.m_PlayerSleepController == null)
+            {
+                throw new InvalidOperationException("no DateTimeManager");
+            }
+
+            clock.m_PlayerSleepController.m_NumberOfTimesPlayerHasFallenAsleep = Math.Max(0, passOuts.Value);
+            done.Add($"pass-outs = {passOuts}");
+        }
+
+        PlayerProgress.NoteChanged();
+        return Json(new { done, personal = PersonalReport(PlayerProgress.FromGame()) });
+    }
+
+    private static object PersonalReport(PlayerProgress own) =>
+        PlayerPersonal.Keys.ToDictionary(k => k, k => new
+        {
+            summary = PlayerPersonal.Summary(k),
+            fingerprint = own?.Get(k) != null ? own.Fingerprint(k) : null,
+            inPlace = PlayerProgress.IsApplied(k),
+        });
 
     private static string TestClubMissionTool(string argsJson)
     {
@@ -127,6 +238,7 @@ internal static partial class ControlTools
             missions = MissionsReport(clubs.ClubMissionController),
             tutorials = TutorialsReport(Bool(args, "tutorials")),
             relationships = own != null ? PlayerRelationships.Describe(own) : null,
+            personal = PersonalReport(own), // BUG-84: the emote wheel, outfits, pinned quest, day's baselines and the rest
             villagePoints = VillagePointsReport(),
             unlocks = UnlocksReport(Str(args, "unlocks")),
             records = host && players != null
