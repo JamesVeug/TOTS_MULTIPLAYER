@@ -26,7 +26,7 @@ namespace RealtimeService {
                 m_ReceivePacketListeners[packetCode] = listeners;
             }
             
-            PacketCallback callback = new PacketCallback(typeof(T), action.Target, action.Method);
+            PacketCallback callback = PacketCallback.Listener(action);
             listeners.Add(callback);
         }
     }

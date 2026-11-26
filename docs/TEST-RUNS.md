@@ -2,6 +2,20 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 4.7: dispatch through delegates, Direct, two copies on one machine
+
+Build of `fcf8ef1` with 4.7 (`PacketCallback` delegates, compiled event constructors). Both copies on Direct; A hosted, B joined by `127.0.0.1:7777`, a bot on A walked a 5 m circle.
+
+| Step | Seen |
+|---|---|
+| B joins | Synced 11.2 s after the join, 9 parked packets replayed (the services' snapshot parts and `ProcessNetworkEvent` through the new delegates) |
+| B: chat "hello after 4.7", then `!name Bilbo47` | A's history: the message from Bilbo47 and the command (`command: true`); the command's pre-send callback ran on B (its name changed on A: "Player properties changed: Bilbo47"); the bot's own listener (`SimulatedNetworkEventDispatcher.ListenToPacket`): "[DirectService][2] Received packet: ChatMessage - hello after 4.7" |
+| B's receive path | Remote hobbits Player and Bot_1 with 117 and 861 movement packets, none late; 59 clock packets; 187 world action results applied |
+| `multiplayer_test_perf_probe` on A, 10 s | 59.1 fps, no frame over 33.5 ms; probed time 0.47 ms a frame; `receive HobbitMove` 0.008 ms a frame (at most 0.1 ms, in 121 frames), `receive NpcState` 0.003 ms, `receive WorldActionResult` 0.015 ms (at most 1.1 ms) |
+| Logs | No exception on either game |
+
+No figure from before 4.7 was recorded, so the gain is not measured.
+
 ## 2026-11-26 — 6.5's follow-up: a test bot on Direct, a client's drop and reconnect (BUG-83), two copies on one machine
 
 Build of `0aa0ab0` with the bot's `DirectService`, the host-relay drop handling (BUG-83) and the drop test aid on Direct. Both copies started with `--multiplayer-transport Direct`; A (instance 1) hosted `192.168.68.108:7777` from its save, B (instance 2) joined by `127.0.0.1:7777`.

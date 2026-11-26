@@ -47,7 +47,7 @@ Currently registered in `Plugin.cs`:
 MessageNetworkEvent.Broadcast("hi")
  → BroadcastNetworkEvent.Broadcast(type, args)
  → NetworkEventDispatcher.OnLocalPlayerRequestSendingPacket
-     build Packet(local, local), construct the event via Activator
+     build Packet(local, local), construct the event via Activator (its broadcast arguments vary; a send is not per frame)
      look up authority/sequencing in PacketDatabase        (missing → error, drop)
      OnlyHost packet and we are not host                    (warning, drop)
      find first service with OnPreSendPacket<T> for the code (none → silent drop)
@@ -76,7 +76,9 @@ PhotonService.OnEventReceived
 
 ## Fan-out to app code
 
-After a service processes an event it calls `NetworkEventDispatcher.ProcessNetworkEvent`, which looks up the code in `m_ReceivePacketListeners` and invokes `NetworkEvents<T>.Raise` by reflection. That table is built in `Awake` from the static list `NetworkEventDispatcher.AllNetworkEvents`.
+After a service processes an event it calls `NetworkEventDispatcher.ProcessNetworkEvent`, which looks up the code in `m_ReceivePacketListeners` and calls `NetworkEvents<T>.Raise` through a delegate. That table is built in `Awake` from the static list `NetworkEventDispatcher.AllNetworkEvents`.
+
+**Delegates, not reflection (BACKLOG 4.7, 2026-11-26).** A listener or pre-send callback is a `NetworkEventDispatcher.PacketCallback` holding a delegate made once when it is registered (`PacketCallback.Listener<T>` / `PreSender<T>`: the callback wrapped to take an `INetworkEvent`; the `NetworkEvents<T>.Raise` ones from a generic helper, `RaiseAs<T>`), and the registered delegate itself, which `IgnoreReceivedPacket` / `IgnorePreSendPacket` match to remove it. A received event is made by its `(Packet, BinaryReader)` constructor compiled once per type (`CreateNewNetworkEvent`, an expression tree, cached). Before, every received packet went through `Activator.CreateInstance` and every listener through `MethodInfo.Invoke` (whose exceptions arrived wrapped in a `TargetInvocationException`; they now arrive as thrown). Only the send path's construction still uses `Activator` (not per frame). Seen 2026-11-26 with two copies and a walking bot (`TEST-RUNS.md`): `receive HobbitMove` 0.008 ms a frame (at most 0.1 ms), `receive NpcState` 0.003 ms; no figure from before was recorded.
 
 `Plugin.Awake` fills that list before the dispatcher exists by calling `NetworkEventDispatcher.RegisterNetworkEvents`, which scans the plugin assembly for structs implementing `INetworkEvent`. The `[RuntimeInitializeOnLoadMethod]` `Init()` on each event struct is a leftover from the Unity sample; Unity does not run it for a BepInEx plugin, and the scan skips types that are already listed. Bots use `SimulatedNetworkEventDispatcher`, which does not read the list, so bot traffic never reaches the global bus.
 
@@ -93,4 +95,3 @@ Some events never travel as packets and are raised directly on the bus by manage
 ## Known issues
 
 - Trust model: the Photon-stamped sender is trusted, and the host is trusted completely. A packet's `originalSender` header is honoured only on packets from the host (the only relay); from anyone else the packet is attributed to its real sender. Senders check authority before sending and receivers check it again. A modified *host* can still do anything; there is no validation of what a packet asks for (F-44).
-- Dispatch uses `Activator.CreateInstance` and `MethodInfo.Invoke` per packet. Movement goes through it about 10 times a second per other player; with two players on 2026-11-19 both games held 59 fps. Worth revisiting with many players.
