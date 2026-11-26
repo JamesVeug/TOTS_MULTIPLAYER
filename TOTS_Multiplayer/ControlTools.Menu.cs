@@ -107,6 +107,11 @@ internal static partial class ControlTools
             status = menu?.StatusText,
             error = menu != null && menu.StatusIsError,
             busy = menu != null && menu.Busy,
+            steamKeyboard = SteamTextInput.Report(),
+            selected = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject != null
+                ? UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject.name
+                : null,
+            fieldFocused = menu?.FocusedField,
             publicLabel = menu?.PublicLabel,
             everyoneToBedLabel = menu?.EveryoneToBedLabel,
             list = menu == null ? null : new

@@ -2,6 +2,21 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-26 — 6.8: Steam's on-screen keyboard and the menu on a gamepad, Photon, one machine
+
+Build of `7fcb0f5` with 6.8 (`SteamTextInput`, the menu's navigation fix BUG-82), deployed at 14:52. Instance 1 alone on Windows (not a Steam Deck, Steam not in Big Picture mode), its save by Auto Continue; the harness's virtual gamepad.
+
+| Step | Seen |
+|---|---|
+| In the world, hosted, the keyboard's Enter, "hello deck", Enter | The game's control mode switched to MouseAndKeyboard with the key, so Steam's keyboard was not wanted (`notShown` 0): the field typed from the keyboard as before, the message sent, the hobbit did not move |
+| Main menu's Multiplayer, in gamepad mode | `steamKeyboard.wanted` true (control mode GamePad), Join selected |
+| D-pad Up (before BUG-82's fix) | The main menu's Continue Button selected, behind the menu: BUG-82 |
+| D-pad Up (after) | The Password field selected and not focused (moving onto a field does not start typing) |
+| A on it | `[SteamKeyboard] Steam did not show its keyboard for Room password: the keyboard types instead`; the field focused for the keyboard (`notShown` 1) |
+| B | The menu closed; the main menu's D-pad then moved from Continue to New Game (its navigation given back) |
+| Log | No exception |
+| Not seen | A Steam Deck at all; Steam's keyboard shown (Big Picture mode was not tried: it would take over the desktop's Steam); the chat opened in gamepad mode (on a PC the chat key is a keyboard key, which switches the game to keyboard mode); the Host Game menu with a gamepad (the same code) |
+
 ## 2026-11-26 — 6.5: the Direct transport, two copies on one machine
 
 Build of `79a44ad` with 6.5 (the host-relay protocol moved out of the Steam layer, `DirectService` over LiteNetLib), deployed at 13:58. Both copies started with `--multiplayer-transport Direct` (`game_launch {arguments}`), instance 1's own setting left at Photon. A: instance 1, its save (Auto Continue, offline), then `multiplayer_host`; B: instance 2 at its main menu. Saves backed up first (`20261126-140106-direct-layer`); afterwards every save and `UserPrefs.dat` byte-identical to the backup.

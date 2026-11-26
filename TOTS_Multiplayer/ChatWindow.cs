@@ -19,10 +19,12 @@ namespace Multiplayer;
 
 /// <summary>
 /// The chat (BACKLOG 5.4): the log in the bottom-left corner and the field a message is typed in. The chat key
-/// (<c>Multiplayer</c> / <c>Chat Key</c>, Enter by default; keyboard only) opens the field while the player walks about in a
-/// room (<see cref="SessionNotice.PlayerIsFree"/>); Enter sends, Escape cancels. While it is open the game takes no input from
-/// any device (its input actions are limited to no device, as the game's own debug panel limits them to one gamepad), so the
-/// hobbit stands still and no menu opens; the typed characters come from the keyboard's text input. The log shows the last
+/// (<c>Multiplayer</c> / <c>Chat Key</c>, Enter by default; a keyboard key, which a Steam Deck's button can be given in Steam's
+/// controller settings) opens the field while the player walks about in a room (<see cref="SessionNotice.PlayerIsFree"/>); Enter
+/// sends, Escape cancels. While it is open the game takes no input from any device (its input actions are limited to no device,
+/// as the game's own debug panel limits them to one gamepad), so the hobbit stands still and no menu opens; the typed characters
+/// come from the keyboard's text input, or on a Steam Deck (or with a gamepad in Big Picture mode) from Steam's on-screen
+/// keyboard, which opens with the field and sends what is submitted there (<see cref="SteamTextInput"/>). The log shows the last
 /// messages (the sender's hobbit name as its name tag shows it, A-17, then the text, shown as typed) and fades out a while after
 /// the newest; while the field is open it shows more and does not fade. Chat commands (<c>!name</c>) are sent but never shown.
 /// Hidden in this game's cutscenes and the night, like the name tags (A-09), out of a room and out of the world. The speech
@@ -85,7 +87,11 @@ public class ChatWindow : MonoBehaviour
     private bool m_Blocking;
     private ReadOnlyArray<InputDevice>? m_SavedDevices;
     private float m_RestoreBy;
+    private float m_RestoreNotBefore;
     private bool m_RestorePending;
+
+    // The message is being typed on Steam's keyboard (a Steam Deck, or a gamepad in Big Picture mode)
+    private bool m_OnSteamKeyboard;
 
     private int m_Sent;
     private int m_Cancelled;
@@ -130,7 +136,8 @@ public class ChatWindow : MonoBehaviour
         MessagingPacketService service = MainService();
         Listen(service);
 
-        if (m_RestorePending && (Time.unscaledTime >= m_RestoreBy || Keyboard.current == null || !Keyboard.current.anyKey.isPressed))
+        if (m_RestorePending && Time.unscaledTime >= m_RestoreNotBefore
+                             && (Time.unscaledTime >= m_RestoreBy || Keyboard.current == null || !Keyboard.current.anyKey.isPressed))
         {
             RestoreGameInput();
         }
@@ -142,7 +149,7 @@ public class ChatWindow : MonoBehaviour
             {
                 Close(blocked, sent: false);
             }
-            else
+            else if (!m_OnSteamKeyboard)
             {
                 Type(service);
             }
@@ -205,6 +212,44 @@ public class ChatWindow : MonoBehaviour
         BlockGameInput();
         m_NextRedraw = 0f;
         Debug.Log("Chat: the field is open");
+
+        // No keyboard to type on (a Steam Deck, or a gamepad in Big Picture mode): the message is typed on Steam's keyboard
+        m_OnSteamKeyboard = SteamTextInput.Wanted
+                            && SteamTextInput.Show("Chat message", "", MessagingPacketService.MaxLength, password: false, OnSteamKeyboardText);
+    }
+
+    // Steam's keyboard closed: its text is sent as Enter sends the field's, or the field closes as Escape closes it
+    private void OnSteamKeyboardText(string text)
+    {
+        if (!m_Open || !m_OnSteamKeyboard)
+        {
+            Debug.Log("Chat: Steam's keyboard closed after the field did; its text is dropped");
+            return;
+        }
+
+        m_OnSteamKeyboard = false;
+        if (text == null)
+        {
+            Close("cancelled on Steam's keyboard", sent: false);
+            return;
+        }
+
+        string clean = MessagingPacketService.Clean(text);
+        if (clean.Length == 0)
+        {
+            Close("nothing typed", sent: false);
+            return;
+        }
+
+        if (WhyNotOpen(MainService()) is string blocked)
+        {
+            Close(blocked, sent: false);
+            return;
+        }
+
+        MessageNetworkEvent.Broadcast(clean);
+        m_Sent++;
+        Close("sent", sent: true);
     }
 
     private void Close(string why, bool sent)
@@ -215,6 +260,8 @@ public class ChatWindow : MonoBehaviour
         }
 
         m_Open = false;
+        bool steamKeyboard = m_OnSteamKeyboard || SteamTextInput.JustClosed;
+        m_OnSteamKeyboard = false; // a Steam keyboard still up: its text is dropped when it closes
         if (m_TextKeyboard != null)
         {
             m_TextKeyboard.onTextInput -= OnTextInput;
@@ -236,6 +283,9 @@ public class ChatWindow : MonoBehaviour
         // The key that closed it is still down: the game gets its input back once it is let go
         m_RestorePending = m_Blocking;
         m_RestoreBy = Time.unscaledTime + RestoreAfterSeconds;
+
+        // Steam's keyboard closed with a gamepad button (or a tap) that may still be down: a moment's wait, so it does not reach the hobbit
+        m_RestoreNotBefore = steamKeyboard ? Time.unscaledTime + 0.3f : 0f;
         Debug.Log($"Chat: the field is closed ({why})");
     }
 
@@ -562,6 +612,11 @@ public class ChatWindow : MonoBehaviour
     {
         bool caret = ((int)((Time.unscaledTime - m_OpenedAt) * 2f) & 1) == 0;
         string caretText = caret ? "|" : "<color=#00000000>|</color>";
+        if (m_OnSteamKeyboard)
+        {
+            return $"<color={HintColour}><i>Type your message on Steam's keyboard</i></color>";
+        }
+
         if (m_Draft.Length == 0)
         {
             return caretText + $"<color={HintColour}><i>Type a message: Enter sends, Esc cancels</i></color>";
@@ -691,6 +746,8 @@ public class ChatWindow : MonoBehaviour
         {
             key = Configs.Multiplayer_ChatKey.ToString(),
             open = window.m_Open,
+            onSteamKeyboard = window.m_OnSteamKeyboard,
+            steamKeyboard = SteamTextInput.Report(),
             draft = window.m_Open ? window.m_Draft.ToString() : null,
             canOpen = WhyNotOpen(MainService()) ?? "yes",
             gameInputBlocked = window.m_Blocking,

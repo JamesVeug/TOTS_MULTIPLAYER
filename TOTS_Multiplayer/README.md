@@ -27,7 +27,7 @@ A few words this guide uses:
 
 ### What everyone needs
 
-- **Tales of the Shire on Steam**, on a Windows PC, each player with their own copy and their own Steam account. The mod plays together through Steam, so there is nothing else to sign up for.
+- **Tales of the Shire on Steam**, on a Windows PC or a Steam Deck, each player with their own copy and their own Steam account. The mod plays together through Steam, so there is nothing else to sign up for. A Steam Deck and a PC can play together. On a Steam Deck, see [Setting it up on a Steam Deck](#setting-it-up-on-a-steam-deck) as well.
 - **The same version of everything.** Every player needs the same version of the game, of this mod and of every other mod they use. The game refuses to let someone join when anything differs. Steam updates the game by itself, so this usually means: everyone installs the same download of this mod, and nobody has an extra mod the others don't have.
 - **A friend to play with**, and a way to tell each other the room name (a message, a call).
 - **An internet connection.** You don't need to open anything on your router.
@@ -50,6 +50,14 @@ This mod changes how the game loads and saves. Make a copy of your saves now, so
 6. Rename the copy so you know what it is: right-click it, choose **Rename**, and call it something like `Tales of the Shire saves backup`.
 
 **To put your saves back later:** quit the game, open the folder from step 3 again, rename the **Saves** folder there to `Saves old`, then copy your backup into that folder and rename it to `Saves`. Steam keeps a copy of your saves online too: if, the next time you start the game, Steam says your saves differ from the ones it has online, choose the files **on this computer** (the local ones).
+
+**On a Steam Deck**, the saves are somewhere else. Switch to Desktop Mode (see [Setting it up on a Steam Deck](#setting-it-up-on-a-steam-deck), step 1), open the **Dolphin** file manager, click its address bar at the top, type this line and press **Enter**:
+
+```
+~/.local/share/Steam/steamapps/compatdata/2016460/pfx/drive_c/users/steamuser/AppData/LocalLow/WetaWorkshop/TotS
+```
+
+Then copy the **Saves** folder to your **Home** folder, as in steps 4 to 6. If the game is installed on a memory card, look on the card instead: open the card in Dolphin, then **steamapps**, and go on from **compatdata** in the line above.
 
 ---
 
@@ -101,6 +109,35 @@ If you don't see them:
 - **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. Check steps 2 and 3: the **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 2 to 4 again.
 - **There is a Mods tab but no Host Game button**: check step 4. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked (then restart the game).
 - **The game goes straight into your last save without showing the main menu**: ModdingTools' **Auto Continue Save** setting is on. Untick it in **Settings**, **Mods** (it is in the ModdingTools part, above Multiplayer).
+
+### Setting it up on a Steam Deck
+
+The Steam Deck runs the Windows version of the game, so the same three downloads work on it. You install them from the Deck's **Desktop Mode**, and add one line to the game's settings in Steam so that it loads mods. Nobody has tried the mod on a Steam Deck yet: please tell us how it goes (see [Reporting a problem](#reporting-a-problem)).
+
+A mouse and keyboard plugged into the Deck make this much easier, but you can do it all with the touchscreen and the trackpads. In Desktop Mode, press the **Steam** button and **X** together to bring up the on-screen keyboard.
+
+1. **Switch to Desktop Mode.** Press the **Steam** button, choose **Power**, then **Switch to Desktop**.
+2. **Download** BepInEx, ModdingTools and this mod with the web browser in Desktop Mode (the links are in steps 2 and 3 above). They go into your **Downloads** folder. You can also download them on a PC and copy them to the Deck with a USB stick.
+3. **Find your game folder.** Open **Steam** on the desktop, go to your **Library**, right-click **Tales of the Shire**, and choose **Manage**, then **Browse local files**. The **Dolphin** file manager opens on the game folder (a folder called **TOTS**, with **TotS.exe** and **TotS_Data** in it).
+4. **Install the three downloads, in order: BepInEx, then ModdingTools, then this mod.** For each one: open your **Downloads** folder in Dolphin, right-click the downloaded **.zip** file, choose **Extract**, then **Extract archive to…**, and pick the game folder. If it asks whether to replace files, say yes (**Overwrite All**). Then check, as in steps 2 to 4 above, that the game folder has a **BepInEx** folder next to **TotS.exe**, and that **BepInEx**, then **plugins**, has a **ModdingTools** folder and a **Multiplayer** folder.
+5. **Tell the game to load mods.** In Steam, right-click **Tales of the Shire** and choose **Properties**. On the **General** page, find **Launch Options** and type this line into it exactly:
+
+   ```
+   WINEDLLOVERRIDES="winhttp=n,b" %command%
+   ```
+
+   Without this line, the Deck starts the game without any mods. (You can also do this in Game Mode: the cog on the game's page, then **Properties**.)
+6. **Go back to Game Mode** with the **Return to Gaming Mode** icon on the desktop, and start the game. The main menu should show **Host Game** and **Multiplayer**, as in step 5 above. If it doesn't, check the line in **Launch Options** first, then steps 3 and 4.
+
+**Typing on the Deck.** In the **Host Game** and **Multiplayer** menus, move to a box (your name, the room name, the password) and press **A**, or tap the box: Steam's keyboard opens. Type, then press its **Enter** key. **B** cancels it, and **B** in the menu goes back.
+
+**Chatting on the Deck.** The chat opens with a keyboard key (the **Chat Key** setting, Enter unless you change it), so give one of the Deck's buttons that key: while the game is running, press the **Steam** button, choose **Controller Settings**, then **Edit Layout**, then **Back Grips**, pick one of them (**L4**, **L5**, **R4** or **R5**), and set it to the keyboard's **Enter** key. That button now opens the chat, and Steam's keyboard comes up for your message: type it and press its **Enter** key to send it.
+
+**Good to know on a Deck.**
+
+- When the game updates, Steam keeps your **Launch Options** line, and the mods stay in the game folder.
+- **Join rather than host** when you can: the host's game runs the villagers, the animals and the story for everyone, which is more work for the Deck. A PC makes a better host.
+- With a controller on a PC, Steam's keyboard opens in these menus only while Steam is in **Big Picture** mode; otherwise, type on the keyboard.
 
 ### Your settings
 
@@ -194,7 +231,7 @@ The main menu's own **Continue**, **New Game** and **Load Game** play on your ow
 
    ![The Multiplayer menu: Your name, Room name and Password fields and a Join button; on the right, a list of open rooms (empty here: "No public rooms on Steam right now").](images/multiplayer-menu.jpg)
 
-3. Type **Your name** and the host's **Room name** exactly as they gave it. If they set a password, type it in **Password**.
+3. Type **Your name** and the host's **Room name** exactly as they gave it. If they set a password, type it in **Password**. (On a Steam Deck, move to a box and press **A** to type on Steam's keyboard.)
 4. Press **Join**. The menu says "Joined. Waiting for the host's world…" and then the host's world loads, as when you load a save. A big world can take a little while.
 
 Instead of typing a room name, you can pick a room from **Open rooms** on the right, if its host made it public.
@@ -206,7 +243,7 @@ If the join does not work, the menu says why, and you can try again at once. See
 ### In the world
 
 - **Seeing each other.** The other players' hobbits walk, run and work in the world with their own looks, and their hobbit's name floats above them. The map shows where they are.
-- **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type.
+- **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type. On a Steam Deck, see [Chatting on the Deck](#setting-it-up-on-a-steam-deck).
 - **Who is playing.** The pause menu has a **Players** tab (after Game Options) while you play together. It shows the room name to give your friends, everyone who is playing, and how fast each joined player's connection to the host is (their ping).
 
   ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping ("not known" for the host, who has no one to measure it against), and "Host · you".](images/players-tab.jpg)
@@ -316,6 +353,7 @@ None of these should harm your saves, but you may notice them.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
 - **On Direct, anyone who can reach your computer and knows your address can try to join.** Set a **Room Password** when you host over the internet.
+- **Nobody has tried the mod on a Steam Deck yet.** It should work (see [Setting it up on a Steam Deck](#setting-it-up-on-a-steam-deck)); if it doesn't, please tell us.
 - **Playing together over Steam is new.** Hosting has been tried, and the room shows up for others, but two players on two computers joining each other over Steam has not been tried yet. If joining does not work for you, please tell us (see [Reporting a problem](#reporting-a-problem)).
 
 ---

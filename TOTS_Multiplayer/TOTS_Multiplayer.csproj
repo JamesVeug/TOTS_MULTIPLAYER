@@ -58,6 +58,8 @@
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Unity.Addressables.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Unity.ResourceManager.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/protobuf-net.dll" Publicize="false" private="false" />
+        <!-- The Steam wrapper the game ships and starts: Steam's on-screen keyboard (SteamTextInput). Referenced, never redistributed. -->
+        <Reference Include="$(TOTSPath)/TotS_Data/Managed/Facepunch.Steamworks.Win64.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/BepInEx\plugins\ModdingTools/ModdingTools.dll" Publicize="false" private="false" />
         <Reference Include="Photon3Unity3D">
           <HintPath>..\Photon\PhotonLibs\Photon3Unity3D.dll</HintPath>

@@ -40,8 +40,9 @@ namespace Multiplayer;
 /// Region</c>).</item>
 /// </list>
 /// Built in code as an overlay over the main menu: a paper panel in the game's ink and paper colours, with TextMesh Pro's
-/// default font (the game's popup sprites are ornaments, not panels). Keyboard and mouse; a gamepad reaches the buttons but has
-/// no way to type.
+/// default font (the game's popup sprites are ornaments, not panels). Keyboard and mouse, or a gamepad: on a Steam Deck, or with
+/// a gamepad in Steam's Big Picture mode, a field is typed on Steam's on-screen keyboard (<see cref="SteamKeyboardField"/>,
+/// opened by A or a tap), and B goes back as Escape does.
 /// </summary>
 public sealed class MultiplayerMenu : MonoBehaviour
 {
@@ -106,6 +107,9 @@ public sealed class MultiplayerMenu : MonoBehaviour
     public bool HasPasswordText => m_Password != null && !string.IsNullOrEmpty(m_Password.text);
     public bool PasswordSelected => m_Password != null && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == m_Password.gameObject;
     public string StatusText => m_Status != null ? m_Status.text : null;
+
+    /// <summary>The field taking typing now (its caret shown), or null.</summary>
+    public string FocusedField => new[] { m_Name, m_Room, m_Password }.FirstOrDefault(f => f != null && f.isFocused)?.name;
     public bool StatusIsError => m_StatusIsError;
     public bool Busy => m_Busy;
     public bool RegionPickerOpen => m_RegionArea != null && m_RegionArea.activeSelf;
@@ -192,7 +196,48 @@ public sealed class MultiplayerMenu : MonoBehaviour
             RoomListings.Browser?.StopBrowsing();
         }
 
+        RestoreOthersNavigation();
         Destroy(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        RestoreOthersNavigation();
+        if (Current == this)
+        {
+            Current = null;
+        }
+    }
+
+    // The game's own controls (the main menu's buttons under the veil), out of gamepad navigation while the menu is open: Unity's
+    // automatic navigation looks across every canvas, so the D-pad went from Join to the main menu's Continue (and A loaded it)
+    private readonly List<(Selectable selectable, Navigation navigation)> m_OthersNavigation = new List<(Selectable, Navigation)>();
+
+    private void HideOthersFromNavigation()
+    {
+        foreach (Selectable selectable in Selectable.allSelectablesArray)
+        {
+            if (selectable == null || selectable.transform.IsChildOf(transform) || selectable.navigation.mode == Navigation.Mode.None)
+            {
+                continue;
+            }
+
+            m_OthersNavigation.Add((selectable, selectable.navigation));
+            selectable.navigation = new Navigation { mode = Navigation.Mode.None };
+        }
+    }
+
+    private void RestoreOthersNavigation()
+    {
+        foreach ((Selectable selectable, Navigation navigation) in m_OthersNavigation)
+        {
+            if (selectable != null)
+            {
+                selectable.navigation = navigation;
+            }
+        }
+
+        m_OthersNavigation.Clear();
     }
 
     private void Update()
@@ -204,8 +249,11 @@ public sealed class MultiplayerMenu : MonoBehaviour
             return;
         }
 
-        // Keyboard: Enter joins from a field, Escape goes back (or closes the region picker)
-        if (!m_Busy && UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+        // Keyboard: Enter joins from a field, Escape goes back (or closes the region picker); a gamepad's B does as Escape.
+        // Not while Steam's keyboard is up or has just closed: its own B cancels it.
+        bool back = (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame)
+                    || (UnityEngine.InputSystem.Gamepad.current != null && UnityEngine.InputSystem.Gamepad.current.buttonEast.wasPressedThisFrame);
+        if (back && !m_Busy && !SteamTextInput.Active && !SteamTextInput.JustClosed)
         {
             if (RegionPickerOpen)
             {
@@ -213,7 +261,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
             }
             else
             {
-                Close("Escape");
+                Close("Escape or B");
                 return;
             }
         }
@@ -1041,6 +1089,11 @@ public sealed class MultiplayerMenu : MonoBehaviour
             BuildRegionPicker(p);
         }
 
+        // On a Steam Deck, or with a gamepad in Big Picture mode, A or a tap on a field opens Steam's keyboard for it
+        SteamKeyboardField.Attach(m_Name, "Your name");
+        SteamKeyboardField.Attach(m_Room, roomLabel.text);
+        SteamKeyboardField.Attach(m_Password, "Room password", password: true);
+
         m_Name.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Room.Select(); } });
         m_Room.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Password.Select(); } });
         if (!host)
@@ -1059,6 +1112,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
             TickRoomList();
         }
 
+        HideOthersFromNavigation();
         if (EventSystem.current != null)
         {
             GameObject first = string.IsNullOrEmpty(m_Room.text) ? m_Room.gameObject
