@@ -74,12 +74,13 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 15c | ~~4.11 A shared world played alone, then hosted again: do the other players keep their records?~~ (added by the user 2026-11-26; **done 2026-11-26, seen in game**: yes, with the multiplayer on, off and the mod removed; nothing needed fixing) | A host who plays alone between sessions could lose the others' things |
 | 16 | 6.7 Investigate a headless server (added by the user 2026-11-25 with no priority given; **written 2026-11-26, the user to read it**: `systems/21-headless-server.md`, the spike seen in game) | Players could join a world with no player hosting it |
 | 17 | 6.9 A headless server (added 2026-11-26 from 6.7's recommendation, six sessions; **placed after 13b by Claude, review**: 13b needs two of its changes; the user to decide whether to do it at all) | A world that does not depend on one player hosting it |
-| 18 | ~~A-18 A home for each player in one world, chosen at the letterbox: the investigation~~ (added by the user 2026-11-26 with no priority given; **placed after the open work by Claude, move it if it should come sooner**; **investigated 2026-11-27, two spikes seen in game**: `systems/22-homes.md`; six decisions for the user there; the work is A-18a to A-18e below) | Each player could keep and decorate a home of their own |
-| 18a | A-18a The tales' letters in every player's letterbox (from A-18; **placed first by Claude**, independent of homes: the user's decision 5) | The user's letterbox rule (A-18); today a tale's letter reaches one player |
-| 18b | A-18b Several homes, each game showing the one its player chose at the letterbox (needs the user's decisions 1 to 4) | The first step players see |
-| 18c | A-18c Editing in any home: a home as an area | A player decorates their own home while the host is elsewhere |
+| 18 | ~~A-18 A home for each player in one world, chosen at the letterbox: the investigation~~ (added by the user 2026-11-26 with no priority given; **placed after the open work by Claude, move it if it should come sooner**; **investigated 2026-11-27, two spikes seen in game**: `systems/22-homes.md`; the user's decisions taken 2026-11-27 except two, there; the work is A-18a to A-18f below) | Each player could keep and decorate a home of their own |
+| 18a | A-18a The tales' letters in every player's letterbox (from A-18; **placed first by Claude**, independent of homes; **needs the user's decision 5**, open) | The user's letterbox rule (A-18); today a tale's letter reaches one player |
+| 18b | A-18b Several homesteads, each game showing the one its player chose at the letterbox; a new home made there (needs the user's decision 7, open) | The first step players see |
+| 18f | A-18f Bring my home from a save (**placed after A-18b by Claude**) | The user's decision 1: a player's first home brought from a save of theirs |
+| 18c | A-18c Editing in any home: a home as an area | A player decorates or gardens at their own home while the host is elsewhere |
 | 18d | A-18d Who may edit a home | The user's edit rule (A-18) |
-| 18e | A-18e Beds, kitchens and meals per home | The night and meals with several homes |
+| 18e | A-18e Beds, kitchens, meals and eggs per home | The night and meals with several homes |
 | 19 | A-19 Letters players write to each other (added by the user 2026-11-26; **placed here by Claude**) | Players could leave each other messages that wait in the mailbox |
 | 20 | A-20 Inviting other players to a shared meal (added by the user 2026-11-26; **placed here by Claude**, after A-19, whose letters it may use) | Players could plan a meal together instead of happening to be at the table |
 
@@ -339,7 +340,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | ~~A-15~~ | ~~Emotes~~ (done 2026-11-22, detailed below; from the user's manual run, 2026-11-21; left out of G-07) | the game's emotes and their animations on the player's `CharacterAnimator` | The player emoting; every game plays it on that player's remote hobbit (in `HobbitAnimationState`) |
 | ~~A-16~~ | ~~Other players on the map~~ (done 2026-11-22, detailed below; from the user's manual run, 2026-11-21) | the map screen and its player marker (the game has no compass or minimap) | Each game shows every other player's hobbit on its own map from the positions it already has (G-05) |
 | ~~A-17~~ | ~~The name shown over a hobbit~~ (done 2026-11-22, detailed below; from the user's manual run, 2026-11-21; **decided by the user, 2026-11-21: the hobbit's in-game name**) | `RemoteHobbitNameTag` (shows the `Photon` / `Player Name` setting today), the hobbit's in-game name (in `PlayerLook`, G-08) | Each player's own. The tag shows the hobbit's in-game name (first and last, localized as the game shows them), not the setting; a rename made while in a room shows on the other games at once (the look already carries the name: an in-game rename reached the others' look data in the run, but not the tag). Decide what the setting is still for (the room's player list, logs) |
-| A-18 | A home for each player in one world, laid over the one home, chosen at the letterbox (added by the user, 2026-11-26; the letterbox decided by the user the same day; investigated 2026-11-27, `systems/22-homes.md`; the work is A-18a to A-18e, detailed below) | `HouseInterior` (the home's styling, a streamed scene's buffer), the home's furniture (dynamic items of `World_2_2`, filed by position), decorating (G-18), styling (A-12), the area state (G-12), the letterbox (`Mailbox`, `MailboxUIScreen`) | Each home its owner's record on the host; a home the host does not show decided by the first player showing it (A-18c) |
+| A-18 | A home for each player in one world, laid over the one home, chosen at the letterbox (added by the user, 2026-11-26; the letterbox decided by the user the same day; investigated 2026-11-27, `systems/22-homes.md`; the user's decisions 2026-11-27: a home is the whole homestead, house and garden, with its own stores; the work is A-18a to A-18f, detailed below) | `HouseInterior` (the home's styling, a streamed scene's buffer), the home's furniture (dynamic items of `World_2_2`, filed by position), decorating (G-18), styling (A-12), the area state (G-12), the letterbox (`Mailbox`, `MailboxUIScreen`) | Each home its owner's record on the host; a home the host does not show decided by the first player showing it (A-18c) |
 | A-19 | Letters players write to each other (added by the user, 2026-11-26; detailed below) | `LetterDesk`, `LetterDeskUIScreen`, `MailManager`, `InspectingMailUI` (a letter's text from localization keys and variables), `MailDatabase` | The writer's; the recipient's mailbox (A-05: a client's in its record on the host) |
 | A-20 | Inviting other players to a shared meal (added by the user, 2026-11-26; detailed below) | the letter desk's invitation (`LetterDeskSharedMealInviteUI`, `LetterDeskAttendeeSelectUI`), `SharedMealManager`, A-08's meal | Host (A-08: the household's one queued meal) |
 
@@ -645,7 +646,15 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 - **Done means:** with the host's option on, a player who confirms a bed waits ("n of m in bed") with the clocks running and the others are told; when the last player confirms, every night starts within 1 s and all wake on the same date at the same time, each beside their own bed; with it off, G-23's rule holds unchanged; switching it in a room takes effect for everyone at once; at midnight everyone passes out together. Seen.
 
 ### A-18 — A home for each player in one world, chosen at the letterbox — investigated 2026-11-27
-- **Investigated 2026-11-27** (`systems/22-homes.md`, `TEST-RUNS.md`): a home is two halves, its styling (`HouseInterior`'s buffer: the 173 styled surfaces, the outside walls among them) and its furniture (the placed items inside it, the bed among them, which the game files under the world tile beneath them, `World_2_2`, with the outdoor items). Two spikes seen in game: one game switched its home for another and back in 0.6 s, every item back at its place and the styling's fingerprint as before (`multiplayer_test_home`), and a People tab on the letterbox screen, in the game's own tab look, switched it (`tab: true`). A home with no buffer has no furniture, not even a bed (the game's starting furniture is the tile's). **Recommendation (decided by Claude, review):** five tasks, A-18a to A-18e below; **six decisions for the user** in `22-homes.md`, Decisions for the user (a new player's first home, the storage, the rooms, the outside walls, the tales' letters first, the edit choices).
+- **Investigated 2026-11-27** (`systems/22-homes.md`, `TEST-RUNS.md`): a home is two halves, its styling (`HouseInterior`'s buffer: the 173 styled surfaces, the outside walls among them) and its furniture (the placed items inside it, the bed among them, which the game files under the world tile beneath them, `World_2_2`, with the outdoor items). Two spikes seen in game: one game switched its home for another and back in 0.6 s, every item back at its place and the styling's fingerprint as before (`multiplayer_test_home`), and a People tab on the letterbox screen, in the game's own tab look, switched it (`tab: true`). A home with no buffer has no furniture, not even a bed (the game's starting furniture is the tile's). **Recommendation (decided by Claude, review):** six tasks, A-18a to A-18f below.
+- **The user's decisions, 2026-11-27** (answering `22-homes.md`, Decisions):
+  - **A player's first home:** a player joining the host's world has no home of their own until they choose at the letterbox: make a new home, or bring one from one of their saves.
+  - **The stores:** everything per home.
+  - **The rooms:** a room unlocked opens in every home.
+  - **The outside:** the outside walls, the inside and the garden are each home's (the whole homestead).
+  - **Who may edit:** "Only me", "Everyone" and chosen players.
+  - **The tales' letters:** the user asked for more information; it is explained in `22-homes.md`, decision 5, still open.
+  - **New and open:** decision 7, the tools and the recipes. The user's "everything per home" would make them change as a player switches homes.
 - **Added 2026-11-26 at the user's request** ("look at a single save keeping multiple hobbit homes overlayed over the current one that can be accessed by a player using some interaction to switch which home they want to visit"). An investigation first: it ends in a design and a recommendation, then the work.
 - **The idea:** one world, one village, but each player has a home of their own in the same place: the home's interior (and perhaps its garden and grounds) exists once per player, laid over the one the game has. A player chooses whose home to visit **at the home's letterbox, on a tab of its screen listing the people** (decided by the user, 2026-11-26: the letterbox, not the door), and sees that home: its furniture, styling, stores. Today the home is one, the household's (G-18 decorating, A-12 styling, G-15 storage).
 - **Questions:**
@@ -658,32 +667,111 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 - **Needs:** none to investigate; the work after G-12, G-18, A-12 (done). **Done means (the investigation):** the design written (a page under `docs/systems/` or `ALTERNATIVES.md`) with each question answered from the game's code and a spike where one tells (two copies, `TESTING.md`: the home's scene loaded with a second buffer on one game; the letterbox screen with a tab of this mod's), the user's decisions asked for, and the follow-up tasks added here.
 
 ### A-18a — The tales' letters in every player's letterbox
-- **From A-18** (the user's decision, 2026-11-26: the letterbox shows the player's own letters and the tales' letters). Independent of homes; placed first by Claude (`22-homes.md`, decision 5).
+- **From A-18** (the user's decision, 2026-11-26: the letterbox shows the player's own letters and the tales' letters). Independent of homes; placed first by Claude. **Needs:** the user's decision 5 (`22-homes.md`: first or with the homes, and a letter's gift to every player or the first claim).
 - **Today:** a quest step's letter (`QuestBehaviourSendMail.QuestUpdated`) is queued only on the game of the player whose action moved the story (A-01's acting player, BUG-78), so the other players never get it.
-- **The work:** every player's letterbox gets the tale's letter (each game queues it for its own player, also a player away, in their record, A-05); a claimed letter's personal items are the claimer's, its household items the household's once (A-05's `StorageMove` op `Add` not repeated per copy); a letter the story sends again (a reset) not doubled.
+- **The work:**
+  - Every player's letterbox gets the tale's letter: each game queues it for its own player, and a player who is away gets it in their record (A-05).
+  - A letter's gift goes as decision 5 says. Its household items go to the claimer's home's stores once homes are each player's (A-18b), and to the household's once before that (A-05's `StorageMove` op `Add`, not repeated per copy).
+  - A letter the story sends again (a reset) is not doubled.
 - **Game:** `QuestBehaviourSendMail`, `MailManager`, `RewardsLevel`. **Authority:** the host (the story's change list says which letter); each player's mailbox their own (A-05).
 - **Done means:** with two copies, a story step by B sends its letter to A's and B's letterboxes the next morning; a step while B is away reaches B at its next join; claiming on both gives each player the personal items once and the household's items once. Seen.
 
-### A-18b — Several homes, each game showing the one its player chose
-- **From A-18** (`22-homes.md`). **Needs:** the user's decisions 1 to 4 in `22-homes.md` (a new player's first home, the storage, the rooms, the outside walls).
-- **The work:** each player's home in their record on the host (`HouseInterior`'s buffer, and `HouseInterior_Room03`'s once unlocked, the furniture list as G-18's places, the "apply everywhere" styles; a save block version); the host's own home always in the game's own blocks (a host visiting another home shows its own for a save's write and goes back); a new player's first home as decided; each game showing its player's home from the join, and the one chosen at the letterbox's People tab (the spike's `MailboxPeopleTab` made real: who is in the room, controller navigation, the switch); a game about to show a home asks the host for it and holds the interior's load until it is in (as G-12); which home each player shows told to everyone (Host-sequenced, in the join snapshot); a remote hobbit inside a home its game does not show hidden (renderers, name tag, chat bubble, colliders), A-16's marker saying whose home; editing only in a home the host shows (view-only elsewhere until A-18c, decorate mode and the styling screen refused with the game's sound).
-- **Game:** `StreamingScene` (`m_Buffer`, `UnloadStart`, `LoadEnd`), `StreamingSceneLoaderRuntime.Update(forceUnload)`, `DecorationAreaContents`, `MailboxUIScreen`, `ModeSelectorUI`. **Authority:** the host keeps every home (the user's decision); each player chooses what their game shows.
-- **Done means:** with two copies: B's first home made as decided; A and B each in their own home, decorating it while the host shows it; B visits A's home at the letterbox and sees A's furniture and styling, and A's hobbit inside, while A sees B's hobbit only when B shows A's home; both survive the host's save, a quit and reload (the host's save loaded offline shows the host's own home only), B's leave and rejoin; the README says how. Seen.
+### A-18b — Several homesteads, each game showing the one its player chose
+- **From A-18** (`22-homes.md`; the user's decisions 1 to 4, 2026-11-27: a home is the whole homestead, the house inside and out and the garden; every store in it is the home's; a room or garden part unlocked opens in every home; a player joining has no home until they choose at the letterbox). **Needs:** the user's decision 7 (the tools and the recipes).
+- **First question:** how a hidden home's items are kept. The game grows a garden bed only while it is placed in the world, and empties a bed taken out (`GrowthMediumAspect.Instance.ContextChanged`). So a hidden bed is kept as placed (its context and its date listener), and a save loaded without the mod must still be sound.
+- **The work:**
+  - **Records:** each player's home in their record on the host, under a save block version. It holds:
+    - `HouseInterior`'s buffer, and `HouseInterior_Room03`'s once unlocked;
+    - every placed item inside the homestead (`DecorationManager.HomesteadBoundary`), furniture, garden beds, plants and outdoor decorations, as G-18's places;
+    - the "apply everywhere" styles;
+    - its stores (Storage, pantry, chicken trough).
+  - **The host's own home** is always in the game's own blocks: a host visiting another home shows its own for a save's write and goes back.
+  - **Hidden gardens:** they grow on the host at every date change, with the game's code.
+  - **A player with no home** (a joiner, or an older world's record) shows the host's home. The People tab offers them **Make a new home**: the game's starting homestead, from the homestead tiles' initial-item scenes (`StreamingScene.ProcessInitialItems`), made in their range, with the stores' initial items. One home per player.
+  - **Showing a home:**
+    - Each game shows its player's home from the join, and the one chosen at the letterbox's People tab. This is the spike's `MailboxPeopleTab` made real: who is in the room, controller navigation, the switch of the whole homestead.
+    - A game about to show a home asks the host for it and holds the interior's load until it is in (as G-12).
+    - Which home each player shows is told to everyone (Host-sequenced, in the join snapshot).
+  - **Hidden hobbits:** a remote hobbit inside the homestead showing a home its game does not show is hidden: renderers, name tag, chat bubble, colliders. A-16's marker says whose home.
+  - **The stores** the game shows (Storage, pantry, trough) are the shown home's.
+  - **Editing** only in a home the host shows. Elsewhere it is view-only until A-18c: decorate mode, the styling screen, its stores and its garden refused with the game's sound.
+- **Game:**
+  - `StreamingScene` (`m_Buffer`, `UnloadStart`, `LoadEnd`, `ProcessInitialItems`), `StreamingSceneLoaderRuntime.Update(forceUnload)`;
+  - `HomeDecorationHomesteadBoundary`, `GrowthMediumAspect`, `InventoryManager`;
+  - `MailboxUIScreen`, `ModeSelectorUI`.
+- **Authority:** the host keeps every home (the user's decision); each player chooses what their game shows.
+- **Done means:** with two copies:
+  - B joins with no home, sees and uses the host's, and makes a new home at the letterbox, with a bed and the starting garden.
+  - A and B each decorate and plant in their own home while the host shows it.
+  - B visits A's home at the letterbox and sees A's furniture, styling and garden, and A's hobbit there. A sees B's hobbit in the homestead only when B shows A's home.
+  - A home nobody shows grows overnight as a shown one does.
+  - Each home's Storage and pantry are its own.
+  - Both homes survive the host's save, a quit and reload (the host's save loaded offline shows the host's own home only), and B's leave and rejoin.
+  - The README says how.
+  - Seen.
+
+### A-18f — Bring my home from a save
+- **From A-18** (the user's decision 1, 2026-11-27: a player with no home may bring one from a save of theirs). **Needs:** A-18b. Placed after A-18b by Claude.
+- **The work:**
+  - **Choosing:** the People tab's **Bring my home from a save** lists the player's own saves, the game's Load Game list on their own disk.
+  - **Reading:** the chosen save is read without loading it (`SaveFileReader.ReadSystemBlock`, as a joiner's look is). From it come:
+    - the interior buffers;
+    - every dynamic item of the homestead's tiles placed inside the homestead (the tile buffer's headers, as `AreaState.DynamicItemIds` reads them), each with its `ItemManager` record;
+    - the "apply everywhere" styles;
+    - the stores' items.
+  - **New IDs:** every item is made anew in the player's ID range, with the references between items (plants and their beds, items standing on others) written with the new IDs.
+  - **Locked parts:** an item in a room or garden part this world has not unlocked goes into the home's Storage.
+  - **The result:** sent to the host as the player's home (a world action the host decides: one home per player).
+- **Game:** `StreamingScene.Write` (the dynamic item layout), `ItemManager`'s block, `GrowthMediumAspect`, `GardenableAspect`. **Authority:** the host (it keeps the home).
+- **Done means:** with two copies:
+  - B, with no home, brings the home of one of its own saves (one with styled rooms, furniture and a planted garden).
+  - B's game, and A's visiting it, shows that homestead as the save had it, the plants growing on.
+  - No item ID clashes with the host's.
+  - It survives the host's save and B's rejoin.
+  - Seen.
 
 ### A-18c — Editing in any home: a home as an area
 - **From A-18** (`22-homes.md`, section 3). **Needs:** A-18b.
-- **The work:** a home the host does not show is an area of its own (G-11's rule: decided by the first player showing it, handed on as areas are; claims keyed by home); its decider sends the host snapshots (interior buffers and furniture list, G-12's periodic, final and requested copies) into the owner's record; decorating (G-18) and styling (A-12) actions keyed by home, decided by the home's authority and applied by every game showing that home.
-- **Authority:** the host for a home it shows; otherwise the first player showing it. **Done means:** with two copies, A in its own home and B in B's: B decorates and restyles its home, A then visits it and sees the changes; B leaves mid-change and the host keeps B's last snapshot; the host saves with B's home current. Seen.
+- **The work:**
+  - A home the host does not show is an area of its own. G-11's rule applies: it is decided by the first player showing it and handed on as areas are, with claims keyed by home.
+  - Its decider sends the host snapshots into the owner's record: interior buffers, item list and stores, as G-12's periodic, final and requested copies.
+  - Decorating (G-18), styling (A-12), gardening (G-17) and the home's stores (G-15) are keyed by home, decided by the home's authority and applied by every game showing that home.
+  - A hidden home's garden day is grown by the host from the last snapshot.
+- **Authority:** the host for a home it shows; otherwise the first player showing it.
+- **Done means:** with two copies, A in its own home and B in B's:
+  - B decorates, restyles and plants its home; A then visits it and sees the changes.
+  - B leaves mid-change and the host keeps B's last snapshot.
+  - The host saves with B's home current.
+  - Seen.
 
 ### A-18d — Who may edit a home
-- **From A-18** (the user's decisions, 2026-11-26; `22-homes.md`, section 5). **Needs:** A-18b (A-18c for homes the host does not show); the user's decision 6.
-- **The work:** each home's setting ("Only me", "Everyone", per decision 6) in the letterbox's mail tab, kept with the home in the owner's record; the host's default for homes made from then on (a `Multiplayer` setting beside `Everyone Goes To Bed`, carried to every game, A-13's way; off: only the owner); every decorating and styling action in a home checked against its setting by its authority, a refused player's item put back; decorate mode and the styling screen refused inside a home its player may not edit, with a toast saying whose home it is.
-- **Done means:** with two copies: B cannot decorate or style A's home until A allows everyone, then can; a new save with the host's default on lets everyone edit every new home; the settings survive a save and a rejoin. Seen.
+- **From A-18** (the user's decisions, 2026-11-26 and 2026-11-27; `22-homes.md`, section 5). **Needs:** A-18b (A-18c for homes the host does not show).
+- **The work:**
+  - **The setting:** each home's setting is in the letterbox's mail tab, kept with the home in the owner's record. Its choices are "Only me", "Everyone" and "Chosen players"; the last is a list of the players the world knows, ticked one by one (the user, 2026-11-27).
+  - **The host's default** applies to homes made from then on. It is a `Multiplayer` setting beside `Everyone Goes To Bed`, carried to every game, A-13's way; off means only the owner.
+  - **Checks:** every editing action in a home is checked against its setting by its authority, and a refused player's item is put back. Editing means decorating, styling, its stores, its garden, and a meal's pantry ingredients.
+  - **Refusals:** decorate mode and the styling screen are refused inside a home its player may not edit, with a toast saying whose home it is.
+  - **A player with no home** edits the host's only as the host's setting allows.
+- **Done means:** with two copies:
+  - B cannot decorate, style or plant at A's home until A allows everyone, or B alone; then B can.
+  - A third player left out of A's list still cannot (a test bot can stand in).
+  - A new save with the host's default on lets everyone edit every new home.
+  - The settings survive a save and a rejoin.
+  - Seen.
 
-### A-18e — Beds, kitchens and meals per home
+### A-18e — Beds, kitchens, meals and eggs per home
 - **From A-18** (`22-homes.md`, section 3). **Needs:** A-18b.
-- **The work:** the night with several homes: each player sleeps and wakes beside their own home's bed (G-23's warp and A-13's beds per home; a home with no bed: passing out where they stand); A-06's one cook per kitchen becomes one per home's kitchen; a shared meal at home (A-08) takes place in its planner's home; the storage per home if decision 2 says so.
-- **Done means:** with two copies, each in their own home: the host's bed ends the day and B wakes beside B's own bed; both cook at the same time in their own kitchens; a meal B plans at home is held in B's home and A, visiting, sits at it. Seen.
+- **The work:**
+  - **The night with several homes:** each player sleeps and wakes beside their own home's bed (G-23's warp and A-13's beds per home). A player with no home, or a home with no bed, sleeps as now.
+  - **The kitchen:** A-06's one cook per kitchen becomes one per home's kitchen, with the home's pantry.
+  - **Shared meals:** a shared meal at home (A-08) takes place in its planner's home.
+  - **The eggs:** each home's eggs come from its own chicken trough (the egg spawner's state per home).
+- **Done means:** with two copies, each in their own home:
+  - The host's bed ends the day and B wakes beside B's own bed.
+  - Both cook at the same time in their own kitchens, each from their own pantry.
+  - A meal B plans at home is held in B's home, and A, visiting, sits at it.
+  - Each home's chickens lay from its own trough.
+  - Seen.
 
 ### A-19 — Letters players write to each other
 - **Added 2026-11-26 at the user's request** ("look at players writing their own letters to send to other players").
