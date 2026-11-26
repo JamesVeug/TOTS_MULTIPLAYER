@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-27 — A-18: a home switched on one game, spikes, one copy
+
+Build of `4f6892c` with the spikes' test aids (`HomeSpike.cs`, `MailboxPeopleTab.cs`; `systems/22-homes.md`). One copy (instance 1), the user's latest save, offline (Continue: the network metre said "Offline: in no room"). Saves backed up first (`20261126-234700-a18-spike`); no save was written (checked, the backup's folder identical afterwards).
+
+| Step | Seen |
+|---|---|
+| Where the home is (`world_streaming`, `decorate_status`, `multiplayer_styling`) | `HouseInterior` loaded with 0 dynamic and 174 static items (its 173 styled surfaces, outside walls and frames among them, all in `House_UnlockArea_01` to `_05`); the 114 placed items within 15 m of the kitchen are dynamic items of `World_2_2` (179 in that tile) |
+| `test_home` (no switch) | 98 placed items counted inside the home's rooms; the outdoor ones near the letterbox (garden path stones, an outdoor nap chair, a sack) outside |
+| `test_home {to: "fresh"}` at the letterbox | 0.61 s: 98 items taken out of the world, `HouseInterior` unloaded in 0.07 s and loaded again with no buffer in 0.49 s; inside, the kitchen and pantry fixtures as before, the furniture gone |
+| A wall style committed in "fresh" (`test_style`, `WallPinstripeRedStyle`, the room) | The interior's styling fingerprint `688030fea319` → `dad372fad5a8` |
+| `test_home {to: "own"}` | 0.68 s; 98 of 98 items shown, each at its place (the bronze cup at (-2.603, 9.491, -68.53), 97.2°, as before; the same 114 items within 15 m); the fingerprint `688030fea319` again |
+| `to: "fresh"` again, from inside the home, then `"own"` | 0.58 s and 0.59 s; the fingerprint `dad372fad5a8` (the fresh home's own style kept), then `688030fea319`; the hobbit standing where it was, on the NavMesh |
+| `test_home {tab: true}`, the letterbox, RB twice | A third tab, **People**, after New Post and Letter Archive, in the game's tab look; three rows: "Your home - shown", "MrPlayer Tunnelly's home (away)", "Balbo Smallburrow's home (away)" (two old test players' records in the save). First build: the rows at the bottom of the screen (the copied button ignores layout) and the names as localisation keys; fixed |
+| A row pressed (`ui_click`) with the screen open | The switch to Balbo's home (no buffer) in 0.65 s, the row marked as shown; "Your home" pressed: back in 0.73 s, 98 of 98 items; LB went back to the Letter Archive with its letter |
+| Logs | No exception from the switches; one `NullReferenceException` in the game's `ToolTipImage.Update` after the tab's first switch (it reads the mouse, which the harness's click does not have: seen every frame in 6.7's run too) |
+
+Not done: two players (a home shown on one game while another player stands inside, a home served by the host), `HouseInterior_Room03` (its room locked in this save), a save while another home shows (the spike keeps nothing), a night.
+
 ## 2026-11-26 — 4.11: a shared world played alone, then hosted again, Direct, two copies on one machine
 
 Build of `15435e6` (then with `--multiplayer-host` hosting at the first world load only). A (instance 1) and B (instance 2) on Direct; saves backed up first (`20261126-222739-4_11`), A's config copied; every save written discarded, the backup restored (verified; the nights' autosaves had rotated four old ones out, put back), A's config byte-identical and the plugin's folder back afterwards. B's record compared with `multiplayer_save_contents` (every fingerprint, the inventory and the item IDs' places), B's own state on its game with `multiplayer_progress` and `multiplayer_status`.

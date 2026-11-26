@@ -19,9 +19,15 @@ public static class StreamingScene_Patches
 {
     [HarmonyPatch(typeof(StreamingSceneLoaderRuntime), nameof(StreamingSceneLoaderRuntime.Update))]
     [HarmonyPrefix]
-    public static void BeforeLoaderUpdate(StreamingSceneLoaderRuntime __instance, out StreamingSceneLoaderRuntime.State __state)
+    public static void BeforeLoaderUpdate(StreamingSceneLoaderRuntime __instance, out StreamingSceneLoaderRuntime.State __state, ref bool forceUnload)
     {
         __state = __instance.m_State;
+
+        // A-18's spike: a home switch holds the home's interior unloaded while it gives it another buffer
+        if (HomeSpike.Forcing != null && ReferenceEquals(__instance, HomeSpike.Forcing))
+        {
+            forceUnload = true;
+        }
     }
 
     /// <summary>A scene queued to load: the client asks for the host's copy at once (the host checks for an owner).</summary>
