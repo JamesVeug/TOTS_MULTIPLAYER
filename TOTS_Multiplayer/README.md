@@ -367,7 +367,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **Ideas being looked into:** a home of your own for each player in the same world, visited by choosing at the front door; letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
+- **Ideas being looked into:** a home of your own for each player in the same world, whose home you visit chosen at the letterbox; letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 
 ---
