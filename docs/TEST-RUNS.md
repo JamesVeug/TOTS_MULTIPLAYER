@@ -2,6 +2,17 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-27 — A-21: a shared meal, Direct, two copies on one machine
+
+Build of `46b72df` (A-21 as committed). A (instance 1) on Direct, its latest save as in the run below (Lily and Fosco at their start levels), hosting; B (instance 2) joined from the room list. Saves backed up first (`20261127-184153-a21-meal`); no save was written, the folder unchanged after.
+
+| Step | Seen |
+|---|---|
+| B invites Lily Cotton and Fosco Burrows at its letter desk (`shared_meal_invite`); A moves the meal to today (`debug_shared_meal {today}`); B gets two porridges (`debug_give`); A's hobbit warped beside the home's table | The meal queued on both games for today |
+| B runs the meal (`shared_meal`: bell, two dishes, cutscene skipped, results) with A beside the table | On B: Lily and Fosco +20 XP each (level 2), told the host; on A "At Player2's table: beside it", then "friendship ... +20, the household's, from the runner's game" and nothing added: **20 XP each on both games**, the same fingerprint (`a091f8ffd56d`); A's record of B the same |
+| The level rewards | Lily's and Fosco's level 2 rewards waiting on both games: B's with their points, A's without; village points unchanged (31) until a claim |
+| Logs | No exception on either game |
+
 ## 2026-11-27 — A-21: friendship is the household's, Direct, two copies on one machine
 
 Build of `10d5281` with `FriendshipSync` (the build committed with A-21). A (instance 1) on Direct, its latest save: Orlo at level 2 (30 XP), no level reward waiting, 31 village points, and a record of B (`a500b49…`) with no friendship above the start levels and nothing waiting; B (instance 2) on Direct, joined from the room list. Saves backed up first (`20261127-181737`) and restored after (A's checkpoint discarded first, so Steam Cloud drops it too).
@@ -16,7 +27,7 @@ Build of `10d5281` with `FriendshipSync` (the build committed with A-21). A (ins
 | A saves (`save_checkpoint`), both quit and start again, A hosts, B rejoins | The same friendship fingerprint (`e23e61a53b60`) and 32 points on both; B's own waiting rewards back (Orlo 2, Noakes 4), A's its own (Noakes 2, 3, 4); B's catch-up: "no level reached since this player's record" |
 | Logs | No exception on either game |
 
-Not seen: a shared meal since A-21 (the others at the table no longer add the guests' XP), Steam, more than one client.
+Not seen: a shared meal since A-21 (seen in the run above, the same day), Steam, more than one client.
 
 ## 2026-11-27 — BUG-85: the tailor's garments for each player, Direct, two copies on one machine
 
