@@ -194,7 +194,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
   | Tool | Reward | Whose |
   |---|---|---|
   | Small watering can, shovel, beginner rod | The opening tale's rewards (`Reward_MTV_Part_Of_Seeds`, `Reward_MTV_Completion_Gardening`, `Reward_MTV_Completion_Fishing`) | The story's |
-  | Watering cans 2 and 3 | Nefi's friendship milestones (`Reward_RNE2`, `RNE3`) | Each player's friendship |
+  | Watering cans 2 and 3 | Nefi's friendship milestones (`Reward_RNE2`, `RNE3`) | The household's friendship (A-21; each player's until then) |
   | Rods 2 to 5 | Fishing club levels 2 to 5 | Each player's clubs |
   | Lantern | Foraging club level 2 | Each player's clubs |
 
@@ -210,16 +210,16 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 
 | Recipes | Only from | Blocked for a new player? |
 |---|---|---|
-| 113 | Friendship level rewards (`Reward_<villager>_Level_<n>`, 15 villagers) | **No.** Friendship is each player's (A-03). A level's reward is queued whenever that player's friendship reaches the level (`RelationshipManager.QueueLevelRewards`), with no record of it being given before. A new player earns each one again by raising their own friendship. Shared meals are a repeatable source (A-08 gives everyone at the table the guests' friendship). Whether enough repeatable friendship exists to reach every villager's last level was not checked |
+| 113 | Friendship level rewards (`Reward_<villager>_Level_<n>`, 15 villagers) | **Not while friendship is each player's** (A-03): a level's reward is queued whenever that player's friendship reaches the level (`RelationshipManager.QueueLevelRewards`), with no record of it being given before, so a new player earns each one again. **Yes once friendship is the household's** (the user, 2026-11-27, A-21): a level is reached once for everyone, so a player who joins after it never reaches it. **Fix (A-21):** each level's reward goes to every player (its village point once), and a new player gets those of every level the household has reached at their first join |
 | 1 | The Foraging club | **No:** each player's own clubs |
 | 5 | The story:<br>• the opening tale: Crispy Fish Pie, Tuckborough Pikelets, Cool Taters and Beans, Very Good Fish Cakes;<br>• the Bywater tale: The Bywater Dish | **Yes.** A story reward goes once, to the acting player (A-01). The other players never get it, and a player who joins later never does either. **Fix:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. This is the same rule as decision 5's gift for every player |
 | 2 | Nothing: Lembas Bread, Silky Porridge with Tangy Rhubarb (in the test save from its start) | **No:** a new game's own |
 
-**Found on the way: the tailor (BUG-85, fixed 2026-11-27: the host now stocks a garment while any player lacks it, and each player's shop page leaves out what they own; the friendship range is BUG-86).**
+**Found on the way: the tailor (BUG-85, fixed 2026-11-27: the host now stocks a garment while any player lacks it, and each player's shop page leaves out what they own; its friendship range follows the household's friendship, the user's decision, A-21).**
 - 85 of the 497 shop stock entries are offered only while not owned (`ShopStockHandler.CheckIfOwnedCondition`). All 85 are Nora Smallburrow's garments.
 - The stock is the host's (A-04), so the check reads the host's Wardrobe. But the Wardrobe is each player's (G-14).
 - So a garment the host owns is never offered to anyone, while another player's garments do not stop it.
-- The same stock check gates items by the shopkeeper's friendship with the host (`CheckRelationshipRange`), not with the buyer.
+- The same stock check gates items by the shopkeeper's friendship with the host (`CheckRelationshipRange`), not with the buyer. The user decided (2026-11-27) that friendship is the household's and the shops with it, so this is as it should be (A-21).
 
 ## 7. Size, and a smaller first step
 
@@ -257,6 +257,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
    - Tools: not blocked once a new player's game makes the tools of the world's unlocks.
    - 5 story recipes: blocked unless a story reward's recipe goes to every player.
    - The tailor: was blocked (BUG-85); fixed 2026-11-27.
+   - Friendship recipes: the user then made friendship the household's (2026-11-27), so they come through A-21: each level's reward to every player, and the levels already reached to a new player.
 
 **The explanations the user asked for (decision 5) or that decision 2 raised (decision 7):**
 
