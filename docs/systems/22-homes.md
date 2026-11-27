@@ -194,7 +194,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
   | Tool | Reward | Whose |
   |---|---|---|
   | Small watering can, shovel, beginner rod | The opening tale's rewards (`Reward_MTV_Part_Of_Seeds`, `Reward_MTV_Completion_Gardening`, `Reward_MTV_Completion_Fishing`) | The story's |
-  | Watering cans 2 and 3 | Nefi's friendship milestones (`Reward_RNE2`, `RNE3`) | The household's friendship (A-21; each player's until then) |
+  | Watering cans 2 and 3 | Nefi's friendship milestones (`Reward_RNE2`, `RNE3`) | The household's friendship (A-21) |
   | Rods 2 to 5 | Fishing club levels 2 to 5 | Each player's clubs |
   | Lantern | Foraging club level 2 | Each player's clubs |
 
@@ -210,7 +210,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 
 | Recipes | Only from | Blocked for a new player? |
 |---|---|---|
-| 113 | Friendship level rewards (`Reward_<villager>_Level_<n>`, 15 villagers) | **Not while friendship is each player's** (A-03): a level's reward is queued whenever that player's friendship reaches the level (`RelationshipManager.QueueLevelRewards`), with no record of it being given before, so a new player earns each one again. **Yes once friendship is the household's** (the user, 2026-11-27, A-21): a level is reached once for everyone, so a player who joins after it never reaches it. **Fix (A-21):** each level's reward goes to every player (its village point once), and a new player gets those of every level the household has reached at their first join |
+| 113 | Friendship level rewards (`Reward_<villager>_Level_<n>`, 15 villagers) | **Not while friendship is each player's** (A-03): a level's reward is queued whenever that player's friendship reaches the level (`RelationshipManager.QueueLevelRewards`), with no record of it being given before, so a new player earns each one again. **It would once friendship is the household's** (the user, 2026-11-27): a level is reached once for everyone, so a player who joins after it never reaches it. **Done in A-21 (2026-11-27, seen in game):** each level's reward goes to every player (its village point once), and a joiner gets those of every level the household has reached since its record (all of them for a new player) |
 | 1 | The Foraging club | **No:** each player's own clubs |
 | 5 | The story:<br>• the opening tale: Crispy Fish Pie, Tuckborough Pikelets, Cool Taters and Beans, Very Good Fish Cakes;<br>• the Bywater tale: The Bywater Dish | **Yes.** A story reward goes once, to the acting player (A-01). The other players never get it, and a player who joins later never does either. **Fix:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. This is the same rule as decision 5's gift for every player |
 | 2 | Nothing: Lembas Bread, Silky Porridge with Tangy Rhubarb (in the test save from its start) | **No:** a new game's own |
@@ -257,7 +257,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
    - Tools: not blocked once a new player's game makes the tools of the world's unlocks.
    - 5 story recipes: blocked unless a story reward's recipe goes to every player.
    - The tailor: was blocked (BUG-85); fixed 2026-11-27.
-   - Friendship recipes: the user then made friendship the household's (2026-11-27), so they come through A-21: each level's reward to every player, and the levels already reached to a new player.
+   - Friendship recipes: the user then made friendship the household's (2026-11-27), so they come through A-21 (done 2026-11-27): each level's reward to every player, and the levels already reached to a new player.
 
 **The explanations the user asked for (decision 5) or that decision 2 raised (decision 7):**
 

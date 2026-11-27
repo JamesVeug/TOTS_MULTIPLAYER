@@ -357,7 +357,7 @@ public static class SharedMealSync
     public static int TablesShown { get; private set; }
     public static int HouseholdDishesEaten { get; private set; }
     public static int CopiesKeptOutOfSaves { get; private set; }
-    public static int XpTaken { get; private set; }
+    public static int EndedAtTable { get; private set; }
     public static int CravingsTaken { get; private set; }
     public static int Seated { get; private set; }
 
@@ -1054,7 +1054,7 @@ public static class SharedMealSync
 
     /// <summary>
     /// Every game but the runner's: the meal is over. The guests go back to the host (placed at their post-meal spots by the
-    /// host), the cravings are the runner's, the table's copies go, a player at the table gets the friendship and stands up,
+    /// host), the cravings are the runner's, the table's copies go, a player at the table stands up (the friendship is the household's, A-21),
     /// and the queued meal is cleared with the game's own call (or, the runner gone, the bell rings again).
     /// </summary>
     public static void ApplyEnd(MealAction end)
@@ -1081,7 +1081,7 @@ public static class SharedMealSync
             }
             else if (end.Reason == MealAction.EndReason.Eaten)
             {
-                Note("This player walked away from the table before the meal ended: no friendship from it.");
+                Note("This player walked away from the table before the meal ended.");
             }
 
             StandUp(end);
@@ -1122,33 +1122,14 @@ public static class SharedMealSync
         }
     }
 
+    /// <summary>
+    /// This player sat at the table: the friendship the meal gave is the household's (A-21), added once by the runner's game
+    /// and told to every game (<see cref="FriendshipSync"/>), so nothing is added here.
+    /// </summary>
     private static void GiveFriendship(MealAction end)
     {
-        RelationshipManager relationships = Singleton<RelationshipManager>.TryGetInstance(out RelationshipManager r) ? r : null;
-        if (relationships == null)
-        {
-            return;
-        }
-
-        foreach ((string guest, int xp) in end.Xp)
-        {
-            if (xp == 0)
-            {
-                continue;
-            }
-
-            try
-            {
-                relationships.AddXPToTarget(guest, xp, showPrompt: true);
-                XpTaken++;
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[SharedMeal] {GuestName(guest)}'s friendship +{xp}: {e.Message}");
-            }
-        }
-
-        Note($"At {end.RunnerName}'s table: friendship {string.Join(", ", end.Xp.Select(x => $"{GuestName(x.guest)} +{x.xp}"))} for this player too.");
+        EndedAtTable++;
+        Note($"At {end.RunnerName}'s table: friendship {string.Join(", ", end.Xp.Select(x => $"{GuestName(x.guest)} +{x.xp}"))}, the household's, from the runner's game.");
     }
 
     /// <summary>The host takes the guests back where the runner's game sent them after the meal (each chair's post-meal spot).</summary>

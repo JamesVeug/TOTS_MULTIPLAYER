@@ -15,10 +15,11 @@ namespace Multiplayer;
 
 /// <summary>
 /// One player's own relationships (backlog A-03), three more of the blocks <see cref="PlayerProgress"/> keeps in a client's
-/// record: their friendship with each villager (the game's <c>RelationshipManager</c> block, written with the village points
-/// left out: those are the household's, <see cref="VillageSync"/>), what they know about each villager (the game's
-/// <c>NPCKnownInfoLookup</c> block) and the rewards waiting for them in a giver's dialogue (the game's <c>RewardsManager</c>
-/// rewards that are not mailed, in the game's own form; mailed ones are their letters', A-05).
+/// record: the friendship their game last had (the game's <c>RelationshipManager</c> block, written with the village points
+/// left out: those are the household's, <see cref="VillageSync"/>; since A-21 the friendship is the household's too,
+/// <see cref="FriendshipSync"/>, so the block says which levels they have had the rewards of), what they know about each
+/// villager (the game's <c>NPCKnownInfoLookup</c> block) and the rewards waiting for them in a giver's dialogue (the game's
+/// <c>RewardsManager</c> rewards that are not mailed, in the game's own form; mailed ones are their letters', A-05).
 /// <code>[DialogueRewards, version 1: RewardsManager.PersistentDataVersion1, protobuf with a fixed 32-bit length prefix]</code>
 /// </summary>
 public static class PlayerRelationships
@@ -30,11 +31,16 @@ public static class PlayerRelationships
     private const int DialogueRewardsVersion = 1;
 
     /// <summary>
-    /// True while a joiner's own friendship is read in place of the host's: the read raises the game's level changes, which
-    /// must not queue the levels' rewards again (they are in the player's own waiting rewards, or were claimed) nor share
-    /// village points.
+    /// True while a joiner's own block is read in place of the host's (none of the friendship since A-21): nothing it changes
+    /// is told, and no level's reward is queued by it.
     /// </summary>
     public static bool Applying { get; private set; }
+
+    /// <summary>
+    /// Each villager's level in the joiner's record's friendship block (empty: new to the world), noted as the block goes in
+    /// for the catch-up that follows its waiting rewards (<see cref="FriendshipSync.CatchUp"/>); null until then.
+    /// </summary>
+    private static Dictionary<string, int> s_RecordLevels;
 
     private static SaveGameContext Context() => new SaveGameContext(reloadWorld: false, newGame: false);
 
@@ -169,42 +175,21 @@ public static class PlayerRelationships
     }
 
     /// <summary>
-    /// The player's friendship with the game's own reader; the household's village points kept, the levels' rewards not
-    /// queued by the read. New to this world: every villager at the start level, no relationship unlock string; met and
-    /// inspected stay the world's (met is the story's, A-01).
+    /// The friendship is the household's (A-21): the save's (the host's) stays. The record's block says which levels this
+    /// player has had the rewards of (new to this world: none above the start levels); the levels reached since get their
+    /// rewards once the player's own waiting rewards are in (<see cref="ApplyDialogueRewards"/>).
     /// </summary>
     private static string ApplyRelationships(PlayerProgress.Block block)
     {
-        RelationshipManager manager = Relationships ?? throw new InvalidOperationException("no RelationshipManager");
-        string before = Summary(RelationshipsKey);
-        int household = manager.m_VillagePoints;
-        Applying = true;
-        try
+        if (Relationships == null)
         {
-            if (block == null)
-            {
-                foreach (RelationshipManager.RelationshipData data in manager.m_RelationshipData.Values.ToList())
-                {
-                    data?.SetXp(0, showPrompt: false); // the game clamps it to the start level's XP
-                }
-
-                manager.m_UnlockStrings = new List<string>();
-            }
-            else
-            {
-                using BinaryReader reader = new BinaryReader(new MemoryStream(block.Data));
-                ((ISaveGameSystem)manager).ReadSaveGame(Context(), reader, block.Version);
-            }
-        }
-        finally
-        {
-            Applying = false;
-            manager.m_UnlockStrings ??= new List<string>(); // an empty list reads as null
-            manager.m_VillagePoints = household;
+            throw new InvalidOperationException("no RelationshipManager");
         }
 
-        return (block == null ? "new to this world: every villager at the start level" : Summary(RelationshipsKey)) +
-               $" (the save's, the host's, was {before}); the household's {household} village points kept";
+        s_RecordLevels = LevelsIn(block);
+        return $"the household's friendship kept ({Summary(RelationshipsKey)}); this player's record " +
+               (block == null ? "is new to this world" : $"had {FriendsIn(block).Count} villager(s) above the start level") +
+               ": the rewards of the levels reached since follow its waiting rewards";
     }
 
     private static string ApplyKnownInfo(PlayerProgress.Block block)
@@ -280,8 +265,16 @@ public static class PlayerRelationships
             Debug.LogWarning("[Relationships] Rewards of this player's record the game could not make: " + string.Join("; ", lost));
         }
 
-        return (block == null ? "new to this world: no reward waiting" : $"{added} waiting: {Summary(DialogueRewardsKey)}") +
-               $" (the save's, the host's, {removed} taken out: {hosts})" + (lost.Count > 0 ? $"; {lost.Count} lost" : "");
+        string line = (block == null ? "new to this world: no reward waiting" : $"{added} waiting") +
+                      $" (the save's, the host's, {removed} taken out: {hosts})" + (lost.Count > 0 ? $"; {lost.Count} lost" : "");
+
+        // The household's friendship (A-21): the rewards of the levels reached since the record's friendship
+        if (s_RecordLevels != null)
+        {
+            line += "; " + FriendshipSync.CatchUp(s_RecordLevels);
+        }
+
+        return line + $"; now {Summary(DialogueRewardsKey)}";
     }
 
     /// <summary>The rewards in a DialogueRewards block (none for null or empty).</summary>
@@ -326,10 +319,17 @@ public static class PlayerRelationships
     private static int StartXp(int[] thresholds, int startLevel) =>
         thresholds != null && startLevel >= 1 && startLevel <= thresholds.Length ? thresholds[startLevel - 1] : 0;
 
+    /// <summary>Each villager's level in a RelationshipManager block (version 2); empty for none.</summary>
+    public static Dictionary<string, int> LevelsIn(PlayerProgress.Block block) =>
+        AllIn(block).Where(f => !string.IsNullOrEmpty(f.Key)).GroupBy(f => f.Key).ToDictionary(g => g.Key, g => g.First().Level);
+
     /// <summary>The villagers above their start level in a RelationshipManager block (version 2): key, level, XP.</summary>
-    public static List<(string Key, int Level, int Xp, bool Met)> FriendsIn(PlayerProgress.Block block)
+    public static List<(string Key, int Level, int Xp, bool Met)> FriendsIn(PlayerProgress.Block block) =>
+        AllIn(block).Where(f => f.Above).Select(f => (f.Key, f.Level, f.Xp, f.Met)).OrderByDescending(f => f.Xp).ToList();
+
+    private static List<(string Key, int Level, int Xp, bool Met, bool Above)> AllIn(PlayerProgress.Block block)
     {
-        List<(string, int, int, bool)> friends = new List<(string, int, int, bool)>();
+        List<(string, int, int, bool, bool)> friends = new List<(string, int, int, bool, bool)>();
         if (block == null || block.Version != 2)
         {
             return friends;
@@ -349,10 +349,8 @@ public static class PlayerRelationships
                 // The game's own leveling, so the level is the one the game shows for that XP
                 LevelingHandler leveling = new LevelingHandler(saved.startLevel, saved.maxLevel, saved.levelXPThresholds);
                 leveling.SetXp(saved.currentXP, showPrompt: false);
-                if (leveling.CurrentLevel > saved.startLevel || saved.currentXP > StartXp(saved.levelXPThresholds, saved.startLevel))
-                {
-                    friends.Add((saved.key, leveling.CurrentLevel, saved.currentXP, saved.hasMetPlayer));
-                }
+                bool above = leveling.CurrentLevel > saved.startLevel || saved.currentXP > StartXp(saved.levelXPThresholds, saved.startLevel);
+                friends.Add((saved.key, leveling.CurrentLevel, saved.currentXP, saved.hasMetPlayer, above));
             }
         }
         catch (Exception e)
@@ -360,7 +358,7 @@ public static class PlayerRelationships
             Debug.LogWarning("[Relationships] Could not read a RelationshipManager block: " + e.Message);
         }
 
-        return friends.OrderByDescending(f => f.Item3).ToList();
+        return friends;
     }
 
     /// <summary>The villagers someone knows a preference of, and how many preferences, in an NPCKnownInfoLookup block (version 1).</summary>

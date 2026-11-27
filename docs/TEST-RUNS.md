@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-27 — A-21: friendship is the household's, Direct, two copies on one machine
+
+Build of `10d5281` with `FriendshipSync` (the build committed with A-21). A (instance 1) on Direct, its latest save: Orlo at level 2 (30 XP), no level reward waiting, 31 village points, and a record of B (`a500b49…`) with no friendship above the start levels and nothing waiting; B (instance 2) on Direct, joined from the room list. Saves backed up first (`20261127-181737`) and restored after (A's checkpoint discarded first, so Steam Cloud drops it too).
+
+| Step | Seen |
+|---|---|
+| A hosts, B joins | Both games' friendship fingerprint `c459d156e74f`; B's catch-up: "1 reward(s) of 1 level(s) the household reached since this player's record: Orlo_Proudfoot 1→2", Orlo's level 2 reward waiting on B with its points given; A's record of B updated to the same |
+| B: `debug_relationship {npc: Old_Noakes, addXp: 40}` (level 1 → 2) | Told the host; A added it 0.014 s later, the same XP and level on both (`89ab628b2f59`); Noakes' level 2 reward waiting on both, B's with its points, A's without |
+| A: `{addXp: 60}` (level 2 → 4) | On B at once (40 → 100 XP, level 4); the rewards of levels 3 and 4 waiting on both, A's with their points, B's without |
+| B talks to Noakes (first meeting) and asks "I heard you have something for me?" | Its level 2 copy claimed: village points 31 → 32 on both games |
+| B asks again | Its level 3 copy (no points) claimed: village points stay 32 |
+| A saves (`save_checkpoint`), both quit and start again, A hosts, B rejoins | The same friendship fingerprint (`e23e61a53b60`) and 32 points on both; B's own waiting rewards back (Orlo 2, Noakes 4), A's its own (Noakes 2, 3, 4); B's catch-up: "no level reached since this player's record" |
+| Logs | No exception on either game |
+
+Not seen: a shared meal since A-21 (the others at the table no longer add the guests' XP), Steam, more than one client.
+
 ## 2026-11-27 — BUG-85: the tailor's garments for each player, Direct, two copies on one machine
 
 Build of `5acc997` with `ShopOwned` and the test aid `multiplayer_test_restock`. A (instance 1) on Direct, its latest save, which holds a record of B (`a500b49…`, from earlier runs) with B's mirrored wardrobe; B (instance 2) on Direct, joined by `127.0.0.1`. Saves backed up first (`20261127-124055-bug85-tailor`); no save was written (checked, the folder identical to the backup afterwards).

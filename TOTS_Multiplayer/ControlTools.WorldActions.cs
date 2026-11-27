@@ -116,6 +116,7 @@ internal static partial class ControlTools
             fishing = FishingReport(),
             unlocks = UnlocksRoundReport(),
             villagePoints = VillagePointsRoundReport(),
+            friendship = FriendshipRoundReport(),
             npcTalk = NpcTalkReport(),
             sharedMeal = SharedMealRoundReport(),
             quests = Safe(QuestSync.Report),

@@ -240,6 +240,7 @@ internal static partial class ControlTools
             relationships = own != null ? PlayerRelationships.Describe(own) : null,
             personal = PersonalReport(own), // BUG-84: the emote wheel, outfits, pinned quest, day's baselines and the rest
             villagePoints = VillagePointsReport(),
+            friendship = FriendshipReport(), // A-21: the household's
             unlocks = UnlocksReport(Str(args, "unlocks")),
             records = host && players != null
                 ? players.AllPlayerData.Where(d => d != null && !NetworkPlayerSaveDataManager.IsLocalUser(d.UserID)).Select(d => new
@@ -362,6 +363,58 @@ internal static partial class ControlTools
         takenFromOthers = VillageSync.TakenFromOthers,
         ownCorrectedToTheHosts = VillageSync.Corrected,
         log = VillageSync.Log.ToList(),
+    };
+
+    /// <summary>The household's friendship here (A-21): every villager above the start level, a fingerprint of every villager's XP, the level rewards waiting.</summary>
+    private static object FriendshipReport()
+    {
+        RelationshipManager manager = PlayerRelationships.Relationships;
+        if (manager?.m_RelationshipData == null)
+        {
+            return null;
+        }
+
+        ulong hash = 14695981039346656037;
+        foreach (RelationshipManager.RelationshipData data in manager.m_RelationshipData.Values.Where(d => d != null).OrderBy(d => d.Key, StringComparer.Ordinal))
+        {
+            foreach (char c in data.Key + ":" + data.CurrentXP + ";")
+            {
+                hash = (hash ^ c) * 1099511628211;
+            }
+        }
+
+        RewardsManager rewards = PlayerRelationships.Rewards;
+        return new
+        {
+            fingerprint = (hash & 0xffffffffffff).ToString("x12"),
+            villagers = PlayerRelationships.FriendsHere().Select(f => new { npc = f.Key, level = f.Level, xp = f.Xp }).ToList(),
+            levelRewardsWaiting = (rewards?.m_UnclaimedRewards ?? new List<RewardsManager.UnclaimedReward>())
+                .Where(r => r != null && !r.RewardMailed && manager.CheckRewardIsRelationshipReward(r.RewardGiverRelationshipKey, r.RewardKey))
+                .Select(r => new { npc = r.RewardGiverRelationshipKey, reward = r.RewardKey, copy = r.RewardInstanceIndex, pointsGiven = r.PointsAwarded })
+                .ToList(),
+            round = FriendshipRoundReport(),
+        };
+    }
+
+    /// <summary>The friendship round (A-21), for multiplayer_progress and multiplayer_status worldActions.</summary>
+    private static object FriendshipRoundReport() => new
+    {
+        gainedHere = FriendshipSync.GainedHere,
+        toldTheHost = FriendshipSync.Told,
+        answered = FriendshipHandler.Answered,
+        refused = FriendshipHandler.RefusedHere,
+        pending = FriendshipSync.PendingCount,
+        announcedAsHost = FriendshipHandler.AnnouncedHere,
+        addedForClients = FriendshipHandler.AddedForOthers,
+        takenFromOthers = FriendshipSync.TakenFromOthers,
+        ownCorrectedToTheHosts = FriendshipSync.Corrected,
+        waitedForOwnAnswers = FriendshipSync.WaitedForAnswers,
+        notToldWhileRepeating = FriendshipSync.NotToldRepeating,
+        levelRewardsWithoutPoints = FriendshipSync.RewardsWithoutPoints,
+        duplicateRewardsSkipped = FriendshipSync.DuplicateRewardsSkipped,
+        caughtUp = FriendshipSync.CaughtUp,
+        lastCatchUp = FriendshipSync.LastCatchUp,
+        log = FriendshipSync.Log.ToList(),
     };
 
     /// <summary>The unlock round (A-11), for multiplayer_progress and multiplayer_status worldActions.</summary>

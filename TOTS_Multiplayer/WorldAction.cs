@@ -142,6 +142,13 @@ public enum WorldActionKind : byte
     /// The host also tells its own changes as they happen. A global action: the host decides.
     /// </summary>
     Quest = 22,
+
+    /// <summary>
+    /// Friendship with a villager (A-21, <see cref="FriendshipHandler"/>): the household's, one value for everyone. A global
+    /// action told, not asked: the game whose player gained it has added it, the host adds a client's and announces the
+    /// villager's XP, every game takes it.
+    /// </summary>
+    Friendship = 23,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

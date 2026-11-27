@@ -161,7 +161,7 @@ internal static partial class ControlTools
         copiesKeptOutOfSaves = SharedMealSync.CopiesKeptOutOfSaves,
         householdDishesEaten = SharedMealSync.HouseholdDishesEaten,
         seatedHere = SharedMealSync.Seated,
-        friendshipTaken = SharedMealSync.XpTaken,
+        endedAtTable = SharedMealSync.EndedAtTable,
         cravingsTaken = SharedMealSync.CravingsTaken,
         lastAction = SharedMealHandler.LastAction,
         lastRefusal = SharedMealHandler.LastRefusal,

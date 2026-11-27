@@ -256,13 +256,13 @@ The pictures in this guide show a controller's buttons. With a mouse and keyboar
 
 **Only the host saves the world.** When you have joined someone, **Save Game** in the pause menu is greyed out, and your game never saves on its own while you are there. Your own saves are never touched while you play in someone else's world.
 
-The host's save keeps everything that is yours in their world: your backpack, coins, clothes, seeds and gardening things, letters, friendships, clubs, cookbook and fish journal, and where you were standing. When you join that world again, even days later, you come back where you left with what you had.
+The host's save keeps everything that is yours in their world: your backpack, coins, clothes, seeds and gardening things, letters, clubs, cookbook and fish journal, and where you were standing. When you join that world again, even days later, you come back where you left with what you had.
 
 ### Leaving and coming back
 
 - **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual.
 - **To come back**, join again with the same room name once the host is playing.
-- **Your things wait for you in the host's world**, where you left them: your backpack, coins, letters, clubs, friendships and the rest. That stays true if the host plays the world on their own in between, saves it, or even plays it without this mod.
+- **Your things wait for you in the host's world**, where you left them: your backpack, coins, letters, clubs and the rest. That stays true if the host plays the world on their own in between, saves it, or even plays it without this mod.
 - **When the host leaves**, everyone else sees "The host has left. You are now playing offline in a copy of their world." You can carry on in that copy on your own, and even save it as one of your own saves, but it is now separate from the host's world: what you do there does not reach them. To play together again, go back to the main menu and join once the host is back.
 - **If your internet drops**, "Connection lost. Reconnecting…" shows at the top of the screen, and the game tries to get you back for a minute. If it does, the host's world loads again and you carry on. If it can't, you are told so and carry on on your own in a copy of the world.
 
@@ -330,11 +330,11 @@ Almost everything in the game works together. Here is what you will notice, and 
 
 - **Villagers**: everyone sees them in the same places, going about their day. **One player at a time can talk to a villager**: while someone else talks to them, their Talk prompt is greyed out. Shopkeepers come to the counter when you ring the bell.
 - **The background hobbits and the animals** (ducks, swans, sheep, pigs, ponies, chickens) are the same for everyone.
-- **Friendship is your own**: how well you know each villager, what you have learned about them, and the rewards they are keeping for you. The village's opinion of the household ("Become a Local") is shared: points anyone earns count for everyone.
+- **Friendship is shared by the household**: how well you know each villager is the same for every player, and grows for everyone when anyone makes friends. What a villager offers (their trades, the shops' goods) follows it. When the household becomes better friends with a villager, every player gets that friendship's reward from them ("I heard you have something for me?"); its "Become a Local" point counts once, for the player who made the friendship. A player who joins later finds the rewards of the friendships already made waiting with the villagers. What you have learned about the villagers and the rewards they are keeping for you are your own. The village's opinion of the household ("Become a Local") is shared: points anyone earns count for everyone.
 - **Clubs are your own**: your club experience, levels and missions. So are the tutorials you have seen, your cookbook and your fish journal.
 - **The story is shared**: one tale for everyone, the host's. When any player does a step, the tale moves on for everyone. Quest items, such as a lost package, are in everyone's quest pocket, so anyone can deliver them. A step like "catch three fish" counts everyone's fish.
 - **Story scenes play for everyone together**: you are brought beside the player who started it (or it plays once you are free, if you are busy). Other scenes play only for the player who started them, and the name over their hobbit says "watching a cutscene" meanwhile.
-- **Shared meals**: one meal is planned for the household at a time, by anyone. The player who rings the bell hosts it, and every player standing at the table when it starts gets the guests' friendship.
+- **Shared meals**: one meal is planned for the household at a time, by anyone. The player who rings the bell hosts it, and every player standing at the table when it starts sits with them; the friendship the guests give is the household's.
 - **Festivals**: the host's festival is everyone's.
 
 ---

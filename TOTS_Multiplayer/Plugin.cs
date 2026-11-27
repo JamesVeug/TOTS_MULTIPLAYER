@@ -105,6 +105,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new FishingHandler());
         WorldActionService.RegisterHandler(new UnlockHandler());
         WorldActionService.RegisterHandler(new VillagePointsHandler());
+        WorldActionService.RegisterHandler(new FriendshipHandler());
         WorldActionService.RegisterHandler(new NpcTalkHandler());
         WorldActionService.RegisterHandler(new SharedMealHandler());
         WorldActionService.RegisterHandler(new QuestHandler());

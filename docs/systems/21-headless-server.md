@@ -62,7 +62,7 @@ The places that take the host to be a player, and what each does on a server:
 |---|---|---|---|
 | The server's hobbit | Every client makes a remote hobbit for every room member, the host's with a name tag and a map marker; the host sends its movement and look | An idle dummy everyone sees | Leave the server's hobbit out on the clients (no remote hobbit, tag, marker or Players-tab row for it), and send nothing for it |
 | Gifts (G-16) | Any other hobbit within 3.5 m can be given to | Items given to the dummy go into the server's backpack, lost to everyone | Refuse the server as a receiver |
-| Shared meals (A-08) | Every player inside the venue's circle sits and gets the guests' friendship | The dummy sits and takes friendship | Leave the server out |
+| Shared meals (A-08) | Every player inside the venue's circle sits; the guests' friendship is the household's, added once (A-21) | The dummy sits | Leave the server out |
 | Clock (G-10) | The host's own state is a vote ("the host is roaming"); with no client in the room the game's own rule applies | Always roaming: the clock never stops for busy clients; with nobody online time and nights go on | The server does not vote; decide whether an empty server stops its clock (probably: stopped with nobody in the room) |
 | The night (G-19, G-23, A-13) | By default the host's bed ends the day; with A-13 every player in bed, the host included (`1 + votes`) | The default can never end a day but by the pass-out; A-13 never starts by bed ("n of n+1 in bed") | On a server A-13's rule without the server, plus the pass-out at midnight |
 | The night's pages | Each game plays its own night; the day summary waits for its Continue (`DayTransitionSummaryPageUI.Confirm`, a button) | **The server stops on its day summary after every night**, its clock stopped, every client's following | Confirm the server's own night pages at once |
@@ -70,7 +70,7 @@ The places that take the host to be a player, and what each does on a server:
 | Story cutscenes | Every room member watches, the host included; the host holds the quest until all have (at most 60 s) | Each story cutscene holds 60 s if the server is busy; the dummy is warped beside its spot | Leave the server out |
 | Villagers (A-02, A-14) | The host drives them and never talks to one but by its player | Works | None |
 | Streaming (G-06, G-11) | The host streams around every hobbit, its own included; authority is the host's for every area it has loaded | Works; the dummy's tiles stay loaded for good (a fixed cost) | Optional: park the dummy or switch off its streaming agent |
-| Personal state (G-14, A-05, A-11, A-03) | The host's inventories, mail, clubs, tutorials and friendship are the game's own systems | They become the dummy's: its letters, its rewards from host-acted steps (see Story) | Nothing once the dummy acts for nobody; see 4 for the players |
+| Personal state (G-14, A-05, A-11, A-03) | The host's inventories, mail, clubs and tutorials are the game's own systems (friendship is the household's, A-21) | They become the dummy's: its letters, its rewards from host-acted steps (see Story) | Nothing once the dummy acts for nobody; see 4 for the players |
 | World actions, saves (G-13, G-20) | The host decides and writes | Works (seen: a save with the client's inventory collected) | Scheduled saves (2) |
 
 ## 4. Every player a client
