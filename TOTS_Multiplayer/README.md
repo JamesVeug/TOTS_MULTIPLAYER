@@ -318,7 +318,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 - **The household's storage and pantry are shared**: what one player puts in or takes out, everyone sees.
 - **Gifts**: stand next to another player, open your backpack and choose an item: the hint reads "Give to" and their name. Only backpack items can be given (not coins).
 - **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the shared storage. The shops restock once a night, for everyone. The tailor offers each player the clothes they do not have yet: clothes you already own are not shown to you.
-- **Mail**: your letters are your own; furniture from a letter goes into the shared storage.
+- **Mail**: your letters are your own; furniture from a letter goes into the shared storage. The letters the story sends (a villager asking you to come and see them, a friend's thank-you) reach every player's letterbox, also the letterbox of a player who is away when it is sent, who finds it there when they come back. When such a letter brings a gift, every player gets their own; furniture in it goes into the shared storage once, from the letter of the player who brought it about.
 
 **The home**
 

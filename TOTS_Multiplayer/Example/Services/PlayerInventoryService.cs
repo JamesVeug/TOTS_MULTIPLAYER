@@ -242,6 +242,7 @@ namespace RealtimeService
                 }
 
                 ShopBuyHandler.OnRoomChanged(); // coins held for purchases asked for in the last room are free again
+                TaleLetters.OnRoomChanged(); // A-18a: the host's ledger of copies is the last room's
                 Multiplayer.CookingHandler.OnRoomChanged(); // a meal waiting for the last room's host waits no more
                 Multiplayer.SharedMealHandler.OnRoomChanged(); // a shared meal's start waiting for the last room's host too
             }
@@ -677,6 +678,9 @@ namespace RealtimeService
                 data.Mail = update.Mail; // A-05: the player's own mail
                 data.HasMail = true;
             }
+
+            // A-18a: a tale letter's copy the host gave this player that its game had not put in when it sent this
+            TaleLetters.OverlayUnseen(sender.UserID, data, update.Mail);
 
             if (update.Progress != null)
             {

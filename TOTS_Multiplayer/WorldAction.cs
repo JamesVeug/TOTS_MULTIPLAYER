@@ -149,6 +149,13 @@ public enum WorldActionKind : byte
     /// villager's XP, every game takes it.
     /// </summary>
     Friendship = 23,
+
+    /// <summary>
+    /// A tale's letter (A-18a, <see cref="Multiplayer.TaleLetterHandler"/>): a story step sent it to the acting player's
+    /// mailbox; every other player gets a copy (the gift's personal items, no points), in their mailbox or their record. A
+    /// global action told, not asked.
+    /// </summary>
+    TaleLetter = 24,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

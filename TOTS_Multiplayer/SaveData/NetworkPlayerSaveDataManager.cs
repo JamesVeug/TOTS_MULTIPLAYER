@@ -93,6 +93,7 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
         Instance.OwnInventoryIsNew = false;
         Instance.OwnMailApplied = false;
         PlayerMail.ResetWorld();
+        TaleLetters.ResetWorld();
         PlayerProgress.ResetWorld();
 
         if (SaveGameManager.Exists)

@@ -120,15 +120,21 @@ public sealed class PlayerMail
                 continue;
             }
 
-            mail.Letters.Add(new Letter
-            {
-                In = box,
-                State = item.MailState,
-                Archivable = item.Archivable,
-                Params = item.MailParams,
-                Reward = item.m_Reward != null && !item.m_RewardAwarded ? Represent(item.m_Reward) : null,
-            });
+            mail.Letters.Add(FromItem(item, box));
         }
+    }
+
+    /// <summary>A letter of the game's <c>MailManager</c> in this form.</summary>
+    public static Letter FromItem(MailManager.MailItem item, Box box)
+    {
+        return new Letter
+        {
+            In = box,
+            State = item.MailState,
+            Archivable = item.Archivable,
+            Params = item.MailParams,
+            Reward = item.m_Reward != null && !item.m_RewardAwarded ? Represent(item.m_Reward) : null,
+        };
     }
 
     /// <summary>An unclaimed reward as the game's <c>RewardsManager</c> saves it.</summary>
@@ -228,21 +234,81 @@ public sealed class PlayerMail
         writer.Write(Letters.Count);
         foreach (Letter letter in Letters)
         {
-            writer.Write((byte)letter.In);
-            writer.Write((int)letter.State);
-            writer.Write(letter.Archivable);
-            letter.Params.Save(writer);
-            writer.Write(letter.Reward != null);
-            if (letter.Reward != null)
-            {
-                using MemoryStream stream = new MemoryStream();
-                Serializer.Serialize(stream, letter.Reward);
-                byte[] bytes = stream.ToArray();
-                writer.Write(bytes.Length);
-                writer.Write(bytes);
-            }
+            WriteLetter(writer, letter);
         }
     }
+
+    /// <summary>One letter as <see cref="Write"/> writes it (also a tale letter's, A-18a).</summary>
+    public static void WriteLetter(BinaryWriter writer, Letter letter)
+    {
+        writer.Write((byte)letter.In);
+        writer.Write((int)letter.State);
+        writer.Write(letter.Archivable);
+        letter.Params.Save(writer);
+        writer.Write(letter.Reward != null);
+        if (letter.Reward != null)
+        {
+            using MemoryStream stream = new MemoryStream();
+            Serializer.Serialize(stream, letter.Reward);
+            byte[] bytes = stream.ToArray();
+            writer.Write(bytes.Length);
+            writer.Write(bytes);
+        }
+    }
+
+    /// <summary>One letter as <see cref="WriteLetter"/> wrote it.</summary>
+    public static Letter ReadLetter(BinaryReader reader)
+    {
+        Letter letter = new Letter
+        {
+            In = (Box)reader.ReadByte(),
+            State = (MailState)reader.ReadInt32(),
+            Archivable = reader.ReadBoolean(),
+            Params = MailManager.MailParams.Load(reader),
+        };
+
+        if (reader.ReadBoolean())
+        {
+            int length = reader.ReadInt32();
+            if (length < 0 || length > 1024 * 1024)
+            {
+                throw new InvalidDataException($"a reward of {length} bytes");
+            }
+
+            using MemoryStream stream = new MemoryStream(reader.ReadBytes(length));
+            letter.Reward = Serializer.Deserialize<RewardsManager.UnclaimedRewardRepresentation>(stream);
+        }
+
+        return letter;
+    }
+
+    /// <summary>A deep copy of a letter (its reward too).</summary>
+    public static Letter Clone(Letter letter)
+    {
+        using MemoryStream stream = new MemoryStream();
+        using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            WriteLetter(writer, letter);
+        }
+
+        stream.Position = 0;
+        using BinaryReader reader = new BinaryReader(stream);
+        return ReadLetter(reader);
+    }
+
+    /// <summary>
+    /// Whether two letters are the same sending of the same letter: the same letter ID, category, custom data, and sent on
+    /// the same day of the same season (a letter is made once per sending, with the sender's date, A-18a).
+    /// </summary>
+    public static bool SameSending(MailManager.MailParams a, MailManager.MailParams b) =>
+        string.Equals(a.m_MailID ?? "", b.m_MailID ?? "", StringComparison.Ordinal) &&
+        string.Equals(a.m_MailCategoryID ?? "", b.m_MailCategoryID ?? "", StringComparison.Ordinal) &&
+        string.Equals(a.m_MailSentDate ?? "", b.m_MailSentDate ?? "", StringComparison.Ordinal) &&
+        string.Equals(a.m_MailSentSeason ?? "", b.m_MailSentSeason ?? "", StringComparison.Ordinal) &&
+        string.Equals(a.m_CustomData ?? "", b.m_CustomData ?? "", StringComparison.Ordinal);
+
+    /// <summary>Whether this mail holds that sending of a letter, in any box.</summary>
+    public bool Holds(MailManager.MailParams sending) => Letters.Any(l => SameSending(l.Params, sending));
 
     public static PlayerMail Read(BinaryReader reader)
     {
@@ -261,27 +327,7 @@ public sealed class PlayerMail
 
         for (int i = 0; i < count; i++)
         {
-            Letter letter = new Letter
-            {
-                In = (Box)reader.ReadByte(),
-                State = (MailState)reader.ReadInt32(),
-                Archivable = reader.ReadBoolean(),
-                Params = MailManager.MailParams.Load(reader),
-            };
-
-            if (reader.ReadBoolean())
-            {
-                int length = reader.ReadInt32();
-                if (length < 0 || length > 1024 * 1024)
-                {
-                    throw new InvalidDataException($"a reward of {length} bytes");
-                }
-
-                using MemoryStream stream = new MemoryStream(reader.ReadBytes(length));
-                letter.Reward = Serializer.Deserialize<RewardsManager.UnclaimedRewardRepresentation>(stream);
-            }
-
-            mail.Letters.Add(letter);
+            mail.Letters.Add(ReadLetter(reader));
         }
 
         return mail;

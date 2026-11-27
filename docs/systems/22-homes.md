@@ -225,7 +225,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 
 | Task | What | Sessions |
 |---|---|---|
-| A-18a | The tales' letters in every player's letterbox, a gift to each player who opens their copy (independent of homes; decision 5) | 1 |
+| A-18a | The tales' letters in every player's letterbox, a gift to each player who opens their copy (independent of homes; decision 5; **done 2026-11-27**) | 1 |
 | A-18b | Several homesteads in the host's save, each game showing the one its player chose at the letterbox's People tab:<br>• the Tools and Recipes each player's own (decision 7);<br>• records; saving the host's own home in the game's blocks;<br>• a player with no home, and Make a new home (the game's starting homestead);<br>• the stores per home;<br>• hidden homes' gardens growing;<br>• serving a home; which home each player shows;<br>• hobbits hidden inside other homesteads; the map marker.<br>Editing only in a home the host shows | 3 |
 | A-18f | Bring my home from a save: read a save of the player's own, its homestead's items made anew in their range | 2 |
 | A-18c | Editing in any home: a home as an area, decided by the first player showing it, snapshots to the host, decorating, styling, gardening and the stores keyed by home | 2 |
@@ -263,7 +263,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 
 5. **The tales' letters.**
    - **What they are:** some story steps send the player a letter (a quest step's `QuestBehaviourSendMail`). Seen: `Mail_HHI_Intro_Hobs_1`, which opens a tale after a day's wait. The story sends each once for the household (its "sent" count is a step counter, the household's, A-01).
-   - **Today:** it reaches only the player whose action moved the story (A-01's acting player, BUG-78). If B finished the step, A never gets the letter, though A's quest log shows the tale.
+   - **Before A-18a:** it reached only the player whose action moved the story (A-01's acting player, BUG-78). If B finished the step, A never got the letter, though A's quest log showed the tale. **Since A-18a (done 2026-11-27)** every player gets a copy, an away player in their record (`16-world-actions.md`, Tale letters). Of the 76 letter steps three have a gift, each one personal item.
    - **Already decided** (2026-11-26): every letterbox shows the tales' letters.
    - **Left to decide:**
      - (a) do it first, on its own (recommended: one session, it needs nothing of the homes, and players notice it today), or (b) do it with the homes.

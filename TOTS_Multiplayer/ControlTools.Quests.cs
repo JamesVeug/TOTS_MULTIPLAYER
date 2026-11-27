@@ -29,8 +29,17 @@ internal static partial class ControlTools
             "\"cutscenes\": {\"type\": \"boolean\", \"description\": \"Also list the story's quest cutscenes in the loaded scenes (QuestCutscene with a timeline: its quest's technical name and state, the timeline, its length, whether it warps the player and can be skipped).\"}, " +
             "\"scripts\": {\"type\": \"boolean\", \"description\": \"Also list every Articy script (condition and instruction nodes, quest elements' pins) that reads or changes the local player's own state (items, coins, tool in hand, clubs, friendship, waiting rewards, mail), whether it is inside a dialogue (run by the talker's game) or in the quest flow (run by the host's QuestManager), and whether this game's QuestManager has evaluated it.\"}, " +
             "\"steps\": {\"type\": \"boolean\", \"description\": \"Also list the story steps that count (each StaticStreamingIntCounter beside a known quest's behaviour: quest, state, index, count, behaviours, scene), the story barks that complete their step when heard to the end, and the steps the clock does (QuestWaitNextDay: the day it started, the days to wait, who started it).\"}, " +
-            "\"questItems\": {\"type\": \"boolean\", \"description\": \"Also list the household's quest items (the game's Quest inventory, by item ID and type) and every item cost of the story (QuestCostsDatabase: id, kind, item or trait, count, and whether it is taken from the Quest inventory or the backpack).\"}}}",
+            "\"questItems\": {\"type\": \"boolean\", \"description\": \"Also list the household's quest items (the game's Quest inventory, by item ID and type) and every item cost of the story (QuestCostsDatabase: id, kind, item or trait, count, and whether it is taken from the Quest inventory or the backpack).\"}, " +
+            "\"letters\": {\"type\": \"boolean\", \"description\": \"Also list the story's letter steps (A-18a: every QuestBehaviourSendMail in the loaded scenes: quest, state, the letter's id, title key, instant or next morning, reward, how often the household has sent it, activities, scene). The tale letter round (copies, records, the host's ledger, log) is always in round.taleLetters.\"}}}",
             readOnly: true);
+
+        Add(addTool, "test_tale_letter",
+            "TEST AID (A-18a): send this game's player a letter as a story step does (MailManager.QueueGenericMail inside the step's " +
+            "sending; a reward letter queues its reward), then share it as a tale letter: a client tells the host; the host gives every " +
+            "other player a copy (in their mailbox or their record), without the gift's points or household items. mail: a letter id " +
+            "from debug_mail_list, e.g. Mail_HHI_Intro_Hobs_1, or Mail_Relationship_Reward_Delph for one with a gift. Changes the save.",
+            (Func<string, string>)TestTaleLetterTool,
+            "{\"type\": \"object\", \"properties\": {\"mail\": {\"type\": \"string\", \"description\": \"The letter's id.\"}}, \"required\": [\"mail\"]}");
 
         Add(addTool, "test_quest",
             "TEST AID (A-01): start, complete, reset or cancel a quest on this game as the game's own code would (IQuest.StartQuest, " +
@@ -154,8 +163,46 @@ internal static partial class ControlTools
             scripts = Bool(args, "scripts") ? PlayerScripts(quests) : null,
             questItems = Bool(args, "questItems") ? QuestItemsReport() : null,
             steps = Bool(args, "steps") ? StepsReport(quests) : null,
+            letters = Bool(args, "letters") ? TaleLetters.StoryLetters() : null,
             round = QuestSync.Report(),
+            taleLetters = TaleLettersReport(),
         });
+    }
+
+    /// <summary>The tale letter round (A-18a), for multiplayer_quests and multiplayer_status worldActions.</summary>
+    private static object TaleLettersReport() => new
+    {
+        sentHere = TaleLetters.SentHere,
+        toldTheHost = TaleLetters.ToldHost,
+        answered = TaleLetterHandler.Answered,
+        refused = TaleLetterHandler.RefusedHere,
+        sharedAsHost = TaleLetters.SharedAsHost,
+        copiesPutInHere = TaleLetters.CopiesHere,
+        alreadyHere = TaleLetters.AlreadyHere,
+        held = TaleLetters.HeldCount,
+        addedToRecords = TaleLetters.AddedToRecords,
+        overlaidOnMessages = TaleLetters.Overlaid,
+        deliveredToAwayPlayers = TaleLetters.DeliveredAway,
+        ledger = TaleLetters.LedgerReport().ToList(),
+        last = TaleLetters.LastLetter,
+        log = TaleLetters.Log.ToList(),
+    };
+
+    private static string TestTaleLetterTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string mail = Str(args, "mail") ?? throw new ArgumentException("mail is required");
+        TotS.Mail.MailManager manager = TotS.Mail.MailManager.Instance ?? throw new InvalidOperationException("no world loaded (no MailManager)");
+        if (manager.m_MailDatabase?.GetEntry(mail) == null)
+        {
+            throw new ArgumentException($"no letter {mail} in the mail database (debug_mail_list)");
+        }
+
+        TaleLetters.Before before = TaleLetters.BeforeSend(null) ?? throw new InvalidOperationException("the mailbox is not ready");
+        before.Step = "test_tale_letter";
+        manager.QueueGenericMail(mail);
+        TaleLetters.AfterSend(before);
+        return Json(new { mail, mailbox = PlayerMail.FromGame()?.Describe(), taleLetters = TaleLettersReport() });
     }
 
     private static readonly System.Text.RegularExpressions.Regex s_PlayerReads = new System.Text.RegularExpressions.Regex(

@@ -227,6 +227,7 @@ public partial class NetworkPlayerSaveDataManager
             Debug.Log(data != null && data.HasMail
                 ? $"[NetworkPlayerSaveDataManager] This player's mail from the host's record ({when}): {applied}."
                 : $"[NetworkPlayerSaveDataManager] This player has no mail in this world ({when}): an empty mailbox; {applied}.");
+            TaleLetters.OnOwnMailApplied(); // A-18a: tale letters that came meanwhile
         }
         catch (Exception e)
         {

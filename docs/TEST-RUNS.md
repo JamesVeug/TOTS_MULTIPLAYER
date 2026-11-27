@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-27 — A-18a: the tales' letters in every player's letterbox, Direct, two copies on one machine
+
+Build of `898af55` with `TaleLetters` (the build committed with A-18a; the last check, a copy left with no gift, on its final form). A (instance 1) on Direct, its latest save (5 Summer, B's record `a500b49…` with an empty mailbox), hosting; B (instance 2) on Direct, joined by `127.0.0.1`. Saves backed up first (`20261127-211543-a18a-tale-letters`) and restored after (new saves discarded first); the folder verified.
+
+| Step | Seen |
+|---|---|
+| `multiplayer_quests {letters: true}` | 76 story letter steps (`QuestBehaviourSendMail`, all in `Tales`); three with a gift: Delphinium's, Orlo's and Sandyman's relationship rewards |
+| B starts the Hobson tale's letter step (`test_quest start FFr_D45372FA`: asked of the host, B the acting player) | B's game sent `Mail_HHI_Intro_Hobs_1` and told the host; A: "#1 Player2's … 1 record(s) given it; this player's copy put into this mailbox's queue"; queued on both |
+| A sends Delphinium's gift letter (`test_tale_letter`) | B's copy: Honey (backpack) with "points given"; A's own with its points |
+| A's night (`debug_next_day`, shared) | Both letters in both mailboxes the next morning |
+| B claims, then A | Honey into each backpack; the unlocks (`Unlock_RDB3`, `Unlock_Beehives`) told once by B's read; village points only from A's letter (31 → 41: the game gives a reward letter's points at the read and again at the claim, its own code); none from B's copy |
+| B quits; A starts Daisy's hint step (`FFr_2E49CD86`), then sleeps | "1 other player record(s) given a copy (no one else in a room)"; at A's morning "a500b49… is away: 1 queued letter(s) delivered into their mailbox" |
+| B rejoins | `Mail_RDT1_Hint_Daisy` in B's mailbox at once, unread |
+| B sends Orlo's gift letter; A sends Sandyman's and a meal reward letter (Old Noakes' pillow) | A's copy of B's: the Cape of Fellowship; B's copies: Flour, and the meal letter with **0 items** (the pillow is the household's Storage's) |
+| A sends Daisy's letter twice the same day | The first a new sending (day 7) on B; the second "already in this mailbox" on B, no record changed |
+| A's night, both claim | A: pillow into the Storage (on B "Applied here: 1 new Old Noakes' Sleeping Pillow into the Storage"), Flour, the cape; B: Flour, the cape, nothing from the meal letter; village points +10 for A's Sandyman letter and +10 for B's Orlo letter (each the game's read and claim), none from the copies |
+| A's save (`save_checkpoint`), `multiplayer_save_contents` | B's record holds its seven letters |
+| A quits and loads again (offline), sends a meal letter | Only B's record got a copy (A's own record left alone); hosting, B's record copy of a pillow-only letter has no reward; B joins and has both copies in its queue |
+| Logs | No exception from the mod on either game; the game's `NullReferenceException` in `MailListUIItem.UpdateMailStateIndicators` at the harness's reads and claims (seen before, A-05) |
+
+Not seen: a late inventory message laid over (the host's ledger), a copy held for a joiner's own mail, Steam, more than one client.
+
 ## 2026-11-27 — A-21: a shared meal, Direct, two copies on one machine
 
 Build of `46b72df` (A-21 as committed). A (instance 1) on Direct, its latest save as in the run below (Lily and Fosco at their start levels), hosting; B (instance 2) joined from the room list. Saves backed up first (`20261127-184153-a21-meal`); no save was written, the folder unchanged after.
