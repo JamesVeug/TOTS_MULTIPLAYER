@@ -357,7 +357,7 @@ Seen (`TEST-RUNS.md`, A-21): B joining with a record of no friendship got Orlo's
 
 Seen (`TEST-RUNS.md`, A-18a, 2026-11-27): B's own story step (Hobson's tale's letter) queued on both games and in B's record; a gift letter sent on A and one on B, each copy on the other game with its personal item and its points given; after a shared night each player claimed their own (Honey, the cape, Flour each), the village points once per letter, the household's pillow (a meal reward letter through the same path) once in the Storage and none on B's copy; a step on A while B was away reached B's record, was delivered at A's morning and was in B's mailbox, unread, at its rejoin; the same sending twice "already in this mailbox"; offline only B's record got a copy; the host's save held B's letters.
 
-**Not seen:** a late inventory message laid over (the ledger), a copy held for a joiner's own mail, a third player, Steam. **Found:** the game gives a reward letter's points twice, once when it is read (`MailItem.Read`) and again at the claim (`AwardEverything`: nothing on the mail path marks them given); single player too, from its code. Not this mod's: each letter's points come from one letter only.
+**Not seen:** a late inventory message laid over (the ledger), a copy held for a joiner's own mail, a third player, Steam. **Found:** the game gives a reward letter's points twice, once when it is read (`MailItem.Read`) and again at the claim (`AwardEverything`: nothing on the mail path marks them given); single player too, from its code. Not this mod's: each letter's points come from one letter only; fixed in UnofficialPatch (`Mail_Patches`: the read marks them given).
 
 ## Forage refresh (G-19, BUG-61, BUG-70)
 

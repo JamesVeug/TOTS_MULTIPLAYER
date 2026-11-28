@@ -15,3 +15,4 @@
 
 - Guide birds no longer throw errors, or go missing from signposts, after loading a save a second time in one session.
 - Guide birds no longer throw rare errors when a signpost loads early or the path changes mid-flight.
+- A letter with a gift no longer gives its points twice.

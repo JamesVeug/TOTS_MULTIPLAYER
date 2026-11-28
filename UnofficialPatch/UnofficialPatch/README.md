@@ -19,6 +19,7 @@ Everything this mod changes, compared with the game without any mods.
 
 - Guide birds no longer throw errors, or go missing from signposts, after loading a save a second time in one session.
 - Guide birds no longer throw rare errors when a signpost loads early or the path changes mid-flight.
+- A letter with a gift no longer gives its village points, friendship, club points and coins twice (once when opened, again when its items are claimed).
 
 ## Install
 

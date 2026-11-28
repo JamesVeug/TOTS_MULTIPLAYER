@@ -677,7 +677,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
   - **An away player's mail is delivered at the host's morning** (offline too), so a letter sent before a night waits in their mailbox at their next join.
   - **A letter's gift:** a copy has the sender's personal items with its points given and without the household's items; the village points and household items come once, from the sender's letter (**decided by Claude, review**: the sender's letter, not the first claim, gives them). A copy left with nothing has no reward.
   - The story has 76 letter steps; three carry a gift (the relationship tales' rewards, each one personal item). A player new to the world does not get the letters sent before their first join (**decided by Claude, review**).
-  - **Found:** the game gives a reward letter's village points twice, at the read and again at the claim (its code; single player too). A game defect, for UnofficialPatch.
+  - **Found:** the game gives a reward letter's village points twice, at the read and again at the claim (its code; single player too). A game defect: fixed in UnofficialPatch (`Mail_Patches`, seen 2026-11-28).
 - **From A-18** (the user's decision, 2026-11-26: the letterbox shows the player's own letters and the tales' letters). Independent of homes. **First, before the homes** (the user's decision 5, 2026-11-27: "A"). **A letter's gift goes to every player who opens their copy** (taken as the same answer, review).
 - **Today:** a quest step's letter (`QuestBehaviourSendMail.QuestUpdated`) is queued only on the game of the player whose action moved the story (A-01's acting player, BUG-78), so the other players never get it.
 - **The work:**
