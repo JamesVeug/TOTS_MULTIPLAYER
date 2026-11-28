@@ -23,8 +23,8 @@ public static class StreamingScene_Patches
     {
         __state = __instance.m_State;
 
-        // A-18's spike: a home switch holds the home's interior unloaded while it gives it another buffer
-        if (HomeSpike.Forcing != null && ReferenceEquals(__instance, HomeSpike.Forcing))
+        // A-18b: a home switch holds the home's interiors unloaded while it gives them another buffer
+        if (HomeLayer.Forcing.Contains(__instance))
         {
             forceUnload = true;
         }

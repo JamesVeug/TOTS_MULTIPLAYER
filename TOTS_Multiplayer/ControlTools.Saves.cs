@@ -188,6 +188,8 @@ internal static partial class ControlTools
                         mail = data.HasMail ? data.Mail.Describe() : null,
                         // A-11: the player's own clubs, missions and tutorials (block version 5); the host's own are the save's blocks
                         progress = data.HasProgress ? data.Progress.Describe() : null,
+                        // A-18b: the player's own home (block version 6); the host's own is the save's tiles, interior and stores
+                        home = data.Home?.Summary,
                     });
                 }
             }

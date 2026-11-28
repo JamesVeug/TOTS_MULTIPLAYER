@@ -1,6 +1,6 @@
 # 22 — A home for each player (investigation, BACKLOG A-18)
 
-**State:** an investigation, done 2026-11-27: these findings and two spikes, both test aids (`HomeSpike.cs`, `MailboxPeopleTab.cs`, `Patches/MailboxUIScreen_Patches.cs`, the forced unload in `Patches/StreamingScene_Patches.cs`, the tool `multiplayer_test_home`). **Not a feature:** nothing here keeps a second home in a save, and a player never sees the spikes (the tab appears only after a test asks for it). Seen in game on 2026-11-27 (`TEST-RUNS.md`, A-18): one game switched its home for another and back several times, from the tool and from a People tab on the letterbox screen. The questions are A-18's (`BACKLOG.md`); each answer says what was seen and what was only read.
+**State:** an investigation, done 2026-11-27 (these findings and two spikes), then A-18b's work. **A-18b's second slice (2026-11-28, seen on one game, `TEST-RUNS.md`):** homes kept and shown, offline or hosting alone: a player's home in their record (`HomeRecord`, save block version 6), a new home made from the game's starting homestead (`NewHome`), any home shown on this game over the game's own with the host's home kept in the game's blocks (`HomeLayer`, `Patches/Homes_Patches.cs`), a hidden garden growing, all through a save and a reload. Section 8 says how. **Left (A-18b):** serving a home to a client, which home each player shows, the People tab made real (Make a new home there), hidden hobbits, the edit rule, the stores' other ways in (purchases, rewards). The People tab (`MailboxPeopleTab.cs`, `Patches/MailboxUIScreen_Patches.cs`) is still a test aid: it appears only after `multiplayer_test_home {tab: true}`.
 
 **The user's decisions:**
 - **2026-11-26, in A-18:**
@@ -45,18 +45,14 @@
 
   These are A-18a to A-18f in `BACKLOG.md`.
 
-## The spikes' test aids
+## The test aids
 
-- **`multiplayer_test_home {to}`** (offline or hosting alone): this game shows another home, kept in memory under any name. `own` is the home the world loaded with; a name not seen before is a home with no buffer. In order:
-  1. Every placed item whose bottom-most item stands inside a room of the home is taken out of the world with G-18's `DecorSync.Hide`, stacked items first, its place kept. "Inside a room" means inside a `DecorationAreaContents` polygon, with a home interior floor under it.
-  2. `HouseInterior` is unloaded: a prefix on `StreamingSceneLoaderRuntime.Update` passes `forceUnload` for its loader. The buffer its unload writes is kept as the old home's, the other home's buffer (or none) is put in its place, and the scene is let load again.
-  3. The other home's items are shown with `DecorSync.Show`, what others stand on first.
-
-  `keepFurniture` swaps the styling only. Nothing of it is saved: switch back before saving. It moves the house's inside only, not the garden.
+- **`multiplayer_test_home {make}`** (offline or hosting alone, at the home): makes a player record a new home (section 8).
+- **`multiplayer_test_home {to}`** (offline or hosting alone, at the home): this game shows a record's home (`to`: its user ID), or the game's own (`own`), section 8. The 2026-11-27 spike's version (a home in memory under any name, G-18's `DecorSync.Hide` for the furniture, nothing saved) is gone.
 - **`multiplayer_test_home {tab: true}`**: from the letterbox's next opening, a third tab, **People**, comes after New Post and Letter Archive (RB from the archive, LB back).
   - It is a copy of the Letter Archive tab added to the screen's `ModeSelectorUI`, so its look and LB / RB are the game's.
-  - It has a row per home, a copy of the screen's own small button: "Your home", then every other player's record ("Balbo Smallburrow's home (away)"), the one shown marked.
-  - Choosing a row runs the switch above with the screen open.
+  - It has a row per home, a copy of the screen's own small button: "The host's home", then every other player's record ("Balbo Smallburrow's home (away)", "(none yet)" without a home), the one shown marked.
+  - Choosing a row shows that home with the screen open.
   - While the tab shows, the letters' list, the letter and the screen's archive / trash input are off.
 
 ## 1. What a home is in the game's data
@@ -149,6 +145,7 @@ Nothing in the game reads `HouseInterior`'s buffer by name. Only two parts of th
   - **Showing it** is a load's step: `Item.SwitchContext` with its context and place, then G-18's placing steps (`DecorSync.Show`'s parent, stack and display state; a plant re-parented to its bed as G-17's `Plant` does), in the tile under it.
   - **Not G-18's `DecorSync.Hide`**, which leaves the placed context (as a stash) and so empties a bed's water and forgets its day; the spike used it for the house's inside only.
   - **A save loaded without the mod:** a hidden item is in no tile's buffer, so the game never makes its object; its `Item` stays in the `ItemManager` unseen (the game keeps items nothing refers to, 4.11), a hidden bed growing on. The host's own home is the one shown when it saves (section 2), so that save shows the host's home as an unmodded save would.
+  - **Corrected in the game (2026-11-28):** the game's item save (`ItemManager`'s block) keeps no item's context; a tile's buffer gives it as the tile loads. So after a load a hidden item is in the null context, and a hidden bed does not grow, until this mod places it again (section 8). Without the mod such an item stays in the null context, unseen.
 - **Changes need an authority per home.**
   - Today the host decides decorating (G-18), styling (A-12), gardening (G-17, by area) and the household's stores (G-15) against its live objects and tables. It can do that only in the home it shows.
   - A home the host does not show is like an area it has not loaded, and the user's rule (`14-authority-and-areas.md`) already answers it: the first player showing it decides it and sends the host snapshots of its interior buffer, item list and stores, handed on as G-11's areas are.
@@ -250,6 +247,33 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 - `HouseInterior_Room03` was not seen.
 - The spike's room test (a room's polygon with a home floor under it) counted a washing sink and a plant pot 12 m in from the letterbox as outside. That no longer matters with the homestead's polygon.
 - A switch while another player stands inside was not tried (two players were not used).
+
+## 8. A-18b's second slice: homes kept and shown (2026-11-28)
+
+Seen on one game, offline (`TEST-RUNS.md` 2026-11-28, A-18b's second slice). Offline or hosting alone only for now: a client's game shows the host's home.
+
+- **The base home is the game's.** Whatever a game shows, its own blocks hold the host's home: the world tiles' placed items, `HouseInterior`'s buffer, the Storage, Pantry and ChickenTrough, `StylingManager`'s universal styles. So the host's save, a join snapshot and an area copy (G-12) are the host's home, written as an unmodded game writes it, and a save loaded without the mod shows the host's home.
+- **A home** (`HomeRecord`, in its owner's record, save block version 6): its placed items (item ID, context, place, what it stands on, display state), its interior buffers by scene key (none: the game's new-game styling), its three stores' item IDs, its universal styles (the `StylingManager` block).
+  - Its placed items are every item in the placeable or gardenable context whose stack's bottom stands inside the homestead's polygon (`HomeDecorationHomesteadBoundary`).
+  - The game's boundary object is switched off except while decorating, so it is found switched off too and its points kept.
+- **Showing another home** (`HomeLayer.Show`, about 0.6 s):
+  1. The base's placed items are switched off (`SetActive(false)`): still their tiles' items, so the tiles still write them. A shown home's items are taken into its record, then their objects destroyed, as a tile's unload destroys them.
+  2. The interiors unload (a forced unload, as the spike's).
+  3. The stores take the shown home's items through the game's own reader (`Inventory.ReadSaveGame`, then `DoChanged`), the universal styles through `StylingManager`'s own reader.
+  4. The interiors load: `LoadEnd` reads the shown home's buffer, and the field holds the base's again straight after.
+  5. The shown home's items are made with the game's `Item.SwitchContext` in the context they kept, placeables put in place with G-18's calls (`DecorSync.Show`).
+- **The game's writes keep the base** (`Patches/Homes_Patches.cs`):
+  - a tile's `StreamingScene.Write` leaves out the shown home's items, and anything placed in the homestead since it was shown (a new item there is the shown home's);
+  - an interior's writes give the base's buffer (an unload's write first takes the live interior into the shown home's record);
+  - a store's write (`Inventory.WriteSaveGame`) and `StylingManager`'s give the base's;
+  - before the records are written, the shown home's live state goes into its record (`RefreshShown`).
+- **A tile that loads while another home shows** has its base items in the homestead switched off, and the shown home's in it made a frame later, once the tile counts as live.
+- **A hidden home** keeps its items in the `ItemManager` in their placed context with no object, so its beds grow at every date change with the game's code (seen: a tomato hidden overnight grew as a shown one does).
+  - The game's item save keeps no context, so after a save's read every record's hidden home has its items placed again with no object, the context change raised as the game raises it (`HomeLayer.RestoreHiddenHomes`; only a garden bed listens: placed, it grows).
+- **A new home** (`NewHome.Make`, about 0.4 s, at the home): the initial-item scene of every tile under the homestead is loaded additively. For each object inside the homestead the game's processing runs (`ItemManager.CreateItemAndAttach`, `IInitialItem.InitializeInitialItem`) without filing it into a tile. Its place is recorded and the scene's objects are switched off and destroyed before any can start. Items not in a home's context are destroyed.
+  - Seen: 117 items (World_2_2 79, World_3_2 38; World_2_1 and World_3_1 have none inside).
+  - Its stores get a new game's items (the forced initial inventories and the initial-inventory database for the Storage, Pantry and ChickenTrough; Pantry 8 in the test save); no interior buffer, no universal style.
+- **Not yet:** the night's bed and the eggs stay the base home's (A-18e); a purchase's furniture and a reward's household items go into the stores shown (the household's rule today); a host showing another home while a player joins is refused (`Show` only outside a shared world).
 
 ## Decisions
 

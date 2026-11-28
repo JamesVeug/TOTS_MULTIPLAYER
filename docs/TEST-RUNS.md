@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-28 — A-18b, second slice: homes kept and shown on one game, one copy
+
+Build of the A-18b homes commit (`HomeLayer.cs`, `HomeRecord.cs`, `NewHome.cs`; `systems/22-homes.md`, A-18b's second slice). One copy (instance 1), the test save (early: "Finding Your Feet", the home still the starting homestead, so the two homes look alike), offline. The away record Balbo Smallburrow (`a500…`) is given a home.
+
+| Step | Seen |
+|---|---|
+| `test_home` at the letterbox, first build | "The homestead is not loaded here": the game's `HomeDecorationHomesteadBoundary` is switched off but while decorating, so `DecorationManager.HomesteadBoundary` is null. Fixed: found switched off too (51 points) |
+| `test_home {make: a500…}` | 0.36 s: World_2_2 79 placed items, World_3_2 38 (World_2_1 and World_3_1 none inside the homestead): 117; stores a new game's (Pantry 8) |
+| `test_home {to: a500…}` | 0.59 s: the host's 117 switched off, the interior unloaded in 0.05 s and loaded with no buffer in 0.51 s, 117 of 117 of Balbo's made |
+| In Balbo's home, decorate mode: stash the Simple Side Table | Storage 0 → 1 (Balbo's) |
+| `test_home {to: own}` | 0.66 s: Balbo's 116 taken out of the world, the host's 117 back, the host's Storage 0; Balbo's record: 116 placed, Storage 1, his interior 46,983 bytes, universal styles |
+| Balbo's again, then a save (`test_save {allowHost}`) | `save_contents`: the household's Storage 0 (the host's), Balbo's record with his home (116, Storage 1, interior) |
+| Quit, Continue | The host's home: 117 placed items shown, none of Balbo's in the tiles. **Found:** showing Balbo's made 0 of 116, every item in the null context: the game's item save keeps no context (a tile's buffer gives it as the tile loads), so a hidden home's items lose their placement at a load. Fixed: after the save's read they are placed again with no object (`HomeLayer.RestoreHiddenHomes`, the context change raised as the game raises it: a bed listens) |
+| Quit, Continue (fixed build) | "After the save's read: 116 item(s) of 1 hidden home(s) placed again, with no object"; `to: a500…`: 116 of 116 made, Storage 1 |
+| In Balbo's home: plant a tomato (`garden_plant`) on his bed 2312 | Growth 0 |
+| `to: own`, a night (`debug_next_day`, its autosave), `to: a500…` | The tomato at 0.5 of a day's growth (unwatered: half), as a shown bed grows: a hidden home's garden grows with the game's code |
+| Logs | No exception from the mod; the game's BUG-67 twice (the interior's trigger boxes) |
+
 ## 2026-11-28 — A-18b, first slice: each player's tools and recipes, Direct, two copies on one machine
 
 Build of the A-18b tools and recipes commit (the deployed build's `modBuild` `981605be`, plus the status's `tools` / `recipes` in a record's inventory added after). A (instance 1) on Direct, its latest save (5 Summer, early in the opening tale: no tools, three recipes; B's record `a500b49…` written before A-18b, no Tools or Recipes in it), hosting from inside the world; B (instance 2) joined by `127.0.0.1`. Saves backed up first (`20261128-155340-a18b-tools-recipes`); the one save written was discarded and the folder verified against the backup after.

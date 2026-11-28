@@ -201,7 +201,7 @@ public static class DecorSync
         };
     }
 
-    private static ulong ItemIdOf(Kinetic kinetic)
+    internal static ulong ItemIdOf(Kinetic kinetic)
     {
         Item item = kinetic != null && kinetic.Hub != null && kinetic.Hub.ItemComponent != null ? kinetic.Hub.ItemComponent.Item : null;
         return item != null ? (ulong)item.ID : 0UL;

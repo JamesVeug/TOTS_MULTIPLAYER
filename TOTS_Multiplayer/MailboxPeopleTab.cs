@@ -14,7 +14,7 @@ namespace Multiplayer;
 
 /// <summary>
 /// A-18's spike (<c>docs/systems/22-homes.md</c>): a third tab on the letterbox screen, after New Post and Letter Archive,
-/// listing the homes this world keeps; choosing one shows that home on this game (<see cref="HomeSpike.Switch"/>). Built
+/// listing the homes this world keeps; choosing one shows that home on this game (<see cref="HomeLayer.Show"/>). Built
 /// from the screen's own parts: the tab is a copy of the Letter Archive tab (added to the screen's <c>ModeSelectorUI</c>, so
 /// LB / RB and the tab's look work as the game's), each row a copy of the screen's own small button. The screen's
 /// <c>DisplayState</c> stays at the archive while the tab shows (the game knows two states); the patches in
@@ -117,7 +117,7 @@ internal static class MailboxPeopleTab
         }
         catch (Exception e)
         {
-            Debug.LogWarning($"[HomeSpike] The letterbox's People tab could not be added: {e}");
+            Debug.LogWarning($"[Homes] The letterbox's People tab could not be added: {e}");
         }
     }
 
@@ -181,10 +181,15 @@ internal static class MailboxPeopleTab
         }
     }
 
-    /// <summary>The homes this world keeps: this player's own, then every other player's record.</summary>
+    private const string OwnKey = "own";
+    private const string RecordPrefix = "home:";
+
+    private static string CurrentKey => HomeLayer.ShownOwner == null ? OwnKey : RecordPrefix + HomeLayer.ShownOwner;
+
+    /// <summary>The homes this world keeps: the game's own (the host's), then every other player's record.</summary>
     private static List<(string key, string label)> Homes()
     {
-        List<(string, string)> homes = new List<(string, string)> { (HomeSpike.OwnHome, "Your home") };
+        List<(string, string)> homes = new List<(string, string)> { (OwnKey, "The host's home") };
         NetworkPlayerSaveDataManager records = NetworkPlayerSaveDataManager.Instance;
         TotS.Player local = Singleton<TotS.PlayerManager>.TryGetInstance(out TotS.PlayerManager players) ? players?.ActivePlayer : null;
         if (records != null)
@@ -198,7 +203,7 @@ internal static class MailboxPeopleTab
 
                 string name = record.PlayerName == null ? null : PlayerLook.DisplayName(record.PlayerName, sanitise: true);
                 bool here = record.Player != null && record.Player.GetComponent<RemotePlayer>() != null;
-                homes.Add(("home:" + record.UserID, $"{(string.IsNullOrEmpty(name) ? "A player" : name)}'s home{(here ? "" : " (away)")}"));
+                homes.Add((RecordPrefix + record.UserID, $"{(string.IsNullOrEmpty(name) ? "A player" : name)}'s home{(here ? "" : " (away)")}{(record.Home == null ? " (none yet)" : "")}"));
             }
         }
 
@@ -241,7 +246,7 @@ internal static class MailboxPeopleTab
                 tip.gameObject.SetActive(false);
             }
 
-            TMP_Text text = Relabel(row, label + (key == HomeSpike.Current ? "  - shown" : ""));
+            TMP_Text text = Relabel(row, label + (key == CurrentKey ? "  - shown" : ""));
             Button button = row.GetComponent<Button>();
             string chosen = key;
             button.onClick = new Button.ButtonClickedEvent();
@@ -260,14 +265,14 @@ internal static class MailboxPeopleTab
 
     private static void Choose(string key)
     {
-        if (key == HomeSpike.Current)
+        if (key == CurrentKey)
         {
             return;
         }
 
         Switches++;
         LastSwitch = $"to '{key}' at {Time.realtimeSinceStartup:0.0} s";
-        Debug.Log($"[HomeSpike] Chosen on the letterbox's People tab: {key}");
+        Debug.Log($"[Homes] Chosen on the letterbox's People tab: {key}");
         SwitchAndRefresh(key).Forget();
     }
 
@@ -275,12 +280,12 @@ internal static class MailboxPeopleTab
     {
         try
         {
-            await HomeSpike.Switch(key, keepFurniture: false);
+            await HomeLayer.Show(key == OwnKey ? null : key.Substring(RecordPrefix.Length));
         }
         catch (Exception e)
         {
             LastSwitch += $" (failed: {e.Message})";
-            Debug.LogWarning($"[HomeSpike] The switch to '{key}' failed: {e.Message}");
+            Debug.LogWarning($"[Homes] The switch to '{key}' failed: {e.Message}");
         }
 
         if (Showing)

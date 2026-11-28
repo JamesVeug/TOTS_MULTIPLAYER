@@ -27,7 +27,7 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
     
     // 2 (G-14): each record ends with whether it holds the player's inventory; 3 (A-07) then its fishing counters; 4 (A-05)
     // then its mail
-    public int GetSystemVersion => 5;
+    public int GetSystemVersion => 6;
     public string GetSystemKey => "NetworkPlayerSaveData";
 
     // ModdedSaveManager keeps every system it is given in a list for good, so it gets this one exactly once
@@ -96,6 +96,7 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
         TaleLetters.ResetWorld();
         PlayerProgress.ResetWorld();
         OwnToolsAndRecipes.ResetWorld();
+        HomeLayer.ResetWorld();
 
         if (SaveGameManager.Exists)
         {

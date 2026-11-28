@@ -369,6 +369,9 @@ public partial class NetworkPlayerSaveDataManager
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] WriteSaveGame");
 
+        // A-18b: the home this game shows over the game's own goes into its owner's record as it is now
+        HomeLayer.RefreshShown();
+
         // Shared inventory count. Always 0: the game's InventoryManager saves the household inventories itself.
         // The field stays so the block keeps its version 1 layout.
         writer.Write(0);
@@ -471,6 +474,7 @@ public partial class NetworkPlayerSaveDataManager
                 case 3:
                 case 4:
                 case 5:
+                case 6:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -502,9 +506,9 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>
-    /// Versions 1 to 5: the same layout, except that each version 2 record ends with its inventory flag, each version 3
-    /// record then with its fishing counters (A-07), each version 4 record then with its mail (A-05), and each version 5
-    /// record then with its clubs, missions and tutorials (A-11).
+    /// Versions 1 to 6: the same layout, except that each version 2 record ends with its inventory flag, each version 3
+    /// record then with its fishing counters (A-07), each version 4 record then with its mail (A-05), each version 5
+    /// record then with its clubs, missions and tutorials (A-11), and each version 6 record then with its home (A-18b).
     /// </summary>
     private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {
@@ -572,6 +576,16 @@ public partial class NetworkPlayerSaveDataManager
         try
         {
             ApplyOwnInventory("after the save read");
+        }
+        catch (Exception e)
+        {
+            LogSaveSystemException(nameof(PostReadSaveGame), e);
+        }
+
+        // A-18b: the hidden homes' items placed again (the item save keeps no context)
+        try
+        {
+            HomeLayer.RestoreHiddenHomes();
         }
         catch (Exception e)
         {

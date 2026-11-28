@@ -41,12 +41,15 @@ public static class HostSaves_Patches
         __result = HostSaves.CanManualSave(__result);
     }
 
-    /// <summary>The host's save writes items in other players' hands into the inventory they came from (BUG-62).</summary>
+    /// <summary>
+    /// The host's save writes items in other players' hands into the inventory they came from (BUG-62); while this game shows
+    /// another player's home, a store writes the game's own home's items (A-18b).
+    /// </summary>
     [HarmonyPatch(typeof(GameInventory), nameof(GameInventory.WriteSaveGame))]
     [HarmonyPrefix]
     public static bool BeforeInventoryWrite(GameInventory __instance, BinaryWriter writer)
     {
-        return !HostSaves.WriteInventory(__instance, writer);
+        return !(HomeLayer.WriteBaseStore(__instance, writer) || HostSaves.WriteInventory(__instance, writer));
     }
 
     /// <summary>The Lorebook's Save option: on a client its warning says that the host saves.</summary>

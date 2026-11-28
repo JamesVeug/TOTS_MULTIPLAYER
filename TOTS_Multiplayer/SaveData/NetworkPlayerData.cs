@@ -87,9 +87,15 @@ public class NetworkPlayerData
     public bool HasProgress;
 
     /// <summary>
+    /// The player's own home (A-18b), kept by the host; null: none yet (a joiner new to the world, or a record written before
+    /// A-18b), so their game shows the host's. A host's own record never has one (its home is the game's own blocks).
+    /// </summary>
+    public HomeRecord Home;
+
+    /// <summary>
     /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
     /// [has fishing counters: bool][FishingCounters.Write][has mail: bool][PlayerMail.Write][has progress: bool]
-    /// [PlayerProgress.Write] (block version 5; version 4 had no progress, version 3 no mail, version 2 no fishing counters,
+    /// [PlayerProgress.Write][has home: bool][HomeRecord.Write] (block version 6; version 5 had no home, version 4 no progress, version 3 no mail, version 2 no fishing counters,
     /// version 1 no inventory flag and never held a real inventory).
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
@@ -154,6 +160,9 @@ public class NetworkPlayerData
         {
             Progress.Write(writer);
         }
+
+        writer.Write(Home != null);
+        Home?.Write(writer);
     }
 
     /// <summary>
@@ -262,5 +271,7 @@ public class NetworkPlayerData
 
         HasProgress = version >= 5 && reader.ReadBoolean();
         Progress = HasProgress ? PlayerProgress.Read(reader) : new PlayerProgress();
+
+        Home = version >= 6 && reader.ReadBoolean() ? HomeRecord.Read(reader) : null;
     }
 }
