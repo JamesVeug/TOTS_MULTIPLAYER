@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — A-18f: Bring my home from a save, Direct, two copies on one machine
+
+Build of A-18f (`BroughtHome.cs`, `MailboxPeopleTab.cs`, `AreaState.cs`, `HomeLayer.cs`; `systems/22-homes.md` section 10). Direct, one machine: the host (instance 1, the test save, the three homes of A-18b), and a new player each round with no record (instance 4 "Fosco", then instance 5 "Hilda"). The save brought: "Elgantine Greenhand 08th Summer 1390" (12,212 s played: a furnished house in five rooms, five planted garden beds).
+
+| Step | Seen |
+|---|---|
+| Fosco joins, closes the joiner's wardrobe, opens the letterbox's People tab | Rows: "> The host's home", "Make a new home", "Bring my home from a save", the away players' homes |
+| Bring my home from a save | Back to the homes, four saves "From MrPlayer Tunnelly, 28 Nov 10:47 (autosave)", More saves (1 of 6), in the game's tab look; More pages through them. **Found:** the times were UTC; now local |
+| Choose the Elgantine save (first build) | 0.17 s: 124 placed items, Storage 17, Pantry 265, its interior (47,221 bytes), universal styles; 406 items made in Fosco's range; kept by the host; shown on Fosco's game (0.89 s). **Found:** 7 items went into the Storage from "a garden part this world has not unlocked", but the save had not opened it either: they were the save's world items. Fixed: only what stands inside the save's own homestead (its own unlocked garden parts, from its `UnlockManager` block) is taken |
+| The garden | Five plants (rhubarb, lettuce, maize) in five beds, planted, watered, the same on Fosco's game and on the host showing Fosco's home; the garden's days moved by 1 |
+| A night (`debug_next_day`) | On both games: PlantGrowth → CropGrowth, a maize 0 → 0.5 |
+| Host saves showing Fosco's home | `save_contents`: Fosco's record 124 placed, Storage 17, Pantry 265, interior; the household's stores the host's (Storage 1, Pantry 8) |
+| Fosco leaves and rejoins | His own home from the join: 124 placed, the same stores and plants. `item_ids`: no shared ID, none missing, on both games |
+| Every switch from the People tab | **Found:** two `NullReferenceException`s in the game's `ToolTipImage.Update` (also in A-18b's run, after Make a new home): the rows' copies of the game's tooltip image, never initialised. Fixed; none in the next build |
+| The Elgantine save loaded on its own (instance 4, offline), `test_home {placed}` | 124 placed items, fingerprint `5dd4be0bbad1` |
+| Hilda (second build) brings the same save | 0.19 s: 124 placed, Storage 10 (the save's own), 399 items; "the save's homestead: up to garden part Area1 (this world's: Area1)"; rooms ArcHomeRoom02, ArcHomeRoom03, ArcHomeKitchen, KitchenDoorway, ArcHomePassage03, none locked here; days moved by 2 |
+| `test_home {placed}` on Hilda's game, and on the host showing her home | 124 placed, fingerprint `5dd4be0bbad1` on both: every item of the same type at the same place (0.1 m) as the save loaded on its own |
+| Host saves; Hilda leaves and rejoins | Her record 124 placed, Storage 10, Pantry 265; after the rejoin her own home, fingerprint `5dd4be0bbad1` |
+| Logs | No exception from the mod, no `ToolTipImage` exception |
+
+Not seen: an item in a room or a garden part this world has not unlocked (into the Storage), the host's offline test aid (`bring` with `owner`), a save of another game build, Steam.
+
 ## 2026-11-28 — A-18b, third slice: homes served to every game, Direct, two and three copies on one machine
 
 Build of A-18b's third slice (`HomeRules.cs`, `HomeActions.cs`, `HomeHobbits.cs`, `HomeLayer.cs`, `MailboxPeopleTab.cs`; `systems/22-homes.md` section 9). Direct, one machine: the host (instance 1, the test save, "MrPlayer Tunnelly"), Balbo (instance 2, the away record with the home made in the second slice) and, for Make a new home, Drogo (instance 3, a new player ID; all three copies share one save folder, so Drogo took the host's look and name).

@@ -88,4 +88,33 @@ internal static class SaveFileReader
 
         return null;
     }
+
+    /// <summary>Several save systems' blocks in one read of the file (as <see cref="ReadSystemBlock"/>): those the save has, by key.</summary>
+    public static System.Collections.Generic.Dictionary<string, byte[]> ReadSystemBlocks(SaveGameManager.SaveFileSystemWin32.SaveFileWin32 file, params string[] keys)
+    {
+        System.Collections.Generic.Dictionary<string, byte[]> blocks = new System.Collections.Generic.Dictionary<string, byte[]>();
+        using (FileStream stream = new FileStream(file.m_FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            file.SkipMetaData(stream);
+            using (BinaryReader reader = new BinaryReader(stream, Encoding.UTF8, true))
+            {
+                int count = reader.ReadInt32();
+                for (int i = 0; i < count && blocks.Count < keys.Length; i++)
+                {
+                    string blockKey = reader.ReadString();
+                    int length = reader.ReadInt32();
+                    if (keys.Contains(blockKey))
+                    {
+                        blocks[blockKey] = reader.ReadBytes(length);
+                    }
+                    else
+                    {
+                        stream.Seek(length, SeekOrigin.Current);
+                    }
+                }
+            }
+        }
+
+        return blocks;
+    }
 }

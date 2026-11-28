@@ -887,6 +887,16 @@ internal static class HomeLayer
                 {
                     why = "the game made no object for it";
                 }
+                else if (entry.ParentId != 0 && DecorSync.FindItem(entry.ParentId)?.ContextGameObject is GameObject under)
+                {
+                    // A plant stands in its bed, as the game's planting (GrowthMediumAspect.Instance.Plant) and a tile's read leave it
+                    Kinetic kinetic = made.GetComponentInChildren<Kinetic>();
+                    Kinetic bed = under.GetComponentInChildren<Kinetic>();
+                    if (kinetic != null && bed != null && kinetic.Parent != bed)
+                    {
+                        kinetic.SetParent(bed);
+                    }
+                }
             }
             else
             {
@@ -926,7 +936,7 @@ internal static class HomeLayer
     /// load a hidden home's items are in the null context. The context change is raised as the game raises it (a garden
     /// bed listens: placed, it grows at every date change). Only an item in the null context and in no inventory.
     /// </summary>
-    private static bool RestoreContext(Item item, HomeItem entry)
+    internal static bool RestoreContext(Item item, HomeItem entry)
     {
         if (item == null || item.CurrentContext != CommonContexts.Null || item.ContextGameObject != null || string.IsNullOrEmpty(entry.Context))
         {
@@ -1022,6 +1032,37 @@ internal static class HomeLayer
         }
 
         return gone.Count;
+    }
+
+    /// <summary>
+    /// A test aid: the placed items of the homestead this game shows now (live, switched-on objects), by item type and place
+    /// (0.1 m), with a fingerprint of the list: to compare a home on two games, or a brought home with its save loaded on its own.
+    /// </summary>
+    public static object PlacedReport()
+    {
+        List<string> lines = new List<string>();
+        foreach (StreamingScene scene in Scenes())
+        {
+            foreach (DynamicStreamedItem streamed in scene.m_DynamicItems)
+            {
+                if (streamed != null && streamed.gameObject.activeInHierarchy && IsHomeItem(streamed, out Item item))
+                {
+                    Vector3 p = streamed.transform.position;
+                    lines.Add($"{item.ItemType?.name} {p.x:0.0} {p.y:0.0} {p.z:0.0}");
+                }
+            }
+        }
+
+        lines.Sort(StringComparer.Ordinal);
+        using System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create();
+        byte[] hash = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(string.Join("\n", lines)));
+        return new
+        {
+            shown = s_ShownOwner == null ? "the game's own" : HomeRules.HomeName(s_ShownOwner),
+            count = lines.Count,
+            fingerprint = BitConverter.ToString(hash, 0, 6).Replace("-", "").ToLowerInvariant(),
+            items = lines,
+        };
     }
 
     /// <summary>The homes this game can show: the game's own (null), and every record with a home.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Newtonsoft.Json.Linq;
@@ -21,14 +22,21 @@ internal static partial class ControlTools
             "into its record; a client asks the host for its copy first and tells the room; with delay, the switch starts that many seconds later (a race with another game's action). choose: a People tab row's key (own, make, " +
             "home:<user ID>, none:<user ID>), as a click on it. make 'own' (or any value on a client): this player's own new home, " +
             "given to the host. tab: true shows the People tab even offline with no other player (it shows in a room, or with " +
-            "other players' records).",
+            "other players' records). bring: a save's name (its file name without .tots, from saves: true): A-18f's Bring my home from " +
+            "a save, its homestead read from disk and made anew in this game's range; on a client this player's own (given to the host), " +
+            "the host or offline a record's (owner: its user ID); stand at the home. saves: true lists this disk's saves, newest first. " +
+            "placed: true lists the shown homestead's live placed items (type and place to 0.1 m) with a fingerprint.",
             (Func<string, Task<string>>)HomeTool,
             "{\"type\": \"object\", \"properties\": {" +
             "\"to\": {\"type\": \"string\", \"description\": \"A record's user ID, or 'own'.\"}, " +
             "\"make\": {\"type\": \"string\", \"description\": \"A record's user ID: make them a new home.\"}, " +
             "\"delay\": {\"type\": \"number\", \"description\": \"With to: seconds before the switch starts.\"}, " +
             "\"choose\": {\"type\": \"string\", \"description\": \"A People tab row's key, as a click on it.\"}, " +
-            "\"tab\": {\"type\": \"boolean\", \"description\": \"Show the People tab even offline with no other player (or false).\"}}}");
+            "\"tab\": {\"type\": \"boolean\", \"description\": \"Show the People tab even offline with no other player (or false).\"}, " +
+            "\"bring\": {\"type\": \"string\", \"description\": \"A save's name: bring a home from it.\"}, " +
+            "\"owner\": {\"type\": \"string\", \"description\": \"With bring, the host or offline: the record's user ID.\"}, " +
+            "\"saves\": {\"type\": \"boolean\", \"description\": \"List this disk's saves.\"}, " +
+            "\"placed\": {\"type\": \"boolean\", \"description\": \"List the shown homestead's placed items.\"}}}");
     }
 
     private static async Task<string> HomeTool(string argsJson)
@@ -48,6 +56,25 @@ internal static partial class ControlTools
                 : await NewHome.Make(make));
         }
 
+        if (Bool(args, "placed"))
+        {
+            return Json(HomeLayer.PlacedReport());
+        }
+
+        if (Bool(args, "saves"))
+        {
+            return Json(new { saves = BroughtHome.Saves().Select(save => new { save.Name, save.Label, written = save.Written.ToString("yyyy-MM-dd HH:mm") }).ToList() });
+        }
+
+        string bring = Str(args, "bring");
+        if (!string.IsNullOrEmpty(bring))
+        {
+            // A client brings its own home (as the People tab's row); the host or offline, a record's
+            return Json(RealtimeService.WorldActionService.InSharedWorld && !RealtimeService.WorldActionService.LocalIsHost
+                ? await BroughtHome.BringOwn(bring)
+                : BroughtHome.BringFor(Str(args, "owner") ?? throw new ArgumentException("owner: the record's user ID (the host's home is the game's own)"), bring));
+        }
+
         string choose = Str(args, "choose");
         if (!string.IsNullOrEmpty(choose))
         {
@@ -59,7 +86,7 @@ internal static partial class ControlTools
         string to = Str(args, "to");
         if (string.IsNullOrEmpty(to))
         {
-            return Json(new { home = HomeLayer.Report(), tab = MailboxPeopleTab.Report(), tabEnabled = MailboxPeopleTab.Enabled, rules = HomeRules.Report(), actions = HomeHandler.Report() });
+            return Json(new { home = HomeLayer.Report(), tab = MailboxPeopleTab.Report(), tabEnabled = MailboxPeopleTab.Enabled, rules = HomeRules.Report(), actions = HomeHandler.Report(), brought = BroughtHome.Report() });
         }
 
         double delay = Number(args, "delay") ?? 0.0;

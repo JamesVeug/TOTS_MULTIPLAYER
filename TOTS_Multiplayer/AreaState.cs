@@ -430,6 +430,7 @@ public sealed class AreaState
     {
         ApplyResult result = default;
         ItemManager manager = Singleton<ItemManager>.Instance;
+        List<ItemManager.ManagerOwnedItem> created = new List<ItemManager.ManagerOwnedItem>();
         foreach (ItemRecord record in records)
         {
             try
@@ -464,9 +465,22 @@ public sealed class AreaState
                 {
                     ItemManager.ManagerOwnedItem item = ItemManager.ManagerOwnedItem.Read(reader, type);
                     manager.m_ItemInstances.Add(item.ID, item);
-                    item.PostReadSaveGame();
+                    created.Add(item);
                     result.Created++;
                 }
+            }
+            catch (Exception)
+            {
+                result.Failed++;
+            }
+        }
+
+        // As the game's read ends, once every record is in: a plant finds its bed whatever the records' order
+        foreach (ItemManager.ManagerOwnedItem item in created)
+        {
+            try
+            {
+                item.PostReadSaveGame();
             }
             catch (Exception)
             {

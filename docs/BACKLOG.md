@@ -78,7 +78,7 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 18a | ~~A-18a The tales' letters in every player's letterbox~~ (from A-18; **placed first by Claude**, independent of homes; first, the user's decision 5; **done 2026-11-27, seen in game**) | The user's letterbox rule (A-18); a tale's letter reached one player |
 | 18a2 | ~~A-21 Friendship is the household's~~ (**decided by the user 2026-11-27**, closing BUG-86; **placed before A-18b by Claude**: A-18b's friendship recipes rely on it; **done 2026-11-27, seen in game**) | One friendship for everyone, and the shops and trades with it; a new player in a far-along world still gets the friendship levels' rewards |
 | 18b | ~~A-18b Several homesteads, each game showing the one its player chose at the letterbox; a new home made there; each player's tools and recipes their own (the user's decision 7)~~ (**done 2026-11-28, seen in game**) | The first step players see |
-| 18f | A-18f Bring my home from a save (**placed after A-18b by Claude**) | The user's decision 1: a player's first home brought from a save of theirs |
+| 18f | ~~A-18f Bring my home from a save~~ (**placed after A-18b by Claude**; **done 2026-11-29, seen in game**) | The user's decision 1: a player's first home brought from a save of theirs |
 | 18c | A-18c Editing in any home: a home as an area | A player decorates or gardens at their own home while the host is elsewhere |
 | 18d | A-18d Who may edit a home | The user's edit rule (A-18) |
 | 18e | A-18e Beds, kitchens, meals and eggs per home | The night and meals with several homes |
@@ -733,7 +733,8 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
   - The README says how.
   - Seen.
 
-### A-18f — Bring my home from a save
+### A-18f — Bring my home from a save — done 2026-11-29
+- **Done:** seen in game on 2026-11-29 (`TEST-RUNS.md`), two copies on Direct (`BroughtHome.cs`; `systems/22-homes.md` section 10). A client with no home brought the home of a far-along save (124 placed items, five planted beds, its styled interior, Storage 10, Pantry 265): the same 124 items at the same places as that save loaded on its own, on the client and on the host visiting it; the plants grew on overnight on both games; no ID clash; through the host's save and the client's leave and rejoin. **Decided by Claude, review:** only what stands inside the save's own homestead (its own unlocked garden parts) comes, so the save's world items on land it had not opened stay behind; the garden's days are moved to this world's date so the plants carry on as they were. Not seen: an item in a room or garden part this world has not unlocked (into the Storage), the host's offline test aid, a save of another game build. Found and fixed on the way: a plant could miss its bed when a home's item records were applied (all games), a shown plant was not stood in its bed, and the People tab's rows threw `ToolTipImage` exceptions at every switch (since A-18b).
 - **From A-18** (the user's decision 1, 2026-11-27: a player with no home may bring one from a save of theirs). **Needs:** A-18b. Placed after A-18b by Claude.
 - **The work:**
   - **Choosing:** the People tab's **Bring my home from a save** lists the player's own saves, the game's Load Game list on their own disk.

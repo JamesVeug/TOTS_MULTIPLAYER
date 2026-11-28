@@ -16,7 +16,8 @@ namespace Multiplayer;
 
 /// <summary>
 /// A third tab on the letterbox screen, People (A-18b, <c>docs/systems/22-homes.md</c>), after New Post and Letter Archive:
-/// the homes of this world with who is in each, and for a player who joined with no home, Make a new home. Choosing a home
+/// the homes of this world with who is in each, and for a player who joined with no home, Make a new home and Bring my home
+/// from a save (A-18f: a list of this player's saves, four at a time, <see cref="BroughtHome"/>). Choosing a home
 /// shows it on this game (<see cref="HomeLayer.Show"/>). Shown in a room, or offline in a world that keeps other players'
 /// records. Built
 /// from the screen's own parts: the tab is a copy of the Letter Archive tab (added to the screen's <c>ModeSelectorUI</c>, so
@@ -57,6 +58,7 @@ internal static class MailboxPeopleTab
     public static void Install(MailboxUIScreen screen)
     {
         Showing = false;
+        s_Picking = false;
         try
         {
             ModeSelectorUI selector = screen.m_ModeSelectorUI;
@@ -165,6 +167,7 @@ internal static class MailboxPeopleTab
         }
 
         Showing = false;
+        s_Picking = false;
         if (s_Rows?.Panel != null)
         {
             s_Rows.Panel.SetActive(false);
@@ -200,6 +203,15 @@ internal static class MailboxPeopleTab
     private const string RecordPrefix = "home:";
     private const string MakeKey = "make";
     private const string NonePrefix = "none:";
+    private const string BringKey = "bring";
+    private const string SavePrefix = "save:";
+    private const string BackKey = "back";
+    private const string MoreKey = "more";
+    private const int SavesPerPage = 4;
+
+    // Bring my home from a save: the tab lists this player's saves instead of the homes
+    private static bool s_Picking;
+    private static int s_SavesPage;
 
     private static string CurrentKey => HomeLayer.ShownOwner == null ? OwnKey : RecordPrefix + HomeLayer.ShownOwner;
 
@@ -233,7 +245,15 @@ internal static class MailboxPeopleTab
         if (client && local != null)
         {
             listed.Add(local);
-            rows.Add(HomeRules.HasHome(local) ? (RecordPrefix + local, "Your home" + Who(local)) : (MakeKey, "Make a new home"));
+            if (HomeRules.HasHome(local))
+            {
+                rows.Add((RecordPrefix + local, "Your home" + Who(local)));
+            }
+            else
+            {
+                rows.Add((MakeKey, "Make a new home"));
+                rows.Add((BringKey, "Bring my home from a save"));
+            }
         }
 
         foreach (IRoomPlayer player in inRoom)
@@ -271,6 +291,32 @@ internal static class MailboxPeopleTab
         return rows;
     }
 
+    /// <summary>Bring my home from a save: Back, a page of this player's saves (newest first), and More saves when there are more.</summary>
+    private static List<(string key, string label)> SaveRows()
+    {
+        List<(string, string)> rows = new List<(string, string)> { (BackKey, "Back to the homes") };
+        List<BroughtHome.SaveChoice> saves = BroughtHome.Saves();
+        if (saves.Count == 0)
+        {
+            rows.Add((NonePrefix, "You have no saves to bring a home from"));
+            return rows;
+        }
+
+        int pages = (saves.Count + SavesPerPage - 1) / SavesPerPage;
+        s_SavesPage = ((s_SavesPage % pages) + pages) % pages;
+        foreach (BroughtHome.SaveChoice save in saves.Skip(s_SavesPage * SavesPerPage).Take(SavesPerPage))
+        {
+            rows.Add((SavePrefix + save.Name, "From " + save.Label));
+        }
+
+        if (pages > 1)
+        {
+            rows.Add((MoreKey, $"More saves ({s_SavesPage + 1} of {pages})"));
+        }
+
+        return rows;
+    }
+
     /// <summary>Rebuilds the rows when the tab shows (a switch, a home made, a player's choice told).</summary>
     public static void Refresh()
     {
@@ -297,7 +343,7 @@ internal static class MailboxPeopleTab
         }
 
         rows.Items.Clear();
-        foreach ((string key, string label) in Homes())
+        foreach ((string key, string label) in s_Picking ? SaveRows() : Homes())
         {
             GameObject row = UnityEngine.Object.Instantiate(rows.Template, rows.Panel.transform, false);
             row.name = "Home_" + key;
@@ -310,6 +356,14 @@ internal static class MailboxPeopleTab
                 element.preferredWidth = 687f;
                 element.preferredHeight = 80f;
             }
+            // The copy's tooltip images are the template's, never initialised by the game (their tip is set at run time, not
+            // copied): one shown when the row is selected would throw every update. The row's tooltip makes its own.
+            foreach (ToolTipImage image in row.GetComponentsInChildren<ToolTipImage>(true))
+            {
+                image.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(image.gameObject);
+            }
+
             Transform tip = row.transform.Find("StaticToolTip");
             if (tip != null)
             {
@@ -342,6 +396,25 @@ internal static class MailboxPeopleTab
             return;
         }
 
+        switch (key)
+        {
+            case BringKey:
+                s_Picking = true;
+                s_SavesPage = 0;
+                Rebuild();
+                return;
+            case BackKey:
+                s_Picking = false;
+                Rebuild();
+                return;
+            case MoreKey:
+                s_SavesPage++;
+                Rebuild();
+                return;
+            case NonePrefix:
+                return;
+        }
+
         if (key.StartsWith(NonePrefix, StringComparison.Ordinal))
         {
             HomeRules.TellRefused($"{HomeRules.PlayerName(key.Substring(NonePrefix.Length))} has no home yet. They can make one at the letterbox.");
@@ -364,10 +437,18 @@ internal static class MailboxPeopleTab
         s_Working = true;
         try
         {
+            // (a toast shows once the player walks the world again, after the letterbox: it says what was done)
             if (key == MakeKey)
             {
-                NightToast.Show("A new home", "Making your home...");
                 await NewHome.MakeOwn();
+                NightToast.Show("A new home", "Your new home is ready.");
+                key = RecordPrefix + NetworkPlayerSaveDataManager.LocalUserID;
+            }
+            else if (key.StartsWith(SavePrefix, StringComparison.Ordinal))
+            {
+                await BroughtHome.BringOwn(key.Substring(SavePrefix.Length));
+                NightToast.Show("Your home", "Your home from your save is here.");
+                s_Picking = false;
                 key = RecordPrefix + NetworkPlayerSaveDataManager.LocalUserID;
             }
 
@@ -416,6 +497,8 @@ internal static class MailboxPeopleTab
         showing = Showing,
         enabled = Enabled,
         rows = s_Rows?.Items.Select(i => new { key = i.key, text = i.text != null ? i.text.text : null }).ToList(),
+        pickingSave = s_Picking,
+        saves = s_Picking ? SaveRows().Select(r => new { r.key, r.label }).ToList() : null,
         homes = Homes().Select(h => new { h.key, h.label }).ToList(),
         switches = Switches,
         lastSwitch = LastSwitch,

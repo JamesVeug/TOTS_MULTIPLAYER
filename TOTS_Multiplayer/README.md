@@ -323,7 +323,8 @@ Almost everything in the game works together. Here is what you will notice, and 
 **The home**
 
 - **A home of your own.** Each player can have their own home in the same world: the house inside and out, the garden, the storage, the pantry and the chicken trough. At the letterbox, open the **People** tab (after Letter Archive): it lists the homes and who is in each. Choose a home to see it; you stay where you are.
-  - When you first join a world you have no home yet and live in the host's. Choose **Make a new home** on the People tab for a fresh starting home of your own. When you come back to that world later, your own home shows at once.
+  - When you first join a world you have no home yet and live in the host's. Choose **Make a new home** on the People tab for a fresh starting home of your own, or **Bring my home from a save** to take the home of one of your own saves into this world. When you come back to that world later, your own home shows at once.
+  - **Bring my home from a save** lists your saves, newest first, four at a time (**More saves** for the next four, **Back to the homes** to go back). Choose one and its home comes as that save had it: the furniture where it stood, the walls and floors as you styled them, the garden with its plants (they carry on growing from where they were), and the storage, pantry and chicken trough with what was in them. The save itself is only read, never changed. Furniture that stood in a room or a part of the garden this world has not opened yet goes into your storage instead. You can have one home in a world: once you have one, these choices are gone.
   - Inside the homestead you only see the players who are in the same home as you. At the letterbox and outside the homestead everyone sees everyone, and the map says whose home a player is in.
   - **For now, a home can only be changed while the host has chosen the same home** at the letterbox, and someone else's home only while the host is close by. Otherwise decorating, styling, the garden, the storage and the kitchen are refused, and a note at the top of the screen says why. Ask the host to choose your home when you want to change it together.
   - A home's garden keeps growing while nobody is looking at it.
@@ -374,7 +375,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **Homes**: changing your own home while the host is elsewhere, choosing who may change your home, bringing your home from one of your own saves, and sleeping and cooking in your own home.
+- **Homes**: changing your own home while the host is elsewhere, choosing who may change your home, and sleeping and cooking in your own home.
 - **Ideas being looked into:** letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 
