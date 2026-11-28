@@ -259,7 +259,7 @@ Seen (`TEST-RUNS.md`, A-07): B's catches at Pond_Home with the game's minigame (
 **Who decides:** nobody: an unlock is the household's and is never undone, so there is nothing to be first to. A global action told, not asked (`Unlock`, `UnlockHandler`, data `UnlockSync.Change`: the key, the prompt, the first item ID the call made and how many):
 
 - **The game that unlocks does it at once** with the game's own call (a prefix and finalizer on `NotifyUnlockRequest`; only the outermost call is shared, a listener's own unlocks are repeated by the others' listeners). A key this game had already is not told. The host announces it; a client requests it, and the host repeats it (`Apply`) and announces it to everyone else. `Validate` never refuses.
-- **Every other game repeats it** with `NotifyUnlockRequest(key, showPrompt)`, unless it has the key (`ContainsUnlockString`, or the key's handler says so). The item counter is set to the unlocking game's first item ID for the call, so a tool upgrade's new tool has the same ID on every game (as G-17's planting).
+- **Every other game repeats it** with `NotifyUnlockRequest(key, showPrompt)`, unless it has the key (`ContainsUnlockString`, or the key's handler says so). The item counter is set to the unlocking game's first item ID for the call, so an item the unlock makes has the same ID on every game (as G-17's planting); **except an item that lands in a player's own inventory** (a tool upgrade's tool, each player's since A-18b): the unlocking game sends no item IDs when every item its call made is in one of its player's own inventories (`UnlockSync.AllPersonal`), and every game makes its own player's tool in its own range.
 - **What each player sees:** the game's own unlock toast, on every game, and the unlock's tutorial on each game whose player has not seen it (tutorials are each player's, `09-world-sync-and-save-data.md` section 4).
 - **Not shared:** a game's own DLC (`DLCManager.ApplyLatestDLC`) and the world's initial unlocks (`InitialUnlocks.Start`, which every game repeats at each load).
 - **Saved:** in the host's `UnlockManager` block, so the join snapshot and the host's save carry the unlocks with no extra code; a joiner's game reads the host's.
@@ -340,6 +340,16 @@ Seen (`TEST-RUNS.md`, A-03): a reward B claimed in Old Noakes' dialogue (+15) on
 Seen (`TEST-RUNS.md`, A-21): B joining with a record of no friendship got Orlo's level 2 reward (A's level) waiting, without points; B's `debug_relationship {addXp: 40}` with Old Noakes (level 1 → 2) on A 0.014 s later, its level reward on both, B's with its points, A's without; A's `{addXp: 60}` (level 2 → 4) on B with both levels' rewards, without points on B; B's claim of its level 2 copy gave one village point (31 → 32 on both), its claim of the level 3 copy none; after A's save, a restart of both and B's rejoin the same friendship fingerprint on both and B's own waiting rewards, no catch-up needed; B's shared meal with A beside the table: Lily and Fosco +20 XP each on both games, added once (A added nothing), their level rewards on both, B's with their points.
 
 **Not seen:** two games earning points in the same moment, a refusal (`noAnswer`: a client's points then hold on its own game until the host's next total), an act's gate reached, a third player, Steam. Each game still runs its own copy of the story until A-01, so a quest step done on two games gives its points twice.
+
+## Story recipes (A-18b)
+
+**What the game has:** a story script's reward (`ArticyScriptManager.InternalAwardReward`, run on the acting player's game: A-01 passes a reward on to it) may give recipes into the `Recipes` inventory, which is each player's since A-18b (`09-world-sync-and-save-data.md` section 4, Tools and recipes). Five recipes come only from the story (the opening tale's four, the Bywater Dish).
+
+**The round** (`StoryRecipe`, a global action told, not asked; `StoryRecipeHandler`; data: the recipes' item types): a prefix and postfix on `InternalAwardReward` (`Patches/ToolsAndRecipes_Patches.cs`) find the recipes the call gave; the host announces them, a client tells the host, which gives its own player those it lacks and announces them; every other game gives its player each one it lacks (a new item in its own range, the game's gained-item prompt). `Validate` never refuses. A player who is away gets them at their next join, from the host's `Recipes` (`OwnToolsAndRecipes.CatchUp`).
+
+Seen (`TEST-RUNS.md`, A-18b, 2026-11-28): Fish Cakes given by the story on B reached A; Cool Taters and Beans given on A reached B; Tuckborough Pikelets given on A while B was away reached B at its rejoin, and a player new to the world got all three.
+
+**Not seen:** a story reward with a recipe from a real quest step (the test gave the rewards as a script does), a third player, Steam.
 
 ## Tale letters (A-18a)
 

@@ -87,8 +87,8 @@ public partial class NetworkPlayerSaveDataManager
     public bool OwnInventoryIsNew { get; set; }
 
     /// <summary>
-    /// A client's world was read from the host's save, so the game's backpack, wardrobe, gardening, seed bag and coins are
-    /// the host's. They are replaced with this player's own (G-14): their record in that save, which the host keeps from
+    /// A client's world was read from the host's save, so the game's backpack, wardrobe, gardening, seed bag, tools, recipes
+    /// and coins are the host's. They are replaced with this player's own (G-14): their record in that save, which the host keeps from
     /// their game; or, for a player new to this world, emptied (PlayerInventoryService then gives the new-game state once
     /// the world has loaded). Runs after every save system has read (the items are in the save's ItemManager block). The
     /// host's and an offline game's inventories are the game's own and are left alone.
@@ -115,6 +115,7 @@ public partial class NetworkPlayerSaveDataManager
         OwnInventoryApplied = true;
         PlayerInventory hosts = PlayerInventory.FromGame(inventories);
         NetworkPlayerData data = GetPlayerData(localUserID);
+        OwnToolsAndRecipes.NoteHostsBeforeOwn(inventories, data != null && data.HasInventory ? data.Inventory : null); // A-18b
         if (data != null && data.HasInventory)
         {
             int missing = data.Inventory.ApplyToGame(inventories);

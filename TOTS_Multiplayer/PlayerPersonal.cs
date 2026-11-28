@@ -30,9 +30,11 @@ namespace Multiplayer;
 /// <item><c>SharedMealReferenceDataLookup</c>: the shared meals this player's game saw end (achievements read them).</item>
 /// <item><c>PassOuts</c>: how often the player has passed out at midnight, which picks the next letter the game sends about
 /// it (this mod's block: the count; in the game it is in the shared clock's <c>DateTime</c> block).</item>
+/// <item><c>PlayerHands</c>: the tool wheel and the tool in hand (the game's <c>PlayerHandManager</c> block, which names
+/// tool items: each player's own since A-18b, <see cref="OwnToolsAndRecipes"/>). New to the world: an empty wheel, which
+/// the tools made at the join fill as the game's own upgrades do.</item>
 /// </list>
-/// Left as each game's: the camera's angle and zoom (<c>CameraManager</c>, presentation), the tool in hand
-/// (<c>PlayerHandManager</c>: its tools are the household's), the Storage's received counts (<c>LookUpManager</c>, the
+/// Left as each game's: the camera's angle and zoom (<c>CameraManager</c>, presentation), the Storage's received counts (<c>LookUpManager</c>, the
 /// household's loot odds), <c>ProgressionManager</c> (nothing uses it). <c>docs/systems/09-world-sync-and-save-data.md</c>
 /// section 4 has the whole list.
 /// <code>[PinnedTask, version 1: Articy ID: uint64][PassOuts, version 1: count: int32]</code>
@@ -47,6 +49,7 @@ public static class PlayerPersonal
     public const string MiscKey = "MiscReferenceDataLookup";
     public const string MealsKey = "SharedMealReferenceDataLookup";
     public const string PassOutsKey = "PassOuts";
+    public const string PlayerHandsKey = "PlayerHands";
 
     /// <summary>The game system whose read a <see cref="PinnedTaskKey"/> / <see cref="PassOutsKey"/> block waits for.</summary>
     public const string TaskTrackerSystemKey = "TaskTrackerManager";
@@ -57,7 +60,7 @@ public static class PlayerPersonal
     /// <summary>In the order they go in; the day's baselines after the clubs and friendship (<see cref="CanApply"/>).</summary>
     public static readonly string[] Keys =
     {
-        EmotesKey, OutfitsKey, PinnedTaskKey, BadgesKey, MiscKey, MealsKey, PassOutsKey, DayActivityKey,
+        EmotesKey, OutfitsKey, PinnedTaskKey, BadgesKey, MiscKey, MealsKey, PassOutsKey, DayActivityKey, PlayerHandsKey,
     };
 
     public static bool IsKey(string key) => Array.IndexOf(Keys, key) >= 0;
@@ -271,11 +274,48 @@ public static class PlayerPersonal
                 what = ApplyDayActivity(day, block);
                 break;
 
+            case PlayerHandManager hands:
+                what = ApplyHands(hands, block);
+                break;
+
             default:
                 throw new ArgumentException("not one of the player's own blocks: " + key);
         }
 
         return $"{what}: {Summary(key)} (the save's, the host's, was {before})";
+    }
+
+    /// <summary>
+    /// The tool wheel and the tool in hand: the record's (its items are this player's own tools, in the world by now), or an
+    /// empty wheel for a player new to the world or to their own tools. A tool the save's (the host's) put in this hobbit's
+    /// hand is put away first.
+    /// </summary>
+    private static string ApplyHands(PlayerHandManager hands, PlayerProgress.Block block)
+    {
+        try
+        {
+            if (hands.CurrentToolItem != null && !hands.Stashed && TotS.PlayerManager.TryGetActivePlayer(out TotS.Player player) &&
+                player != null && player.PlayerHub?.Art?.RigRoot != null)
+            {
+                hands.UnEquipTool();
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Personal] Putting away the host's tool in hand failed: " + e.Message);
+        }
+
+        if (block != null)
+        {
+            Read(hands, block);
+            return "the record's";
+        }
+
+        hands.m_CurrentToolItem = null;
+        hands.m_Stashed = false;
+        ((ISaveGameSystem)hands).ReadEmptySaveGame(Context()); // the game's own empty wheel
+        hands.UpdateUI();
+        return "new to this world or its own tools: an empty wheel";
     }
 
     private static string NewEmotes(EmoteManager emotes)
@@ -349,6 +389,9 @@ public static class PlayerPersonal
                     return $"{meals.m_SharedMealDataTable.Count} shared meal(s) at {meals.m_SharedMealLocations.Count} place(s)";
                 case DateTimeManager clock when key == PassOutsKey:
                     return $"passed out {clock.m_PlayerSleepController?.NumberOfTimesPlayerHasFallenAsleep ?? 0} time(s)";
+                case PlayerHandManager hands:
+                    return $"wheel {string.Join("/", (hands.ToolsUnlocked ?? new List<TotS.Items.Item>()).Select(i => i?.ItemType != null ? i.ItemType.name : "-"))}" +
+                           (hands.CurrentToolItem?.ItemType != null ? $", {(hands.Stashed ? "put away" : "holding")} {hands.CurrentToolItem.ItemType.name}" : "");
                 case PlayerDailyActivityTracker day:
                     return $"day from {day.m_LastDataRefreshDate}, {day.m_DailyActivityDataClubs?.Count ?? 0} club and {day.m_DailyActivityDataNPCs?.Count ?? 0} villager baseline(s), {day.m_DailyActivityDataDiscoveries?.Count ?? 0} discovery(ies)";
                 default:

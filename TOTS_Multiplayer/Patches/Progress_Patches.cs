@@ -103,6 +103,11 @@ public static class Progress_Patches
     [HarmonyPatch(typeof(DateTimeManager), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
     [HarmonyPostfix]
     private static void Clock_PostRead_Postfix() => Read(PlayerPersonal.PassOutsKey);
+
+    /// <summary>The tool wheel (A-18b: the tools are each player's).</summary>
+    [HarmonyPatch(typeof(PlayerHandManager), "TotS.SaveGame.ISaveGameSystem.PostReadSaveGame")]
+    [HarmonyPostfix]
+    private static void PlayerHands_PostRead_Postfix() => Read(PlayerPersonal.PlayerHandsKey);
 }
 
 /// <summary>Unlocks (backlog A-11, <see cref="UnlockSync"/>): the household's, told to every game.</summary>

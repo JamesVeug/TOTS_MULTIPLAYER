@@ -153,6 +153,9 @@ internal static partial class ControlTools
             wardrobe = Describe(GameInventoryManager.kWardrobeInventoryID, false),
             gardening = Describe(GameInventoryManager.kGardeningInventoryID, true),
             seedBag = Describe(GameInventoryManager.kSeedBagInventoryID, true),
+            // A-18b: each player's own; an older record lacks them
+            tools = state.Lacks(GameInventoryManager.kToolsInventoryID) ? null : Describe(GameInventoryManager.kToolsInventoryID, true),
+            recipes = state.Lacks(GameInventoryManager.kRecipesInventoryID) ? null : Describe(GameInventoryManager.kRecipesInventoryID, false),
         };
     }
 }

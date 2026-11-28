@@ -156,6 +156,13 @@ public enum WorldActionKind : byte
     /// global action told, not asked.
     /// </summary>
     TaleLetter = 24,
+
+    /// <summary>
+    /// A story reward's recipes (A-18b, <see cref="Multiplayer.StoryRecipeHandler"/>): the recipes are each player's, so the
+    /// recipes a story script's reward gave the acting player are given to every other player who lacks them. A global action
+    /// told, not asked.
+    /// </summary>
+    StoryRecipe = 25,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

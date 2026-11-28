@@ -110,6 +110,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new SharedMealHandler());
         WorldActionService.RegisterHandler(new QuestHandler());
         WorldActionService.RegisterHandler(new TaleLetterHandler());
+        WorldActionService.RegisterHandler(new StoryRecipeHandler());
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += CookingSync.Tick;
         WorldActionService.EveryFrame += FishingSync.Tick;

@@ -205,6 +205,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
   - At a player's first join their game makes the tool of every tool key the world holds, as the game's `ToolUpgrades.DoUnlocked` does, in their range.
   - **Not blocked** after that.
   - The consequence: a new player starts with every upgrade the household has.
+  - **Done** (A-18b, 2026-11-28, `OwnToolsAndRecipes.cs`): at every join, not only the first (a player away while a key was unlocked gets that tool too). The game's own `ToolUpgrades.Start` already runs every unlocked key again as a world loads, after the joiner's own tools went in; this mod's catch-up makes whatever is still missing.
 
 **Recipes come from rewards; no shop sells one.** Of the game's 121 recipes, matched by item type (a recipe and its meal share a name):
 
@@ -212,7 +213,7 @@ The user asked (2026-11-27) how the game gives tools and recipes in single playe
 |---|---|---|
 | 113 | Friendship level rewards (`Reward_<villager>_Level_<n>`, 15 villagers) | **Not while friendship is each player's** (A-03): a level's reward is queued whenever that player's friendship reaches the level (`RelationshipManager.QueueLevelRewards`), with no record of it being given before, so a new player earns each one again. **It would once friendship is the household's** (the user, 2026-11-27): a level is reached once for everyone, so a player who joins after it never reaches it. **Done in A-21 (2026-11-27, seen in game):** each level's reward goes to every player (its village point once), and a joiner gets those of every level the household has reached since its record (all of them for a new player) |
 | 1 | The Foraging club | **No:** each player's own clubs |
-| 5 | The story:<br>• the opening tale: Crispy Fish Pie, Tuckborough Pikelets, Cool Taters and Beans, Very Good Fish Cakes;<br>• the Bywater tale: The Bywater Dish | **Yes.** A story reward goes once, to the acting player (A-01). The other players never get it, and a player who joins later never does either. **Fix:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. This is the same rule as decision 5's gift for every player |
+| 5 | The story:<br>• the opening tale: Crispy Fish Pie, Tuckborough Pikelets, Cool Taters and Beans, Very Good Fish Cakes;<br>• the Bywater tale: The Bywater Dish | **Yes.** A story reward goes once, to the acting player (A-01). The other players never get it, and a player who joins later never does either. **Fix:** a story reward's recipe goes to every player, and to a new player at their first join for each step the world has done. This is the same rule as decision 5's gift for every player. **Done** (A-18b, 2026-11-28): shared live (`16-world-actions.md`, Story recipes) and given at every join from the host's Recipes |
 | 2 | Nothing: Lembas Bread, Silky Porridge with Tangy Rhubarb (in the test save from its start) | **No:** a new game's own |
 
 **Found on the way: the tailor (BUG-85, fixed 2026-11-27: the host now stocks a garment while any player lacks it, and each player's shop page leaves out what they own; its friendship range follows the household's friendship, the user's decision, A-21).**

@@ -41,6 +41,14 @@ internal static partial class ControlTools
             (Func<string, string>)TestTaleLetterTool,
             "{\"type\": \"object\", \"properties\": {\"mail\": {\"type\": \"string\", \"description\": \"The letter's id.\"}}, \"required\": [\"mail\"]}");
 
+        Add(addTool, "test_story_reward",
+            "TEST AID (A-18b): give this game's player a reward as a story script does (ArticyScriptManager.InternalAwardReward, " +
+            "outside any quest change), so the recipes it gives are shared as the story's: every other player who lacks one gets it. " +
+            "reward: a reward key (debug_rewards), e.g. Reward_MTV_Completion_Fishing; giver: an NPC id for its friendship points. " +
+            "Changes the save. Answers worldActions.toolsAndRecipes.",
+            (Func<string, string>)TestStoryRewardTool,
+            "{\"type\": \"object\", \"properties\": {\"reward\": {\"type\": \"string\"}, \"giver\": {\"type\": \"string\"}}, \"required\": [\"reward\"]}");
+
         Add(addTool, "test_quest",
             "TEST AID (A-01): start, complete, reset or cancel a quest on this game as the game's own code would (IQuest.StartQuest, " +
             "CompleteQuest(pin), ResetQuest, Cancel). On a client in a shared world the game's call asks the host, which does it and tells " +
@@ -187,6 +195,36 @@ internal static partial class ControlTools
         last = TaleLetters.LastLetter,
         log = TaleLetters.Log.ToList(),
     };
+
+    /// <summary>Each player's own tools and recipes (A-18b), for multiplayer_status worldActions.</summary>
+    private static object ToolsAndRecipesReport() => new
+    {
+        toolsMadeAtJoins = OwnToolsAndRecipes.ToolsMade,
+        recipesCopiedAtJoins = OwnToolsAndRecipes.RecipesCopied,
+        lastCatchUp = OwnToolsAndRecipes.LastCatchUp,
+        storyRecipesShared = OwnToolsAndRecipes.StoryRecipesShared,
+        storyRecipesTaken = OwnToolsAndRecipes.StoryRecipesTaken,
+        storyRecipesKnownAlready = OwnToolsAndRecipes.StoryRecipesAlreadyKnown,
+        announcedAsHost = StoryRecipeHandler.AnnouncedHere,
+        answered = StoryRecipeHandler.Answered,
+        refused = StoryRecipeHandler.RefusedHere,
+        storyRecipeTypes = OwnToolsAndRecipes.StoryRecipeTypes().Select(t => t.name).OrderBy(n => n).ToList(),
+        log = OwnToolsAndRecipes.Log.ToList(),
+    };
+
+    private static string TestStoryRewardTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string reward = Str(args, "reward") ?? throw new ArgumentException("reward is required");
+        WW.ArticyScriptManager scripts = WW.ArticyScriptManager.Instance ?? throw new InvalidOperationException("no ArticyScriptManager (no world loaded)");
+        if (TotS.RewardsManager.Instance.GetReward(reward) == null)
+        {
+            throw new ArgumentException($"no reward {reward} (debug_rewards)");
+        }
+
+        scripts.InternalAwardReward(reward, Str(args, "giver") ?? "", Str(args, "giver") ?? "", true);
+        return Json(new { reward, toolsAndRecipes = ToolsAndRecipesReport() });
+    }
 
     private static string TestTaleLetterTool(string argsJson)
     {

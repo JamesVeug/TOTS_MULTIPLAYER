@@ -372,11 +372,14 @@ namespace RealtimeService
                 // 1.12: no intro for a joiner, but the wardrobe to make their hobbit for this world
                 Multiplayer.JoinerWardrobe.Arm("joined a world new to this player");
             }
+
+            // A-18b: the tools of the world's unlocks and the story's recipes this player lacks
+            Multiplayer.OwnToolsAndRecipes.CatchUp(inventories);
         }
 
         /// <summary>
         /// A player new to this world starts with the game's own new-game state for their inventories: the items a new game
-        /// puts into the backpack, wardrobe, gardening and seed bag (the forced initial inventories and the initial-inventory
+        /// puts into the backpack, wardrobe, gardening, seed bag, tools and recipes (the forced initial inventories and the initial-inventory
         /// database, as <c>InventoryManager.AddNewGameInitialItems</c> gives them), the starting wardrobe
         /// (<c>CharacterCustomisationManager.SetStartingWardrobe</c>), and a new game's coins. The items are made here, so
         /// their IDs are in this player's range (G-09).

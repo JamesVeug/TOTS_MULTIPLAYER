@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-28 — A-18b, first slice: each player's tools and recipes, Direct, two copies on one machine
+
+Build of the A-18b tools and recipes commit (the deployed build's `modBuild` `981605be`, plus the status's `tools` / `recipes` in a record's inventory added after). A (instance 1) on Direct, its latest save (5 Summer, early in the opening tale: no tools, three recipes; B's record `a500b49…` written before A-18b, no Tools or Recipes in it), hosting from inside the world; B (instance 2) joined by `127.0.0.1`. Saves backed up first (`20261128-155340-a18b-tools-recipes`); the one save written was discarded and the folder verified against the backup after.
+
+| Step | Seen |
+|---|---|
+| B joins (an older record) | "recipes a record from before they were each player's: 3 of the host's 3 copied"; B's tool wheel empty (`PlayerHands`, "new to this world or its own tools"); B's first message `Tools 0, Recipes 3` |
+| A unlocks the watering can 1 and the rod 1 (`debug_unlock`) | A's tools 2213, 2214; B "Player unlocked …: unlocked here", no IDs aligned: B's own 4294967442, 4294967443, both on B's wheel |
+| B unlocks the watering can 2 | Told the host with no item IDs; each game's can 1 became its own can 2 (A 2215, B 4294967444); B equipped it from its wheel |
+| B is given a story reward (`test_story_reward Reward_MTV_Completion_Fishing_Recipe`) | "gave this player Recipe_Fish_Cakes: told the host"; A: "Player2's story reward: given Recipe_Fish_Cakes" |
+| A is given one (`…_Gardening_Recipe`) | B: "Player's story reward: given Recipe_Salad_Potato" |
+| B leaves; A unlocks the rod 2 and is given `…_Foraging_Recipe` (Tuckborough Pikelets); B rejoins | B's record back (`Tools 2, Recipes 5`, its wheel holding its can 2); B's rod 1 became its own Fine Rod (4294967450) as the world loaded: **the game's own `ToolUpgrades.Start` runs every unlocked key again at each load** (it found nothing logged; three stray tools made and refused by `Inventory.Add`, as in the game alone), so this mod's catch-up found "none to make (4 had)"; "1 of the story's (the host knows 3 of 5) given (Recipe_Hotcakes_Nut)" |
+| A saves (`test_save {allowHost}`), `multiplayer_save_contents` | B's record: `Tools 2, Recipes 6`, its `PlayerHands` block (32 bytes) |
+| B with a new player ID joins (new to the world) | New-game inventories (`Tools 2, Recipes 1` after the game's own tool re-run); catch-up "none to make (4 had)"; the three story recipes given; its Big Watering Can and Fine Rod 8589934722 / 724 (its own range, slot 2), both on its wheel |
+| Logs | No exception from the mod on either game |
+
+Not seen: a host with every upgrade (only the can 2 and the rod 2), a story reward from a real quest step, the shovel and lantern, Steam. **Found:** the game's own `ToolUpgrades.Start` re-runs every unlocked tool key at each world load and leaves stray tool items no inventory holds (single player too, from its code; harmless, not this mod's).
+
 ## 2026-11-27 — A-18a: the tales' letters in every player's letterbox, Direct, two copies on one machine
 
 Build of `898af55` with `TaleLetters` (the build committed with A-18a; the last check, a copy left with no gift, on its final form). A (instance 1) on Direct, its latest save (5 Summer, B's record `a500b49…` with an empty mailbox), hosting; B (instance 2) on Direct, joined by `127.0.0.1`. Saves backed up first (`20261127-211543-a18a-tale-letters`) and restored after (new saves discarded first); the folder verified.

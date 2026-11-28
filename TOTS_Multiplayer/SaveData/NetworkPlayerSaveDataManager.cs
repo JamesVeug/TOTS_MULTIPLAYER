@@ -95,6 +95,7 @@ public partial class NetworkPlayerSaveDataManager : MonoBehaviour, ISaveGameSyst
         PlayerMail.ResetWorld();
         TaleLetters.ResetWorld();
         PlayerProgress.ResetWorld();
+        OwnToolsAndRecipes.ResetWorld();
 
         if (SaveGameManager.Exists)
         {

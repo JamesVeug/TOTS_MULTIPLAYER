@@ -16,8 +16,9 @@ namespace Multiplayer;
 /// (rooms, garden areas, tools, the backpack's size, chickens, cooking stations, map places, the clubs, shop stock and loot
 /// table entries, shared-meal places...). In a shared world the game that unlocks does it with the game's own call and tells
 /// everyone (<see cref="WorldActionKind.Unlock"/>, a global action told, not asked: an unlock is never undone, so there is
-/// nothing to be first to); every other game makes the same call, unless it has the key already. Items an unlock makes (a
-/// tool upgrade's new tool) get the unlocking game's IDs on every game. Not shared: a game's own DLC and the world's initial
+/// nothing to be first to); every other game makes the same call, unless it has the key already. Items an unlock makes get
+/// the unlocking game's IDs on every game, except those in a player's own inventories (a tool upgrade's new tool, each
+/// player's since A-18b: every game makes its own player's in its own range). Not shared: a game's own DLC and the world's initial
 /// unlocks, which every game repeats itself at each load.
 /// <code>[format: byte = 1][key: string][show prompt: bool][first item ID made: uint64][items made: int32]</code>
 /// </summary>
@@ -161,6 +162,11 @@ public static class UnlockSync
 
         ulong after = Singleton<ItemManager>.Instance.m_NextItemId;
         int made = after > before.Counter && after - before.Counter < 1000 ? (int)(after - before.Counter) : 0;
+        if (made > 0 && AllPersonal(before.Counter, made))
+        {
+            made = 0; // A-18b: a tool upgrade's tool is each player's: every game makes its own player's, in its own range
+        }
+
         Change change = new Change { Key = before.Key, ShowPrompt = before.ShowPrompt, FirstItemId = made > 0 ? before.Counter : 0, ItemsMade = made };
         UnlockedHere++;
         byte[] data = change.Serialize();
@@ -179,6 +185,30 @@ public static class UnlockSync
         {
             Note($"Unlocked here: {change}; could not tell the host.");
         }
+    }
+
+    /// <summary>
+    /// Whether every item the call made that still exists is in one of this player's own inventories (G-14; a tool, since
+    /// A-18b): those are each player's, so the others make their own instead of the same items.
+    /// </summary>
+    private static bool AllPersonal(ulong first, int count)
+    {
+        if (!TotS.Inventory.InventoryManager.TryGetInstance(out TotS.Inventory.InventoryManager inventories) || inventories == null)
+        {
+            return false;
+        }
+
+        ItemManager items = Singleton<ItemManager>.Instance;
+        for (ulong id = first; id < first + (ulong)count; id++)
+        {
+            Item item = items.GetItem(ItemID.Create(id));
+            if (item != null && !PlayerInventory.Keys.Any(k => inventories.GetInventory(k)?.Items.Contains(item) == true))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>

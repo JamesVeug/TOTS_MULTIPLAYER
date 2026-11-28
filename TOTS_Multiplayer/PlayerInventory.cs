@@ -11,9 +11,9 @@ using GameInventoryManager = TotS.Inventory.InventoryManager;
 namespace Multiplayer;
 
 /// <summary>
-/// One player's own inventories and money (backlog G-14): the game's backpack, wardrobe, gardening and seed bag, by item
-/// ID, and the coins. Every other inventory of the game (storage, pantry, tools, recipes, quest, mailbox, chicken trough)
-/// belongs to the household, which is the host's world.
+/// One player's own inventories and money (backlog G-14): the game's backpack, wardrobe, gardening and seed bag, and since
+/// A-18b the tools and the recipes known, by item ID, and the coins. Every other inventory of the game (storage, pantry,
+/// quest, mailbox, chicken trough) belongs to the household, which is the host's world.
 /// <para>
 /// Each player acts on their own: a client's game keeps its own in the game's <c>InventoryManager</c> and sends it to the
 /// host at every change (<see cref="RealtimeService.PlayerInventoryService"/>, as an <see cref="Update"/>); the host keeps
@@ -24,13 +24,15 @@ namespace Multiplayer;
 /// </summary>
 public sealed class PlayerInventory
 {
-    /// <summary>The game's inventories that belong to each player.</summary>
+    /// <summary>The game's inventories that belong to each player (the tools and recipes since A-18b, the user's decision 7).</summary>
     public static readonly string[] Keys =
     {
         GameInventoryManager.kBackpackInventoryID,
         GameInventoryManager.kWardrobeInventoryID,
         GameInventoryManager.kGardeningInventoryID,
         GameInventoryManager.kSeedBagInventoryID,
+        GameInventoryManager.kToolsInventoryID,
+        GameInventoryManager.kRecipesInventoryID,
     };
 
     public static bool IsPersonal(string inventoryID) =>
@@ -40,6 +42,15 @@ public sealed class PlayerInventory
 
     /// <summary>The item IDs in each of <see cref="Keys"/>, in the game's order.</summary>
     public readonly Dictionary<string, List<ulong>> Ids = new Dictionary<string, List<ulong>>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The <see cref="Keys"/> a read did not find: a record written before they were each player's (the tools and recipes,
+    /// A-18b). Their lists stay empty, they are not written back (so a save keeps them missing, not empty), and a joiner
+    /// whose record lacks them is given them (<see cref="OwnToolsAndRecipes"/>).
+    /// </summary>
+    public readonly HashSet<string> Missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    public bool Lacks(string key) => Missing.Contains(key);
 
     public PlayerInventory()
     {
@@ -99,18 +110,22 @@ public sealed class PlayerInventory
     public void Write(BinaryWriter writer)
     {
         writer.Write(Currency);
-        writer.Write(Keys.Length);
-        foreach (string key in Keys)
+        writer.Write(Keys.Count(k => !Missing.Contains(k)));
+        foreach (string key in Keys.Where(k => !Missing.Contains(k)))
         {
             writer.Write(key);
             WriteInventory(writer, Ids[key]);
         }
     }
 
-    /// <summary>Reads <see cref="Write"/>'s layout. An inventory this version does not keep is stepped over.</summary>
+    /// <summary>
+    /// Reads <see cref="Write"/>'s layout. An inventory this version does not keep is stepped over; one of <see cref="Keys"/>
+    /// it lacks is noted in <see cref="Missing"/>.
+    /// </summary>
     public static PlayerInventory Read(BinaryReader reader)
     {
         PlayerInventory state = new PlayerInventory { Currency = reader.ReadInt32() };
+        HashSet<string> found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int count = reader.ReadInt32();
         for (int i = 0; i < count; i++)
         {
@@ -119,9 +134,11 @@ public sealed class PlayerInventory
             if (state.Ids.TryGetValue(key, out List<ulong> list))
             {
                 list.AddRange(ids);
+                found.Add(key);
             }
         }
 
+        state.Missing.UnionWith(Keys.Where(k => !found.Contains(k)));
         return state;
     }
 
@@ -157,7 +174,7 @@ public sealed class PlayerInventory
     // ------------------------------------------------------------------ into the game
 
     /// <summary>
-    /// Makes the game's own backpack, wardrobe, gardening and seed bag this state, and its money, with the game's own
+    /// Makes the game's own inventories of <see cref="Keys"/> this state (one it lacks emptied), and its money, with the game's own
     /// <c>Inventory.ReadSaveGame</c> (by item ID; an item the <c>ItemManager</c> lacks is left out, as a save's read does).
     /// Returns how many items were left out.
     /// </summary>
@@ -194,7 +211,7 @@ public sealed class PlayerInventory
 
     public override string ToString()
     {
-        return $"{Currency} coins, " + string.Join(", ", Keys.Select(k => $"{k} {Ids[k].Count}"));
+        return $"{Currency} coins, " + string.Join(", ", Keys.Select(k => Missing.Contains(k) ? $"{k} none (an older record)" : $"{k} {Ids[k].Count}"));
     }
 
     // ------------------------------------------------------------------ what a client sends

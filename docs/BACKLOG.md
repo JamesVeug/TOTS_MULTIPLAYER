@@ -688,6 +688,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 - **Done means:** with two copies, a story step by B sends its letter to A's and B's letterboxes the next morning; a step while B is away reaches B at its next join; claiming on both gives each player the personal items once and the household's items once. Seen.
 
 ### A-18b — Several homesteads, each game showing the one its player chose
+- **First slice done 2026-11-28: the tools and recipes each player's own** (seen in game, `TEST-RUNS.md`; `OwnToolsAndRecipes.cs`; `systems/09-world-sync-and-save-data.md` section 4, Tools and recipes; `systems/16-world-actions.md`, Story recipes). Its "done means, added" was seen for the tools a host had (can 2, rod 2) and the story recipes it had (three of five), not for a host with every upgrade. **Left:** everything from Records on.
 - **From A-18** (`22-homes.md`; the user's decisions 1 to 4, 2026-11-27: a home is the whole homestead, the house inside and out and the garden; every store in it is the home's; a room or garden part unlocked opens in every home; a player joining has no home until they choose at the letterbox; decision 7: each player's tools and recipes are their own).
 - **First question:** how a hidden home's items are kept. The game grows a garden bed only while it is placed in the world, and empties a bed taken out (`GrowthMediumAspect.Instance.ContextChanged`). So a hidden bed is kept as placed (its context and its date listener), and a save loaded without the mod must still be sound.
 - **The work:**
