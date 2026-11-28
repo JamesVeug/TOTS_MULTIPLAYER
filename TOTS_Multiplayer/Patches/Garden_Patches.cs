@@ -13,6 +13,9 @@ public sealed class GardenArea
     public string Key;
     public string Name;
 
+    /// <summary>The home the bed is in (A-18b, <see cref="WorldAction.Home"/>), or null.</summary>
+    public string Home;
+
     /// <summary>
     /// In a shared world, for a bed or plant shown here: true with the area when this game decides it (the game's code runs
     /// and the patch announces it), false with the area when another game does (the patch asks instead). Null: not shared,
@@ -26,7 +29,7 @@ public sealed class GardenArea
             return null;
         }
 
-        area = new GardenArea { Key = key, Name = name };
+        area = new GardenArea { Key = key, Name = name, Home = HomeRules.TagFor(item, key) };
         return WorldActionService.IsAuthorityFor(key);
     }
 }
@@ -49,6 +52,11 @@ public static class GrowthMediumAspect_Plant_Patch
         }
 
         bool? decides = GardenArea.Decides(__instance.ItemInstance, out GardenArea area);
+        if (decides == true && area.Home != null && HomeRules.EditRefusal(area.Key) != null)
+        {
+            decides = false; // A-18b: not this game's to change: asked, and refused there (the seed comes back)
+        }
+
         if (decides != false)
         {
             __state = decides == true ? area : null;
@@ -133,6 +141,11 @@ public static class GrowthMedium_AddWater_Patch
         __state = null;
         Item bed = __instance.m_ItemComponent != null ? __instance.m_ItemComponent.Item : null;
         bool? decides = GardenArea.Decides(bed, out GardenArea area);
+        if (decides != null && area.Home != null && HomeRules.Blocks(area.Key))
+        {
+            return false; // A-18b: a home this player may not change now
+        }
+
         if (decides != false)
         {
             __state = decides == true ? area : null;
@@ -202,6 +215,11 @@ public static class Gardenable_Interact_Patch
             return true;
         }
 
+        if (area.Home != null && HomeRules.Blocks(area.Key))
+        {
+            return false; // A-18b: a home this player may not change now
+        }
+
         bool digUp = heldTool != null && __instance.m_RemoveInteractionConfig.MeetsInteractionRequirements(heldTool, successOnNoRequirements: false);
         if (decides == true)
         {
@@ -227,7 +245,7 @@ public static class Gardenable_Interact_Patch
     {
         if (__state != null)
         {
-            GardenHarvestHandler.AnnounceOwn(__state.Id, __state.DigUp, __state.Produce, __state.Quality, __state.Yield, __state.Area.Key, __state.Area.Name);
+            GardenHarvestHandler.AnnounceOwn(__state.Id, __state.DigUp, __state.Produce, __state.Quality, __state.Yield, __state.Area.Key, __state.Area.Name, __state.Area.Home);
         }
     }
 }

@@ -16,7 +16,7 @@ public partial class NetworkPlayerSaveDataManager
     /// <summary>
     /// The local player's network user ID, or null when not in a room (offline, New Game, multiplayer turned off).
     /// </summary>
-    private static string LocalUserID
+    internal static string LocalUserID
     {
         get
         {

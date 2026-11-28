@@ -502,7 +502,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
     /// </summary>
     public static RewardSnapshot BeforeReward()
     {
-        if (s_RewardDepth++ > 0 || !WorldActionService.InSharedWorld || !TryGetManager(out GameInventoryManager manager))
+        if (s_RewardDepth++ > 0 || !(WorldActionService.InSharedWorld || HomeLayer.ShowsOther) || !TryGetManager(out GameInventoryManager manager))
         {
             return null;
         }
@@ -543,21 +543,39 @@ public sealed class StorageMoveHandler : IWorldActionHandler
                 continue;
             }
 
+            if (!WorldActionService.InSharedWorld)
+            {
+                // A-18b: alone, showing another home: a reward's household items go into this player's own home
+                HomeLayer.MoveIntoOwnHome(inventory, added, "");
+                continue;
+            }
+
             StorageMove move = new StorageMove { Kind = StorageMove.Op.Add, To = inventory.ID, Name = NameOf(added[0]) };
             move.Ids.AddRange(added.Select(i => (ulong)i.ID));
             AddRecords(move);
+
+            // A-18b: a reward's household items go into the player's own home (the host's, for a player with none)
+            string home = HomeLayer.IsHomeStore(inventory.ID) && WorldActionService.InSharedWorld
+                ? HomeLayer.MoveIntoOwnHome(inventory, added, host ? "" : HomeRules.OwnHomeOf(NetworkPlayerSaveDataManager.LocalUserID))
+                : null;
             if (host)
             {
                 RewardItemsAnnounced += move.Ids.Count;
-                Announce(move);
+                Announce(move, home);
             }
             else
             {
                 RewardItemsAsked += move.Ids.Count;
-                Ask(move);
+                Ask(move, home);
             }
         }
     }
+
+    /// <summary>
+    /// The home a move changes (A-18b): one of a home's stores on either side. A reward's new items (op Add) go into the store
+    /// of the home this game shows, where the game's code put them; the story's takings (op Taken) are from the Quest inventory.
+    /// </summary>
+    private static string HomeOf(StorageMove move) => HomeRules.TagStore(move.From) ?? HomeRules.TagStore(move.To);
 
     private static void AddRecords(StorageMove move)
     {
@@ -570,14 +588,16 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
     }
 
-    private static void Ask(StorageMove move)
+    private static void Ask(StorageMove move) => Ask(move, HomeOf(move));
+
+    private static void Ask(StorageMove move, string home)
     {
         if (move.Ids.Count == 0)
         {
             return;
         }
 
-        if (WorldActionService.Request(WorldActionKind.StorageMove, "", AreaName, move.Ids[0], move.Serialize(), new MoveContext { Move = move }))
+        if (WorldActionService.Request(WorldActionKind.StorageMove, "", AreaName, move.Ids[0], move.Serialize(), new MoveContext { Move = move }, home))
         {
             Requested++;
             LastMove = $"asked the host: {move}";
@@ -606,11 +626,13 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
     }
 
-    private static void Announce(StorageMove done)
+    private static void Announce(StorageMove done) => Announce(done, HomeOf(done));
+
+    private static void Announce(StorageMove done, string home)
     {
         AnnouncedHere++;
         LastMove = $"done here (the host decides the household): {done}";
-        WorldActionService.Announce(WorldActionKind.StorageMove, "", AreaName, done.Ids[0], done.Serialize());
+        WorldActionService.Announce(WorldActionKind.StorageMove, "", AreaName, done.Ids[0], done.Serialize(), home: home);
     }
 
     // ------------------------------------------------------------------ the host
@@ -706,13 +728,35 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             refusal = $"a {NameOf(wrong)} does not go in the {to.ID}";
             code = WorldAction.Reasons.NotAllowed;
         }
-        else if (!to.CanAdd(items))
+        else if ((s_DecidingHome == null || HomeRules.ShowsHere(s_DecidingHome)) && !to.CanAdd(items))
         {
             refusal = $"the {to.ID} is full";
             code = WorldAction.Reasons.NoRoom;
         }
 
         return items;
+    }
+
+    // The home of the request being decided (A-18b): an Add for a home the host does not show goes into that home's store
+    private static string s_DecidingHome;
+
+    /// <summary>The rule (A-18b) does not refuse a reward's items (op Add) or the story's takings (op Taken): told, not decided.</summary>
+    public static bool IsTold(WorldAction action)
+    {
+        if (action.Kind != WorldActionKind.StorageMove)
+        {
+            return false;
+        }
+
+        try
+        {
+            StorageMove move = StorageMove.Deserialize(action.Data);
+            return move.Kind == StorageMove.Op.Add || move.Kind == StorageMove.Op.Taken;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -767,8 +811,16 @@ public sealed class StorageMoveHandler : IWorldActionHandler
     public string Validate(WorldAction action, out string reasonCode)
     {
         StorageMove move = StorageMove.Deserialize(action.Data);
-        Resolve(action, move, out string refusal, out reasonCode);
-        return refusal;
+        s_DecidingHome = action.Home;
+        try
+        {
+            Resolve(action, move, out string refusal, out reasonCode);
+            return refusal;
+        }
+        finally
+        {
+            s_DecidingHome = null;
+        }
     }
 
     public byte[] Apply(WorldAction request)
@@ -780,7 +832,12 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         GameInventory from = Find(manager, move.From);
         List<ulong> ids = items.Select(i => (ulong)i.ID).ToList();
         StorageMove done;
-        if (move.Kind == StorageMove.Op.Add)
+        if (move.Kind == StorageMove.Op.Add && request.Home != null && !HomeRules.ShowsHere(request.Home) &&
+            HomeLayer.AddToHiddenStore(request.Home, move.To, ids))
+        {
+            done = move.Done(ids, withRecords: true); // A-18b: into a home the host does not show now
+        }
+        else if (move.Kind == StorageMove.Op.Add)
         {
             GameInventory into = Find(manager, move.To);
             foreach (Item item in items)
@@ -962,6 +1019,14 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         GameInventory to = Find(manager, move.To);
         if (to == null || !IsHousehold(manager, to))
         {
+            return;
+        }
+
+        if (result.Home != null && !HomeRules.ShowsHere(result.Home))
+        {
+            // A-18b: into a home this game does not show (the requester put them there already)
+            AreaState.ApplyItemRecords(move.Records);
+            HomeLayer.AddToHiddenStore(result.Home, move.To, move.Ids);
             return;
         }
 

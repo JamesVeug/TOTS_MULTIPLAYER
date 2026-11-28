@@ -9,12 +9,16 @@ using TotS.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using RealtimeService;
+using IRoomPlayer = RealtimeService.Scripts.IPlayer;
 
 namespace Multiplayer;
 
 /// <summary>
-/// A-18's spike (<c>docs/systems/22-homes.md</c>): a third tab on the letterbox screen, after New Post and Letter Archive,
-/// listing the homes this world keeps; choosing one shows that home on this game (<see cref="HomeLayer.Show"/>). Built
+/// A third tab on the letterbox screen, People (A-18b, <c>docs/systems/22-homes.md</c>), after New Post and Letter Archive:
+/// the homes of this world with who is in each, and for a player who joined with no home, Make a new home. Choosing a home
+/// shows it on this game (<see cref="HomeLayer.Show"/>). Shown in a room, or offline in a world that keeps other players'
+/// records. Built
 /// from the screen's own parts: the tab is a copy of the Letter Archive tab (added to the screen's <c>ModeSelectorUI</c>, so
 /// LB / RB and the tab's look work as the game's), each row a copy of the screen's own small button. The screen's
 /// <c>DisplayState</c> stays at the archive while the tab shows (the game knows two states); the patches in
@@ -38,8 +42,13 @@ internal static class MailboxPeopleTab
     /// <summary>Whether the people tab is showing on the open letterbox screen.</summary>
     public static bool Showing { get; private set; }
 
-    /// <summary>The spike's tab is added only once a test has asked for it (<c>multiplayer_test_home {tab: true}</c>).</summary>
-    public static bool Enabled { get; set; }
+    /// <summary>A test aid: the tab even offline in a world with no other player (<c>multiplayer_test_home {tab: true}</c>).</summary>
+    public static bool Forced { get; set; }
+
+    /// <summary>Whether the tab is offered at the letterbox now: in a room, or in a world that keeps other players' records.</summary>
+    public static bool Enabled =>
+        Forced || WorldActionService.InSharedWorld ||
+        (NetworkPlayerSaveDataManager.Instance?.AllPlayerData.Any(d => d?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(d.UserID)) ?? false);
 
     public static int Switches { get; private set; }
     public static string LastSwitch { get; private set; } = "";
@@ -48,15 +57,21 @@ internal static class MailboxPeopleTab
     public static void Install(MailboxUIScreen screen)
     {
         Showing = false;
-        if (!Enabled)
-        {
-            return;
-        }
-
         try
         {
             ModeSelectorUI selector = screen.m_ModeSelectorUI;
             if (selector == null || selector.m_ModeButtons == null || selector.m_ModeButtons.Length < 2)
+            {
+                return;
+            }
+
+            bool enabled = Enabled;
+            if (selector.m_ModeButtons.Length > 2 && selector.m_ModeButtons[2] != null)
+            {
+                selector.m_ModeButtons[2].gameObject.SetActive(enabled);
+            }
+
+            if (!enabled)
             {
                 return;
             }
@@ -138,7 +153,7 @@ internal static class MailboxPeopleTab
         screen.m_ModeSelectorUI.SelectButton(2);
         SetMailShown(screen, false);
         s_Rows.Panel.SetActive(true);
-        Refresh();
+        Rebuild();
     }
 
     /// <summary>Back to the archive (LB).</summary>
@@ -183,34 +198,89 @@ internal static class MailboxPeopleTab
 
     private const string OwnKey = "own";
     private const string RecordPrefix = "home:";
+    private const string MakeKey = "make";
+    private const string NonePrefix = "none:";
 
     private static string CurrentKey => HomeLayer.ShownOwner == null ? OwnKey : RecordPrefix + HomeLayer.ShownOwner;
 
-    /// <summary>The homes this world keeps: the game's own (the host's), then every other player's record.</summary>
+    /// <summary>
+    /// The rows: the host's home, this player's own (or Make a new home, for a player who joined with none), every other player
+    /// in the room (their home, or that they have none yet), then the homes of players who are away. Each home says who is in it.
+    /// </summary>
     private static List<(string key, string label)> Homes()
     {
-        List<(string, string)> homes = new List<(string, string)> { (OwnKey, "The host's home") };
+        List<(string, string)> rows = new List<(string, string)>();
+        bool shared = WorldActionService.InSharedWorld;
+        bool client = shared && !WorldActionService.LocalIsHost;
+        string local = NetworkPlayerSaveDataManager.LocalUserID;
+        List<IRoomPlayer> inRoom = WorldActionService.PlayersInRoom();
+        string host = shared ? WorldActionService.UserIdOf(WorldActionService.HostActorNumber) : null;
+
+        string Who(string home)
+        {
+            List<string> names = inRoom.Where(p => HomeRules.Same(HomeRules.HomeOf(p.ActorID), home))
+                .Select(p => p.ActorID == WorldActionService.LocalActorNumber ? "you" : HomeRules.PlayerName(p.UserID)).ToList();
+            return names.Count == 0 ? "" : "  (" + string.Join(", ", names) + ")";
+        }
+
+        rows.Add((OwnKey, (client ? "The host's home" : "Your home") + Who("")));
+        HashSet<string> listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (host != null)
+        {
+            listed.Add(host);
+        }
+
+        if (client && local != null)
+        {
+            listed.Add(local);
+            rows.Add(HomeRules.HasHome(local) ? (RecordPrefix + local, "Your home" + Who(local)) : (MakeKey, "Make a new home"));
+        }
+
+        foreach (IRoomPlayer player in inRoom)
+        {
+            if (player?.UserID == null || !listed.Add(player.UserID))
+            {
+                continue;
+            }
+
+            string name = HomeRules.PlayerName(player.UserID);
+            rows.Add(HomeRules.HasHome(player.UserID)
+                ? (RecordPrefix + player.UserID, $"{name}'s home{Who(player.UserID)}")
+                : (NonePrefix + player.UserID, $"{name} has no home yet"));
+        }
+
         NetworkPlayerSaveDataManager records = NetworkPlayerSaveDataManager.Instance;
-        TotS.Player local = Singleton<TotS.PlayerManager>.TryGetInstance(out TotS.PlayerManager players) ? players?.ActivePlayer : null;
         if (records != null)
         {
             foreach (NetworkPlayerData record in records.AllPlayerData)
             {
-                if (record == null || string.IsNullOrEmpty(record.UserID) || (local != null && record.Player == local))
+                if (record?.UserID == null || NetworkPlayerSaveDataManager.IsLocalUser(record.UserID) || listed.Contains(record.UserID) ||
+                    (!shared && record.Player != null && record.Player.GetComponent<RemotePlayer>() == null))
                 {
-                    continue;
+                    continue; // this game's own player offline: the host's home is theirs
                 }
 
-                string name = record.PlayerName == null ? null : PlayerLook.DisplayName(record.PlayerName, sanitise: true);
-                bool here = record.Player != null && record.Player.GetComponent<RemotePlayer>() != null;
-                homes.Add((RecordPrefix + record.UserID, $"{(string.IsNullOrEmpty(name) ? "A player" : name)}'s home{(here ? "" : " (away)")}{(record.Home == null ? " (none yet)" : "")}"));
+                listed.Add(record.UserID);
+                string name = HomeRules.PlayerName(record.UserID);
+                rows.Add(HomeRules.HasHome(record.UserID)
+                    ? (RecordPrefix + record.UserID, $"{name}'s home (away)")
+                    : (NonePrefix + record.UserID, $"{name} has no home yet (away)"));
             }
         }
 
-        return homes;
+        return rows;
     }
 
-    private static void Refresh()
+    /// <summary>Rebuilds the rows when the tab shows (a switch, a home made, a player's choice told).</summary>
+    public static void Refresh()
+    {
+        if (Showing)
+        {
+            Rebuild();
+        }
+    }
+
+    private static void Rebuild()
     {
         Rows rows = s_Rows;
         if (rows?.Panel == null || rows.Template == null)
@@ -246,7 +316,7 @@ internal static class MailboxPeopleTab
                 tip.gameObject.SetActive(false);
             }
 
-            TMP_Text text = Relabel(row, label + (key == CurrentKey ? "  - shown" : ""));
+            TMP_Text text = Relabel(row, (key == CurrentKey ? "> " : "") + label);
             Button button = row.GetComponent<Button>();
             string chosen = key;
             button.onClick = new Button.ButtonClickedEvent();
@@ -259,14 +329,22 @@ internal static class MailboxPeopleTab
         rows.Screen.m_DefaultUISelection?.SetSelectables(buttons, 0);
         if (buttons.Count > 0 && EventSystem.current != null)
         {
-            EventSystem.current.SetSelectedGameObject(buttons[0].gameObject);
+            int current = Math.Max(0, rows.Items.FindIndex(i => i.key == CurrentKey));
+            EventSystem.current.SetSelectedGameObject(buttons[current].gameObject);
         }
     }
 
-    private static void Choose(string key)
+    /// <summary>A row chosen (a click, or the game's confirm on it); also what the control tool presses.</summary>
+    public static void Choose(string key)
     {
-        if (key == CurrentKey)
+        if (key == CurrentKey || s_Working)
         {
+            return;
+        }
+
+        if (key.StartsWith(NonePrefix, StringComparison.Ordinal))
+        {
+            HomeRules.TellRefused($"{HomeRules.PlayerName(key.Substring(NonePrefix.Length))} has no home yet. They can make one at the letterbox.");
             return;
         }
 
@@ -276,22 +354,37 @@ internal static class MailboxPeopleTab
         SwitchAndRefresh(key).Forget();
     }
 
+    private static bool s_Working;
+
+    /// <summary>A switch (or a new home) started from the tab is under way.</summary>
+    public static bool Working => s_Working;
+
     private static async UniTaskVoid SwitchAndRefresh(string key)
     {
+        s_Working = true;
         try
         {
+            if (key == MakeKey)
+            {
+                NightToast.Show("A new home", "Making your home...");
+                await NewHome.MakeOwn();
+                key = RecordPrefix + NetworkPlayerSaveDataManager.LocalUserID;
+            }
+
             await HomeLayer.Show(key == OwnKey ? null : key.Substring(RecordPrefix.Length));
         }
         catch (Exception e)
         {
             LastSwitch += $" (failed: {e.Message})";
             Debug.LogWarning($"[Homes] The switch to '{key}' failed: {e.Message}");
+            HomeRules.TellRefused(e.Message);
+        }
+        finally
+        {
+            s_Working = false;
         }
 
-        if (Showing)
-        {
-            Refresh();
-        }
+        Refresh();
     }
 
     /// <summary>Sets an object's text, with its localisation taken off so the key does not put the game's text back.</summary>
@@ -321,7 +414,9 @@ internal static class MailboxPeopleTab
     {
         installed = s_Rows?.Panel != null,
         showing = Showing,
-        rows = s_Rows?.Items.Select(i => i.text != null ? i.text.text : i.key).ToList(),
+        enabled = Enabled,
+        rows = s_Rows?.Items.Select(i => new { key = i.key, text = i.text != null ? i.text.text : null }).ToList(),
+        homes = Homes().Select(h => new { h.key, h.label }).ToList(),
         switches = Switches,
         lastSwitch = LastSwitch,
     };

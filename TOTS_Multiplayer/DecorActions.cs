@@ -865,7 +865,8 @@ public sealed class DecorTakeHandler : IWorldActionHandler
         }
 
         TakeContext context = new TakeContext { Item = item.ID, Inventory = inventory.ID, Grab = grab, Name = DecorSync.NameOf(item) };
-        if (WorldActionService.Request(WorldActionKind.DecorTake, "", StorageMoveHandler.AreaName, item.ID, Write(item.ID, inventory.ID, 0, withRecord: false), context))
+        if (WorldActionService.Request(WorldActionKind.DecorTake, "", StorageMoveHandler.AreaName, item.ID, Write(item.ID, inventory.ID, 0, withRecord: false), context,
+                HomeRules.TagStore(inventory.ID)))
         {
             Requested++;
             DecorSync.LastAction = $"asked the host to take {context.Name} ({item.ID}) out of the {inventory.ID}";
@@ -879,7 +880,8 @@ public sealed class DecorTakeHandler : IWorldActionHandler
         AnnouncedHere++;
         DecorSync.SetHand(item.ID, DecorSync.LocalActor, inventory.ID);
         DecorSync.LastAction = $"took {DecorSync.NameOf(item)} ({item.ID}) out of the {inventory.ID} (this game decides the household)";
-        WorldActionService.Announce(WorldActionKind.DecorTake, "", StorageMoveHandler.AreaName, item.ID, Write(item.ID, inventory.ID, DecorSync.LocalActor, withRecord: true));
+        WorldActionService.Announce(WorldActionKind.DecorTake, "", StorageMoveHandler.AreaName, item.ID, Write(item.ID, inventory.ID, DecorSync.LocalActor, withRecord: true),
+            home: HomeRules.TagStore(inventory.ID));
     }
 
     // ------------------------------------------------------------------ the host
@@ -1119,12 +1121,12 @@ public sealed class DecorPlaceHandler : IWorldActionHandler
             AnnouncedHere++;
             DecorSync.SetPlaced(item.ID, at);
             DecorSync.LastAction = what + " (this game decides the area)";
-            WorldActionService.Announce(WorldActionKind.DecorPlace, key, name, item.ID, data);
+            WorldActionService.Announce(WorldActionKind.DecorPlace, key, name, item.ID, data, home: HomeRules.TagAt(placeable.transform.position));
             return;
         }
 
         PlaceContext context = new PlaceContext { Item = item.ID, FromHand = fromHand, Name = DecorSync.NameOf(item), At = at };
-        if (WorldActionService.Request(WorldActionKind.DecorPlace, key, name, DecorSync.NextRequestTarget(), data, context))
+        if (WorldActionService.Request(WorldActionKind.DecorPlace, key, name, DecorSync.NextRequestTarget(), data, context, HomeRules.TagAt(placeable.transform.position)))
         {
             Requested++;
             DecorSync.LastAction = what + " (asked the area's authority)";
@@ -1346,7 +1348,8 @@ public sealed class DecorStashHandler : IWorldActionHandler
         }
 
         StashContext context = new StashContext { Item = item.ID, Inventory = inventory.ID, Name = DecorSync.NameOf(item) };
-        if (WorldActionService.Request(WorldActionKind.DecorStash, "", StorageMoveHandler.AreaName, DecorSync.NextRequestTarget(), Write(item.ID, inventory.ID), context))
+        if (WorldActionService.Request(WorldActionKind.DecorStash, "", StorageMoveHandler.AreaName, DecorSync.NextRequestTarget(), Write(item.ID, inventory.ID), context,
+                HomeRules.TagStore(inventory.ID)))
         {
             Requested++;
             DecorSync.LastAction = $"put {context.Name} ({item.ID}) away into the {inventory.ID} (asked the host)";
@@ -1359,7 +1362,7 @@ public sealed class DecorStashHandler : IWorldActionHandler
         AnnouncedHere++;
         DecorSync.SetStored(item.ID, inventory.ID);
         DecorSync.LastAction = $"put {DecorSync.NameOf(item)} ({item.ID}) away into the {inventory.ID} (this game decides the household)";
-        WorldActionService.Announce(WorldActionKind.DecorStash, "", StorageMoveHandler.AreaName, item.ID, Write(item.ID, inventory.ID));
+        WorldActionService.Announce(WorldActionKind.DecorStash, "", StorageMoveHandler.AreaName, item.ID, Write(item.ID, inventory.ID), home: HomeRules.TagStore(inventory.ID));
     }
 
     // ------------------------------------------------------------------ the host

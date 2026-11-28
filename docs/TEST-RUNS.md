@@ -2,6 +2,32 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-28 — A-18b, third slice: homes served to every game, Direct, two and three copies on one machine
+
+Build of A-18b's third slice (`HomeRules.cs`, `HomeActions.cs`, `HomeHobbits.cs`, `HomeLayer.cs`, `MailboxPeopleTab.cs`; `systems/22-homes.md` section 9). Direct, one machine: the host (instance 1, the test save, "MrPlayer Tunnelly"), Balbo (instance 2, the away record with the home made in the second slice) and, for Make a new home, Drogo (instance 3, a new player ID; all three copies share one save folder, so Drogo took the host's look and name).
+
+| Step | Seen |
+|---|---|
+| Balbo joins | His game showed his own home on its own once free (0.9 s): the host's copy 8.4 KB packed (117 items, Storage 1, Pantry 8, interior 47 KB). Each game hid the other's hobbit (each in another home) |
+| Balbo holds Select (host shows its own home) | Refused with the toast "Only the home the host has chosen at the letterbox can be changed. You are at your home; the host has chosen the host's home." Decorate mode stayed shut; the map opened (BUG-87) |
+| Host shows Balbo's home | 0.78 s; both see each other. Balbo places a Simple Side Table from his Storage: the host took it out and placed it (his home 118 items, its Storage 0); host back to its own: its 117 back, Storage 0 |
+| Balbo visits the host's home | 0.8 s: the host's copy, 117 of the host's items made, his own taken out. **Found:** the table he placed after his copy arrived stayed in the world (his game did not count it as his home's); fixed (the shown home's live items are swept out as it goes) and seen fixed in the next build (120 taken out, 117 shown) |
+| Both show Balbo's; Balbo plants a tomato (`garden_plant`) | The host planted it (item 2608, bed 2313) |
+| Both to the host's home; a night (`debug_next_day`) | Balbo's garden on the host: the old tomato 0.25 → 0.5, the new 0 → 0.25 (dry beds, half a day): a hidden home grows on the host |
+| Balbo (showing the host's home) puts Milk into the Pantry while the host shows Balbo's | Refused by the host ("home"), the toast on Balbo's game, the Milk stayed in his backpack |
+| Balbo buys a Simple Side Table (`test_buy`) while showing the host's home | It went into Balbo's own home's Storage on the host (live Storage 1, the host's own 0) and on his game; coins 200 → 50 |
+| Map | The host's marker on Balbo's map: "MrPlayer Tunnelly (at Balbo Smallburrow's home)"; after the fix "(at your home)" |
+| Host saves while showing Balbo's home | `save_contents`: Balbo's record 119 items, Storage 1; the household's Storage 0 |
+| Quit both, Continue offline | The host's own home, Storage 0; "119 item(s) of 1 hidden home(s) placed again" |
+| Host hosts, Balbo rejoins | His own home from the join: 119 items, Storage 1 (the table he bought) |
+| Drogo joins (new to the world) | No home: the letterbox's People tab (no test switch) lists "> The host's home (Balbo Smallburrow, you)", "Make a new home", "Balbo Smallburrow's home (MrPlayer Tunnelly)" |
+| Drogo presses Make a new home | Made on his game in 0.47 s (117 items, Pantry 8, his ID range), kept by the host, shown (0.89 s); the tab then reads "> Your home (you)"; Balbo's game learned of it. The letterbox stands outside the homestead: nobody choosing there is hidden |
+| Host saves | Three homes kept: the host's, Balbo's (120), Drogo's (117) |
+| Last build (the review's fixes) | Offline load: "237 item(s) of 2 hidden home(s) placed again"; host, Balbo's join and his own home shown; Balbo's switch to the host's home; decorate refused with the toast (the map still opened, BUG-87) |
+| Logs | No exception from the mod |
+
+Not seen: the styling screen's and the kitchen's refusals (code read, the same rule), a client switching while the host places an item (the review's mid-switch fix, compiled), the host buying while alone and showing another home (compiled).
+
 ## 2026-11-28 — A-18b, second slice: homes kept and shown on one game, one copy
 
 Build of the A-18b homes commit (`HomeLayer.cs`, `HomeRecord.cs`, `NewHome.cs`; `systems/22-homes.md`, A-18b's second slice). One copy (instance 1), the test save (early: "Finding Your Feet", the home still the starting homestead, so the two homes look alike), offline. The away record Balbo Smallburrow (`a500…`) is given a home.

@@ -148,13 +148,20 @@ namespace RealtimeService
 
         public override void GetSyncPacketData(BinaryWriter writer)
         {
-            // The world itself is in the join snapshot; results after it are replayed from the sequence table
-            writer.Write(0);
+            // The world itself is in the join snapshot; results after it are replayed from the sequence table. Layout 1 adds
+            // which home each player's game shows (A-18b)
+            writer.Write(1);
+            HomeRules.WriteSnapshot(writer);
         }
 
         public override bool SyncUsingPacketDataFromHost(BinaryReader reader)
         {
-            reader.ReadInt32();
+            int layout = reader.ReadInt32();
+            if (layout >= 1)
+            {
+                HomeRules.ReadSnapshot(reader);
+            }
+
             m_Pending.Clear();
             m_Waiting.Clear();
             m_Frozen.Clear();
@@ -164,6 +171,11 @@ namespace RealtimeService
         public override void OnRoomStatusChanged(IRoom room, RoomChangeType roomChangeType)
         {
             base.OnRoomStatusChanged(room, roomChangeType);
+            if (IsGame)
+            {
+                HomeRules.RoomChanged();
+            }
+
             m_Pending.Clear();
             m_Waiting.Clear();
             m_Frozen.Clear();
@@ -303,7 +315,8 @@ namespace RealtimeService
         /// The result is Host-sequenced: an owner's goes to the host, which applies it to its copy and passes it on.
         /// </summary>
         /// <param name="quiet">Not logged unless trace logging is on (A-07's periodic fishing spots).</param>
-        public static void Announce(WorldActionKind kind, string areaKey, string areaName, ulong target, byte[] data, bool quiet = false)
+        /// <param name="home">The home the action changes (A-18b, <see cref="WorldAction.Home"/>), or null.</param>
+        public static void Announce(WorldActionKind kind, string areaKey, string areaName, ulong target, byte[] data, bool quiet = false, string home = null)
         {
             WorldActionService service = s_Local;
             if (!InSharedWorld)
@@ -321,6 +334,7 @@ namespace RealtimeService
                 DoneByActor = service.LocalActor,
                 DoneByName = service.LocalName,
                 Data = data ?? Array.Empty<byte>(),
+                Home = home,
             };
 
             service.Announced++;
@@ -359,6 +373,71 @@ namespace RealtimeService
         /// <summary>Whether this game is the room's host.</summary>
         public static bool LocalIsHost => s_Local != null && s_Local.IsHost;
 
+        /// <summary>The host's actor number in the room (0 outside one).</summary>
+        public static int HostActorNumber => s_Local?.m_RealtimeLayer?.HasJoinedRoom == true ? s_Local.m_RealtimeLayer.GetHostPlayer()?.ActorID ?? 0 : 0;
+
+        /// <summary>
+        /// Whether the host decides an area now (A-18b's edit rule): no client owns it in the host's table (the host may still
+        /// be loading it). True outside a shared world and for a global action (empty key).
+        /// </summary>
+        public static bool HostDecidesArea(string areaKey)
+        {
+            WorldActionService service = s_Local;
+            if (!InSharedWorld || string.IsNullOrEmpty(areaKey))
+            {
+                return true;
+            }
+
+            AreaClaimService claims = service.Claims;
+            if (service.IsHost)
+            {
+                return claims == null || !claims.TryGetOwner(areaKey, out int owner, out _) || owner == service.LocalActor;
+            }
+
+            AreaTable.Entry entry = claims?.CurrentTable?.Entries.FirstOrDefault(e => e.Key == areaKey);
+            return entry == null || entry.HostHas || entry.OwnerActor == 0;
+        }
+
+        /// <summary>
+        /// Whether the host has an area loaded now (A-18b: another player's home is changed only where the host's live objects
+        /// are). True outside a shared world and for a global action (empty key).
+        /// </summary>
+        public static bool HostHasArea(string areaKey)
+        {
+            WorldActionService service = s_Local;
+            if (!InSharedWorld || string.IsNullOrEmpty(areaKey))
+            {
+                return true;
+            }
+
+            if (service.IsHost)
+            {
+                return IsAreaLive(areaKey);
+            }
+
+            AreaTable.Entry entry = service.Claims?.CurrentTable?.Entries.FirstOrDefault(e => e.Key == areaKey);
+            return entry != null && entry.HostHas;
+        }
+
+        /// <summary>The client that owns an area in the host's table (0: the host decides it).</summary>
+        public static int OwnerOfArea(string areaKey)
+        {
+            WorldActionService service = s_Local;
+            if (!InSharedWorld || string.IsNullOrEmpty(areaKey))
+            {
+                return 0;
+            }
+
+            AreaClaimService claims = service.Claims;
+            if (service.IsHost)
+            {
+                return claims != null && claims.TryGetOwner(areaKey, out int owner, out _) ? owner : 0;
+            }
+
+            AreaTable.Entry entry = claims?.CurrentTable?.Entries.FirstOrDefault(e => e.Key == areaKey);
+            return entry == null || entry.HostHas ? 0 : entry.OwnerActor;
+        }
+
         /// <summary>
         /// A client in a room whose world is not synced yet: loading the host's world (a join, a resync, a rejoin after a
         /// drop). Every area is the host's (or its owner's) until this game's claims are granted.
@@ -392,7 +471,7 @@ namespace RealtimeService
         /// nothing here. <paramref name="context"/> is kept for the handler's <see cref="IWorldActionHandler.Grant"/> or
         /// <see cref="IWorldActionHandler.OnRefused"/>. False when a request for the same thing is already out.
         /// </summary>
-        public static bool Request(WorldActionKind kind, string areaKey, string areaName, ulong target, byte[] data, object context)
+        public static bool Request(WorldActionKind kind, string areaKey, string areaName, ulong target, byte[] data, object context, string home = null)
         {
             WorldActionService service = s_Local;
             if (!InSharedWorld || HasPending(kind, target))
@@ -411,6 +490,7 @@ namespace RealtimeService
                 RequesterActor = service.LocalActor,
                 RequesterName = service.LocalName,
                 Data = data ?? Array.Empty<byte>(),
+                Home = home,
             };
 
             service.m_Pending[request.RequestID] = new Pending { Action = request, Context = context, SentAt = Time.realtimeSinceStartup };
@@ -568,7 +648,7 @@ namespace RealtimeService
             byte[] data;
             try
             {
-                refusal = handler.Validate(request, out code);
+                refusal = HomeRules.RefusalForDecider(request, IsHost, out code) ?? handler.Validate(request, out code);
                 int previousFor = ApplyingFor;
                 s_ApplyingOthers++;
                 ApplyingFor = request.RequesterActor != LocalActor ? request.RequesterActor : 0;
@@ -701,6 +781,11 @@ namespace RealtimeService
             float waited = Time.realtimeSinceStartup - pending.SentAt;
             LongestAnswerSeconds = Math.Max(LongestAnswerSeconds, waited);
             Record($"{refusal}: refused by {refusal.DoneByName} after {waited:0.00} s ({refusal.ReasonCode}: {refusal.Reason}).");
+            if (IsGame)
+            {
+                HomeRules.TellDeciderRefused(refusal);
+            }
+
             if (IsGame && s_Handlers.TryGetValue(refusal.Kind, out IWorldActionHandler handler))
             {
                 try
@@ -763,18 +848,27 @@ namespace RealtimeService
                     handler.Grant(result, pending.Context);
                 }
 
-                // Another player's action (not this game's request nor its own; a gift is its receiver's own inventory)
-                bool others = result.RequesterActor != LocalActor && result.DoneByActor != LocalActor && result.Kind != WorldActionKind.Gift;
-                s_ApplyingOthers += others ? 1 : 0;
-                try
+                // A-18b: an action in the home this game is switching to, newer than the host's copy it switches with: applied
+                // once the switch is done
+                if (result.IsHomeAction && HomeLayer.Defers(result))
                 {
-                    handler.ApplyResult(result);
-                }
-                finally
-                {
-                    s_ApplyingOthers -= others ? 1 : 0;
+                    return;
                 }
 
+                // A-18b: an action in a home this game does not show changes nothing here (this game's copy of that home is
+                // fetched afresh when it shows it)
+                if (result.IsHomeAction && !HomeRules.ShowsHere(result.Home))
+                {
+                    HomeRules.SkippedResults++;
+                    if (Configs.Debug_TraceLogging)
+                    {
+                        Log($"{result}: in a home this game does not show; not applied here.");
+                    }
+
+                    return;
+                }
+
+                ApplyHere(handler, result);
                 ResultsApplied++;
                 if (Configs.Debug_TraceLogging && result.DoneByActor != LocalActor)
                 {
@@ -784,6 +878,47 @@ namespace RealtimeService
             catch (Exception e)
             {
                 LogError($"{result}: applying it failed: {e}");
+            }
+        }
+
+        private void ApplyHere(IWorldActionHandler handler, WorldAction result)
+        {
+            // Another player's action (not this game's request nor its own; a gift is its receiver's own inventory)
+            bool others = result.RequesterActor != LocalActor && result.DoneByActor != LocalActor && result.Kind != WorldActionKind.Gift;
+            s_ApplyingOthers += others ? 1 : 0;
+            try
+            {
+                handler.ApplyResult(result);
+            }
+            finally
+            {
+                s_ApplyingOthers -= others ? 1 : 0;
+            }
+        }
+
+        /// <summary>A-18b: a result held while this game switched to its home (<see cref="HomeLayer.Defers"/>), applied now.</summary>
+        public static void ApplyDeferred(WorldAction result)
+        {
+            WorldActionService service = s_Local;
+            if (service == null || !service.IsGame || !s_Handlers.TryGetValue(result.Kind, out IWorldActionHandler handler))
+            {
+                return;
+            }
+
+            try
+            {
+                if (!HomeRules.ShowsHere(result.Home))
+                {
+                    HomeRules.SkippedResults++;
+                    return;
+                }
+
+                service.ApplyHere(handler, result);
+                service.ResultsApplied++;
+            }
+            catch (Exception e)
+            {
+                service.LogError($"{result}: applying it after the switch failed: {e}");
             }
         }
 

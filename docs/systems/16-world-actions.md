@@ -341,6 +341,10 @@ Seen (`TEST-RUNS.md`, A-21): B joining with a record of no friendship got Orlo's
 
 **Not seen:** two games earning points in the same moment, a refusal (`noAnswer`: a client's points then hold on its own game until the host's next total), an act's gate reached, a third player, Steam. Each game still runs its own copy of the story until A-01, so a quest step done on two games gives its points twice.
 
+## Homes (A-18b)
+
+`WorldActionKind.Home`, global (`HomeActions.cs`, `22-homes.md` section 9): op **Shown** (told: which home a player's game shows), op **Copy** (asked: the host's copy of a home, its result read by the asker only), op **Made** (asked: a client's new home, kept in its record and told). Every other kind that changes a home carries it in `WorldAction.Home` (format 2): a game that shows another home does not apply the result, the deciding game refuses it under the edit rule (`HomeRules.RefusalForDecider`, code `home`), and the requester is told why with the game's toast. A reward's items and the story's takings (`StorageMove` ops Add and Taken) are exempt; a purchase carries its home in `ShopBuy.Home` (the stock is everyone's, the furniture the buyer's home's).
+
 ## Story recipes (A-18b)
 
 **What the game has:** a story script's reward (`ArticyScriptManager.InternalAwardReward`, run on the acting player's game: A-01 passes a reward on to it) may give recipes into the `Recipes` inventory, which is each player's since A-18b (`09-world-sync-and-save-data.md` section 4, Tools and recipes). Five recipes come only from the story (the opening tale's four, the Bywater Dish).

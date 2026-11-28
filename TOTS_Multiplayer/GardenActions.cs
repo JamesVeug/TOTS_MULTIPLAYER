@@ -226,7 +226,7 @@ public sealed class GardenPlantHandler : IWorldActionHandler
         };
 
         ulong target = RequestTargetBit | ++s_NextRequestTarget;
-        if (WorldActionService.Request(WorldActionKind.GardenPlant, areaKey, areaName, target, stream.ToArray(), context))
+        if (WorldActionService.Request(WorldActionKind.GardenPlant, areaKey, areaName, target, stream.ToArray(), context, HomeRules.TagFor(bed.ItemInstance, areaKey)))
         {
             Requested++;
             Debug.Log($"[Garden] Asked to plant a {context.Name} at {position} in bed {bed.ItemInstance.ID} ({areaName}); the seed is spent, the plant shows with the answer.");
@@ -352,7 +352,8 @@ public sealed class GardenPlantHandler : IWorldActionHandler
     public static void AnnounceOwn(Item plant, ItemType plantType, Vector3 position, Quaternion rotation, GrowthMediumAspect.Instance bed, string areaKey, string areaName)
     {
         AnnouncedHere++;
-        WorldActionService.Announce(WorldActionKind.GardenPlant, areaKey, areaName, plant.ID, ResultData(plant, plantType, position, rotation, bed));
+        WorldActionService.Announce(WorldActionKind.GardenPlant, areaKey, areaName, plant.ID, ResultData(plant, plantType, position, rotation, bed),
+            home: HomeRules.TagFor(bed.ItemInstance, areaKey));
     }
 
     // ------------------------------------------------------------------ every game
@@ -650,7 +651,8 @@ public sealed class GardenWaterHandler : IWorldActionHandler
         }
 
         float amount = batch.Amount;
-        if (WorldActionService.Request(WorldActionKind.GardenWater, batch.AreaKey, batch.AreaName, batch.Bed, BitConverter.GetBytes(amount), amount))
+        if (WorldActionService.Request(WorldActionKind.GardenWater, batch.AreaKey, batch.AreaName, batch.Bed, BitConverter.GetBytes(amount), amount,
+                HomeRules.TagFor(GardenSync.FindItem(batch.Bed), batch.AreaKey)))
         {
             batch.Amount = 0f;
             Requested++;
@@ -721,7 +723,8 @@ public sealed class GardenWaterHandler : IWorldActionHandler
         }
 
         AnnouncedHere++;
-        WorldActionService.Announce(WorldActionKind.GardenWater, own.AreaKey, own.AreaName, id, ResultData(bed.WaterLevel, false));
+        WorldActionService.Announce(WorldActionKind.GardenWater, own.AreaKey, own.AreaName, id, ResultData(bed.WaterLevel, false),
+            home: HomeRules.TagFor(GardenSync.FindItem(id), own.AreaKey));
     }
 
     // ------------------------------------------------------------------ every game
@@ -849,7 +852,7 @@ public sealed class GardenHarvestHandler : IWorldActionHandler
         }
 
         HarvestContext context = new HarvestContext { Name = GardenSync.NameOf(plant.ItemType), Position = gardenable.transform.position };
-        if (WorldActionService.Request(WorldActionKind.GardenHarvest, areaKey, areaName, plant.ID, new[] { digUp ? (byte)1 : (byte)0 }, context))
+        if (WorldActionService.Request(WorldActionKind.GardenHarvest, areaKey, areaName, plant.ID, new[] { digUp ? (byte)1 : (byte)0 }, context, HomeRules.TagFor(plant, areaKey)))
         {
             Requested++;
         }
@@ -900,12 +903,12 @@ public sealed class GardenHarvestHandler : IWorldActionHandler
     }
 
     /// <summary>The authority's own player harvested (or dug up) with the game's code (postfix of Interact): tell everyone.</summary>
-    public static void AnnounceOwn(ulong id, bool digUp, ItemType produce, int quality, int yield, string areaKey, string areaName)
+    public static void AnnounceOwn(ulong id, bool digUp, ItemType produce, int quality, int yield, string areaKey, string areaName, string home = null)
     {
         GardenableAspect.Instance aspect = GardenSync.FindPlant(id);
         AnnouncedHere++;
         WorldActionService.Announce(WorldActionKind.GardenHarvest, areaKey, areaName, id,
-            ResultData(digUp, aspect == null, produce, quality, yield, aspect != null ? GardenSync.StateOf(aspect) : null));
+            ResultData(digUp, aspect == null, produce, quality, yield, aspect != null ? GardenSync.StateOf(aspect) : null), home: home);
     }
 
     // ------------------------------------------------------------------ every game
@@ -1053,7 +1056,7 @@ public sealed class GardenDayHandler : IWorldActionHandler
         }
 
         AnnouncedHere++;
-        WorldActionService.Announce(WorldActionKind.GardenDay, areaKey, areaName, bed.ItemInstance.ID, stream.ToArray());
+        WorldActionService.Announce(WorldActionKind.GardenDay, areaKey, areaName, bed.ItemInstance.ID, stream.ToArray(), home: HomeRules.TagFor(bed.ItemInstance, areaKey));
     }
 
     public string Validate(WorldAction action, out string reasonCode)

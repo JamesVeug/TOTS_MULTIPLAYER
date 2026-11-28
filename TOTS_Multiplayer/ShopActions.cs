@@ -25,14 +25,20 @@ namespace Multiplayer;
 /// What a purchase asks or did (backlog A-04, the data of a <see cref="WorldActionKind.ShopBuy"/>): stock items of one shop,
 /// at one price each, into the inventory the game puts them in (their <c>StorageAspect.DefaultInventory</c>).
 /// <code>
-/// [format: byte = 1][shop: string][to: string][name: string][each: int32][count: int32]([item ID: uint64])...
-/// [record count: int32]([item ID: uint64][item type: string][length: int32][Item.WriteSaveGame bytes])...
+/// [format: byte = 2][shop: string][to: string][name: string][each: int32][count: int32]([item ID: uint64])...
+/// [record count: int32]([item ID: uint64][item type: string][length: int32][Item.WriteSaveGame bytes])...[has home: bool]([home: string])
 /// </code>
 /// A result carries the items the host sold and their records.
 /// </summary>
 public sealed class ShopBuy
 {
-    private const byte Format = 1;
+    private const byte Format = 2;
+
+    /// <summary>
+    /// A-18b: the home whose store the items go into when they go into one (the buyer's own home: "" the host's; null when
+    /// they go into the buyer's own inventories).
+    /// </summary>
+    public string Home;
 
     public string Shop = "";
 
@@ -67,6 +73,11 @@ public sealed class ShopBuy
             }
 
             ShopSync.WriteRecords(writer, Records);
+            writer.Write(Home != null);
+            if (Home != null)
+            {
+                writer.Write(Home);
+            }
         }
 
         return stream.ToArray();
@@ -102,13 +113,14 @@ public sealed class ShopBuy
         }
 
         ShopSync.ReadRecords(reader, bytes.Length, buy.Records);
+        buy.Home = reader.ReadBoolean() ? reader.ReadString() : null;
         return buy;
     }
 
     /// <summary>A copy for the result: the same purchase with the items actually sold, into the inventory they went to.</summary>
     public ShopBuy Done(IEnumerable<ulong> ids, string to)
     {
-        ShopBuy done = new ShopBuy { Shop = Shop, To = to ?? To, Name = Name, Each = Each };
+        ShopBuy done = new ShopBuy { Shop = Shop, To = to ?? To, Name = Name, Each = Each, Home = Home };
         done.Ids.AddRange(ids);
         foreach (ulong id in done.Ids)
         {
@@ -498,6 +510,9 @@ public sealed class ShopBuyHandler : IWorldActionHandler
         public int Each;
         public string Name;
         public List<ulong> Ids;
+
+        /// <summary>A-18b: alone, showing another home: only the Storage items moved into this player's own home, nothing told.</summary>
+        public bool LocalOnly;
     }
 
     private static readonly List<BuyContext> s_Pending = new List<BuyContext>();
@@ -552,6 +567,13 @@ public sealed class ShopBuyHandler : IWorldActionHandler
     public static bool BeforeGamePurchase(BuyUIPanel panel, int amount, IndexItem index, int each, out OwnPurchase own)
     {
         own = null;
+        if (!s_Granting && panel != null && index != null && !WorldActionService.InSharedWorld && HomeLayer.ShowsOther)
+        {
+            // A-18b: alone, showing another home: what the game buys into the Storage goes into this player's own home
+            own = new OwnPurchase { Shop = panel.m_ShopID, Each = each, Name = "", Ids = index.Items.Take(amount).Where(i => i != null).Select(i => (ulong)i.ID).ToList(), LocalOnly = true };
+            return true;
+        }
+
         if (s_Granting || panel == null || index == null || !WorldActionService.InSharedWorld)
         {
             return true;
@@ -619,7 +641,24 @@ public sealed class ShopBuyHandler : IWorldActionHandler
         }
 
         manager.TryGetInventory(bought[0], out GameInventory to);
-        ShopBuy done = new ShopBuy { Shop = own.Shop, Name = own.Name, Each = own.Each }.Done(bought.Select(i => (ulong)i.ID), to?.ID);
+        if (own.LocalOnly)
+        {
+            if (to != null && HomeLayer.IsHomeStore(to.ID))
+            {
+                HomeLayer.MoveIntoOwnHome(to, bought, "");
+            }
+
+            return;
+        }
+
+        string home = null;
+        if (to != null && HomeLayer.IsHomeStore(to.ID))
+        {
+            // A-18b: the host's furniture goes into its own home, the game's (it may show another)
+            home = HomeLayer.MoveIntoOwnHome(to, bought, "");
+        }
+
+        ShopBuy done = new ShopBuy { Shop = own.Shop, Name = own.Name, Each = own.Each, Home = home }.Done(bought.Select(i => (ulong)i.ID), to?.ID);
         AnnouncedHere++;
         LastPurchase = $"bought here (the host decides the shops): {done}";
         Debug.Log($"[Shop] Bought here: {done}.");
@@ -652,6 +691,7 @@ public sealed class ShopBuyHandler : IWorldActionHandler
         }
 
         ShopBuy buy = new ShopBuy { Shop = shop, To = ShopSync.DefaultInventoryOf(items[0]) ?? "", Name = ShopSync.NameOf(items[0]), Each = each };
+        buy.Home = HomeLayer.IsHomeStore(buy.To) ? HomeRules.OwnHomeOf(NetworkPlayerSaveDataManager.LocalUserID) : null;
         buy.Ids.AddRange(items.Select(i => (ulong)i.ID));
         BuyContext context = new BuyContext { Buy = buy, Held = cost, Panel = panel, At = Time.realtimeSinceStartup };
         if (!WorldActionService.Request(WorldActionKind.ShopBuy, "", ShopSync.AreaName, buy.Ids[0], buy.Serialize(), context))
@@ -764,7 +804,7 @@ public sealed class ShopBuyHandler : IWorldActionHandler
             return items;
         }
 
-        if (IsHousehold(manager, to) && !to.CanAdd(items))
+        if (IsHousehold(manager, to) && (buy.Home == null || HomeRules.ShowsHere(buy.Home)) && !to.CanAdd(items))
         {
             refusal = $"the {to.ID} is full";
             code = WorldAction.Reasons.NoRoom;
@@ -790,7 +830,11 @@ public sealed class ShopBuyHandler : IWorldActionHandler
         }
 
         List<ulong> ids = items.Select(i => (ulong)i.ID).ToList();
-        if (IsHousehold(manager, to))
+        if (IsHousehold(manager, to) && buy.Home != null && !HomeRules.ShowsHere(buy.Home) && HomeLayer.AddToHiddenStore(buy.Home, to.ID, ids))
+        {
+            // A-18b: into the buyer's own home, which the host does not show now
+        }
+        else if (IsHousehold(manager, to))
         {
             foreach (Item item in items)
             {
@@ -851,7 +895,12 @@ public sealed class ShopBuyHandler : IWorldActionHandler
 
         int intoHousehold = 0;
         GameInventory to = StorageMoveHandler.Find(manager, buy.To);
-        if (IsHousehold(manager, to))
+        if (IsHousehold(manager, to) && buy.Home != null && !HomeRules.ShowsHere(buy.Home))
+        {
+            // A-18b: a home this game does not show (its copy comes from the host when it shows it)
+            HomeLayer.AddToHiddenStore(buy.Home, to.ID, items.Select(i => (ulong)i.ID));
+        }
+        else if (IsHousehold(manager, to))
         {
             foreach (Item item in items.Where(i => !to.Items.Contains(i)))
             {
@@ -980,6 +1029,11 @@ public sealed class ShopBuyHandler : IWorldActionHandler
             {
                 Debug.LogWarning($"[Shop] {buy}: could not record the purchase in the game's lookups: {e.Message}");
             }
+        }
+
+        if (buy.Home != null && IsHousehold(manager, to))
+        {
+            HomeLayer.MoveIntoOwnHome(to, items.Where(i => to.Items.Contains(i)).ToList(), buy.Home);
         }
 
         GrantedHere++;

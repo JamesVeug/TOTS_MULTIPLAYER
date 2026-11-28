@@ -226,6 +226,11 @@ public class ChatBubbles : MonoBehaviour
                 return "the sender has no hobbit here";
             }
 
+            if (HomeHobbits.IsHidden(remote))
+            {
+                return "the sender is in another home"; // A-18b
+            }
+
             hobbit = remote.transform;
             bubble.Over = remote.gameObject.name;
         }

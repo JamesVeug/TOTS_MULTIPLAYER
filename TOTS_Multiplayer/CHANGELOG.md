@@ -1,6 +1,8 @@
 # 0.1.0
 Unreleased prototype.
 
+- A home of your own: every player can have their own homestead in the same world (the house inside and out, the garden, the storage, pantry and chicken trough). At the letterbox a new tab, People, lists the homes and who is in each; choose one to see that home. A player who joins with no home lives in the host's and can press Make a new home there for a fresh starting home of their own. When you come back to a world your own home shows at once. Players in different homes do not see each other inside the homestead (the map says whose home a player is in). For now a home can be changed (furniture, styling, garden, storage, cooking) only while the host has chosen the same home, and another player's home only while the host is close by; otherwise a note says why. Furniture you buy and household things in your letters go into your own home's storage. A home nobody is looking at still grows its garden. Everyone in a room needs this version.
+
 - New setting `Multiplayer / Transport`: play over Photon (default) or over Steam. The Steam option is untested.
 - You now see the other players walk around: each player's hobbit goes where they go, about a third of a second behind, and appears at once where they teleport to. Everyone in a room needs this version.
 - The other players' hobbits now look like their own hobbits, and show the player's name above them. When you join someone else's game you look like the hobbit of one of your own saves (new setting `Multiplayer / Appearance Save`; empty means the save Continue would load), instead of like the host's hobbit. Everyone in a room needs this version.

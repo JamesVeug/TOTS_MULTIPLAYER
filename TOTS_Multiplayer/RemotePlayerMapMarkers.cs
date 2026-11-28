@@ -170,7 +170,7 @@ public sealed class RemotePlayerMapMarkers : MonoBehaviour
         Transform hobbit = remote.transform;
         marker.Root.transform.localPosition = WorldMap.MapUtils.WorldToMiniMapLocalPosition(hobbit.position, tileSize);
         marker.Arrow.localRotation = Quaternion.Euler(0f, 0f, 360f - hobbit.rotation.eulerAngles.y);
-        string name = remote.TagName;
+        string name = remote.TagName + HomeHobbits.MapSuffix(remote); // A-18b: whose home it is in
         if (marker.Name != null && marker.Name.text != name)
         {
             marker.Name.text = name;

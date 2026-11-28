@@ -1122,6 +1122,11 @@ namespace RealtimeService
             {
                 refuse = $"{NameOf(sender)} does not own it";
             }
+            else if (HomeRules.HomeOf(sender.ActorID).Length > 0 && HomeLayer.IsHomesteadArea(key))
+            {
+                // A-18b: its copy of the host's home there is not kept up to date while it shows another player's home
+                refuse = $"{NameOf(sender)} shows another player's home";
+            }
             else if (scene == null)
             {
                 refuse = "no such scene here";
@@ -1176,6 +1181,46 @@ namespace RealtimeService
         }
 
         // ------------------------------------------------------------------ a client owning areas
+
+        /// <summary>
+        /// A-18b, a client about to show another player's home: sends the host a last snapshot of every area of the homestead it
+        /// owns, written now (it still shows the host's home); the host then takes them back (a client showing another home
+        /// decides none of them, <see cref="HomeLayer.IsHomesteadArea"/>).
+        /// </summary>
+        public static async UniTask<string> GiveUpHomestead()
+        {
+            AreaStateService service = s_Local;
+            if (service == null || !service.IsGame || !service.IsSyncedClient)
+            {
+                return "no area of the homestead decided here";
+            }
+
+            List<string> owned = service.NoteOwnership().Where(HomeLayer.IsHomesteadArea).ToList();
+            int sent = 0;
+            foreach (string key in owned)
+            {
+                StreamingScene scene = FindScene(key);
+                if (scene?.StreamedScene == null || !IsLive(scene))
+                {
+                    continue;
+                }
+
+                string name = AreaClaimService.SceneName(scene, key);
+                AreaState state = await service.CaptureLive(scene, key, name, AreaState.StateKind.OwnerFinal, 0, $"{service.LocalName} (now showing another home)");
+                if (state == null)
+                {
+                    continue;
+                }
+
+                service.SendStateToHost(state);
+                service.FinalsSent++;
+                service.m_LastSentHash[key] = AreaState.HashOf(state.Buffer);
+                service.Record($"{name}: this game will show another player's home: sent the host a last snapshot ({state.BufferLength:N0} bytes); the host decides it now.");
+                sent++;
+            }
+
+            return owned.Count == 0 ? "no area of the homestead decided here" : $"{sent} of {owned.Count} area(s) of the homestead handed back to the host with a last snapshot";
+        }
 
         /// <summary>This game owned the area at some moment of the last <see cref="LastOwnerSeconds"/> (by the host's table).</summary>
         private bool OwnedRecently(string key)

@@ -171,6 +171,10 @@ Decided and built in G-10 (2026-11-19); details in `15-clock-and-weather.md`. Th
 
 **Which stops count:** the shared clock runs while at least one player's own game would run it (roaming, and no story stop of their own), and stops for a story-wide stop on the host (`OverrideEnableTiming(false)`: `QuestStopGameTimeWhileQuestPlaying`, festivals, falling asleep) and the host's night. A player's menus, shops, dialogue and cutscenes, host or client, take only their own vote away. In a room with another player no pause menu or pausing modal pauses the game (above, Streaming, case 1). Before G-10 the client's clock started 21 game minutes behind the host's and both ran on their own; since, they agree within half a game minute (`TEST-RUNS.md`).
 
+## Homes (A-18b)
+
+A client that shows another player's home (`22-homes.md` section 9) decides none of the homestead's areas (the tiles under the homestead and the interiors): its copy of the host's home there is not kept up to date, and an owner's snapshot would write it over the host's. It sends a last snapshot of each it owns before it switches; the host takes them back, never grants or hands them to it meanwhile, and refuses its snapshots of them (`AreaClaimService.MayOwn`, `AreaStateService.OnOwnerState`).
+
 ## Option not taken: the host streams only for its own player
 
 Taking the streaming agent off remote hobbits on the host too (the backlog's default before G-06) would keep the host's memory at one player's surroundings. Every client walking out of the host's range would then claim the tiles it loads, snapshot them to the host, and hand them over each time the host followed: the owner rules would run all the time, at area borders that players cross often. G-06 measured the saving as about 0.1-0.2 GB and no frame rate for three players in far corners, so the host streams for everyone instead (above). `Debug` / `Host Streams For Remote Hobbits` keeps this option switchable, for tests and in case a host machine proves too small. NPCs are not part of the cost either way: `NPCManager` spawns and schedules every villager itself, not per scene.

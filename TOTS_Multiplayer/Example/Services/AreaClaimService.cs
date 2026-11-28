@@ -536,6 +536,18 @@ namespace RealtimeService
             }
 
             area.HostHadAtLastCheck = area.HostHas;
+
+            // A-18b: a client that shows another player's home does not decide the homestead's areas (its copy of the host's
+            // home there is not kept up to date); its own last snapshot came before it said so
+            if (!area.HostHas && area.OwnerActor != 0 && !MayOwn(area.Key, area.OwnerActor))
+            {
+                Record($"{area.Name}: {area.OwnerName} now shows another player's home: it no longer decides this area of the homestead.");
+                GetComponent<AreaStateService>()?.OnOwnerReleased(area.Key, area.Name, area.OwnerActor, area.OwnerName);
+                area.OwnerActor = 0;
+                area.OwnerName = "";
+                area.OwnerSince = -1f;
+            }
+
             if (area.HostHas)
             {
                 if (area.OwnerActor != 0)
@@ -551,8 +563,8 @@ namespace RealtimeService
             }
             else if (area.OwnerActor == 0 && area.Holders.Count > 0)
             {
-                HeldBy first = area.Holders[0];
-                if (now - first.ClaimedAt >= ClaimGraceSeconds && now - area.HostLastHad >= HostLeftGraceSeconds)
+                HeldBy first = area.Holders.FirstOrDefault(h => MayOwn(area.Key, h.Actor));
+                if (first != null && now - first.ClaimedAt >= ClaimGraceSeconds && now - area.HostLastHad >= HostLeftGraceSeconds)
                 {
                     area.OwnerActor = first.Actor;
                     area.OwnerName = first.Name;
@@ -603,6 +615,9 @@ namespace RealtimeService
                 holder.WasReplica |= role == AreaTable.Replica;
             }
         }
+
+        /// <summary>A-18b: whether a client may decide an area: not one of the homestead's while it shows another player's home.</summary>
+        private static bool MayOwn(string key, int actor) => HomeRules.HomeOf(actor).Length == 0 || !HomeLayer.IsHomesteadArea(key);
 
         private AreaTable BuildTable()
         {

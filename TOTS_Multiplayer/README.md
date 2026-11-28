@@ -315,14 +315,19 @@ Almost everything in the game works together. Here is what you will notice, and 
 **Things and coins**
 
 - **Your backpack, clothes, seeds, gardening things, tools, recipes and coins are your own.** The first time you join a world you start with what a new game gives, and with every tool the household has unlocked so far (a better watering can or rod unlocked by anyone is everyone's) and the recipes the story has given. A recipe the story gives one player is given to every player.
-- **The household's storage and pantry are shared**: what one player puts in or takes out, everyone sees.
+- **Each home's storage and pantry are shared by everyone in it**: what one player puts in or takes out, everyone sees. Each home has its own.
 - **Gifts**: stand next to another player, open your backpack and choose an item: the hint reads "Give to" and their name. Only backpack items can be given (not coins).
-- **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the shared storage. The shops restock once a night, for everyone. The tailor offers each player the clothes they do not have yet: clothes you already own are not shown to you.
-- **Mail**: your letters are your own; furniture from a letter goes into the shared storage. The letters the story sends (a villager asking you to come and see them, a friend's thank-you) reach every player's letterbox, also the letterbox of a player who is away when it is sent, who finds it there when they come back. When such a letter brings a gift, every player gets their own; furniture in it goes into the shared storage once, from the letter of the player who brought it about.
+- **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the storage of your own home (the host's, if you have none yet). The shops restock once a night, for everyone. The tailor offers each player the clothes they do not have yet: clothes you already own are not shown to you.
+- **Mail**: your letters are your own; furniture from a letter goes into the storage of your own home (the host's, if you have none yet). The letters the story sends (a villager asking you to come and see them, a friend's thank-you) reach every player's letterbox, also the letterbox of a player who is away when it is sent, who finds it there when they come back. When such a letter brings a gift, every player gets their own; furniture in it goes into the shared storage once, from the letter of the player who brought it about.
 
 **The home**
 
-- **Decorating**: furniture one player takes out of storage, places, moves or puts away shows for everyone.
+- **A home of your own.** Each player can have their own home in the same world: the house inside and out, the garden, the storage, the pantry and the chicken trough. At the letterbox, open the **People** tab (after Letter Archive): it lists the homes and who is in each. Choose a home to see it; you stay where you are.
+  - When you first join a world you have no home yet and live in the host's. Choose **Make a new home** on the People tab for a fresh starting home of your own. When you come back to that world later, your own home shows at once.
+  - Inside the homestead you only see the players who are in the same home as you. At the letterbox and outside the homestead everyone sees everyone, and the map says whose home a player is in.
+  - **For now, a home can only be changed while the host has chosen the same home** at the letterbox, and someone else's home only while the host is close by. Otherwise decorating, styling, the garden, the storage and the kitchen are refused, and a note at the top of the screen says why. Ask the host to choose your home when you want to change it together.
+  - A home's garden keeps growing while nobody is looking at it.
+- **Decorating**: furniture one player takes out of storage, places, moves or puts away shows for everyone in that home.
 - **Styling** walls, floors and the rest of the home shows for everyone.
 - **Unlocks**: a room, a garden area, a tool or anything else one player unlocks is unlocked for everyone. A new or better tool goes into every player's own tools.
 
@@ -350,6 +355,7 @@ None of these should harm your saves, but you may notice them.
 - **Another player's fishing line and float are not shown**, only their rod. Only tools show in other players' hands, not other things they carry.
 - **What a tale makes a villager do** (walking somewhere for a scene, for example) shows on every player's game as the host's game has it, which may not match what your own game shows.
 - **A player who joins during a shared meal** does not see the meal.
+- **Homes:** a home can only be changed while the host has chosen it at the letterbox. Beds, the kitchen, shared meals and eggs still belong to the host's home. After decorating is refused, the map opens when you let go of the button: just close it.
 - **Gifts are backpack items only**: no coins.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
@@ -367,7 +373,8 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **Ideas being looked into:** a home of your own for each player in the same world, whose home you visit chosen at the letterbox; letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
+- **Homes**: changing your own home while the host is elsewhere, choosing who may change your home, bringing your home from one of your own saves, and sleeping and cooking in your own home.
+- **Ideas being looked into:** letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 
 ---

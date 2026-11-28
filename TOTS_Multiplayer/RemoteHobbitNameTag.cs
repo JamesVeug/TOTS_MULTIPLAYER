@@ -108,6 +108,10 @@ public class RemoteHobbitNameTag : MonoBehaviour
         {
             hidden = "this game plays a cutscene"; // its own UI is off too (A-09)
         }
+        else if (HomeHobbits.IsHidden(m_Owner))
+        {
+            hidden = "in another home"; // A-18b
+        }
         else
         {
             Vector3 head = transform.position + Vector3.up * m_Height;

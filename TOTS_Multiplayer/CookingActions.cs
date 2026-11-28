@@ -611,6 +611,14 @@ public sealed class CookingHandler : IWorldActionHandler
             return false;
         }
 
+        if (HomeRules.Blocks(""))
+        {
+            // A-18b: the kitchen and its pantry are the home's: only in the home the host has chosen
+            RefusedOwn++;
+            CookingSync.PlayFailedSound();
+            return false;
+        }
+
         if (WorldActionService.IsAuthorityFor(""))
         {
             return true;
@@ -618,7 +626,8 @@ public sealed class CookingHandler : IWorldActionHandler
 
         CookAction start = new CookAction { Kind = CookAction.Op.Start, Kitchen = kitchen, KitchenName = kitchenName, Actor = LocalActor, ActorName = LocalName };
         StartContext context = new StartContext { Controller = controller, Sender = sender, Args = args };
-        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, CookingSync.TargetOf(kitchen, CookAction.Op.Start), start.Serialize(), context))
+        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, CookingSync.TargetOf(kitchen, CookAction.Op.Start), start.Serialize(), context,
+                HomeRules.TagHouse()))
         {
             Requested++;
             LastAction = $"asked the host: {start}";
@@ -744,7 +753,7 @@ public sealed class CookingHandler : IWorldActionHandler
         }
 
         TakeContext context = new TakeContext { Take = take, Screen = screen };
-        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, take.Ids[0], take.Serialize(), context))
+        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, take.Ids[0], take.Serialize(), context, HomeRules.TagStore(take.Inventory)))
         {
             s_Commit = context;
             Requested++;
@@ -866,7 +875,7 @@ public sealed class CookingHandler : IWorldActionHandler
         }
 
         TakeContext context = new TakeContext { Take = take, Grid = grid, Seasoning = seasoning };
-        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, seasoning.ID, take.Serialize(), context))
+        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, seasoning.ID, take.Serialize(), context, HomeRules.TagStore(take.Inventory)))
         {
             s_Seasoning = context;
             Requested++;
@@ -927,7 +936,7 @@ public sealed class CookingHandler : IWorldActionHandler
         }
 
         StoreContext context = new StoreContext { Store = store, Item = meal };
-        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, meal.ID, store.Serialize(), context))
+        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, meal.ID, store.Serialize(), context, HomeRules.TagStore(store.Inventory)))
         {
             Requested++;
             LastAction = $"asked the host: {store}";
@@ -967,7 +976,8 @@ public sealed class CookingHandler : IWorldActionHandler
         AnnouncedHere++;
         LastAction = $"done here (the host decides the kitchen and the household): {done}";
         Debug.Log($"[Cooking] Done here, telling everyone: {done}.");
-        WorldActionService.Announce(WorldActionKind.Cooking, "", CookingSync.AreaName, target, done.Serialize());
+        WorldActionService.Announce(WorldActionKind.Cooking, "", CookingSync.AreaName, target, done.Serialize(),
+            home: done.Kind == CookAction.Op.Take || done.Kind == CookAction.Op.Store ? HomeRules.TagStore(done.Inventory) : null);
     }
 
     // ------------------------------------------------------------------ the host
@@ -1364,7 +1374,8 @@ public sealed class CookingHandler : IWorldActionHandler
     {
         CookAction back = new CookAction { Kind = CookAction.Op.Store, Why = CookAction.Reason.PutBack, Inventory = take.Inventory, Name = take.Name };
         back.Ids.AddRange(take.Ids);
-        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, back.Ids[0], back.Serialize(), new StoreContext { Store = back }))
+        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, back.Ids[0], back.Serialize(), new StoreContext { Store = back },
+                HomeRules.TagStore(back.Inventory)))
         {
             Requested++;
         }

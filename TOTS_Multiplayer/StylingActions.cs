@@ -482,11 +482,11 @@ public static class StylingSync
         {
             StylingHandler.AnnouncedHere++;
             LastChange = $"{change}: styled here (the host)";
-            WorldActionService.Announce(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data);
+            WorldActionService.Announce(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, home: HomeRules.TagHouse());
             return;
         }
 
-        if (WorldActionService.Request(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, commit))
+        if (WorldActionService.Request(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, commit, HomeRules.TagHouse()))
         {
             StylingHandler.Requested++;
             LastChange = $"{change}: styled here, told the host";

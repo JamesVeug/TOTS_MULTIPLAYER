@@ -163,6 +163,12 @@ public enum WorldActionKind : byte
     /// told, not asked.
     /// </summary>
     StoryRecipe = 25,
+
+    /// <summary>
+    /// Homes (A-18b, <see cref="Multiplayer.HomeHandler"/>): which home a player's game shows (told), a copy of a home the host
+    /// keeps for a game about to show it (asked), a new home a player made (asked). Global: the host decides.
+    /// </summary>
+    Home = 26,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>
@@ -190,7 +196,7 @@ public enum WorldActionStage : byte
 /// </summary>
 public sealed class WorldAction
 {
-    private const byte Format = 1;
+    private const byte Format = 2;
 
     /// <summary>Refusal codes every handler can use (<see cref="ReasonCode"/>).</summary>
     public static class Reasons
@@ -264,6 +270,16 @@ public sealed class WorldAction
     /// <summary>The handler's own data: what the request asks, or what the authority did.</summary>
     public byte[] Data = Array.Empty<byte>();
 
+    /// <summary>
+    /// The home the action changes (A-18b, <see cref="HomeRules"/>): "" for the host's (the game's own), a player's user ID for
+    /// theirs, null for an action that changes no home. The actor's game shows that home; a game that shows another one does
+    /// not apply the result (its copy of that home is fetched afresh when it shows it), and the game that decides it refuses
+    /// it unless the edit rule holds.
+    /// </summary>
+    public string Home;
+
+    public bool IsHomeAction => Home != null;
+
     public bool IsAuthorityOwn => RequesterActor == 0;
 
     public WorldAction Clone()
@@ -296,6 +312,11 @@ public sealed class WorldAction
             byte[] data = Data ?? Array.Empty<byte>();
             writer.Write(data.Length);
             writer.Write(data);
+            writer.Write(Home != null);
+            if (Home != null)
+            {
+                writer.Write(Home);
+            }
         }
 
         return stream.ToArray();
@@ -331,6 +352,7 @@ public sealed class WorldAction
 
         int length = reader.ReadInt32();
         action.Data = length > 0 ? reader.ReadBytes(length) : Array.Empty<byte>();
+        action.Home = reader.ReadBoolean() ? reader.ReadString() : null;
         return action;
     }
 
@@ -338,7 +360,8 @@ public sealed class WorldAction
     public override string ToString()
     {
         string who = IsAuthorityOwn ? (string.IsNullOrEmpty(DoneByName) ? "" : $" by {DoneByName}") : $", request {RequestID} from {RequesterName}";
-        return $"{Kind} of item {Target} in {(string.IsNullOrEmpty(AreaName) ? AreaKey : AreaName)}{who}";
+        string home = Home == null ? "" : Home.Length == 0 ? " (the host's home)" : $" ({Home}'s home)";
+        return $"{Kind} of item {Target} in {(string.IsNullOrEmpty(AreaName) ? AreaKey : AreaName)}{home}{who}";
     }
 }
 

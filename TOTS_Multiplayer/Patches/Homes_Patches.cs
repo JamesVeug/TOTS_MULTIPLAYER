@@ -61,6 +61,30 @@ public static class Homes_Patches
     [HarmonyPostfix]
     public static void AfterPostLoad(StreamingScene __instance) => HomeLayer.AfterSceneLoaded(__instance);
 
+    /// <summary>A-18b's edit rule: decorate mode does not open in a home this player may not change now (a toast says why).</summary>
+    [HarmonyPatch(typeof(TotS.HomeDecorDecorateGameState), nameof(TotS.HomeDecorDecorateGameState.EnableIntoHomeDecor))]
+    [HarmonyPrefix]
+    public static bool BeforeHomeDecor()
+    {
+        if (!HomeRules.BlocksHere())
+        {
+            return true;
+        }
+
+        HomeRules.QuietMap(); // the held button's release would open the map
+        return false;
+    }
+
+    /// <summary>The map does not open from the release of a press whose decorate mode was refused.</summary>
+    [HarmonyPatch(typeof(TotS.Input.InteractionInput), "StartOpeningMap")]
+    [HarmonyPrefix]
+    public static bool BeforeOpeningMap() => !HomeRules.MapQuiet;
+
+    /// <summary>A-18b's edit rule: nor does planting (a seed from the backpack).</summary>
+    [HarmonyPatch(typeof(TotS.HomeDecorDecorateGameState), nameof(TotS.HomeDecorDecorateGameState.EnableIntoPlanting))]
+    [HarmonyPrefix]
+    public static bool BeforePlanting() => !HomeRules.BlocksHere();
+
     /// <summary>The universal styles' save: the base home's.</summary>
     [HarmonyPatch(typeof(StylingManager), "TotS.SaveGame.ISaveGameSystem.WriteSaveGame")]
     [HarmonyPrefix]

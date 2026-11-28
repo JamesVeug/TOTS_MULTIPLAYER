@@ -30,16 +30,12 @@ internal static class NewHome
 {
     private static bool s_Busy;
 
+    /// <summary>The host or offline (a test aid): makes a player record a new home, kept in their record.</summary>
     public static async UniTask<object> Make(string owner)
     {
-        if (s_Busy)
+        if (WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost)
         {
-            throw new InvalidOperationException("A new home is being made");
-        }
-
-        if (WorldActionService.InSharedWorld)
-        {
-            throw new InvalidOperationException("Homes are made offline or hosting alone for now (A-18b's next slice: at the letterbox, for any player)");
+            throw new InvalidOperationException("A client makes its own home only (MakeOwn)");
         }
 
         NetworkPlayerData record = NetworkPlayerSaveDataManager.Instance?.AllPlayerData
@@ -50,18 +46,88 @@ internal static class NewHome
             throw new InvalidOperationException("That player has a home already (one home per player)");
         }
 
+        float start = Time.realtimeSinceStartup;
+        List<string> log = new List<string>();
+        HomeRecord home = await Build(log);
+        record.Home = home;
+        HomeRules.NoteHomeMade(record.UserID);
+        float seconds = Time.realtimeSinceStartup - start;
+        Debug.Log($"[Homes] Made a new home for {owner} ({seconds:0.00} s): {home.Summary}; {string.Join("; ", log)}");
+        return new { made = true, seconds = Math.Round(seconds, 2), home = home.Summary, log };
+    }
+
+    /// <summary>
+    /// A client at the letterbox: makes its player a new home (its items in this game's ID range), gives it to the host, which
+    /// keeps it in the player's record, and keeps a copy here. One home per player.
+    /// </summary>
+    public static async UniTask<object> MakeOwn()
+    {
+        string local = NetworkPlayerSaveDataManager.LocalUserID;
+        if (!WorldActionService.InSharedWorld || WorldActionService.LocalIsHost || local == null)
+        {
+            throw new InvalidOperationException("Only a player who joined a host's world makes a home of their own (the host's home is the game's own)");
+        }
+
+        if (HomeRules.HasHome(local))
+        {
+            throw new InvalidOperationException("You have a home already (one home per player)");
+        }
+
+        float start = Time.realtimeSinceStartup;
+        List<string> log = new List<string>();
+        HomeRecord home = await Build(log);
+        HomeCopy made = new HomeCopy { Owner = local, Home = home };
+        made.AddRecords();
+        try
+        {
+            await HomeHandler.SendNewHome(made);
+        }
+        catch (Exception)
+        {
+            // The host did not keep it: its items go
+            foreach (ulong id in home.AllItemIds.ToList())
+            {
+                Item item = DecorSync.FindItem(id);
+                if (item != null)
+                {
+                    Singleton<ItemManager>.Instance.DestroyItem(item);
+                }
+            }
+
+            throw;
+        }
+
+        HomeLayer.KeepCopy(local, home);
+        HomeRules.NoteHomeMade(local);
+        float seconds = Time.realtimeSinceStartup - start;
+        Debug.Log($"[Homes] Made this player a new home ({seconds:0.00} s), kept by the host: {home.Summary}; {string.Join("; ", log)}");
+        return new { made = true, seconds = Math.Round(seconds, 2), home = home.Summary, log };
+    }
+
+    /// <summary>The game's starting homestead, made here (this game's ID range); the player at the home.</summary>
+    private static async UniTask<HomeRecord> Build(List<string> log)
+    {
+        if (s_Busy)
+        {
+            throw new InvalidOperationException("A new home is being made");
+        }
+
         if (!HomeLayer.NoteShape() || !Singleton<StreamingManager>.TryGetInstance(out StreamingManager streaming) || streaming == null)
         {
             throw new InvalidOperationException("The homestead is not loaded here: stand at the home");
         }
 
+        List<StreamingScene> tiles = HomeLayer.HomesteadTiles(streaming);
+        if (tiles.Count == 0 || tiles.Any(t => t.StreamedScene == null))
+        {
+            throw new InvalidOperationException("The homestead is not loaded here: stand at the home");
+        }
+
         s_Busy = true;
-        float start = Time.realtimeSinceStartup;
-        List<string> log = new List<string>();
         try
         {
             HomeRecord home = new HomeRecord();
-            foreach (StreamingScene tile in TilesUnderHomestead(streaming))
+            foreach (StreamingScene tile in tiles)
             {
                 StreamedScene streamed = tile.StreamedScene;
                 if (streamed == null)
@@ -156,55 +222,12 @@ internal static class NewHome
             }
 
             MakeStores(home, log);
-            record.Home = home;
-            float seconds = Time.realtimeSinceStartup - start;
-            Debug.Log($"[Homes] Made a new home for {owner} ({seconds:0.00} s): {home.Summary}; {string.Join("; ", log)}");
-            return new { made = true, seconds = Math.Round(seconds, 2), home = home.Summary, log };
+            return home;
         }
         finally
         {
             s_Busy = false;
         }
-    }
-
-    /// <summary>The world tiles under the homestead's polygon (by the game's grid), sampled every 8 m and at its corners.</summary>
-    private static List<StreamingScene> TilesUnderHomestead(StreamingManager streaming)
-    {
-        DecorationBounds(out Vector2 min, out Vector2 max, out List<Vector2> corners);
-        HashSet<StreamingScene> tiles = new HashSet<StreamingScene>();
-        void Add(float x, float z)
-        {
-            StreamingScene scene = streaming.GetStreamingScene(new Vector3(x, 0f, z));
-            if (scene != null)
-            {
-                tiles.Add(scene);
-            }
-        }
-
-        foreach (Vector2 corner in corners)
-        {
-            Add(corner.x, corner.y);
-        }
-
-        for (float x = min.x; x <= max.x; x += 8f)
-        {
-            for (float z = min.y; z <= max.y; z += 8f)
-            {
-                if (HomeLayer.InShape(new Vector3(x, 0f, z)))
-                {
-                    Add(x, z);
-                }
-            }
-        }
-
-        return tiles.ToList();
-    }
-
-    private static void DecorationBounds(out Vector2 min, out Vector2 max, out List<Vector2> corners)
-    {
-        corners = HomeLayer.ShapePoints();
-        min = new Vector2(corners.Min(p => p.x), corners.Min(p => p.y));
-        max = new Vector2(corners.Max(p => p.x), corners.Max(p => p.y));
     }
 
     /// <summary>
