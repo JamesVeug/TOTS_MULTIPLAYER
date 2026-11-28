@@ -1150,6 +1150,7 @@ namespace RealtimeService
 
             AreaState.ApplyResult items = state.ApplyItemRecords();
             scene.m_Buffer = state.Buffer;
+            HomeLayer.KeptAreaBuffer(scene); // an interior of the host's home while the host shows another (A-18c)
             HashSet<ulong> ids = new HashSet<ulong>(state.Items.Select(i => i.ID));
             Copy copy = RecordCopy(key, state.Name, state.Buffer, ids, $"{NameOf(sender)}'s {KindText(state.Kind)}");
             OwnerSnapshotsTaken++;

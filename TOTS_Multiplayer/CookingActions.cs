@@ -738,6 +738,13 @@ public sealed class CookingHandler : IWorldActionHandler
         };
 
         take.Ids.AddRange(household.Select(h => (ulong)h.item.ID));
+        if (HomeRules.BlocksAccess(HomeRules.TagStore(take.Inventory)))
+        {
+            // A-18d: a meal's pantry ingredients change the home: only for a player its owner lets (a toast says so)
+            RefuseCommit(screen, take, "the home's owner has not let this player change it");
+            return false;
+        }
+
         if (WorldActionService.IsAuthorityFor(""))
         {
             own = new OwnTake { Take = take };
@@ -864,6 +871,12 @@ public sealed class CookingHandler : IWorldActionHandler
         if (pantry == null || !pantry.Items.Contains(seasoning))
         {
             return true; // the backpack's: the player's own
+        }
+
+        if (HomeRules.BlocksAccess(HomeRules.TagStore(pantry.ID)))
+        {
+            CookingSync.PlayFailedSound(); // A-18d, as the ingredients
+            return false;
         }
 
         CookAction take = new CookAction { Kind = CookAction.Op.Take, Why = CookAction.Reason.Seasoning, Inventory = pantry.ID, Name = CookingSync.NameOf(seasoning) };

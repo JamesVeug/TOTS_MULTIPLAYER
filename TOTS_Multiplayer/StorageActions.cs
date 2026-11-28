@@ -361,6 +361,13 @@ public sealed class StorageMoveHandler : IWorldActionHandler
 
         // A-18c: a move with a home's store is decided by that home's decider
         string home = HomeRules.TagStore(to.ID) ?? groups.Select(g => HomeRules.TagStore(g.from.ID)).FirstOrDefault(h => h != null);
+        if (HomeRules.BlocksAccess(home))
+        {
+            // A-18d: the home's owner has not let this player change it (a toast says so)
+            PlayFailedSound();
+            return false;
+        }
+
         if (WorldActionService.IsAuthorityFor("", home))
         {
             if (nowhere.Count > 0)
@@ -441,6 +448,12 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
 
         List<Item> list = items.Where(i => i != null && Contains(from, i)).ToList();
+        if (list.Count > 0 && HomeRules.BlocksAccess(HomeRules.TagStore(from.ID)))
+        {
+            PlayFailedSound();
+            return false;
+        }
+
         if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(from.ID)))
         {
             if (list.Count > 0)

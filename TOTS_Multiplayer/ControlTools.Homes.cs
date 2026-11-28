@@ -25,7 +25,9 @@ internal static partial class ControlTools
             "other players' records). bring: a save's name (its file name without .tots, from saves: true): A-18f's Bring my home from " +
             "a save, its homestead read from disk and made anew in this game's range; on a client this player's own (given to the host), " +
             "the host or offline a record's (owner: its user ID); stand at the home. saves: true lists this disk's saves, newest first. " +
-            "placed: true lists the shown homestead's live placed items (type and place to 0.1 m) with a fingerprint.",
+            "placed: true lists the shown homestead's live placed items (type and place to 0.1 m) with a fingerprint. " +
+            "access: A-18d's who may change this player's own home ('only me', 'everyone' or 'chosen'), with chosen: the user IDs " +
+            "(comma-separated) of the players who may, set as the People tab's choice does (the host's own home on the host).",
             (Func<string, Task<string>>)HomeTool,
             "{\"type\": \"object\", \"properties\": {" +
             "\"to\": {\"type\": \"string\", \"description\": \"A record's user ID, or 'own'.\"}, " +
@@ -36,7 +38,9 @@ internal static partial class ControlTools
             "\"bring\": {\"type\": \"string\", \"description\": \"A save's name: bring a home from it.\"}, " +
             "\"owner\": {\"type\": \"string\", \"description\": \"With bring, the host or offline: the record's user ID.\"}, " +
             "\"saves\": {\"type\": \"boolean\", \"description\": \"List this disk's saves.\"}, " +
-            "\"placed\": {\"type\": \"boolean\", \"description\": \"List the shown homestead's placed items.\"}}}");
+            "\"placed\": {\"type\": \"boolean\", \"description\": \"List the shown homestead's placed items.\"}, " +
+            "\"access\": {\"type\": \"string\", \"description\": \"Who may change this player's own home: only me, everyone or chosen.\"}, " +
+            "\"chosen\": {\"type\": \"string\", \"description\": \"With access chosen: the user IDs who may, comma-separated.\"}}}");
     }
 
     private static async Task<string> HomeTool(string argsJson)
@@ -59,6 +63,30 @@ internal static partial class ControlTools
         if (Bool(args, "placed"))
         {
             return Json(HomeLayer.PlacedReport());
+        }
+
+        string access = Str(args, "access");
+        if (!string.IsNullOrEmpty(access))
+        {
+            // A-18d: as the People tab's choice
+            HomeAccess choice = new HomeAccess
+            {
+                Who = access.Replace(" ", "").ToLowerInvariant() switch
+                {
+                    "everyone" => HomeAccess.Choice.Everyone,
+                    "chosen" => HomeAccess.Choice.Chosen,
+                    "onlyme" => HomeAccess.Choice.OnlyMe,
+                    _ => throw new ArgumentException("access: only me, everyone or chosen"),
+                },
+            };
+            choice.Chosen.AddRange((Str(args, "chosen") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()));
+            if (!HomeAccess.SetOwn(choice))
+            {
+                throw new InvalidOperationException("This player has no home of their own");
+            }
+
+            await UniTask.Delay(TimeSpan.FromSeconds(1), ignoreTimeScale: true);
+            return Json(new { set = choice.ToString(), access = HomeAccess.Report() });
         }
 
         if (Bool(args, "saves"))

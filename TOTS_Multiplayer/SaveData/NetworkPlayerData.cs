@@ -93,9 +93,16 @@ public class NetworkPlayerData
     public HomeRecord Home;
 
     /// <summary>
+    /// Who may change the player's home (A-18d, <see cref="Multiplayer.HomeAccess"/>), their choice at the letterbox; null:
+    /// not set (no home yet, or a record written before A-18d: the host's default applies once the host reads it).
+    /// </summary>
+    public HomeAccess HomeAccess;
+
+    /// <summary>
     /// [PlayerManager version: int32][the game's PlayerManager block][inventory: PlayerInventory.Write][has inventory: bool]
     /// [has fishing counters: bool][FishingCounters.Write][has mail: bool][PlayerMail.Write][has progress: bool]
-    /// [PlayerProgress.Write][has home: bool][HomeRecord.Write] (block version 6; version 5 had no home, version 4 no progress, version 3 no mail, version 2 no fishing counters,
+    /// [PlayerProgress.Write][has home: bool][HomeRecord.Write][has home access: bool][HomeAccess.Write] (block version 7;
+    /// version 6 had no home access, version 5 no home, version 4 no progress, version 3 no mail, version 2 no fishing counters,
     /// version 1 no inventory flag and never held a real inventory).
     /// </summary>
     public void WriteSaveGame(SaveGameContext context, BinaryWriter writer)
@@ -163,6 +170,8 @@ public class NetworkPlayerData
 
         writer.Write(Home != null);
         Home?.Write(writer);
+        writer.Write(HomeAccess != null);
+        HomeAccess?.Write(writer);
     }
 
     /// <summary>
@@ -273,5 +282,6 @@ public class NetworkPlayerData
         Progress = HasProgress ? PlayerProgress.Read(reader) : new PlayerProgress();
 
         Home = version >= 6 && reader.ReadBoolean() ? HomeRecord.Read(reader) : null;
+        HomeAccess = version >= 7 && reader.ReadBoolean() ? HomeAccess.Read(reader) : null;
     }
 }

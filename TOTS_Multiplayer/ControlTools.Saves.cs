@@ -146,6 +146,7 @@ internal static partial class ControlTools
         // The players' records (this mod's block)
         List<object> players = new List<object>();
         string playersError = null;
+        string hostHomeAccess = null;
         byte[] block = SaveFileReader.ReadSystemBlock(file, "NetworkPlayerSaveData");
         if (block == null)
         {
@@ -190,7 +191,14 @@ internal static partial class ControlTools
                         progress = data.HasProgress ? data.Progress.Describe() : null,
                         // A-18b: the player's own home (block version 6); the host's own is the save's tiles, interior and stores
                         home = data.Home?.Summary,
+                        // A-18d: who may change it (block version 7)
+                        homeAccess = data.HomeAccess?.ToString(),
                     });
+                }
+
+                if (version >= 7 && reader.ReadBoolean())
+                {
+                    hostHomeAccess = HomeAccess.Read(reader).ToString();
                 }
             }
             catch (Exception e)
@@ -297,6 +305,7 @@ internal static partial class ControlTools
             written = File.GetLastWriteTime(file.m_FilePath).ToString("yyyy-MM-dd HH:mm:ss"),
             players,
             playersError,
+            hostHomeAccess,
             household,
             itemRecords,
             scenes,

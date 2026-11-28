@@ -107,11 +107,11 @@ public static class GrowthMediumAspect_DateChanged_Patch
         }
 
         bool? decides = GardenArea.Decides(__instance.ItemInstance, out GardenArea area);
-        if (decides == false && area?.Home != null && area.Home.Length > 0 && HomeDeciders.ClientDecides(area.Home, out int decider) && decider == 0)
+        if (decides == false && area?.Home != null && HomeDeciders.ClientDecides(area.Home, out int decider) && decider == 0)
         {
-            // A-18b: a bed of a player's home shown here while the host shows another and no game decides it (a moment's gap):
-            // this game grows its own. Its decider (A-18c) grows it and announces its day otherwise. The host's home's beds keep
-            // their switched-off objects on the host, which announces their day.
+            // A-18b: a bed of a home the host does not show and no game decides (a moment's gap, or the host's own home's beds,
+            // switched off on the host, while nobody shows that home): this game grows its own. Its decider (A-18c) grows it and
+            // announces its day otherwise; the host takes the grown beds with the decider's next snapshot.
             return true;
         }
 

@@ -254,6 +254,22 @@ internal static class Configs
     /// <summary>Photon's regions: what the config entry offers, by display name.</summary>
     public static System.Collections.Generic.IReadOnlyList<PhotonRegion> PhotonRegions => regions;
 
+    /// <summary>
+    /// A-18d: the host's default on who may change a home made from now on (the host's own in a world new to this mod, and
+    /// every player's new or brought home): on, everyone; off (the default), only its owner. The host applies it as it keeps
+    /// the home, so a client's own setting does nothing until it hosts. Each owner changes their own at the letterbox.
+    /// </summary>
+    public static bool Multiplayer_EveryoneMayChangeNewHomes
+    {
+        get => m_Multiplayer_EveryoneMayChangeNewHomes != null && m_Multiplayer_EveryoneMayChangeNewHomes.Value;
+        set
+        {
+            m_Multiplayer_EveryoneMayChangeNewHomes.Value = value;
+            Plugin.Instance.Config.Save();
+        }
+    }
+
+    private static ConfigEntry<bool> m_Multiplayer_EveryoneMayChangeNewHomes;
     private static ConfigEntry<bool> m_Photon_EveryoneToBed;
     private static ConfigEntry<bool> m_Photon_PublicRoom;
     private static ConfigEntry<bool> m_Debug_TraceLogging;
@@ -323,6 +339,10 @@ internal static class Configs
 
         m_Photon_EveryoneToBed = Bind("Photon", "Everyone Goes To Bed", false,
             "On Photon and on Steam, for the world you host. Off: when you (the host) go to bed, the day ends for everyone, and the others sleep beside your bed. On: the day ends when every player has gone to bed, each in a bed of their own choosing; whoever is in bed first waits for the others. Either way, everyone falls asleep where they stand at midnight. Changes a world you host at once; when you join someone else's world, theirs applies.");
+
+        // A-18d: beside the other rule of the host's world
+        m_Multiplayer_EveryoneMayChangeNewHomes = Bind("Multiplayer", "Everyone May Change New Homes", false,
+            "For the world you host. Off: a home made from now on can be changed (its furniture, garden, storage and walls) only by the player it belongs to. On: by everyone. It counts for the homes other players make or bring to your world, and for your own home in a world you start or host for the first time. Each player can change who may change their own home at any time, at the letterbox's People page.");
 
         // 5.4: an enum entry, a dropdown in the Mods tab
         m_Multiplayer_ChatKey = Bind("Multiplayer", "Chat Key", UnityEngine.InputSystem.Key.Enter,

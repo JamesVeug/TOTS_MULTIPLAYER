@@ -131,6 +131,7 @@ internal static partial class ControlTools
             "checks the next joiner against it, a joiner offers it at its next join.\"}, " +
             "\"publicRoom\": {\"type\": \"boolean\", \"description\": \"Photon / Public Room (5.9 part 3): hosted rooms listed in the room list; a room hosted now changes at once.\"}, " +
             "\"everyoneToBed\": {\"type\": \"boolean\", \"description\": \"Photon / Everyone Goes To Bed (A-13): in a room this game hosts, the day ends when every player is in bed (true) or when the host goes to bed (false); a room hosted now changes at once.\"}, " +
+            "\"everyoneMayChangeNewHomes\": {\"type\": \"boolean\", \"description\": \"Multiplayer / Everyone May Change New Homes (A-18d): the host's default on who may change a home made from now on (true: everyone, false: only its owner).\"}, " +
             "\"region\": {\"type\": \"string\", \"description\": \"Photon / Region by name or code (5.9 part 3): the connection moves there now when in no room, else once out of it.\"}, " +
             "\"networkMetre\": {\"type\": \"string\", \"enum\": [\"Off\", \"On\", \"Full\"], \"description\": \"Multiplayer / Network Metre (5.10): what the top-right panel shows (every mode the ping); applies at once. multiplayer_status metre reads it back.\"}, " +
             "\"maxPlayers\": {\"type\": \"integer\", \"description\": \"Photon / Max Players (2-10), for rooms created from now on.\"}, " +
@@ -1204,12 +1205,13 @@ internal static partial class ControlTools
         string roomPassword = args["roomPassword"]?.Type == JTokenType.String ? ((string)args["roomPassword"]).Trim() : null;
         bool? publicRoom = args.Value<bool?>("publicRoom");
         bool? everyoneToBed = args.Value<bool?>("everyoneToBed");
+        bool? newHomes = args.Value<bool?>("everyoneMayChangeNewHomes");
         string region = Str(args, "region")?.Trim();
         string metre = Str(args, "networkMetre")?.Trim();
         if (roomName == null && playerName == null && maxPlayers == null && hostStreams == null && appearanceSave == null && roomPassword == null
-            && publicRoom == null && everyoneToBed == null && region == null && metre == null)
+            && publicRoom == null && everyoneToBed == null && newHomes == null && region == null && metre == null)
         {
-            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, everyoneToBed, region, networkMetre and/or hostStreamsForRemoteHobbits");
+            throw new ArgumentException("give roomName, playerName, maxPlayers, appearanceSave, roomPassword, publicRoom, everyoneToBed, everyoneMayChangeNewHomes, region, networkMetre and/or hostStreamsForRemoteHobbits");
         }
 
         Configs.MetreMode? metreMode = null;
@@ -1295,6 +1297,12 @@ internal static partial class ControlTools
             // Its SettingChanged redraws the metre at once (5.10)
             Configs.Multiplayer_NetworkMetre = metreMode.Value;
             notes.Add("the network metre shows: " + metreMode.Value);
+        }
+
+        if (newHomes != null)
+        {
+            Configs.Multiplayer_EveryoneMayChangeNewHomes = newHomes.Value;
+            notes.Add(newHomes.Value ? "a home made from now on may be changed by everyone" : "a home made from now on may be changed only by its owner");
         }
 
         if (everyoneToBed != null)

@@ -13,15 +13,17 @@ namespace Multiplayer;
 /// Who decides a change to each home (A-18c, <c>docs/systems/22-homes.md</c>, section 11): a home the host does not show is
 /// an area of its own in G-11's sense.
 /// <list type="bullet">
-/// <item><b>The host</b> decides the home its game shows (A-18b), and always the host's own home ("").</item>
-/// <item><b>Any other player's home</b> is decided by the first client showing it, handed on to the next one showing it when
-/// that client leaves it or the room, and taken over by the host when the host comes to show it. The host keeps the table and
+/// <item><b>The host</b> decides the home its game shows (A-18b).</item>
+/// <item><b>Any other home</b>, the host's own ("") included (the user, 2026-11-29: the host's home has no special rule), is
+/// decided by the first client showing it, handed on to the next one showing it when that client leaves it or the room, and
+/// taken over by the host when the host comes to show it. The host keeps the table and
 /// tells every game (<see cref="HomeHandler.Op.Decider"/>, in order with every world action, and in the join snapshot).</item>
 /// <item><b>The decider's game</b> acts in that home with the game's own code and announces it, as an area's owner does; any
 /// other game showing it asks, and the host passes the request on to the decider (<see cref="RoutedHome"/>). It sends the host
 /// snapshots of the home (<see cref="HomeHandler.Op.Snapshot"/>): 2 s after a change, when asked (the host's save), and a
-/// last one as it leaves the home or loses it. The host keeps the last one in the owner's record (the truth for a save and
-/// for a game that shows the home next).</item>
+/// last one as it leaves the home or loses it. The host keeps the last one in the owner's record, or for its own home in the
+/// game's own blocks it keeps hidden while it shows another (<see cref="HomeLayer.KeepBaseSnapshot"/>): the truth for a save
+/// and for a game that shows the home next.</item>
 /// </list>
 /// </summary>
 internal static class HomeDeciders
@@ -80,12 +82,12 @@ internal static class HomeDeciders
         WorldActionService.LocalIsHost ? HomeRules.ShowsHere(home) : HomeRules.Same(HomeRules.HomeOf(HostActor), home);
 
     /// <summary>
-    /// The game deciding a change to a home in a shared world: the host for its own home ("") and the home its game shows (or
-    /// takes over), else the client the host named; 0 when nobody does (no game shows it).
+    /// The game deciding a change to a home in a shared world: the host for the home its game shows (or takes over), else the
+    /// client the host named; 0 when nobody does (no game shows it). Null (no home): the host.
     /// </summary>
     public static int DeciderOf(string home)
     {
-        if (string.IsNullOrEmpty(home) || HostShows(home))
+        if (home == null || HostShows(home))
         {
             return HostActor;
         }
@@ -100,7 +102,7 @@ internal static class HomeDeciders
     public static bool ClientDecides(string home, out int decider)
     {
         decider = 0;
-        if (string.IsNullOrEmpty(home) || !WorldActionService.InSharedWorld)
+        if (home == null || !WorldActionService.InSharedWorld)
         {
             return false;
         }
@@ -111,7 +113,7 @@ internal static class HomeDeciders
 
     /// <summary>Whether this game (a client) decides that home now: it shows it and the host named it.</summary>
     public static bool DecidesHere(string home) =>
-        !string.IsNullOrEmpty(home) && WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost && HomeRules.ShowsHere(home) &&
+        home != null && WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost && HomeRules.ShowsHere(home) &&
         s_Deciders.TryGetValue(home, out int actor) && actor == LocalActor && LocalActor != 0;
 
     /// <summary>Whether this game (a client) decides the home it shows.</summary>
@@ -119,7 +121,8 @@ internal static class HomeDeciders
 
     /// <summary>
     /// The home a request is routed by (the host passes it on to that home's decider): a home action's home that is not told
-    /// (<see cref="HomeRules.ExemptFromRule"/>), or the home a copy is asked of. Null: routed as before (A-18b).
+    /// (<see cref="HomeRules.ExemptFromRule"/>), or the home a copy is asked of. Null: routed as before (A-18b). The host's
+    /// home only while a client decides it: while the host shows it, its areas' rule (G-11) holds as before.
     /// </summary>
     public static string RoutedHome(WorldAction request)
     {
@@ -128,13 +131,14 @@ internal static class HomeDeciders
             return null;
         }
 
-        if (request.Kind == WorldActionKind.Home)
-        {
-            return HomeHandler.CopyOf(request);
-        }
-
-        return request.IsHomeAction && request.Home.Length > 0 && !HomeRules.IsExempt(request) ? request.Home : null;
+        string home = request.Kind == WorldActionKind.Home
+            ? HomeHandler.CopyOf(request)
+            : request.IsHomeAction && !HomeRules.IsExempt(request) ? request.Home : null;
+        return home != null && home.Length == 0 && !ClientDecides(home, out _) ? null : home;
     }
+
+    /// <summary>Whether the host is taking that home over now (its switch waits for the decider's last snapshot).</summary>
+    public static bool TakingOver(string home) => s_TakingOver != null && HomeRules.Same(home, s_TakingOver);
 
     // ------------------------------------------------------------------ the host's table
 
@@ -176,7 +180,7 @@ internal static class HomeDeciders
         Dictionary<string, List<int>> showing = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
         foreach (KeyValuePair<int, string> pair in HomeRules.ShownByActor())
         {
-            if (pair.Key == host || string.IsNullOrEmpty(pair.Value))
+            if (pair.Key == host || pair.Value == null)
             {
                 continue;
             }
@@ -194,7 +198,7 @@ internal static class HomeDeciders
             s_Deciders.TryGetValue(home, out int now);
             showing.TryGetValue(home, out List<int> clients);
             int want;
-            if (HomeRules.ShowsHere(home) || HomeRules.Same(home, s_TakingOver))
+            if (HomeRules.ShowsHere(home) || TakingOver(home))
             {
                 want = host;
             }
@@ -317,7 +321,7 @@ internal static class HomeDeciders
     /// </summary>
     public static async UniTask<string> SendSnapshot(string home, int ask)
     {
-        if (!WorldActionService.InSharedWorld || WorldActionService.LocalIsHost || string.IsNullOrEmpty(home) || !HomeRules.Same(home, HomeRules.ShownKey))
+        if (!WorldActionService.InSharedWorld || WorldActionService.LocalIsHost || home == null || !HomeRules.Same(home, HomeRules.ShownKey))
         {
             return "no snapshot: this game does not show that home";
         }
@@ -432,7 +436,7 @@ internal static class HomeDeciders
     /// </summary>
     public static async UniTask<string> TakeOver(string home)
     {
-        if (!WorldActionService.InSharedWorld || !WorldActionService.LocalIsHost || string.IsNullOrEmpty(home))
+        if (!WorldActionService.InSharedWorld || !WorldActionService.LocalIsHost || home == null)
         {
             return "nothing to take over";
         }

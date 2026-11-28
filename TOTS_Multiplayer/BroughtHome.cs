@@ -105,6 +105,7 @@ internal static class BroughtHome
         HomeRecord home = Build(saveName, log);
         record.Home = home;
         HomeRules.NoteHomeMade(record.UserID);
+        HomeAccess.ForNewHome(record); // A-18d: the host's default
         return Done(owner, saveName, home, log, start);
     }
 

@@ -14,7 +14,7 @@ A new one goes in this table: ID, severity, area, one line.
 
 | ID | Severity | Area | What |
 |---|---|---|---|
-| BUG-87 | Low | Homes (A-18b) | After decorate mode is refused (another player's home, or one the host has not chosen), the map opens when Select is let go |
+| BUG-87 | Low | Homes (A-18b) | After decorate mode is refused (a home the player may not change), the map opens when Select is let go |
 
 ---
 
@@ -34,7 +34,7 @@ None open.
 
 ### BUG-87 — the map opens after a refused decorate mode
 
-Found 2026-11-28 in A-18b's third slice (`TEST-RUNS.md`). Holding Select in a home the edit rule refuses shows the toast ("Not your choice") and decorate mode stays shut, as it should, but the map then opens. The game's long press calls `InteractionInput.DoOpenDecorationMode`, refused by a prefix on `HomeDecorDecorateGameState.EnableIntoHomeDecor`; normally the game's state changes there and the press's release goes nowhere. A prefix on `InteractionInput.StartOpeningMap` that keeps the map shut for a moment after a refusal (and while Select is held, `HomeRules.MapQuiet`) did not stop it in the test harness's hold (2.2 s), so the map opens by another path not found yet. Harmless: closing the map is all it takes.
+Found 2026-11-28 in A-18b's third slice (`TEST-RUNS.md`). Holding Select in a home the edit rule refuses shows the toast ("Not your choice") and decorate mode stays shut, as it should, but the map then opens. The game's long press calls `InteractionInput.DoOpenDecorationMode`, refused by a prefix on `HomeDecorDecorateGameState.EnableIntoHomeDecor`; normally the game's state changes there and the press's release goes nowhere. A prefix on `InteractionInput.StartOpeningMap` that keeps the map shut for a moment after a refusal (and while Select is held, `HomeRules.MapQuiet`) did not stop it in the test harness's hold (2.2 s), so the map opens by another path not found yet. Harmless: closing the map is all it takes. Seen again 2026-11-29 with A-18d: every decorate mode refused because the home's owner has not let the player change it opened the map the same way.
 
 ---
 

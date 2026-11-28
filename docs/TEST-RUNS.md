@@ -2,6 +2,30 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — A-18d: who may change a home, and the host's home decided as any other, Direct, two and three copies on one machine
+
+Build of A-18d (`HomeAccess.cs`, `HomeRules.cs`, `HomeActions.cs` op Access, `MailboxPeopleTab.cs`, save block version 7) with the host's home decided as any other (`HomeDeciders.cs`, `HomeLayer.KeepBaseSnapshot`; the user's review of A-18c). Direct, one machine: the host (instance 1, the test save, "MrPlayer Tunnelly"), Balbo (instance 2, his own home) and a third copy (instance 3, user `ce986…`, also named MrPlayer Tunnelly, his own home). The saves and the host's config were restored afterwards.
+
+| Step | Seen |
+|---|---|
+| The host loads the test save (block version 6) | "1 home(s) with no say yet … take the host's default: only the owner"; every home "only the owner"; Balbo, joining, read the same from the host's world |
+| Balbo at the host's home holds Select for decorate mode | Refused with the toast "Only MrPlayer Tunnelly may change this home. They can let others at the letterbox, on its People page." (the map then opened: BUG-87) |
+| The host's People tab: "Who may change your home" → the choice pressed | "Everyone", told to Balbo; Balbo placed the host's Simple Side Table from its Storage |
+| The host shows Balbo's home | Balbo (at the host's home) named its decider; his first snapshot kept into the host's hidden home ("119 switched-off item(s) replaced by 119"); the host's own refusal there: "Only Balbo Smallburrow may change this home" |
+| Balbo moves the table and restyles a wall (blue circles) in the host's home | Done on his game as the decider; snapshots kept by the host |
+| The host shows its own home again | "Taken over from actor 2" with his last snapshot, 0.82 s; placed fingerprint `d57c79e361b8` and styling `158480fdd404` on both games |
+| Balbo in decorate mode; the host sets "Only you"; Balbo moves the table | His game placed it at once; the host refused it ("Balbo Smallburrow may not change your home (only the owner)", code `access`); the table went back, both games `d57c79e361b8`; Balbo's toast |
+| The host chooses Chosen players and ticks Balbo | The page listed the world's five other players three at a time with More players (1 of 2); "Chosen players (1)"; Balbo may change it on all games |
+| The third copy joins, goes to the host's home | Refused decorate mode ("MrPlayer Tunnelly has not chosen you to change this home …") and a pantry move (backpack and pantry unchanged) |
+| Balbo chooses the host for his home; the host at Balbo's home | Refused decorate mode before; after, it placed Balbo's side table from his Storage |
+| The host saves (`save_checkpoint`) | Collected Balbo's snapshot of the host's home (he decided it) in 0.14 s; `save_contents`: Balbo's home "chosen players: MrPlayer Tunnelly", the host's home "chosen players: Balbo Smallburrow", the others "only the owner" |
+| Restart of both games (new build: only changed items remade), reload, Balbo's rejoin | The same settings on both. Balbo deciding the host's home again moved the table: the host's snapshot "118 switched-off item(s) unchanged, 1 taken away, 1 made"; after the take-over `5408513fb86f` on both |
+| The host's default on (`Everyone May Change New Homes`); the host loads a save with no multiplayer block and hosts | The host's home "everyone"; Balbo, joining with no home there, may change it; his new home there (Make a new home) "everyone", told to his game |
+| Back in the test world: the host "Only you"; Balbo plants a tomato in the host's garden | Planting mode refused with the toast, the seed kept; after the host chose him, planted |
+| Logs | No exception from the mod on any of the three games |
+
+Not seen: a styling commit or a harvest refused (the same checks as decorate mode and watering), a Steam room.
+
 ## 2026-11-29 — A-18c: editing in any home, Direct, two and three copies on one machine
 
 Build of A-18c (`HomeDeciders.cs`, `HomeRules.cs`, `HomeActions.cs`, `HomeLayer.cs`, `WorldActionService.cs`; `systems/22-homes.md` section 11). Direct, one machine: the host (instance 1, the test save, "MrPlayer Tunnelly") showing its own home, Balbo (instance 2, his own home from A-18b) and, for the forwarding, Drogo (instance 3, his own new home). The saves were restored afterwards.

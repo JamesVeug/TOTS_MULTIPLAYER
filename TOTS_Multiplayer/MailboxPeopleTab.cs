@@ -17,9 +17,10 @@ namespace Multiplayer;
 /// <summary>
 /// A third tab on the letterbox screen, People (A-18b, <c>docs/systems/22-homes.md</c>), after New Post and Letter Archive:
 /// the homes of this world with who is in each, and for a player who joined with no home, Make a new home and Bring my home
-/// from a save (A-18f: a list of this player's saves, four at a time, <see cref="BroughtHome"/>). Choosing a home
-/// shows it on this game (<see cref="HomeLayer.Show"/>). Shown in a room, or offline in a world that keeps other players'
-/// records. Built
+/// from a save (A-18f: a list of this player's saves, four at a time, <see cref="BroughtHome"/>), and for a player with a
+/// home who may change it (A-18d, <see cref="HomeAccess"/>: a page with the choice, Only you, Everyone or Chosen players,
+/// and the players of the world to tick, three at a time). Choosing a home shows it on this game (<see cref="HomeLayer.Show"/>).
+/// Shown in a room, or offline in a world that keeps other players' records. Built
 /// from the screen's own parts: the tab is a copy of the Letter Archive tab (added to the screen's <c>ModeSelectorUI</c>, so
 /// LB / RB and the tab's look work as the game's), each row a copy of the screen's own small button. The screen's
 /// <c>DisplayState</c> stays at the archive while the tab shows (the game knows two states); the patches in
@@ -59,6 +60,7 @@ internal static class MailboxPeopleTab
     {
         Showing = false;
         s_Picking = false;
+        s_Access = false;
         try
         {
             ModeSelectorUI selector = screen.m_ModeSelectorUI;
@@ -168,6 +170,7 @@ internal static class MailboxPeopleTab
 
         Showing = false;
         s_Picking = false;
+        s_Access = false;
         if (s_Rows?.Panel != null)
         {
             s_Rows.Panel.SetActive(false);
@@ -208,10 +211,20 @@ internal static class MailboxPeopleTab
     private const string BackKey = "back";
     private const string MoreKey = "more";
     private const int SavesPerPage = 4;
+    private const string AccessKey = "access";
+    private const string ChoiceKey = "access:choice";
+    private const string PlayerPrefix = "access:player:";
+    private const string MorePlayersKey = "access:more";
+    private const int PlayersPerPage = 3;
 
     // Bring my home from a save: the tab lists this player's saves instead of the homes
     private static bool s_Picking;
     private static int s_SavesPage;
+
+    // Who may change my home (A-18d): the tab shows the choice and the players instead of the homes
+    private static bool s_Access;
+    private static int s_PlayersPage;
+    private static string s_SelectKey;
 
     private static string CurrentKey => HomeLayer.ShownOwner == null ? OwnKey : RecordPrefix + HomeLayer.ShownOwner;
 
@@ -242,12 +255,18 @@ internal static class MailboxPeopleTab
             listed.Add(host);
         }
 
+        if (!client)
+        {
+            rows.Add((AccessKey, "Who may change your home: " + HomeAccess.Of("").Words));
+        }
+
         if (client && local != null)
         {
             listed.Add(local);
             if (HomeRules.HasHome(local))
             {
                 rows.Add((RecordPrefix + local, "Your home" + Who(local)));
+                rows.Add((AccessKey, "Who may change your home: " + HomeAccess.Of(local).Words));
             }
             else
             {
@@ -317,6 +336,102 @@ internal static class MailboxPeopleTab
         return rows;
     }
 
+    /// <summary>The players this world knows (its records, and the room's), but this player: by user ID, with their names.</summary>
+    private static List<(string userId, string name)> WorldPlayers()
+    {
+        Dictionary<string, string> players = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (NetworkPlayerData record in NetworkPlayerSaveDataManager.Instance?.AllPlayerData ?? new List<NetworkPlayerData>())
+        {
+            if (record?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(record.UserID))
+            {
+                players[record.UserID] = HomeRules.PlayerName(record.UserID);
+            }
+        }
+
+        foreach (IRoomPlayer player in WorldActionService.PlayersInRoom())
+        {
+            if (player?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(player.UserID) && !players.ContainsKey(player.UserID))
+            {
+                players[player.UserID] = HomeRules.PlayerName(player.UserID);
+            }
+        }
+
+        return players.OrderBy(p => p.Value, StringComparer.OrdinalIgnoreCase).Select(p => (p.Key, p.Value)).ToList();
+    }
+
+    /// <summary>Who may change my home: Back, the choice (each press the next one), and with Chosen players a page of the world's players to tick.</summary>
+    private static List<(string key, string label)> AccessRows()
+    {
+        List<(string, string)> rows = new List<(string, string)> { (BackKey, "Back to the homes") };
+        string home = HomeAccess.OwnHome();
+        if (home == null)
+        {
+            rows.Add((NonePrefix, "You have no home yet"));
+            return rows;
+        }
+
+        HomeAccess access = HomeAccess.Of(home);
+        rows.Add((ChoiceKey, "Who may change your home: " + access.Words));
+        if (access.Who != HomeAccess.Choice.Chosen)
+        {
+            return rows;
+        }
+
+        List<(string userId, string name)> players = WorldPlayers();
+        if (players.Count == 0)
+        {
+            rows.Add((NonePrefix, "No other player has been in this world yet"));
+            return rows;
+        }
+
+        int pages = (players.Count + PlayersPerPage - 1) / PlayersPerPage;
+        s_PlayersPage = ((s_PlayersPage % pages) + pages) % pages;
+        foreach ((string userId, string name) in players.Skip(s_PlayersPage * PlayersPerPage).Take(PlayersPerPage))
+        {
+            bool chosen = access.Chosen.Any(c => string.Equals(c, userId, StringComparison.OrdinalIgnoreCase));
+            rows.Add((PlayerPrefix + userId, $"{name}: {(chosen ? "may change it" : "may not")}"));
+        }
+
+        if (pages > 1)
+        {
+            rows.Add((MorePlayersKey, $"More players ({s_PlayersPage + 1} of {pages})"));
+        }
+
+        return rows;
+    }
+
+    /// <summary>A row of the access page: the next choice, or a player ticked or unticked; the owner's game keeps it and tells the room.</summary>
+    private static void ChooseAccess(string key)
+    {
+        string home = HomeAccess.OwnHome();
+        if (home == null)
+        {
+            return;
+        }
+
+        HomeAccess access = HomeAccess.Of(home).Clone();
+        if (key == ChoiceKey)
+        {
+            access.Who = access.Who == HomeAccess.Choice.OnlyMe ? HomeAccess.Choice.Everyone
+                : access.Who == HomeAccess.Choice.Everyone ? HomeAccess.Choice.Chosen
+                : HomeAccess.Choice.OnlyMe;
+            s_PlayersPage = 0;
+        }
+        else if (key.StartsWith(PlayerPrefix, StringComparison.Ordinal))
+        {
+            string userId = key.Substring(PlayerPrefix.Length);
+            if (access.Chosen.RemoveAll(c => string.Equals(c, userId, StringComparison.OrdinalIgnoreCase)) == 0)
+            {
+                access.Chosen.Add(userId);
+            }
+        }
+
+        s_SelectKey = key;
+        Debug.Log($"[Homes] Chosen on the People tab: who may change {HomeRules.HomeName(home)}: {access}");
+        HomeAccess.SetOwn(access);
+        Rebuild();
+    }
+
     /// <summary>Rebuilds the rows when the tab shows (a switch, a home made, a player's choice told).</summary>
     public static void Refresh()
     {
@@ -343,7 +458,7 @@ internal static class MailboxPeopleTab
         }
 
         rows.Items.Clear();
-        foreach ((string key, string label) in s_Picking ? SaveRows() : Homes())
+        foreach ((string key, string label) in s_Picking ? SaveRows() : s_Access ? AccessRows() : Homes())
         {
             GameObject row = UnityEngine.Object.Instantiate(rows.Template, rows.Panel.transform, false);
             row.name = "Home_" + key;
@@ -383,9 +498,12 @@ internal static class MailboxPeopleTab
         rows.Screen.m_DefaultUISelection?.SetSelectables(buttons, 0);
         if (buttons.Count > 0 && EventSystem.current != null)
         {
-            int current = Math.Max(0, rows.Items.FindIndex(i => i.key == CurrentKey));
+            int current = s_SelectKey != null ? rows.Items.FindIndex(i => i.key == s_SelectKey) : -1;
+            current = current >= 0 ? current : Math.Max(0, rows.Items.FindIndex(i => i.key == CurrentKey));
             EventSystem.current.SetSelectedGameObject(buttons[current].gameObject);
         }
+
+        s_SelectKey = null;
     }
 
     /// <summary>A row chosen (a click, or the game's confirm on it); also what the control tool presses.</summary>
@@ -403,16 +521,35 @@ internal static class MailboxPeopleTab
                 s_SavesPage = 0;
                 Rebuild();
                 return;
+            case AccessKey:
+                s_Access = true;
+                s_PlayersPage = 0;
+                s_SelectKey = ChoiceKey;
+                Rebuild();
+                return;
             case BackKey:
+                s_SelectKey = s_Access ? AccessKey : null;
                 s_Picking = false;
+                s_Access = false;
                 Rebuild();
                 return;
             case MoreKey:
                 s_SavesPage++;
                 Rebuild();
                 return;
+            case MorePlayersKey:
+                s_PlayersPage++;
+                s_SelectKey = MorePlayersKey;
+                Rebuild();
+                return;
             case NonePrefix:
                 return;
+        }
+
+        if (key == ChoiceKey || key.StartsWith(PlayerPrefix, StringComparison.Ordinal))
+        {
+            ChooseAccess(key);
+            return;
         }
 
         if (key.StartsWith(NonePrefix, StringComparison.Ordinal))
@@ -498,6 +635,7 @@ internal static class MailboxPeopleTab
         enabled = Enabled,
         rows = s_Rows?.Items.Select(i => new { key = i.key, text = i.text != null ? i.text.text : null }).ToList(),
         pickingSave = s_Picking,
+        access = s_Access ? AccessRows().Select(r => new { r.key, r.label }).ToList() : null,
         saves = s_Picking ? SaveRows().Select(r => new { r.key, r.label }).ToList() : null,
         homes = Homes().Select(h => new { h.key, h.label }).ToList(),
         switches = Switches,

@@ -51,6 +51,7 @@ internal static class NewHome
         HomeRecord home = await Build(log);
         record.Home = home;
         HomeRules.NoteHomeMade(record.UserID);
+        HomeAccess.ForNewHome(record); // A-18d: the host's default
         float seconds = Time.realtimeSinceStartup - start;
         Debug.Log($"[Homes] Made a new home for {owner} ({seconds:0.00} s): {home.Summary}; {string.Join("; ", log)}");
         return new { made = true, seconds = Math.Round(seconds, 2), home = home.Summary, log };

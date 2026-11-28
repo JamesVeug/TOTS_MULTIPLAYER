@@ -422,6 +422,10 @@ public partial class NetworkPlayerSaveDataManager
             writer.Write(record);
         }
 
+        // Version 7 (A-18d): who may change the host's own home (the game's own blocks)
+        writer.Write(HomeAccess.Base != null);
+        HomeAccess.Base?.Write(writer);
+
         LastWriteRecords = records.Count;
         LastWriteAway = away;
         Debug.Log($"[NetworkPlayerSaveDataManager] Wrote {records.Count} player record(s), {away} of them for players who are not here");
@@ -444,6 +448,10 @@ public partial class NetworkPlayerSaveDataManager
             // No multiplayer data in this save: a single player save, or a new game.
             // The only stored player is the local one.
             EnsureLocalPlayer();
+
+            // A world new to this mod: the host's own home takes the host's default on who may change it (A-18d)
+            HomeAccess.Base = null;
+            HomeAccess.ApplyDefaults(AllPlayerData, host: !RealtimeService.WorldActionService.JoiningAsClient);
 
             m_WorldReady = true;
             SyncRemotePlayersWithRoom();
@@ -475,6 +483,7 @@ public partial class NetworkPlayerSaveDataManager
                 case 4:
                 case 5:
                 case 6:
+                case 7:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -508,10 +517,12 @@ public partial class NetworkPlayerSaveDataManager
     /// <summary>
     /// Versions 1 to 6: the same layout, except that each version 2 record ends with its inventory flag, each version 3
     /// record then with its fishing counters (A-07), each version 4 record then with its mail (A-05), each version 5
-    /// record then with its clubs, missions and tutorials (A-11), and each version 6 record then with its home (A-18b).
+    /// record then with its clubs, missions and tutorials (A-11), each version 6 record then with its home (A-18b), and
+    /// version 7 records then with who may change that home, and the block then with who may change the host's (A-18d).
     /// </summary>
     private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {
+        HomeAccess.Base = null;
         // Blocks written before the household inventories were left to InventoryManager carry a copy of them.
         // Step over it. It must never be applied: InventoryManager has already loaded the real ones.
         int inventoryCount = reader.ReadInt32();
@@ -549,6 +560,14 @@ public partial class NetworkPlayerSaveDataManager
             }
             // Otherwise the player is not here: no hobbit; the record stays for their next join and is saved again (G-21).
         }
+
+        if (version >= 7 && reader.ReadBoolean())
+        {
+            HomeAccess.Base = HomeAccess.Read(reader);
+        }
+
+        // The host (or offline): homes with no say yet on who may change them take its default (A-18d); a joiner reads the host's
+        HomeAccess.ApplyDefaults(AllPlayerData, host: !RealtimeService.WorldActionService.JoiningAsClient);
     }
 
     /// <summary>

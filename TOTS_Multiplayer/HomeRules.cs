@@ -13,11 +13,11 @@ namespace Multiplayer;
 /// <item>Every game knows every player's shown home: told with <see cref="WorldActionKind.Home"/> op Shown (in order with
 /// every other world action) and carried in the join snapshot. A home is a key: "" for the host's (the game's own), a
 /// player's user ID for theirs.</item>
-/// <item><b>The edit rule</b> (until A-18c): a home can be changed only while the host's game shows it, and another player's
-/// home only where the host decides the place (the host's game shows that home live). An action that changes a home carries
-/// it (<see cref="WorldAction.Home"/>): the actor's game checks the rule before it acts (<see cref="EditRefusal"/>), the game
-/// that decides checks it again (<see cref="RefusalForDecider"/>), and a game that shows another home does not apply the
-/// result (<see cref="ShowsHere"/>).</item>
+/// <item><b>The edit rule</b>: a home the host does not show is changed through its decider (A-18c, <see cref="HomeDeciders"/>,
+/// the host's own too), a player's home the host shows only where the host has the place loaded, and only by a player its
+/// owner lets (A-18d, <see cref="HomeAccess"/>). An action that changes a home carries it (<see cref="WorldAction.Home"/>):
+/// the actor's game checks the rule before it acts (<see cref="EditRefusal"/>), the game that decides checks it again
+/// (<see cref="RefusalForDecider"/>), and a game that shows another home does not apply the result (<see cref="ShowsHere"/>).</item>
 /// </list>
 /// </summary>
 internal static class HomeRules
@@ -211,6 +211,7 @@ internal static class HomeRules
         s_JoinTries = 0;
         s_JoinNextTry = 0f;
         HomeDeciders.ResetWorld();
+        HomeAccess.ResetWorld();
     }
 
     // ------------------------------------------------------------------ names
@@ -252,10 +253,10 @@ internal static class HomeRules
     /// <summary>
     /// The actor's game, before it acts on a home (or asks to): why it may not change the home it shows, or null. In a shared
     /// world only. <paramref name="areaKey"/> is the place's area for an action an area decides (empty: the host decides).
-    /// A-18c: a player's home the host does not show is changed through its decider (<see cref="HomeDeciders"/>); the host's
-    /// own home only while the host shows it.
+    /// A-18c: a home the host does not show, the host's own included, is changed through its decider (<see cref="HomeDeciders"/>).
+    /// A-18d: and only by a player its owner lets (<see cref="HomeAccess"/>), unless <paramref name="access"/> is false.
     /// </summary>
-    public static string EditRefusal(string areaKey)
+    public static string EditRefusal(string areaKey, bool access = true)
     {
         if (!WorldActionService.InSharedWorld)
         {
@@ -264,27 +265,33 @@ internal static class HomeRules
 
         string mine = ShownKey;
         string host = HostHome;
+        string rule = null;
         if (!Same(mine, host))
         {
-            if (WorldActionService.LocalIsHost)
+            if (!WorldActionService.LocalIsHost && HomeDeciders.DeciderOf(mine) == 0)
             {
-                return null;
+                rule = $"{Capital(HomeName(mine))} cannot be changed for a moment: try again.";
             }
-
-            if (mine.Length == 0)
-            {
-                return $"The host's home can be changed only while the host has it chosen at the letterbox. The host has chosen {HomeName(host)}.";
-            }
-
-            return HomeDeciders.DeciderOf(mine) == 0 ? $"{Capital(HomeName(mine))} cannot be changed for a moment: try again." : null;
         }
-
-        if (mine.Length > 0 && (!WorldActionService.HostDecidesArea(areaKey) || !WorldActionService.HostHasArea(areaKey)))
+        else if (mine.Length > 0 && (!WorldActionService.HostDecidesArea(areaKey) || !WorldActionService.HostHasArea(areaKey)))
         {
-            return $"{Capital(HomeName(mine))} can be changed only while the host is close by.";
+            rule = $"{Capital(HomeName(mine))} can be changed only while the host is close by.";
         }
 
-        return null;
+        return rule ?? (access ? HomeAccess.Refusal(mine, LocalUserId()) : null);
+    }
+
+    /// <summary>The actor's game: true (and the player told why) when the home's owner has not let this player change it (A-18d).</summary>
+    public static bool BlocksAccess(string home)
+    {
+        string why = home != null && WorldActionService.InSharedWorld ? HomeAccess.Refusal(home, LocalUserId()) : null;
+        if (why == null)
+        {
+            return false;
+        }
+
+        TellRefused(why);
+        return true;
     }
 
     /// <summary>
@@ -305,9 +312,10 @@ internal static class HomeRules
         {
             refusal = "the host is switching homes";
         }
-        else if (!isHost && request.Home.Length > 0)
+        else if (!isHost && HomeDeciders.RoutedHome(request) != null)
         {
-            // A-18c: a client decides a player's home it shows, when the host passes a request on to it
+            // A-18c: a client decides a home it shows (the host's too, while the host shows another), when the host passes a
+            // request on to it
             if (HomeLayer.Busy || !ShowsHere(request.Home))
             {
                 refusal = $"this game no longer shows {HomeName(request.Home)}";
@@ -340,6 +348,18 @@ internal static class HomeRules
         if (refusal != null)
         {
             code = RefusedCode;
+            RefusedByDecider++;
+            LastRefusal = refusal;
+            return refusal;
+        }
+
+        // A-18d: the home's owner lets the requester change it
+        string user = WorldActionService.UserIdOf(request.RequesterActor);
+        if (HomeAccess.Counts(request) && !HomeAccess.MayEdit(request.Home, user))
+        {
+            refusal = $"{(user != null ? PlayerName(user) : "that player")} may not change {HomeName(request.Home)} ({HomeAccess.Of(request.Home)})";
+            code = HomeAccess.RefusedCode;
+            HomeAccess.RefusedByAccess++;
             RefusedByDecider++;
             LastRefusal = refusal;
         }
@@ -395,7 +415,16 @@ internal static class HomeRules
             key = streaming.GetStreamingScene(player.transform.position)?.m_Key ?? "";
         }
 
-        return Blocks(key);
+        // A-18d: who may change the home counts inside it (the homestead or the house)
+        bool atHome = player != null && (HomeLayer.InShape(player.transform.position) || key.StartsWith(HomeLayer.InteriorPrefix, StringComparison.OrdinalIgnoreCase));
+        string why = EditRefusal(key, access: atHome);
+        if (why == null)
+        {
+            return false;
+        }
+
+        TellRefused(why);
+        return true;
     }
 
     /// <summary>The actor's game: true (and the player told why) when the edit rule refuses a change here.</summary>
@@ -458,7 +487,11 @@ internal static class HomeRules
     {
         if (refusal?.ReasonCode == RefusedCode)
         {
-            TellRefused(EditRefusal(refusal.AreaKey) ?? "That home cannot be changed now: the host has chosen another home at the letterbox.");
+            TellRefused(EditRefusal(refusal.AreaKey, access: false) ?? "That home cannot be changed now: try again in a moment.");
+        }
+        else if (refusal?.ReasonCode == HomeAccess.RefusedCode)
+        {
+            TellRefused(HomeAccess.Refusal(refusal.Home, LocalUserId()) ?? "The home's owner has not let you change it.");
         }
     }
 
@@ -589,5 +622,6 @@ internal static class HomeRules
         refusedByDecider = RefusedByDecider,
         lastRefusal = LastRefusal,
         deciders = HomeDeciders.Report(),
+        access = HomeAccess.Report(),
     };
 }

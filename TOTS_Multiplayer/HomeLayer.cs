@@ -1139,10 +1139,13 @@ internal static class HomeLayer
 
     /// <summary>
     /// The host: its copy of a home for a game about to show it: a record's home as kept (taken live first if the host shows
-    /// it), or for "" the host's own home, the base, as its live tiles, interiors, stores and universal styles hold it.
+    /// it), or for "" the host's own home, the base, as its live tiles, interiors, stores and universal styles hold it. A
+    /// client deciding a home (A-18c) makes its copy the same way; of the host's home only what it has live (a tile its copy
+    /// may be behind in, or an interior not loaded here, may be older than the host's).
     /// </summary>
     internal static HomeCopy MakeCopy(string key)
     {
+        bool client = WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost;
         HomeCopy copy = new HomeCopy { Owner = key ?? "" };
         if (!string.IsNullOrEmpty(key))
         {
@@ -1159,7 +1162,7 @@ internal static class HomeLayer
         HomeRecord home = new HomeRecord();
         foreach (StreamingScene scene in Scenes())
         {
-            if (IsInterior(scene) || !IsHomesteadArea(scene.m_Key) || !WorldActionService.IsAreaLive(scene.m_Key))
+            if (IsInterior(scene) || !IsHomesteadArea(scene.m_Key) || !WorldActionService.IsAreaLive(scene.m_Key) || (client && IsStaleTile(scene.m_Key)))
             {
                 continue;
             }
@@ -1187,6 +1190,10 @@ internal static class HomeLayer
             if (s_Shown == null && scene.m_Loader != null && scene.m_Loader.IsLoaded && scene.StreamedScene != null && WorldActionService.IsAreaLive(scene.m_Key))
             {
                 buffer = CaptureScene(scene);
+            }
+            else if (client)
+            {
+                continue; // not live here: the host's own buffer (G-12's copy) stays the truth
             }
             else if (s_Shown != null && s_BaseInteriors.TryGetValue(scene.m_Key, out byte[] kept))
             {
@@ -1223,7 +1230,8 @@ internal static class HomeLayer
 
         NormaliseStored(made.Home);
         record.Home = made.Home;
-        Record($"Kept {HomeRules.PlayerName(owner)}'s new home: {made.Home.Summary}");
+        HomeAccess.ForNewHome(record); // A-18d: the host's default on who may change it, told to every game
+        Record($"Kept {HomeRules.PlayerName(owner)}'s new home: {made.Home.Summary} (who may change it: {record.HomeAccess})");
     }
 
     /// <summary>
@@ -1282,6 +1290,209 @@ internal static class HomeLayer
         }
 
         return summary;
+    }
+
+    private static int s_RebuildingBase;
+
+    /// <summary>
+    /// The host, showing another home: its own home's decider (a client showing the host's home, which has no special rule:
+    /// the user, 2026-11-29) sent its snapshot, and the base, the game's own blocks hidden here, takes it: its stores,
+    /// universal styles and the interiors the decider had live at once; its placed items in the tiles both games have live are
+    /// made again from it a frame later (the old switched-off objects go first) and switched off; those in the decider's other
+    /// live tiles are placed with no object (those tiles' buffers come from their owner, G-12: the decider, or another game
+    /// showing the host's home). <paramref name="kept"/> is told a summary once the items are in.
+    /// </summary>
+    internal static void KeepBaseSnapshot(HomeCopy copy, Action<string> kept)
+    {
+        if (copy?.Home == null)
+        {
+            throw new InvalidOperationException("no home in the snapshot");
+        }
+
+        if (s_Shown == null)
+        {
+            throw new InvalidOperationException("this game shows the host's home: its own state is the latest");
+        }
+
+        AreaState.ApplyResult records = AreaState.ApplyItemRecords(copy.Records);
+        foreach (string id in StoreIds)
+        {
+            s_BaseStores[id] = copy.Home.Stores.TryGetValue(id, out List<ulong> ids) ? ids.ToList() : new List<ulong>();
+        }
+
+        NormaliseStored(copy.Home);
+        if (copy.Home.Styles != null)
+        {
+            s_BaseStyles = copy.Home.Styles;
+        }
+
+        int interiors = 0;
+        foreach (KeyValuePair<string, byte[]> pair in copy.Home.Interiors)
+        {
+            if (pair.Value == null)
+            {
+                continue;
+            }
+
+            // While another home shows, an interior's buffer field holds the base's (KeepBaseBuffer)
+            s_BaseInteriors[pair.Key] = pair.Value;
+            StreamingScene scene = Scenes().FirstOrDefault(s => s.m_Key == pair.Key);
+            if (scene != null)
+            {
+                scene.m_Buffer = pair.Value;
+            }
+
+            interiors++;
+        }
+
+        string summary = $"{copy.Home.Summary}; {records}" + (interiors > 0 ? $", {interiors} interior(s)" : "");
+        RebuildBase(copy, summary, kept).Forget();
+    }
+
+    /// <summary>
+    /// The base's placed items in the snapshot's tiles live here made again from it: one rebuild at a time, never during a
+    /// switch but the host's take-over of its own home (which waits for this snapshot).
+    /// </summary>
+    private static async UniTaskVoid RebuildBase(HomeCopy copy, string summary, Action<string> kept)
+    {
+        int generation = s_WorldGeneration;
+        float start = Time.realtimeSinceStartup;
+        while ((s_RebuildingBase > 0 || (s_Busy && !HomeDeciders.TakingOver(""))) && Time.realtimeSinceStartup - start < 30f)
+        {
+            await UniTask.Yield();
+        }
+
+        s_RebuildingBase++;
+        try
+        {
+            SameWorld(generation);
+            if (s_Shown == null)
+            {
+                summary += "; its placed items not made again (the host's home is shown now)";
+                return;
+            }
+
+            HashSet<string> live = new HashSet<string>(copy.Tiles.Where(WorldActionService.IsAreaLive), StringComparer.Ordinal);
+            Dictionary<ulong, HomeItem> wanted = copy.Home.Items.GroupBy(i => i.Id).ToDictionary(g => g.Key, g => g.First());
+            HashSet<ulong> dropped = new HashSet<ulong>();
+            int same = 0;
+            foreach (GameObject off in s_HiddenBase)
+            {
+                DynamicStreamedItem streamed = off != null ? off.GetComponent<DynamicStreamedItem>() : null;
+                Item item = ItemOf(streamed);
+                if (item == null || streamed.StreamingScene == null || !live.Contains(streamed.StreamingScene.m_Key))
+                {
+                    continue;
+                }
+
+                // Only what changed is made again: an item where the snapshot has it keeps its switched-off object
+                if (wanted.TryGetValue((ulong)item.ID, out HomeItem entry) && SamePlace(Describe(item), entry))
+                {
+                    same++;
+                    continue;
+                }
+
+                dropped.Add((ulong)item.ID);
+            }
+
+            int gone = dropped.Count > 0 ? DropHiddenBase(live, dropped) : 0;
+            if (gone > 0)
+            {
+                await UniTask.Yield(); // the old objects are gone
+                SameWorld(generation);
+                if (s_Shown == null)
+                {
+                    summary += "; its placed items not made again (the host's home is shown now)";
+                    return;
+                }
+            }
+
+            NormaliseStored(copy.Home);
+            StreamingManager streaming = Singleton<StreamingManager>.TryGetInstance(out StreamingManager found) ? found : null;
+            bool LiveHere(HomeItem entry) => streaming != null && streaming.GetStreamingScene(entry.Position) is StreamingScene scene && live.Contains(scene.m_Key);
+            HomeRecord here = new HomeRecord { Items = copy.Home.Items.Where(LiveHere).ToList() };
+            int placed = 0;
+            foreach (HomeItem entry in copy.Home.Items.Where(e => !LiveHere(e)))
+            {
+                Item item = DecorSync.FindItem(entry.Id);
+                if (item != null && item.ContextGameObject == null && IsHomeContext(item) && item.CurrentContext.ToString() != entry.Context)
+                {
+                    item.SwitchToNullContext();
+                }
+
+                if (RestoreContext(item, entry))
+                {
+                    placed++;
+                }
+            }
+
+            int made = ShowItems(here, out List<string> failed);
+            int hidden = 0;
+            foreach (HomeItem entry in here.Items)
+            {
+                GameObject shown = DecorSync.FindItem(entry.Id)?.ContextGameObject;
+                if (shown == null || !shown.activeSelf)
+                {
+                    continue;
+                }
+
+                // Into its tile now (the game's Kinetic.Start does it, which a switched-off object does not run), so the tile
+                // writes it
+                DynamicStreamedItem streamed = shown.GetComponent<DynamicStreamedItem>();
+                if (streamed != null && streamed.StreamingScene == null && streaming != null)
+                {
+                    streamed.SetScene(streaming.GetStreamingScene(RootPosition(shown)));
+                }
+
+                shown.SetActive(false);
+                s_HiddenBase.Add(shown);
+                s_HiddenBaseIds.Add(entry.Id);
+                hidden++;
+            }
+
+            // An item whose switched-off object went and that the home no longer has: in no place (a hand, a destruction)
+            HashSet<ulong> still = new HashSet<ulong>(copy.Home.AllItemIds);
+            int left = 0;
+            foreach (ulong id in dropped.Where(id => !still.Contains(id)))
+            {
+                Item item = DecorSync.FindItem(id);
+                if (IsHomeContext(item) && item.ContextGameObject == null)
+                {
+                    item.SwitchToNullContext();
+                    left++;
+                }
+            }
+
+            summary += $"; in {live.Count} tile(s) live here {same} switched-off item(s) unchanged, {gone} taken away, {hidden} made and switched off" +
+                       (placed > 0 ? $", {placed} placed again elsewhere" : "") + (left > 0 ? $", {left} no longer in the home" : "") +
+                       (failed.Count > 0 ? $"; not made: {string.Join(", ", failed.Take(5))}" : "");
+            if (Configs.Debug_TraceLogging)
+            {
+                Record($"Kept a snapshot of the host's home: {summary}");
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            summary += "; its placed items not made again: " + e.Message;
+        }
+        finally
+        {
+            s_RebuildingBase--;
+            kept?.Invoke(summary);
+        }
+    }
+
+    /// <summary>
+    /// The host stored an area owner's copy of a scene (G-12) as its buffer: while another home shows, an interior's buffer is
+    /// the base's (a client showing the host's home may own it), so the base's kept buffer follows.
+    /// </summary>
+    public static void KeptAreaBuffer(StreamingScene scene)
+    {
+        if (s_Shown != null && IsInterior(scene) && WorldActionService.LocalIsHost)
+        {
+            s_BaseInteriors[scene.m_Key] = scene.m_Buffer != null && scene.m_Buffer.Length > 0 ? scene.m_Buffer : null;
+        }
     }
 
     /// <summary>Whether this game has a home's interior loaded and live.</summary>
@@ -1423,8 +1634,16 @@ internal static class HomeLayer
         }
     }
 
-    /// <summary>A client going back to the host's home: its switched-off copies of the base's items in the tiles the host's copy holds are destroyed (the copy replaces them).</summary>
-    private static int DropHiddenBase(ICollection<string> tiles)
+    /// <summary>Whether a shown item stands where a home's entry has it (the same context, parent and display, within 1 cm and half a degree).</summary>
+    private static bool SamePlace(HomeItem now, HomeItem entry) =>
+        now.Context == entry.Context && now.ParentId == entry.ParentId && now.Display == entry.Display &&
+        (now.Position - entry.Position).sqrMagnitude < 0.0001f && Quaternion.Angle(now.Rotation, entry.Rotation) < 0.5f;
+
+    /// <summary>
+    /// A client going back to the host's home: its switched-off copies of the base's items in the tiles the host's copy holds are
+    /// destroyed (the copy replaces them); with <paramref name="only"/>, only those items' (the host keeping a snapshot).
+    /// </summary>
+    private static int DropHiddenBase(ICollection<string> tiles, ICollection<ulong> only = null)
     {
         int count = 0;
         for (int i = s_HiddenBase.Count - 1; i >= 0; i--)
@@ -1438,6 +1657,10 @@ internal static class HomeLayer
             }
 
             Item item = ItemOf(streamed);
+            if (only != null && (item == null || !only.Contains((ulong)item.ID)))
+            {
+                continue;
+            }
             if (item != null)
             {
                 s_HiddenBaseIds.Remove((ulong)item.ID);
@@ -1713,6 +1936,12 @@ internal static class HomeLayer
                 NetworkPlayerData record = RecordOf(owner);
                 target = HomeFor(owner);
                 owner = record?.UserID ?? owner;
+            }
+            else if (shared)
+            {
+                // Its own home, which a client may decide meanwhile as any other: that client's last snapshot into the base first
+                log.Add(await HomeDeciders.TakeOver(""));
+                SameWorld(generation);
             }
 
             // 1. What this game shows now goes: the shown home's state into its record (the host's, offline) and its objects
