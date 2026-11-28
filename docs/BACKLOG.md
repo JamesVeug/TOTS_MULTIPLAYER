@@ -81,6 +81,7 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 18f | ~~A-18f Bring my home from a save~~ (**placed after A-18b by Claude**; **done 2026-11-29, seen in game**) | The user's decision 1: a player's first home brought from a save of theirs |
 | 18c | ~~A-18c Editing in any home: a home as an area~~ (**done 2026-11-29, seen in game**; the host's own home too, the user's review the same day) | A player decorates or gardens at their own home while the host is elsewhere |
 | 18d | ~~A-18d Who may edit a home~~ (**done 2026-11-29, seen in game**) | The user's edit rule (A-18) |
+| 18d2 | 4.12 Save compatibility: multiplayer and single-player saves, with and without the mod (added by the user 2026-11-29; **placed next by Claude, review**: the homes, A-18b to A-18d, changed what a save holds the most; any incompatibility found goes to the user before it is fixed) | A save must load and keep its data whichever way it is played |
 | 18e | A-18e Beds, kitchens, meals and eggs per home | The night and meals with several homes |
 | 19 | A-19 Letters players write to each other (added by the user 2026-11-26; **placed here by Claude**) | Players could leave each other messages that wait in the mailbox |
 | 20 | A-20 Inviting other players to a shared meal (added by the user 2026-11-26; **placed here by Claude**, after A-19, whose letters it may use) | Players could plan a meal together instead of happening to be at the table |
@@ -857,6 +858,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 | 4.9 | ~~Mod and game version check on join~~ (done 2026-11-22, seen in game with the test aid; other mods made to refuse too the same day, **decided by the user 2026-11-22: the same game and mods are required**, seen with the test aid's extra mod). The joiner's snapshot request carries its build identity (`BuildIdentity`: the mod's version and a hash of the module version IDs of its five assemblies, the game's `Application.version` and `Assembly-CSharp`'s module version ID, the other BepInEx plugins by GUID and version, TOTS_Control left out); the host refuses a different mod or game build (`JoinRefused`, with the reason; an older mod, which sends none, gets no answer and its join times out) and the joiner checks the host's identity in the snapshot before applying anything (an older host's has none). Other plugins that differ (one game has a mod the other lacks, or has it in another version) refuse the join too. Not done: telling the player on screen (a join from the main menu shows nothing on failure yet: 5.9) | F-42 |
 | 4.10 | ~~Find why the pantry stopped opening in G-22's world, on both games and in the saves (BUG-66): the game or this mod; fix it if it is the mod's~~ (done 2026-11-21: neither. The game highlights the pantry only from inside its nook, and the harness's approach tried the 8 stand points nearest by path, none of them in the nook when coming in from the east. Fixed in TOTS_MCP (stand points the game's own touch test reaches from go first); both games opened it after the orchard walk and three shared nights) | `TEST-RUNS.md` 2026-11-21 |
 | 4.11 | ~~A shared world's save loaded alone (offline), played and saved, then hosted again: check every other player keeps their record~~ (detailed below; added by the user, 2026-11-26; **done 2026-11-26, seen in game: they do**) | — |
+| 4.12 | A repeatable test of save compatibility: multiplayer and single-player saves, each loaded and saved with the mod on, off and removed, and older saves with this build (detailed below; added by the user, 2026-11-29) | 4.11, BUG-45 |
 
 #### 4.4 — Reconnect after a drop and resync
 - **Detailed 2026-11-22 at the user's request** (priority row 3, after 4.3a). A drop is a connection lost without the player asking: the network goes, the router restarts, Photon times the client out. G-21 covers a player who leaves and joins again from the menu, and a killed process; this task covers a game that stays running and loses its connection.
@@ -912,6 +914,28 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
 - **Test aids:** `multiplayer_save_contents` (records in a save file), `multiplayer_progress`, `multiplayer_status` `inventories`, `save_load {host}`, `debug_next_day`; for "mod removed", move the plugin's folder out of `BepInEx\plugins` for one start (and back), with the saves backed up.
 - **Authority:** unchanged: the host's world holds every player's record (G-21); this is about the records surviving the host's solo play.
 - **Done means:** with two copies (`TESTING.md`): B leaves A's world with things of its own (items, coins, mail, a club level, a friendship level, an outfit); A plays alone with the multiplayer on through a night and a save, then hosts, and B rejoins with all of it; the same with A's session played with `Active` off, and once with the mod removed; every record's fingerprints compared before and after in the save files; what was lost, if anything, fixed or recorded as a bug; the runs in `TEST-RUNS.md`.
+
+#### 4.12 — Save compatibility: multiplayer and single-player saves, with and without the mod
+- **Added 2026-11-29 at the user's request:** "add a test that checks multiplayer saves against single player saves. Both should work and be backwards compatible with and without the multiplayer mod. If not alert me so i can decide on next steps".
+- **The user's rule for this task:** a combination that does not load, loses or changes data, or puts errors in the log is **reported to the user first**, with what was lost and in which combination, and is not fixed until the user has decided what to do.
+- **Why now:** 4.11 (2026-11-26) saw the other players' records kept with the multiplayer on, off and the mod removed, but before the homes. Since then the mod's block holds whole homesteads (version 6, A-18b) and who may change them (version 7, A-18d); a hidden home's items stay in the game's `ItemManager` placed with no object; the host's own home is written from the game's blocks while the host shows another (its tiles, interior, stores and universal styles, `HomeLayer`), and since 2026-11-29 from a client's snapshots. None of this has been loaded without the mod.
+- **The saves** (each kept as a fixed test save, outside the game's folder, with its checksums):
+  1. a single-player save the mod never touched (no multiplayer block);
+  2. a single-player save played and saved with the mod on, offline (the mod's block with one record);
+  3. a multiplayer save written by a host with others' records: their inventories, mail, progress, and homes of their own (made and brought), each home's setting, a home's garden planted;
+  4. the same written while the host showed another player's home, and while a client decided the host's home (A-18c);
+  5. older multiplayer saves (block versions 1 to 6, from the save backups of earlier tasks) loaded with this build;
+  6. a client's own save written offline after the host left it (4.3a).
+- **The ways to play each:** the mod on (offline, and hosted with a client joining), `Multiplayer` / `Active` off (BUG-45), and the mod's folder removed (ModdingTools stays). For each: load, play a little (an item made, a night), save, then load that save again the other ways, ending with the mod on and hosted.
+- **What to check, each time:**
+  - it loads to a player who can move, with no exception in the log;
+  - the world is the same as before (a fingerprint of what the game shows: the homestead's placed items and styling, the stores, the garden, the inventories and coins, the quests, the date), and the game's own save of it reads back the same;
+  - every multiplayer record, home and setting is the same byte for byte after a session without the mod (`multiplayer_save_contents`), and a client rejoining finds all of theirs;
+  - no item in two places and no clash of IDs (`multiplayer_item_ids`), and none of a hidden home's items lost, shown in the host's home, or left orphaned in a way the game complains of;
+  - a save written without the mod loads with it again and hosts.
+- **The test:** the repository has no automatic tests; the test is a harness run anyone can repeat: a control tool giving one fingerprint per part of a loaded world to compare between loads (or `multiplayer_save_contents` grown to give it), the fixed test saves, and the steps in `TESTING.md` (a script in TOTS_MCP if it can drive the whole matrix). Claude decides which in the session; each run is a section of `TEST-RUNS.md`, one row per save and way.
+- **Authority:** none: every game reads and writes its own saves.
+- **Done means:** the matrix run once on this build, every cell recorded as working or not; any that does not work told to the user with what was lost, and left as the user decides; the test saves, the tool and the steps committed so the run can be repeated after any change to what a save holds.
 
 ### M5 — Session UX
 
