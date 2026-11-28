@@ -799,8 +799,9 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             refusal = "the household has them already (or someone's inventory does)";
             code = WorldAction.Reasons.Gone;
         }
-        else if (!to.CanAdd(items))
+        else if ((s_DecidingHome == null || HomeRules.ShowsHere(s_DecidingHome)) && !to.CanAdd(items))
         {
+            // (A-18b: a home the host does not show takes them into its record's store, the live one's room aside)
             refusal = $"the {to.ID} is full";
             code = WorldAction.Reasons.NoRoom;
         }
@@ -1229,20 +1230,45 @@ public sealed class StorageMoveHandler : IWorldActionHandler
 
         GameInventory to = Find(manager, move.To);
         List<Item> items = move.Ids.Select(FindItem).Where(i => Contains(to, i)).ToList();
+        string hiddenHome = null;
         if (items.Count == 0)
         {
-            return;
+            // A-18b: the reward went into this player's own home, not shown here (its copy's store)
+            foreach (string home in new[] { HomeRules.OwnHomeOf(NetworkPlayerSaveDataManager.LocalUserID), "" }.Where(h => h != null).Distinct())
+            {
+                List<ulong> taken = HomeLayer.TakeFromHiddenStore(home, move.To, move.Ids);
+                if (taken.Count > 0)
+                {
+                    hiddenHome = home;
+                    items = taken.Select(FindItem).Where(i => i != null).ToList();
+                    break;
+                }
+            }
+
+            if (items.Count == 0)
+            {
+                return;
+            }
         }
 
         GameInventory backpack = manager.Backpack;
         if (backpack != null && backpack.CanAdd(items))
         {
-            to.Remove(items);
+            if (hiddenHome == null)
+            {
+                to.Remove(items);
+            }
+
             backpack.AddRange(items, showGainedItemPrompt: true);
             Debug.LogWarning($"[StorageMove] The host's {to.ID} is full: {items.Count} {NameOf(items[0])} from this player's reward went into the backpack instead.");
         }
         else
         {
+            if (hiddenHome != null)
+            {
+                HomeLayer.AddToHiddenStore(hiddenHome, move.To, items.Select(i => (ulong)i.ID));
+            }
+
             Debug.LogWarning($"[StorageMove] The host's {to.ID} is full and so is this player's backpack: {items.Count} {NameOf(items[0])} " +
                              "from this player's reward stay in this game's copy only.");
         }

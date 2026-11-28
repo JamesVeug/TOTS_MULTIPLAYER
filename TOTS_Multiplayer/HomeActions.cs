@@ -318,7 +318,7 @@ public sealed class HomeHandler : IWorldActionHandler
             throw new InvalidOperationException("A copy of a home is already on its way");
         }
 
-        WorldAction result = await waiting.Task;
+        WorldAction result = await Answer(waiting, "a copy of the home");
         Read(result.Data, out _, out byte[] body);
         HomeCopy copy = HomeCopy.Deserialize(Unpack(body));
         CopiesReceived++;
@@ -336,7 +336,20 @@ public sealed class HomeHandler : IWorldActionHandler
             throw new InvalidOperationException("A new home is already on its way to the host");
         }
 
-        await waiting.Task;
+        await Answer(waiting, "the new home");
+    }
+
+    /// <summary>The host's answer, or an exception after 20 s (a request the room's change dropped is never answered).</summary>
+    private static async UniTask<WorldAction> Answer(UniTaskCompletionSource<WorldAction> waiting, string what)
+    {
+        (bool answered, WorldAction result) = await UniTask.WhenAny(waiting.Task, UniTask.Delay(TimeSpan.FromSeconds(20), ignoreTimeScale: true));
+        if (!answered)
+        {
+            waiting.TrySetCanceled();
+            throw new InvalidOperationException($"The host did not answer with {what} in 20 s");
+        }
+
+        return result;
     }
 
     public static object Report() => new { copiesServed = CopiesServed, copiesReceived = CopiesReceived, homesKept = HomesKept, lastCopy = LastCopy };

@@ -171,13 +171,20 @@ internal static class HomeRules
         s_Shown.Clear();
         s_HomesMade.Clear();
         s_JoinTries = 0;
+        s_JoinShownFor = -1;
     }
 
-    /// <summary>A new world.</summary>
+    /// <summary>
+    /// A new world. In a room the table of who shows which home stays (a client's world reloaded by a resync or reconnect
+    /// read it from the join snapshot just before): only this game shows the host's home again, and says so, or shows its own
+    /// again, once free (<see cref="TickJoin"/>).
+    /// </summary>
     public static void ResetWorld()
     {
-        s_Shown.Clear();
-        s_HomesMade.Clear();
+        s_Shown.Remove(WorldActionService.LocalActorNumber);
+        s_JoinShownFor = -1;
+        s_JoinTries = 0;
+        s_JoinNextTry = 0f;
     }
 
     // ------------------------------------------------------------------ names
@@ -420,6 +427,7 @@ internal static class HomeRules
         string local = NetworkPlayerSaveDataManager.LocalUserID;
         if (local == null || !HasHome(local) || ShowsHere(local))
         {
+            HomeHandler.TellShown(); // the room may think this game shows another home (from before a reload)
             return;
         }
 

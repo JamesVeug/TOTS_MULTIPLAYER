@@ -26,7 +26,25 @@ Build of A-18b's third slice (`HomeRules.cs`, `HomeActions.cs`, `HomeHobbits.cs`
 | Last build (the review's fixes) | Offline load: "237 item(s) of 2 hidden home(s) placed again"; host, Balbo's join and his own home shown; Balbo's switch to the host's home; decorate refused with the toast (the map still opened, BUG-87) |
 | Logs | No exception from the mod |
 
-Not seen: the styling screen's and the kitchen's refusals (code read, the same rule), a client switching while the host places an item (the review's mid-switch fix, compiled), the host buying while alone and showing another home (compiled).
+Not seen: the styling screen's and the kitchen's refusals (code read, the same rule).
+
+**The second review's build** (the same day, two copies, Direct): a review of the slice found ten defects (`systems/22-homes.md` section 9, The second review). Seen:
+
+| Step | Seen |
+|---|---|
+| The host, alone, buys a Simple Side Table while showing Balbo's home | Into the host's own Storage, not Balbo's |
+| A night while the host shows Balbo's home and Balbo shows the host's | The host's home's garden grew on Balbo's game from the host's day (0 → 0.25 on both) |
+| Balbo, far from the house (146, 14.5, −57.6), switches to his own home | **Found:** the switch waited 30 s for the house's interior to load again, which it never does with the player away; fixed (only an interior the streaming still wants is waited for): 0.21 s. Back at the house: 120 of his items shown, 118 of the host's switched off |
+| Balbo walks away and back while showing his own home (the house unloaded) | **Found:** every homestead tile that loaded took the host's copy again and made all 120 items anew; now a copy equal to the last one only makes what is missing ("unchanged", nothing made again), and the house is not loaded again for this game's own capture of it |
+| The host switches while Balbo holds a Simple Side Table taken from his Storage | Refused: "Balbo Smallburrow is decorating: wait until they put the item down" |
+| The host saves meanwhile | `save_contents`: Balbo's home 119 placed items and Storage 1 (the table in his hands written into it) |
+| Balbo switches to the host's home while the host moves Garden Path Stones in Balbo's home (a timed race: the switch 0.91–1.72 s, the move at 1.4 s) | Not applied on Balbo's game (no stray item: 118 shown); back in his home the stones stood where the host put them |
+| A night while the host shows its own home and Balbo his | Balbo's tomatoes grew on his game (PlantGrowth 0.75 → CropGrowth 0.5, 0.5 → CropGrowth 0); the host's record of them, shown afterwards, the same |
+| Balbo reloads the host's world (`multiplayer_test_resync now`) while both show his home | After the reload his game still knew the host shows Balbo's home (it hid the host's hobbit until it showed its own home again), and his edits there were allowed |
+| The host hides Balbo (each in another home) | His hobbit's streaming collider stayed on |
+| Logs | No exception from the mod |
+
+Not seen (compiled, the code read): a reward refused for a full store while it went into a home the host does not show, a refresh waiting while the player holds an item, a request the room's change drops (20 s), the homestead tiles the host has unloaded when a client goes back to the host's home.
 
 ## 2026-11-28 — A-18b, second slice: homes kept and shown on one game, one copy
 

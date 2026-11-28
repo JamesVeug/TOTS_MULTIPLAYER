@@ -112,7 +112,9 @@ internal static class HomeHobbits
         remote.GetComponentsInChildren(true, s_Colliders);
         foreach (Collider collider in s_Colliders)
         {
-            if (collider != null && collider.enabled)
+            // A collider that streams the world around the hobbit (the host's, G-06) stays on: switched off and on, its triggers
+            // would count it in again without counting it out, and nothing would load around it meanwhile
+            if (collider != null && collider.enabled && collider.GetComponent<TotS.GameCollider>()?.StreamingAgent == null)
             {
                 collider.enabled = false;
                 hidden.Colliders.Add(collider);

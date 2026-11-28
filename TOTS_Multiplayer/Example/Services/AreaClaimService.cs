@@ -712,7 +712,7 @@ namespace RealtimeService
 
             foreach ((string key, string name) in loaded)
             {
-                if (!m_Claimed.ContainsKey(key))
+                if (!m_Claimed.ContainsKey(key) && !Multiplayer.HomeLayer.IsStaleTile(key))
                 {
                     SendClaim(key, name);
                 }

@@ -327,6 +327,7 @@ Almost everything in the game works together. Here is what you will notice, and 
   - Inside the homestead you only see the players who are in the same home as you. At the letterbox and outside the homestead everyone sees everyone, and the map says whose home a player is in.
   - **For now, a home can only be changed while the host has chosen the same home** at the letterbox, and someone else's home only while the host is close by. Otherwise decorating, styling, the garden, the storage and the kitchen are refused, and a note at the top of the screen says why. Ask the host to choose your home when you want to change it together.
   - A home's garden keeps growing while nobody is looking at it.
+  - The host cannot choose another home while someone is holding a piece of furniture: put it down first.
 - **Decorating**: furniture one player takes out of storage, places, moves or puts away shows for everyone in that home.
 - **Styling** walls, floors and the rest of the home shows for everyone.
 - **Unlocks**: a room, a garden area, a tool or anything else one player unlocks is unlocked for everyone. A new or better tool goes into every player's own tools.

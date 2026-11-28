@@ -134,9 +134,55 @@ internal static class HomeLayer
         Debug.Log("[Homes] " + text);
     }
 
+    /// <summary>Counts the worlds: a switch or refresh started in one does not carry on in the next.</summary>
+    private static int s_WorldGeneration;
+
+    /// <summary>A client: the host's copy of the shown home as it came (this game's own captures of its interiors kept out), and its interiors.</summary>
+    private static byte[] s_HostCopyBytes;
+    private static readonly Dictionary<string, byte[]> s_HostInteriors = new Dictionary<string, byte[]>();
+
+    /// <summary>When the homestead's outline may next be searched for (a search of every object is slow).</summary>
+    private static float s_NextShapeSearch;
+
+    /// <summary>
+    /// A client back at the host's home: homestead tiles loaded here that the host's copy did not cover (the host has them
+    /// unloaded). This game's items there may be behind the host's, so it claims none of them (G-11) until they unload; their
+    /// next load takes the host's state (G-12).
+    /// </summary>
+    private static readonly HashSet<string> s_StaleTiles = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>Whether this game must not claim an area: a homestead tile its copy of the host's home may be behind in.</summary>
+    public static bool IsStaleTile(string key) => key != null && s_StaleTiles.Contains(key);
+
+    private static void SameWorld(int generation)
+    {
+        if (generation != s_WorldGeneration)
+        {
+            throw new InvalidOperationException("The world changed meanwhile");
+        }
+    }
+
+    private static void NoteHostCopy(HomeRecord home)
+    {
+        s_HostCopyBytes = Bytes(home);
+        s_HostInteriors.Clear();
+        if (home != null)
+        {
+            foreach (KeyValuePair<string, byte[]> pair in home.Interiors)
+            {
+                s_HostInteriors[pair.Key] = pair.Value;
+            }
+        }
+    }
+
     /// <summary>A new world: nothing shown over the game's home.</summary>
     public static void ResetWorld()
     {
+        s_WorldGeneration++;
+        s_StaleTiles.Clear();
+        s_HostCopyBytes = null;
+        s_HostInteriors.Clear();
+        s_NextShapeSearch = 0f;
         s_ShownOwner = null;
         s_Shown = null;
         s_ShownIds.Clear();
@@ -168,9 +214,10 @@ internal static class HomeLayer
         {
             boundary = roots.SelectMany(r => r.GetComponentsInChildren<HomeDecorationHomesteadBoundary>(true)).FirstOrDefault();
         }
-        else if (boundary == null && s_Shape == null)
+        else if (boundary == null && s_Shape == null && Time.realtimeSinceStartup >= s_NextShapeSearch)
         {
             boundary = UnityEngine.Object.FindObjectsOfType<HomeDecorationHomesteadBoundary>(true).FirstOrDefault();
+            s_NextShapeSearch = Time.realtimeSinceStartup + 5f;
         }
 
         if (boundary != null && boundary.Points != null && boundary.Points.Count > 2)
@@ -408,6 +455,19 @@ internal static class HomeLayer
                 s_Shown.Stores[id] = LiveStore(id);
             }
 
+            if (WorldActionService.LocalIsHost)
+            {
+                // An item in another player's decorate hand came from the store of the home shown (the host does not switch
+                // while one is held): written back into it, as the save writes the game's own (BUG-62)
+                foreach (KeyValuePair<ulong, DecorWhere> hand in DecorSync.Hands)
+                {
+                    if (StoreIds.Contains(hand.Value.Inventory) && !s_Shown.Stores[hand.Value.Inventory].Contains(hand.Key) && !items.Any(i => i.Id == hand.Key))
+                    {
+                        s_Shown.Stores[hand.Value.Inventory].Add(hand.Key);
+                    }
+                }
+            }
+
             s_Shown.Styles = CaptureStyles();
         }
         catch (Exception e)
@@ -597,6 +657,11 @@ internal static class HomeLayer
     /// <summary>An interior about to unload while another home shows: its live state is the shown home's.</summary>
     public static void BeforeUnload(StreamingScene scene)
     {
+        if (scene?.m_Key != null && s_StaleTiles.Remove(scene.m_Key))
+        {
+            Record($"{scene.Name} unloads: its next load takes the host's state");
+        }
+
         if (s_Shown != null && IsInterior(scene) && scene.StreamedScene != null && !s_KeepFreshInteriors)
         {
             s_Shown.Interiors[scene.m_Key] = CaptureScene(scene);
@@ -832,8 +897,9 @@ internal static class HomeLayer
             {
                 shown++;
             }
-            else if (why != null && !why.Contains("not loaded"))
+            else if (why != null && !why.Contains("not loaded") && !(entry.ParentId != 0 && byId.ContainsKey(entry.ParentId) && DecorSync.FindItem(entry.ParentId)?.ContextGameObject == null))
             {
+                // (an item on another of this home's items that is not made, its room not loaded or its own failure listed, is not listed)
                 failed.Add($"{DecorSync.NameOf(item)} ({entry.Id}): {why}");
             }
 
@@ -1121,6 +1187,27 @@ internal static class HomeLayer
         return true;
     }
 
+    /// <summary>Takes items out of a store of a home this game does not show (the reverse of <see cref="AddToHiddenStore"/>): the IDs it held.</summary>
+    internal static List<ulong> TakeFromHiddenStore(string home, string storeId, IEnumerable<ulong> ids)
+    {
+        List<ulong> list = null;
+        if (string.IsNullOrEmpty(home))
+        {
+            if (s_Shown != null)
+            {
+                s_BaseStores.TryGetValue(storeId, out list);
+            }
+        }
+        else
+        {
+            HomeFor(home)?.Stores.TryGetValue(storeId, out list);
+        }
+
+        List<ulong> taken = list == null ? new List<ulong>() : ids.Where(list.Contains).ToList();
+        list?.RemoveAll(taken.Contains);
+        return taken;
+    }
+
     /// <summary>
     /// "The stores' other ways in" (A-18b): items the game's own code just put into a store shown here (a purchase's
     /// furniture, a reward's household items) belong in the player's own home: taken out of the store shown and put into
@@ -1156,6 +1243,22 @@ internal static class HomeLayer
 
     /// <summary>A client: keeps the home it just made (the host keeps it too).</summary>
     internal static void KeepCopy(string owner, HomeRecord home) => SetHomeFor(owner, home);
+
+    private static byte[] Bytes(HomeRecord home)
+    {
+        if (home == null)
+        {
+            return null;
+        }
+
+        using MemoryStream stream = new MemoryStream();
+        using (BinaryWriter writer = new BinaryWriter(stream))
+        {
+            home.Write(writer);
+        }
+
+        return stream.ToArray();
+    }
 
     /// <summary>A home's stored items are in no place (a copy may hold one this game last had placed): taken out of it as the game's stash does.</summary>
     private static void NormaliseStored(HomeRecord home)
@@ -1217,6 +1320,7 @@ internal static class HomeLayer
             {
                 s_RefreshAgain = false;
                 string owner = s_ShownOwner;
+                int generation = s_WorldGeneration;
                 if (owner == null || !WorldActionService.InSharedWorld || WorldActionService.LocalIsHost)
                 {
                     return;
@@ -1226,6 +1330,7 @@ internal static class HomeLayer
                 try
                 {
                     copy = await HomeHandler.RequestCopy(owner);
+                    SameWorld(generation);
                 }
                 catch (Exception e)
                 {
@@ -1243,6 +1348,28 @@ internal static class HomeLayer
                     continue; // switched meanwhile
                 }
 
+                if (SameBytes(s_HostCopyBytes, Bytes(copy.Home)))
+                {
+                    // The same home as shown (only the scene just loaded is new): its items' records, and the items not made yet
+                    AreaState.ApplyResult same = AreaState.ApplyItemRecords(copy.Records);
+                    int made = ShowItems(s_Shown, out List<string> notMade);
+                    if (made > 0 || notMade.Count > 0 || same.Created > 0 || same.Updated > 0)
+                    {
+                        Record($"{HomeRules.HomeName(owner)} taken from the host again ({why}): unchanged, {same}, {made} made" +
+                               (notMade.Count > 0 ? $"; not shown: {string.Join(", ", notMade.Take(5))}" : ""));
+                    }
+
+                    continue;
+                }
+
+                if (DecorSync.LocalMoving() != null)
+                {
+                    // The item in this player's hands is one of the objects a refresh remakes: once it is put down
+                    await UniTask.Delay(TimeSpan.FromSeconds(1), ignoreTimeScale: true);
+                    s_RefreshAgain = true;
+                    continue;
+                }
+
                 s_Busy = true;
                 BeginDefer(owner);
                 try
@@ -1250,6 +1377,7 @@ internal static class HomeLayer
                     HomeRecord old = s_Shown;
                     int hidden = HideItems(old);
                     await UniTask.Yield();
+                    SameWorld(generation);
                     AreaState.ApplyResult records = AreaState.ApplyItemRecords(copy.Records);
                     NormaliseStored(copy.Home);
                     SetHomeFor(owner, copy.Home);
@@ -1263,16 +1391,18 @@ internal static class HomeLayer
 
                     ApplyStyles(copy.Home.Styles);
 
-                    // An interior loaded with an older buffer than the host's: loaded again
+                    // An interior loaded with an older buffer than the host's (the host's last copy, not this game's own capture of it): loaded again
                     List<StreamingScene> stale = Scenes().Where(IsInterior).Where(scene =>
                         scene.m_Loader is StreamingSceneLoaderRuntime runtime && runtime.m_State != StreamingSceneLoaderRuntime.State.Unloaded &&
-                        !SameBytes(old.Interiors.TryGetValue(scene.m_Key, out byte[] a) ? a : null, copy.Home.Interiors.TryGetValue(scene.m_Key, out byte[] b) ? b : null)).ToList();
+                        !SameBytes(s_HostInteriors.TryGetValue(scene.m_Key, out byte[] a) ? a : null, copy.Home.Interiors.TryGetValue(scene.m_Key, out byte[] b) ? b : null)).ToList();
+                    NoteHostCopy(copy.Home);
                     if (stale.Count > 0)
                     {
                         s_KeepFreshInteriors = true;
                         try
                         {
                             await ReloadInteriors(stale);
+                            SameWorld(generation);
                         }
                         finally
                         {
@@ -1315,7 +1445,10 @@ internal static class HomeLayer
         return a.Length == b.Length && a.SequenceEqual(b);
     }
 
-    /// <summary>Unloads these interiors (a forced unload) and waits until they are loaded and live again.</summary>
+    /// <summary>Whether the game's streaming wants a scene loaded now (the player near it): an interior left behind is not loaded again.</summary>
+    private static bool Wanted(StreamingScene scene) => scene?.m_Loader is StreamingSceneLoaderRuntime runtime && (runtime.Load || runtime.Pinned);
+
+    /// <summary>Unloads these interiors (a forced unload) and waits until those the streaming still wants are loaded and live again.</summary>
     private static async UniTask ReloadInteriors(List<StreamingScene> reload)
     {
         foreach (StreamingScene scene in reload)
@@ -1331,7 +1464,7 @@ internal static class HomeLayer
 
         Forcing.Clear();
         float loadStart = Time.realtimeSinceStartup;
-        while (reload.Any(s => !WorldActionService.IsAreaLive(s.m_Key)) && Time.realtimeSinceStartup - loadStart < 30f)
+        while (reload.Any(s => Wanted(s) && !WorldActionService.IsAreaLive(s.m_Key)) && Time.realtimeSinceStartup - loadStart < 30f)
         {
             await UniTask.Yield();
         }
@@ -1369,8 +1502,17 @@ internal static class HomeLayer
             throw new InvalidOperationException("Put the item in your hands down first");
         }
 
+        if (shared && !client && DecorSync.Hands.Any(h => h.Value.Actor != WorldActionService.LocalActorNumber))
+        {
+            // An item in another player's hands belongs to the home shown: it could be placed or put away only there
+            int actor = DecorSync.Hands.First(h => h.Value.Actor != WorldActionService.LocalActorNumber).Value.Actor;
+            string user = WorldActionService.UserIdOf(actor);
+            throw new InvalidOperationException($"{(user != null ? HomeRules.PlayerName(user) : "Another player")} is decorating: wait until they put the item down");
+        }
+
         s_Busy = true;
         bool switched = false;
+        int generation = s_WorldGeneration;
         float start = Time.realtimeSinceStartup;
         List<string> log = new List<string>();
         try
@@ -1381,6 +1523,7 @@ internal static class HomeLayer
             if (client)
             {
                 copy = await HomeHandler.RequestCopy(owner ?? "");
+                SameWorld(generation);
                 BeginDefer(owner ?? "");
                 log.Add($"the host's copy: {copy}");
                 if (owner != null)
@@ -1394,6 +1537,7 @@ internal static class HomeLayer
                     // Leaving the host's home: this game's areas of the homestead go back to the host, with their state now,
                     // and the host hears of it before this game's copy of the host's home can fall behind
                     log.Add(await AreaStateService.GiveUpHomestead());
+                    SameWorld(generation);
                     HomeHandler.TellShown(owner);
                 }
             }
@@ -1426,6 +1570,15 @@ internal static class HomeLayer
             if (copy != null && owner == null)
             {
                 log.Add($"{DropHiddenBase(copy.Tiles)} of this game's switched-off items of the host's home dropped for the host's copy");
+                if (Singleton<StreamingManager>.TryGetInstance(out StreamingManager streaming) && streaming != null)
+                {
+                    List<string> behind = HomesteadTiles(streaming).Where(t => t.StreamedScene != null && !copy.Tiles.Contains(t.m_Key)).Select(t => t.m_Key).ToList();
+                    if (behind.Count > 0)
+                    {
+                        s_StaleTiles.UnionWith(behind);
+                        log.Add($"not claimed until they unload (the host has them unloaded, this game's copy may be behind): {string.Join(", ", behind)}");
+                    }
+                }
             }
 
             // 2. The interiors unload (an unload while another home shows takes that home's state; the buffer field keeps the base's)
@@ -1442,6 +1595,7 @@ internal static class HomeLayer
                 await UniTask.Yield();
             }
 
+            SameWorld(generation);
             if (reload.Any(s => ((StreamingSceneLoaderRuntime)s.m_Loader).m_State != StreamingSceneLoaderRuntime.State.Unloaded))
             {
                 throw new InvalidOperationException("The home's interior did not unload in 30 s");
@@ -1459,6 +1613,10 @@ internal static class HomeLayer
             s_ShownOwner = owner;
             s_Shown = target;
             Leaving = null;
+            if (copy != null)
+            {
+                NoteHostCopy(target);
+            }
             s_ShownIds.Clear();
             if (target != null)
             {
@@ -1497,12 +1655,13 @@ internal static class HomeLayer
             // 4. The interiors load again (the shown home's buffer read), then the shown home's items
             Forcing.Clear();
             float loadStart = Time.realtimeSinceStartup;
-            while (reload.Any(s => !WorldActionService.IsAreaLive(s.m_Key)) && Time.realtimeSinceStartup - loadStart < 30f)
+            while (reload.Any(s => Wanted(s) && !WorldActionService.IsAreaLive(s.m_Key)) && Time.realtimeSinceStartup - loadStart < 30f)
             {
                 await UniTask.Yield();
             }
 
             await UniTask.Yield(); // the destroyed objects are gone
+            SameWorld(generation);
             if (copy != null)
             {
                 log.Add($"item records: {AreaState.ApplyItemRecords(copy.Records)}");

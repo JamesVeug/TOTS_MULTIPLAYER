@@ -1031,9 +1031,11 @@ public sealed class ShopBuyHandler : IWorldActionHandler
             }
         }
 
-        if (buy.Home != null && IsHousehold(manager, to))
+        string ownHome = buy.Home ?? (!WorldActionService.InSharedWorld && HomeLayer.ShowsOther ? "" : null);
+        if (ownHome != null && IsHousehold(manager, to))
         {
-            HomeLayer.MoveIntoOwnHome(to, items.Where(i => to.Items.Contains(i)).ToList(), buy.Home);
+            // A-18b: into the buyer's own home (alone, showing another home: the host's own)
+            HomeLayer.MoveIntoOwnHome(to, items.Where(i => to.Items.Contains(i)).ToList(), ownHome);
         }
 
         GrantedHere++;
