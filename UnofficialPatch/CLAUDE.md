@@ -24,6 +24,10 @@ dotnet build UnofficialPatch.sln                                 # build AND dep
 - `LangVersion=latest`, target `net48`. The version is `<Version>` in the csproj; update `manifest.json` and `CHANGELOG.md` by hand.
 - No tests. Verification is running the game and reading `$(TOTSPath)\BepInEx\LogOutput.log`; say plainly when a fix is compiled but not seen working in the game. A defect counts as the game's only when it has been seen with every other mod that patches the code involved removed.
 
+## Backlog
+
+`BACKLOG.md` (this folder, not shipped) lists the planned changes in order, `U-nn` each, with what was found in the game and what is left for the user to decide. A task done and seen in the game leaves it for the README and the changelog.
+
 ## Conventions
 
 - **Every change to the game is noted in `UnofficialPatch/README.md`**, in the same change as the code: a new patch, a patch that changes what it does, or one removed. The README is player-facing (it ships in the package), so it must always list exactly what this mod changes in the game. Its "Changes to the game" has three bullet lists: **What's new** (something the game did not have), **What's changed** (game behaviour made different on purpose), **Bug fixes**. One short, plain bullet per change, said to a player (no class or method names). Every bullet is relative to the game without any mods, never to an earlier version of this mod: when a patch changes, rewrite its bullet; an empty list says "Nothing yet."
