@@ -72,6 +72,21 @@ internal static class HomeRules
         {
             Debug.Log($"[Homes] Actor {actor} now shows {HomeName(home)}.");
         }
+
+        HomeDeciders.NoteShown(actor, before, home ?? ""); // A-18c: the host names the homes' deciders again
+    }
+
+    /// <summary>Every player's shown home as this game knows it (this game's own included, in a room).</summary>
+    public static Dictionary<int, string> ShownByActor()
+    {
+        Dictionary<int, string> shown = new Dictionary<int, string>(s_Shown);
+        int local = WorldActionService.LocalActorNumber;
+        if (local != 0)
+        {
+            shown[local] = ShownKey;
+        }
+
+        return shown;
     }
 
     private static float s_NextPrune;
@@ -86,9 +101,15 @@ internal static class HomeRules
 
         s_NextPrune = Time.realtimeSinceStartup + 1f;
         HashSet<int> inRoom = new HashSet<int>(WorldActionService.PlayersInRoom().Select(p => p.ActorID));
-        foreach (int actor in s_Shown.Keys.Where(a => !inRoom.Contains(a)).ToList())
+        List<int> gone = s_Shown.Keys.Where(a => !inRoom.Contains(a)).ToList();
+        foreach (int actor in gone)
         {
             s_Shown.Remove(actor);
+        }
+
+        if (gone.Count > 0)
+        {
+            HomeDeciders.Forget(gone); // A-18c: a leaver's home handed on, or left to the host's record
         }
     }
 
@@ -165,6 +186,9 @@ internal static class HomeRules
     /// <summary>Kinds (and ops) that carry a home but are told, not decided against live objects: the rule does not refuse them.</summary>
     public static void ExemptFromRule(Func<WorldAction, bool> exempt) => s_Exempt.Add(exempt);
 
+    /// <summary>Whether an action is told, not decided (<see cref="ExemptFromRule"/>): the host takes it, whoever decides the home.</summary>
+    public static bool IsExempt(WorldAction action) => s_Exempt.Any(e => e(action));
+
     /// <summary>A room joined or left: the other players' homes are forgotten (the join snapshot tells them again).</summary>
     public static void RoomChanged()
     {
@@ -172,6 +196,7 @@ internal static class HomeRules
         s_HomesMade.Clear();
         s_JoinTries = 0;
         s_JoinShownFor = -1;
+        HomeDeciders.RoomChanged();
     }
 
     /// <summary>
@@ -185,6 +210,7 @@ internal static class HomeRules
         s_JoinShownFor = -1;
         s_JoinTries = 0;
         s_JoinNextTry = 0f;
+        HomeDeciders.ResetWorld();
     }
 
     // ------------------------------------------------------------------ names
@@ -226,6 +252,8 @@ internal static class HomeRules
     /// <summary>
     /// The actor's game, before it acts on a home (or asks to): why it may not change the home it shows, or null. In a shared
     /// world only. <paramref name="areaKey"/> is the place's area for an action an area decides (empty: the host decides).
+    /// A-18c: a player's home the host does not show is changed through its decider (<see cref="HomeDeciders"/>); the host's
+    /// own home only while the host shows it.
     /// </summary>
     public static string EditRefusal(string areaKey)
     {
@@ -238,9 +266,17 @@ internal static class HomeRules
         string host = HostHome;
         if (!Same(mine, host))
         {
-            return WorldActionService.LocalIsHost
-                ? null
-                : $"Only the home the host has chosen at the letterbox can be changed. You are at {HomeName(mine)}; the host has chosen {HomeName(host)}.";
+            if (WorldActionService.LocalIsHost)
+            {
+                return null;
+            }
+
+            if (mine.Length == 0)
+            {
+                return $"The host's home can be changed only while the host has it chosen at the letterbox. The host has chosen {HomeName(host)}.";
+            }
+
+            return HomeDeciders.DeciderOf(mine) == 0 ? $"{Capital(HomeName(mine))} cannot be changed for a moment: try again." : null;
         }
 
         if (mine.Length > 0 && (!WorldActionService.HostDecidesArea(areaKey) || !WorldActionService.HostHasArea(areaKey)))
@@ -269,6 +305,18 @@ internal static class HomeRules
         {
             refusal = "the host is switching homes";
         }
+        else if (!isHost && request.Home.Length > 0)
+        {
+            // A-18c: a client decides a player's home it shows, when the host passes a request on to it
+            if (HomeLayer.Busy || !ShowsHere(request.Home))
+            {
+                refusal = $"this game no longer shows {HomeName(request.Home)}";
+            }
+            else if (request.Kind == WorldActionKind.Styling && !HomeLayer.InteriorLive())
+            {
+                refusal = $"this game does not have {HomeName(request.Home)}'s house loaded";
+            }
+        }
         else if (isHost)
         {
             if (!ShowsHere(request.Home))
@@ -279,10 +327,6 @@ internal static class HomeRules
             {
                 refusal = $"the host does not have {HomeName(request.Home)}'s house loaded";
             }
-        }
-        else if (request.Home.Length > 0)
-        {
-            refusal = "only the host decides a change to another player's home";
         }
         else if (ShownKey.Length > 0)
         {
@@ -365,6 +409,26 @@ internal static class HomeRules
 
         TellRefused(why);
         return true;
+    }
+
+    /// <summary>
+    /// The kitchen's Use (A-06): true (and the player told why) when it is refused here. The kitchen is the host's home's
+    /// until each home has its own (A-18e): only in the home the host shows, as A-18b's rule.
+    /// </summary>
+    public static bool BlocksKitchen()
+    {
+        if (!WorldActionService.InSharedWorld)
+        {
+            return false;
+        }
+
+        if (!Same(ShownKey, HostHome) && !WorldActionService.LocalIsHost)
+        {
+            TellRefused($"The kitchen can be used only in the home the host has chosen at the letterbox. You are at {HomeName(ShownKey)}; the host has chosen {HomeName(HostHome)}.");
+            return true;
+        }
+
+        return Blocks("");
     }
 
     /// <summary>Tells the player why a change was refused, with the game's toast (at most once every few seconds for the same words).</summary>
@@ -463,7 +527,7 @@ internal static class HomeRules
             shown[local] = ShownKey;
         }
 
-        writer.Write(1);
+        writer.Write(2);
         writer.Write(shown.Count);
         foreach (KeyValuePair<int, string> pair in shown)
         {
@@ -477,6 +541,8 @@ internal static class HomeRules
         {
             writer.Write(owner);
         }
+
+        HomeDeciders.Write(writer); // layout 2 (A-18c)
     }
 
     public static void ReadSnapshot(BinaryReader reader)
@@ -503,6 +569,11 @@ internal static class HomeRules
                 s_HomesMade.Add(reader.ReadString());
             }
         }
+
+        if (layout >= 2)
+        {
+            HomeDeciders.Read(reader);
+        }
     }
 
     public static object Report() => new
@@ -517,5 +588,6 @@ internal static class HomeRules
         refusedHere = RefusedHere,
         refusedByDecider = RefusedByDecider,
         lastRefusal = LastRefusal,
+        deciders = HomeDeciders.Report(),
     };
 }

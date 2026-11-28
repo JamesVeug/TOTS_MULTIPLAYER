@@ -116,6 +116,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.EveryFrame += DecorSync.Tick;
         WorldActionService.EveryFrame += HomeHobbits.Tick;
         WorldActionService.EveryFrame += HomeRules.TickJoin;
+        WorldActionService.EveryFrame += HomeDeciders.Tick; // A-18c: a home's decider sends the host its snapshots
         WorldActionService.EveryFrame += CookingSync.Tick;
         WorldActionService.EveryFrame += FishingSync.Tick;
         WorldActionService.EveryFrame += SharedMealSync.Tick;

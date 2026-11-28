@@ -326,7 +326,8 @@ Almost everything in the game works together. Here is what you will notice, and 
   - When you first join a world you have no home yet and live in the host's. Choose **Make a new home** on the People tab for a fresh starting home of your own, or **Bring my home from a save** to take the home of one of your own saves into this world. When you come back to that world later, your own home shows at once.
   - **Bring my home from a save** lists your saves, newest first, four at a time (**More saves** for the next four, **Back to the homes** to go back). Choose one and its home comes as that save had it: the furniture where it stood, the walls and floors as you styled them, the garden with its plants (they carry on growing from where they were), and the storage, pantry and chicken trough with what was in them. The save itself is only read, never changed. Furniture that stood in a room or a part of the garden this world has not opened yet goes into your storage instead. You can have one home in a world: once you have one, these choices are gone.
   - Inside the homestead you only see the players who are in the same home as you. At the letterbox and outside the homestead everyone sees everyone, and the map says whose home a player is in.
-  - **For now, a home can only be changed while the host has chosen the same home** at the letterbox, and someone else's home only while the host is close by. Otherwise decorating, styling, the garden, the storage and the kitchen are refused, and a note at the top of the screen says why. Ask the host to choose your home when you want to change it together.
+  - **You can change your own home whenever you are in it**, wherever the host is: decorating, styling, the garden and its storage, pantry and chicken trough. Anyone visiting your home can change it too, and everyone in it sees the changes. The host's game keeps your changes even if you leave the game a moment after making them (at most the last two seconds are lost, and a piece of furniture you were holding stays where it was last put down).
+  - **The host's home can only be changed while the host has chosen it** at the letterbox, and a home the host has chosen only while the host is close by. **The kitchen** works only in the home the host has chosen, for now. Otherwise the change is refused, and a note at the top of the screen says why.
   - A home's garden keeps growing while nobody is looking at it.
   - The host cannot choose another home while someone is holding a piece of furniture: put it down first.
 - **Decorating**: furniture one player takes out of storage, places, moves or puts away shows for everyone in that home.
@@ -357,7 +358,7 @@ None of these should harm your saves, but you may notice them.
 - **Another player's fishing line and float are not shown**, only their rod. Only tools show in other players' hands, not other things they carry.
 - **What a tale makes a villager do** (walking somewhere for a scene, for example) shows on every player's game as the host's game has it, which may not match what your own game shows.
 - **A player who joins during a shared meal** does not see the meal.
-- **Homes:** a home can only be changed while the host has chosen it at the letterbox. Beds, the kitchen, shared meals and eggs still belong to the host's home. After decorating is refused, the map opens when you let go of the button: just close it.
+- **Homes:** the host's home can only be changed while the host has chosen it at the letterbox, and the kitchen works only in the home the host has chosen. Beds, shared meals and eggs still belong to the host's home. After decorating is refused, the map opens when you let go of the button: just close it.
 - **Gifts are backpack items only**: no coins.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
@@ -375,7 +376,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **Homes**: changing your own home while the host is elsewhere, choosing who may change your home, and sleeping and cooking in your own home.
+- **Homes**: choosing who may change your home, changing the host's home while the host is elsewhere, and sleeping and cooking in your own home.
 - **Ideas being looked into:** letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 

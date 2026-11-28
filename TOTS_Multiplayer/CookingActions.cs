@@ -611,9 +611,9 @@ public sealed class CookingHandler : IWorldActionHandler
             return false;
         }
 
-        if (HomeRules.Blocks(""))
+        if (HomeRules.BlocksKitchen())
         {
-            // A-18b: the kitchen and its pantry are the home's: only in the home the host has chosen
+            // A-18b: the kitchen and its pantry are the home's: only in the home the host has chosen (until A-18e)
             RefusedOwn++;
             CookingSync.PlayFailedSound();
             return false;

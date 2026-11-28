@@ -30,7 +30,7 @@ public sealed class GardenArea
         }
 
         area = new GardenArea { Key = key, Name = name, Home = HomeRules.TagFor(item, key) };
-        return WorldActionService.IsAuthorityFor(key);
+        return WorldActionService.IsAuthorityFor(key, area.Home); // A-18c: a player's home the host does not show: its decider
     }
 }
 
@@ -107,11 +107,11 @@ public static class GrowthMediumAspect_DateChanged_Patch
         }
 
         bool? decides = GardenArea.Decides(__instance.ItemInstance, out GardenArea area);
-        if (decides == false && HomeRules.ShownKey.Length > 0 && !HomeRules.Same(HomeRules.ShownKey, HomeRules.HostHome) && HomeLayer.InShape(__instance.ItemInstance.ContextGameObject != null ? __instance.ItemInstance.ContextGameObject.transform.position : Vector3.zero))
+        if (decides == false && area?.Home != null && area.Home.Length > 0 && HomeDeciders.ClientDecides(area.Home, out int decider) && decider == 0)
         {
-            // A-18b: a bed of a player's home shown here while the host shows another: the host grows it with no object and
-            // announces nothing, so this game grows its own (its next copy of the home from the host is the truth). The host's
-            // home's beds keep their switched-off objects on the host, which announces their day.
+            // A-18b: a bed of a player's home shown here while the host shows another and no game decides it (a moment's gap):
+            // this game grows its own. Its decider (A-18c) grows it and announces its day otherwise. The host's home's beds keep
+            // their switched-off objects on the host, which announces their day.
             return true;
         }
 

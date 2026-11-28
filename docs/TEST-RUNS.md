@@ -2,6 +2,29 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — A-18c: editing in any home, Direct, two and three copies on one machine
+
+Build of A-18c (`HomeDeciders.cs`, `HomeRules.cs`, `HomeActions.cs`, `HomeLayer.cs`, `WorldActionService.cs`; `systems/22-homes.md` section 11). Direct, one machine: the host (instance 1, the test save, "MrPlayer Tunnelly") showing its own home, Balbo (instance 2, his own home from A-18b) and, for the forwarding, Drogo (instance 3, his own new home). The saves were restored afterwards.
+
+| Step | Seen |
+|---|---|
+| Balbo joins | His own home shown once free (1.0 s); the host named him its decider (actor 2), every game's table the same; his first snapshot kept |
+| Balbo places a Simple Side Table from his Storage | Taken and placed on his game, announced by it (the host relayed only); 2 s later his snapshot: the host's record 120 placed, Storage 0, "1 placed again" (the table in its place with no object) |
+| Balbo restyles a room's walls (`test_style`, blue circles) | Announced by his game; styling fingerprint `abbbb6d49708` → `dd346538c4c3` |
+| Balbo plants a tomato in a bed of his garden | Planted by his game, kept by the host with the next snapshot (121 placed) |
+| The host visits Balbo's home | "Taken over from actor 2" with his last snapshot, 0.76 s: 121 of 121 made; placed fingerprint `3a01229b855b` and styling `dd346538c4c3` on both games |
+| The host back to its own home | Balbo decides it again at once and sends a snapshot |
+| Balbo leaves the room (first build) | **Found:** the host, alone in the room, kept naming him the decider (the table was pruned only in a shared world); fixed: pruned with the host alone too. Second build: the table empty after his leave |
+| Balbo picks the table up in decorate mode and leaves the room holding it (second build) | The host kept his last snapshot: the table where it was last placed, 120 placed. He rejoined: his home from the host's record, the table at (1.6, -61.6) |
+| Balbo moves the table, the host saves (`save_checkpoint`) | "Save #1: collected in 0.09 s: … Balbo Smallburrow's home: Player2's snapshot: 120 placed"; `save_contents`: his record 120 placed, Storage 0 |
+| Balbo plants a tomato; a night (`debug_next_day` on the host) | Balbo's game announced the day of his five beds as their decider (6 of the host's switched-off beds skipped); the night's autosave took his fresh snapshot (121 placed, 0.07 s); the new tomato 0 → 0.25 on his game, and the same on the host visiting his home after it (fingerprint `f7c76bf7fa1a` on both) |
+| Drogo joins, shows his own home, then visits Balbo's | His own home's last snapshot kept by the host as he left it; the host "passed on to actor 3, who decides Balbo Smallburrow's home" his copy request; Balbo's game served it (121 placed) |
+| Drogo moves Balbo's table | The host passed the placement on to Balbo; Balbo's game decided it ("done here as your home's decider"); both show fingerprint `3a01229b855b`, the table at (1.6, -61.6) |
+| Balbo goes to the host's home | His last snapshot kept, then the host handed his home to Drogo (actor 4), who sent a snapshot as its decider |
+| Logs | No exception from the mod on any of the three games |
+
+Not seen: a styling change or a store move asked by a non-decider (decorating's was), a decider dropping (rather than leaving) mid-change, the host's own home changed while it shows another (refused by design), Steam.
+
 ## 2026-11-29 — A-18f: Bring my home from a save, Direct, two copies on one machine
 
 Build of A-18f (`BroughtHome.cs`, `MailboxPeopleTab.cs`, `AreaState.cs`, `HomeLayer.cs`; `systems/22-homes.md` section 10). Direct, one machine: the host (instance 1, the test save, the three homes of A-18b), and a new player each round with no record (instance 4 "Fosco", then instance 5 "Hilda"). The save brought: "Elgantine Greenhand 08th Summer 1390" (12,212 s played: a furnished house in five rooms, five planted garden beds).

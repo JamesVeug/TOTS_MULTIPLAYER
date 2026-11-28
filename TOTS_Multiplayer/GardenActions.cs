@@ -364,7 +364,7 @@ public sealed class GardenPlantHandler : IWorldActionHandler
         GardenableAspect.Instance existing = GardenSync.FindPlant(data.PlantId);
         if (existing != null)
         {
-            if (!WorldActionService.IsAuthorityFor(result.AreaKey))
+            if (!WorldActionService.IsAuthorityFor(result.AreaKey, result.Home))
             {
                 GardenSync.SetState(existing, data.State);
             }
@@ -731,7 +731,7 @@ public sealed class GardenWaterHandler : IWorldActionHandler
 
     public void ApplyResult(WorldAction result)
     {
-        if (WorldActionService.IsAuthorityFor(result.AreaKey))
+        if (WorldActionService.IsAuthorityFor(result.AreaKey, result.Home))
         {
             return; // the authority's own bed is the level
         }
@@ -926,7 +926,7 @@ public sealed class GardenHarvestHandler : IWorldActionHandler
         {
             Singleton<ItemManager>.Instance.DestroyItem(plant);
         }
-        else if (!WorldActionService.IsAuthorityFor(result.AreaKey))
+        else if (!WorldActionService.IsAuthorityFor(result.AreaKey, result.Home))
         {
             GardenSync.SetState(plant.GetAspect<GardenableAspect.Instance>(), data.State);
         }
@@ -1069,7 +1069,7 @@ public sealed class GardenDayHandler : IWorldActionHandler
 
     public void ApplyResult(WorldAction result)
     {
-        if (WorldActionService.IsAuthorityFor(result.AreaKey))
+        if (WorldActionService.IsAuthorityFor(result.AreaKey, result.Home))
         {
             return;
         }

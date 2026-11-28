@@ -604,8 +604,8 @@ public static class DecorSync
     public static void Tick()
     {
         // The host first: a player who left took nothing away. Also when that leaves the host alone in the room (the world
-        // is no longer shared, and the tables are emptied right after).
-        if (WorldActionService.LocalIsHost && s_Hands.Count > 0 && (!Shared || Time.realtimeSinceStartup >= s_NextTick))
+        // is no longer shared, and the tables are emptied right after). A home's decider (A-18c) for the hands of its home.
+        if ((WorldActionService.LocalIsHost || HomeDeciders.DecidesShownHome) && s_Hands.Count > 0 && (!Shared || Time.realtimeSinceStartup >= s_NextTick))
         {
             s_NextTick = Time.realtimeSinceStartup + 1f;
             ReturnLeaversItems();
@@ -656,7 +656,7 @@ public static class DecorSync
             return true;
         }
 
-        if (WorldActionService.IsAuthorityFor(""))
+        if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(inventory.ID)))
         {
             announce = true;
             return true;
@@ -673,7 +673,7 @@ public static class DecorSync
     /// </summary>
     public static bool AllowChain(GameInventory inventory, Item next)
     {
-        if (!Shared || inventory == null || WorldActionService.IsAuthorityFor("") || !IsHousehold(inventory) || !Handles(next))
+        if (!Shared || inventory == null || WorldActionService.IsAuthorityFor("", HomeRules.TagStore(inventory.ID)) || !IsHousehold(inventory) || !Handles(next))
         {
             return true;
         }
@@ -1116,17 +1116,18 @@ public sealed class DecorPlaceHandler : IWorldActionHandler
         DecorSync.AreaAt(at, out string key, out string name);
         byte[] data = Write(item.ID, fromHand, at);
         string what = $"{DecorSync.NameOf(item)} ({item.ID}) {(fromHand ? "placed" : "moved")} at {at} in {name}";
-        if (WorldActionService.IsAuthorityFor(key))
+        string home = HomeRules.TagAt(placeable.transform.position);
+        if (WorldActionService.IsAuthorityFor(key, home))
         {
             AnnouncedHere++;
             DecorSync.SetPlaced(item.ID, at);
             DecorSync.LastAction = what + " (this game decides the area)";
-            WorldActionService.Announce(WorldActionKind.DecorPlace, key, name, item.ID, data, home: HomeRules.TagAt(placeable.transform.position));
+            WorldActionService.Announce(WorldActionKind.DecorPlace, key, name, item.ID, data, home: home);
             return;
         }
 
         PlaceContext context = new PlaceContext { Item = item.ID, FromHand = fromHand, Name = DecorSync.NameOf(item), At = at };
-        if (WorldActionService.Request(WorldActionKind.DecorPlace, key, name, DecorSync.NextRequestTarget(), data, context, HomeRules.TagAt(placeable.transform.position)))
+        if (WorldActionService.Request(WorldActionKind.DecorPlace, key, name, DecorSync.NextRequestTarget(), data, context, home))
         {
             Requested++;
             DecorSync.LastAction = what + " (asked the area's authority)";
@@ -1341,7 +1342,7 @@ public sealed class DecorStashHandler : IWorldActionHandler
     /// <summary>This player's game has put the item into a household inventory: tells the host (or, on the host, everyone).</summary>
     public static void Commit(Item item, GameInventory inventory)
     {
-        if (WorldActionService.IsAuthorityFor(""))
+        if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(inventory.ID)))
         {
             AnnounceOwn(item, inventory);
             return;

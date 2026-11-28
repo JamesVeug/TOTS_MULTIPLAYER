@@ -221,6 +221,20 @@ namespace RealtimeService
             return !InSharedWorld || service.DecidesHere(areaKey, trustHost: false);
         }
 
+        /// <summary>
+        /// As <see cref="IsAuthorityFor(string)"/>, for an action that changes a home (A-18c, <see cref="HomeDeciders"/>): a
+        /// player's home the host does not show is decided by its decider's game, whatever the area; otherwise the area's rule.
+        /// </summary>
+        public static bool IsAuthorityFor(string areaKey, string home)
+        {
+            if (!InSharedWorld)
+            {
+                return true;
+            }
+
+            return HomeDeciders.ClientDecides(home, out int decider) ? decider != 0 && decider == LocalActorNumber : IsAuthorityFor(areaKey);
+        }
+
         private bool DecidesHere(string areaKey, bool trustHost)
         {
             if (string.IsNullOrEmpty(areaKey))
@@ -340,7 +354,10 @@ namespace RealtimeService
             service.Announced++;
             if (!quiet || Configs.Debug_TraceLogging)
             {
-                service.Record($"{result}: done here as {(result.IsGlobal ? "the host" : "the area's authority")}; telling everyone.");
+                string role = result.IsHomeAction && !service.IsHost && HomeDeciders.DecidesHere(result.Home)
+                    ? $"{HomeRules.HomeName(result.Home)}'s decider"
+                    : result.IsGlobal ? "the host" : "the area's authority";
+                service.Record($"{result}: done here as {role}; telling everyone.");
             }
 
             WorldActionResultNetworkEvent.Broadcast(result.Serialize());
@@ -586,6 +603,18 @@ namespace RealtimeService
         private bool TryRouteNow(WorldAction request, out string why)
         {
             why = null;
+            string home = HomeDeciders.RoutedHome(request);
+            if (home != null && HomeDeciders.ClientDecides(home, out int decider) && decider != 0 && decider != LocalActor && decider != request.RequesterActor)
+            {
+                // A-18c: a player's home the host does not show is decided by the client the host named, whatever the area
+                WorldAction forward = request.Clone();
+                forward.ToOwner = true;
+                m_RealtimeLayer.SendCustomPacket(PacketCodes.WorldActionRequest, new WorldActionRequestNetworkEvent(null, forward.Serialize()).Serialize(), decider);
+                Forwarded++;
+                Record($"{request}: passed on to actor {decider}, who decides {HomeRules.HomeName(home)}.");
+                return true;
+            }
+
             if (request.IsGlobal)
             {
                 // Global state (the household's inventories, G-15): the host decides it, always with its live objects
@@ -623,6 +652,22 @@ namespace RealtimeService
         /// <summary>An owner: decides a request the host passed on, or sends it back when it no longer decides the area.</summary>
         private void DecideAsOwner(WorldAction request)
         {
+            string home = HomeDeciders.RoutedHome(request);
+            if (home != null)
+            {
+                // A-18c: passed on as the home's decider (a player's home the host does not show): this game decides it while
+                // it shows it, whatever the area
+                if (!IsGame || !HomeRules.ShowsHere(home) || HomeLayer.Busy)
+                {
+                    Bounced++;
+                    Refuse(request, WorldAction.Reasons.NotAuthority, !IsGame ? "a test bot decides nothing" : $"it no longer shows {HomeRules.HomeName(home)}");
+                    return;
+                }
+
+                Decide(request);
+                return;
+            }
+
             if (!IsGame || !DecidesHere(request.AreaKey, trustHost: request.ToOwner) || !IsAreaLive(request.AreaKey))
             {
                 string why = !IsGame ? "a test bot decides nothing" : !IsAreaLive(request.AreaKey) ? "it no longer has the area loaded" : "it no longer decides the area";
@@ -683,7 +728,10 @@ namespace RealtimeService
             result.Reason = "";
             result.Data = data ?? Array.Empty<byte>();
             Decided++;
-            Record($"{request}: done here as {(request.IsGlobal ? "the host" : "the area's authority")}; telling everyone.");
+            string role = !IsHost && HomeDeciders.RoutedHome(request) is string home
+                ? $"{HomeRules.HomeName(home)}'s decider"
+                : request.IsGlobal ? "the host" : "the area's authority";
+            Record($"{request}: done here as {role}; telling everyone.");
             WorldActionResultNetworkEvent.Broadcast(result.Serialize());
         }
 
@@ -815,7 +863,8 @@ namespace RealtimeService
                 return;
             }
 
-            if (IsHost && packet?.Sender != null && !packet.Sender.IsLocal && !result.IsGlobal)
+            if (IsHost && packet?.Sender != null && !packet.Sender.IsLocal && !result.IsGlobal &&
+                !(result.IsHomeAction && HomeDeciders.DeciderOf(result.Home) == packet.Sender.ActorID))
             {
                 // A client's result: it should be the area's owner (a moment after a take-over it may still think it is)
                 AreaClaimService claims = Claims;
@@ -870,6 +919,11 @@ namespace RealtimeService
 
                 ApplyHere(handler, result);
                 ResultsApplied++;
+                if (result.IsHomeAction)
+                {
+                    HomeDeciders.NoteChange(result.Home); // A-18c: a decider sends the home to the host soon
+                }
+
                 if (Configs.Debug_TraceLogging && result.DoneByActor != LocalActor)
                 {
                     Log($"{result}: applied here (done by {result.DoneByName}).");
@@ -915,6 +969,7 @@ namespace RealtimeService
 
                 service.ApplyHere(handler, result);
                 service.ResultsApplied++;
+                HomeDeciders.NoteChange(result.Home);
             }
             catch (Exception e)
             {

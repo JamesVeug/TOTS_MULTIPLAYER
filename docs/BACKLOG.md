@@ -79,7 +79,7 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 18a2 | ~~A-21 Friendship is the household's~~ (**decided by the user 2026-11-27**, closing BUG-86; **placed before A-18b by Claude**: A-18b's friendship recipes rely on it; **done 2026-11-27, seen in game**) | One friendship for everyone, and the shops and trades with it; a new player in a far-along world still gets the friendship levels' rewards |
 | 18b | ~~A-18b Several homesteads, each game showing the one its player chose at the letterbox; a new home made there; each player's tools and recipes their own (the user's decision 7)~~ (**done 2026-11-28, seen in game**) | The first step players see |
 | 18f | ~~A-18f Bring my home from a save~~ (**placed after A-18b by Claude**; **done 2026-11-29, seen in game**) | The user's decision 1: a player's first home brought from a save of theirs |
-| 18c | A-18c Editing in any home: a home as an area | A player decorates or gardens at their own home while the host is elsewhere |
+| 18c | ~~A-18c Editing in any home: a home as an area~~ (**done 2026-11-29, seen in game**; **decided by Claude, review**: the host's own home stays changeable only while the host shows it) | A player decorates or gardens at their own home while the host is elsewhere |
 | 18d | A-18d Who may edit a home | The user's edit rule (A-18) |
 | 18e | A-18e Beds, kitchens, meals and eggs per home | The night and meals with several homes |
 | 19 | A-19 Letters players write to each other (added by the user 2026-11-26; **placed here by Claude**) | Players could leave each other messages that wait in the mailbox |
@@ -754,7 +754,8 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
   - It survives the host's save and B's rejoin.
   - Seen.
 
-### A-18c — Editing in any home: a home as an area
+### A-18c — Editing in any home: a home as an area — done 2026-11-29
+- **Done:** seen in game on 2026-11-29 (`TEST-RUNS.md`), two and three copies on Direct (`HomeDeciders.cs`; `systems/22-homes.md` section 11). B, in its own home while the host was in its own, decided it: placed a table from its Storage, restyled a room's walls and planted a tomato, each sent to the host as a snapshot 2 s later; the host then visited B's home (taking it over with B's last snapshot) and showed the same placed items and styling (fingerprints equal), and B decided it again once the host went back. B left the room holding the table: the host kept it where it was last placed. The host's manual save and the night's autosave each took B's fresh snapshot (0.07 to 0.09 s). A night grew B's tomato the same on both. A third copy (Drogo) visiting B's home got its copy from B and moved B's table through B; B leaving its home handed it to Drogo. **Decided by Claude, review:** the host's own home is still changed only while the host shows it (its blocks are the game's own; changing it from snapshots while the host shows another is left for later), and the kitchen stays the host's home's until A-18e. Found and fixed on the way: the table of deciders was not pruned when the last other player left (the host alone is not a shared world). Also fixed: a home's items moved before their tile unloaded came back at their old places when it loaded again (A-18b's, on the host showing another home too).
 - **From A-18** (`22-homes.md`, section 3). **Needs:** A-18b.
 - **The work:**
   - A home the host does not show is an area of its own. G-11's rule applies: it is decided by the first player showing it and handed on as areas are, with claims keyed by home.

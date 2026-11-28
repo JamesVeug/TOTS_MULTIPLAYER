@@ -478,15 +478,16 @@ public static class StylingSync
     {
         CommitsHere++;
         byte[] data = change.Serialize();
-        if (WorldActionService.IsAuthorityFor(""))
+        string home = HomeRules.TagHouse();
+        if (WorldActionService.IsAuthorityFor("", home))
         {
             StylingHandler.AnnouncedHere++;
-            LastChange = $"{change}: styled here (the host)";
-            WorldActionService.Announce(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, home: HomeRules.TagHouse());
+            LastChange = $"{change}: styled here ({(WorldActionService.LocalIsHost || !WorldActionService.InSharedWorld ? "the host" : "this game decides the home")})";
+            WorldActionService.Announce(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, home: home);
             return;
         }
 
-        if (WorldActionService.Request(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, commit, HomeRules.TagHouse()))
+        if (WorldActionService.Request(WorldActionKind.Styling, "", AreaName, StylingHandler.NextTarget(), data, commit, home))
         {
             StylingHandler.Requested++;
             LastChange = $"{change}: styled here, told the host";

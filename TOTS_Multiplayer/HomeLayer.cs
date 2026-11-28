@@ -455,10 +455,11 @@ internal static class HomeLayer
                 s_Shown.Stores[id] = LiveStore(id);
             }
 
-            if (WorldActionService.LocalIsHost)
+            if (WorldActionService.LocalIsHost || HomeDeciders.DecidesShownHome)
             {
                 // An item in another player's decorate hand came from the store of the home shown (the host does not switch
-                // while one is held): written back into it, as the save writes the game's own (BUG-62)
+                // while one is held): written back into it, as the save writes the game's own (BUG-62); a home's decider
+                // (A-18c) writes its snapshot so
                 foreach (KeyValuePair<ulong, DecorWhere> hand in DecorSync.Hands)
                 {
                     if (StoreIds.Contains(hand.Value.Inventory) && !s_Shown.Stores[hand.Value.Inventory].Contains(hand.Key) && !items.Any(i => i.Id == hand.Key))
@@ -541,6 +542,9 @@ internal static class HomeLayer
 
     private static List<ulong> LiveStore(string id) =>
         Store(id)?.Items.Where(i => i != null).Select(i => (ulong)i.ID).ToList() ?? new List<ulong>();
+
+    /// <summary>The stores' item IDs as they are now, as one string (A-18c: a decider notices a store change no world action told).</summary>
+    public static string StoresFingerprint() => string.Join("|", StoreIds.Select(id => string.Join(",", LiveStore(id))));
 
     /// <summary>Puts a home's items into a store, with the game's own reader (its index kept right), and tells the screens.</summary>
     private static void PutStore(string id, List<ulong> ids)
@@ -654,7 +658,11 @@ internal static class HomeLayer
         }
     }
 
-    /// <summary>An interior about to unload while another home shows: its live state is the shown home's.</summary>
+    /// <summary>
+    /// A scene about to unload while another home shows: an interior's live state is the shown home's; a tile's shown items
+    /// keep the places they have now (their objects go with the tile, and they are made again where the record says when it
+    /// loads: A-18c, a move made before a walk away was otherwise lost).
+    /// </summary>
     public static void BeforeUnload(StreamingScene scene)
     {
         if (scene?.m_Key != null && s_StaleTiles.Remove(scene.m_Key))
@@ -665,6 +673,49 @@ internal static class HomeLayer
         if (s_Shown != null && IsInterior(scene) && scene.StreamedScene != null && !s_KeepFreshInteriors)
         {
             s_Shown.Interiors[scene.m_Key] = CaptureScene(scene);
+        }
+        else if (s_Shown != null && !s_Busy && scene?.m_DynamicItems != null && !IsInterior(scene))
+        {
+            NoteShownItemsIn(scene);
+        }
+    }
+
+    /// <summary>The shown home's items in a tile, at their places now, into its record (added if placed since it was shown).</summary>
+    private static void NoteShownItemsIn(StreamingScene scene)
+    {
+        try
+        {
+            int noted = 0;
+            foreach (DynamicStreamedItem streamed in scene.m_DynamicItems)
+            {
+                if (streamed == null || !streamed.gameObject.activeSelf || !IsShownItem(streamed))
+                {
+                    continue;
+                }
+
+                HomeItem now = Describe(ItemOf(streamed));
+                int index = s_Shown.Items.FindIndex(i => i.Id == now.Id);
+                if (index >= 0)
+                {
+                    s_Shown.Items[index] = now;
+                }
+                else
+                {
+                    s_Shown.Items.Add(now);
+                    s_ShownIds.Add(now.Id);
+                }
+
+                noted++;
+            }
+
+            if (noted > 0 && Configs.Debug_TraceLogging)
+            {
+                Record($"{scene.Name} unloads: {noted} item(s) of {HomeRules.HomeName(s_ShownOwner)} noted where they stand");
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"[Homes] Could not note the shown home's items in {scene.Name} as it unloads: {e.Message}");
         }
     }
 
@@ -747,10 +798,10 @@ internal static class HomeLayer
             return;
         }
 
-        if (WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost && IsHomesteadArea(scene.m_Key))
+        if (WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost && IsHomesteadArea(scene.m_Key) && !HomeDeciders.DecidesShownHome)
         {
             // A client's copy of the home it shows may be behind (it applies the changes of that home only where it has it
-            // loaded): the host's copy first
+            // loaded): the host's copy first (its decider's live one, A-18c). The decider's own is the latest.
             RefreshShownFromHost($"{scene.Name} loaded").Forget();
             return;
         }
@@ -761,7 +812,7 @@ internal static class HomeLayer
     /// <summary>A client: an interior of the homestead loaded under another player's home: the host's copy, which may be newer.</summary>
     public static void AfterInteriorLoaded(StreamingScene scene)
     {
-        if (s_Shown != null && !s_Busy && IsInterior(scene) && WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost)
+        if (s_Shown != null && !s_Busy && IsInterior(scene) && WorldActionService.InSharedWorld && !WorldActionService.LocalIsHost && !HomeDeciders.DecidesShownHome)
         {
             RefreshShownFromHost($"{scene.Name} loaded").Forget();
         }
@@ -1175,6 +1226,64 @@ internal static class HomeLayer
         Record($"Kept {HomeRules.PlayerName(owner)}'s new home: {made.Home.Summary}");
     }
 
+    /// <summary>
+    /// The host: a home's decider sent its snapshot (A-18c, <see cref="HomeDeciders"/>): the home in the owner's record becomes
+    /// it, and its items in this game's <c>ItemManager</c> follow: records applied (made, or their data updated), placed ones
+    /// in their place with no object (so a bed grows), stored ones in no place, and those that left the home in no place either
+    /// (a player's inventory message or a destruction tells the rest). Never for a home this game shows. Returns a summary.
+    /// </summary>
+    internal static string KeepSnapshot(string owner, HomeCopy copy)
+    {
+        if (string.IsNullOrEmpty(owner) || copy?.Home == null)
+        {
+            throw new InvalidOperationException("no home in the snapshot");
+        }
+
+        if (HomeRules.ShowsHere(owner) || HomeRules.Same(owner, s_ShownOwner))
+        {
+            throw new InvalidOperationException($"this game shows {HomeRules.HomeName(owner)}: its own state is the latest");
+        }
+
+        HomeRecord old = HomeFor(owner);
+        AreaState.ApplyResult records = AreaState.ApplyItemRecords(copy.Records);
+        int placed = 0;
+        foreach (HomeItem entry in copy.Home.Items)
+        {
+            Item item = DecorSync.FindItem(entry.Id);
+            if (item != null && item.ContextGameObject == null && IsHomeContext(item) && item.CurrentContext.ToString() != entry.Context)
+            {
+                item.SwitchToNullContext(); // placed in the other way (a plant dug and planted again): placed again below
+            }
+
+            if (RestoreContext(item, entry))
+            {
+                placed++;
+            }
+        }
+
+        NormaliseStored(copy.Home);
+        HashSet<ulong> kept = new HashSet<ulong>(copy.Home.AllItemIds);
+        int left = 0;
+        foreach (HomeItem entry in old?.Items ?? new List<HomeItem>())
+        {
+            Item item = DecorSync.FindItem(entry.Id);
+            if (!kept.Contains(entry.Id) && IsHomeContext(item) && item.ContextGameObject == null)
+            {
+                item.SwitchToNullContext();
+                left++;
+            }
+        }
+
+        SetHomeFor(owner, copy.Home);
+        string summary = $"{copy.Home.Summary}; {records}" + (placed > 0 ? $", {placed} placed again" : "") + (left > 0 ? $", {left} no longer in the home" : "");
+        if (Configs.Debug_TraceLogging)
+        {
+            Record($"Kept a snapshot of {HomeRules.HomeName(owner)}: {summary}");
+        }
+
+        return summary;
+    }
+
     /// <summary>Whether this game has a home's interior loaded and live.</summary>
     public static bool InteriorLive() => Scenes().Any(s => IsInterior(s) && WorldActionService.IsAreaLive(s.m_Key));
 
@@ -1563,6 +1672,16 @@ internal static class HomeLayer
             HomeCopy copy = null;
             if (client)
             {
+                string current = HomeRules.ShownKey;
+                if (HomeDeciders.DecidesHere(current))
+                {
+                    // A-18c: this game decides the home it leaves: its last snapshot, kept by the host, and the room told at
+                    // once that this game leaves it, so the host hands it on
+                    log.Add(await HomeDeciders.GiveUp(current));
+                    SameWorld(generation);
+                    HomeHandler.TellShown(owner ?? "");
+                }
+
                 copy = await HomeHandler.RequestCopy(owner ?? "");
                 SameWorld(generation);
                 BeginDefer(owner ?? "");
@@ -1584,6 +1703,13 @@ internal static class HomeLayer
             }
             else if (owner != null)
             {
+                if (shared)
+                {
+                    // A-18c: a home a client decides: the host decides it from now, with that client's last snapshot
+                    log.Add(await HomeDeciders.TakeOver(owner));
+                    SameWorld(generation);
+                }
+
                 NetworkPlayerData record = RecordOf(owner);
                 target = HomeFor(owner);
                 owner = record?.UserID ?? owner;
@@ -1752,6 +1878,11 @@ internal static class HomeLayer
             if (!switched && shared)
             {
                 HomeHandler.TellShown(); // the room may have heard of the switch before it failed
+            }
+
+            if (shared && !client)
+            {
+                HomeDeciders.EndTakeOver();
             }
         }
     }

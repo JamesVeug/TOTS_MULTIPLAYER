@@ -237,11 +237,15 @@ public static class HostSaves
         {
             try
             {
+                // A-18c: every home a client decides, as its decider shows it now, at the same time
+                UniTask<List<string>> homes = HomeDeciders.RefreshDecidedHomes();
                 AreaStateService areas = AreaStateService.Local;
                 if (areas != null)
                 {
                     m_Report.Areas = await areas.RefreshOwnedAreas("the host is saving", $"Before the host's save #{Request}");
                 }
+
+                m_Report.Areas.AddRange(await homes);
             }
             catch (Exception e)
             {

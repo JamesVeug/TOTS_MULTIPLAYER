@@ -97,7 +97,12 @@ public sealed class HomeCopy
 /// game shows. The other games ignore it.</item>
 /// <item><b>Made</b>, asked: a client made itself a new home (in its ID range): the host keeps it in that player's record and
 /// tells everyone that player has a home.</item>
+/// <item><b>Decider</b>, announced by the host (A-18c, <see cref="HomeDeciders"/>): the game that decides a home from now.</item>
+/// <item><b>Snapshot</b>, asked by a home's decider: the home as its game shows it (a <see cref="HomeCopy"/>, compressed),
+/// kept by the host in the owner's record.</item>
+/// <item><b>SnapshotAsk</b>, announced by the host (before a save): the home's decider sends a snapshot now.</item>
 /// </list>
+/// A copy asked of a home a client decides is passed on to that client, whose live home answers it (<see cref="CopyOf"/>).
 /// </summary>
 public sealed class HomeHandler : IWorldActionHandler
 {
@@ -106,6 +111,9 @@ public sealed class HomeHandler : IWorldActionHandler
         Shown = 1,
         Copy = 2,
         Made = 3,
+        Decider = 4,
+        Snapshot = 5,
+        SnapshotAsk = 6,
     }
 
     public WorldActionKind Kind => WorldActionKind.Home;
@@ -138,6 +146,41 @@ public sealed class HomeHandler : IWorldActionHandler
         int length = reader.ReadInt32();
         body = length > 0 ? reader.ReadBytes(length) : Array.Empty<byte>();
         return op;
+    }
+
+    /// <summary>A number and an optional packed copy, the body of Decider, Snapshot and SnapshotAsk.</summary>
+    private static byte[] NumberBody(int number, byte[] packed = null)
+    {
+        using MemoryStream stream = new MemoryStream();
+        using (BinaryWriter writer = new BinaryWriter(stream, Encoding.UTF8, true))
+        {
+            writer.Write(number);
+            if (packed != null)
+            {
+                writer.Write(packed);
+            }
+        }
+
+        return stream.ToArray();
+    }
+
+    private static int ReadNumber(byte[] body, out byte[] rest)
+    {
+        rest = body != null && body.Length > 4 ? body.Skip(4).ToArray() : Array.Empty<byte>();
+        return body != null && body.Length >= 4 ? BitConverter.ToInt32(body, 0) : 0;
+    }
+
+    /// <summary>The home a copy is asked of (A-18c: passed on to the home's decider), or null for any other home op.</summary>
+    public static string CopyOf(WorldAction request)
+    {
+        try
+        {
+            return request.Kind == WorldActionKind.Home && Read(request.Data, out string text, out _) == Op.Copy && text.Length > 0 ? text : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static byte[] Pack(byte[] raw)
@@ -201,6 +244,39 @@ public sealed class HomeHandler : IWorldActionHandler
                 }
 
                 return null;
+            case Op.Snapshot:
+            {
+                int ask = ReadNumber(body, out _);
+                if (!WorldActionService.LocalIsHost)
+                {
+                    reasonCode = WorldAction.Reasons.NotAuthority;
+                    return "only the host keeps the homes";
+                }
+
+                if (text.Length == 0 || HomeLayer.HomeFor(text) == null)
+                {
+                    reasonCode = WorldAction.Reasons.Gone;
+                    return $"the host keeps no home of {HomeRules.PlayerName(text)}";
+                }
+
+                if (HomeRules.ShowsHere(text))
+                {
+                    reasonCode = WorldAction.Reasons.NotAllowed;
+                    return $"the host shows {HomeRules.HomeName(text)}: its own is the latest";
+                }
+
+                if (ask != HomeDeciders.LastAsk && HomeDeciders.DeciderOf(text) != action.RequesterActor)
+                {
+                    reasonCode = WorldAction.Reasons.NotAuthority;
+                    return $"{action.RequesterName} does not decide {HomeRules.HomeName(text)}";
+                }
+
+                return null;
+            }
+            case Op.Decider:
+            case Op.SnapshotAsk:
+                reasonCode = WorldAction.Reasons.NotAllowed;
+                return $"only the host tells {op}";
             default:
                 reasonCode = WorldAction.Reasons.Unknown;
                 return $"no home op {op}";
@@ -235,6 +311,14 @@ public sealed class HomeHandler : IWorldActionHandler
                 Debug.Log($"[Homes] Kept {request.RequesterName}'s new home: {made}.");
                 return Data(Op.Made, owner);
             }
+            case Op.Snapshot:
+            {
+                int ask = ReadNumber(body, out byte[] packed);
+                HomeCopy snapshot = HomeCopy.Deserialize(Unpack(packed));
+                string summary = HomeLayer.KeepSnapshot(text, snapshot);
+                HomeDeciders.Kept(text, ask, $"{request.RequesterName}'s {(ask == HomeDeciders.LastAsk ? "last " : "")}snapshot: {summary}");
+                return Data(Op.Snapshot, text, NumberBody(ask));
+            }
             default:
                 return request.Data;
         }
@@ -244,7 +328,7 @@ public sealed class HomeHandler : IWorldActionHandler
 
     public void ApplyResult(WorldAction result)
     {
-        Op op = Read(result.Data, out string text, out _);
+        Op op = Read(result.Data, out string text, out byte[] body);
         int actor = result.IsAuthorityOwn ? result.DoneByActor : result.RequesterActor;
         switch (op)
         {
@@ -258,6 +342,16 @@ public sealed class HomeHandler : IWorldActionHandler
             case Op.Made:
                 HomeRules.NoteHomeMade(text);
                 MailboxPeopleTab.Refresh();
+                break;
+            case Op.Decider:
+                HomeDeciders.OnDecider(text, ReadNumber(body, out _));
+                break;
+            case Op.SnapshotAsk:
+                if (HomeDeciders.DecidesHere(text))
+                {
+                    HomeDeciders.SendSnapshot(text, ReadNumber(body, out _)).Forget();
+                }
+
                 break;
         }
     }
@@ -337,6 +431,28 @@ public sealed class HomeHandler : IWorldActionHandler
         }
 
         await Answer(waiting, "the new home");
+    }
+
+    private static ulong s_HostToldCount;
+
+    /// <summary>The host: tells every game which game decides a home from now (A-18c; 0: nobody).</summary>
+    public static void TellDecider(string home, int actor) =>
+        WorldActionService.Announce(WorldActionKind.Home, "", "", (++s_HostToldCount << 8) | (ulong)Op.Decider, Data(Op.Decider, home, NumberBody(actor)));
+
+    /// <summary>The host: asks a home's decider for a snapshot now (A-18c, before a save).</summary>
+    public static void AskSnapshot(string home, int ask) =>
+        WorldActionService.Announce(WorldActionKind.Home, "", "", (++s_HostToldCount << 8) | (ulong)Op.SnapshotAsk, Data(Op.SnapshotAsk, home, NumberBody(ask)));
+
+    /// <summary>A home's decider: gives the host a snapshot of the home (A-18c), and waits until the host has kept it.</summary>
+    public static async UniTask SendSnapshot(string home, int ask, HomeCopy copy, ulong count)
+    {
+        UniTaskCompletionSource<WorldAction> waiting = new UniTaskCompletionSource<WorldAction>();
+        if (!WorldActionService.Request(WorldActionKind.Home, "", "", (count << 8) | (ulong)Op.Snapshot, Data(Op.Snapshot, home, NumberBody(ask, Pack(copy.Serialize()))), waiting))
+        {
+            throw new InvalidOperationException("not in a shared world");
+        }
+
+        await Answer(waiting, "the snapshot kept");
     }
 
     /// <summary>The host's answer, or an exception after 20 s (a request the room's change dropped is never answered).</summary>

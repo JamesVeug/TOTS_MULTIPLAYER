@@ -359,7 +359,9 @@ public sealed class StorageMoveHandler : IWorldActionHandler
             return true;
         }
 
-        if (WorldActionService.IsAuthorityFor(""))
+        // A-18c: a move with a home's store is decided by that home's decider
+        string home = HomeRules.TagStore(to.ID) ?? groups.Select(g => HomeRules.TagStore(g.from.ID)).FirstOrDefault(h => h != null);
+        if (WorldActionService.IsAuthorityFor("", home))
         {
             if (nowhere.Count > 0)
             {
@@ -439,7 +441,7 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         }
 
         List<Item> list = items.Where(i => i != null && Contains(from, i)).ToList();
-        if (WorldActionService.IsAuthorityFor(""))
+        if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(from.ID)))
         {
             if (list.Count > 0)
             {
@@ -702,7 +704,8 @@ public sealed class StorageMoveHandler : IWorldActionHandler
                 }
 
                 GameInventory holding = HouseholdHolding(manager, item);
-                bool someoneElse = players != null && players.AllPlayerData.Any(p => p != null && p.HasInventory &&
+                // (the mirrors are the host's: a home's decider, A-18c, takes the request's word)
+                bool someoneElse = WorldActionService.LocalIsHost && players != null && players.AllPlayerData.Any(p => p != null && p.HasInventory &&
                     !string.Equals(p.UserID, requester, StringComparison.OrdinalIgnoreCase) && p.Inventory.AllIds.Contains(id));
                 if (holding == null && !someoneElse && !manager.TryGetInventory(item, out _))
                 {
