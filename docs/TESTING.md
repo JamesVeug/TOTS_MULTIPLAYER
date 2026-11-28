@@ -55,6 +55,25 @@ $G = "C:\Program Files (x86)\Steam\steamapps\common\TOTS"; $env:SteamAppId = '20
 - **`debug_time` on the same day dries the garden**: it raises the game's date-changed event, and each bed loses a day of water without the plants growing. Set the evening first, then water, then sleep (G-22).
 - **Sessions see new tools only when they start.** A session opened before the bridge was rebuilt keeps its old tool list; reach a missing tool's route with `game_api`.
 
+## Save compatibility (4.12)
+
+A repeatable check that saves load and keep their data whichever way they are played: with the mod on, with `Multiplayer` / `Active` off, and with the mod removed. Run it after any change to what a save holds (a new block version, a new save system, a change to what a write keeps). First run 2026-11-29 (`TEST-RUNS.md`).
+
+- **The test set:** the save backup `20261129-045310-4_12-test-saves` (`save_backups`; restore it with `save_restore`, after backing up the folder). Its saves, by role:
+  - **S1**, a single-player save the mod never touched: `MrPlayer Tunnelly 04th Summer 1390, 09_30 AM`;
+  - **S2**, S1 saved once with the mod on offline: `… 09_30 AM_1`;
+  - **S3**, a multiplayer save (block version 7) with five records, homes made and brought, each home's setting: `MrPlayer Tunnelly 10th Summer 1390, 08_45 AM`;
+  - **S4**, the same written while the host showed Balbo's home and Balbo decided the host's (A-18c): `… 09_15 AM`; the host's home there fingerprints `13c0db52741f` (`multiplayer_test_home {placed}`);
+  - **S5**, older blocks: version 5 `MrPlayer Tunnelly 05th Summer 1390, 11_15 AM`, version 6 `MrPlayer Tunnelly 10th Summer 1390, 08_15 AM`, and a prototype save with an empty block, `Network2 Bolger 01st Summer 1390, 01_45 PM`;
+  - **S6**, a client's own save written offline after the host left: `Balbo Smallburrow 10th Summer 1390, 09_15 AM`.
+  
+  `multiplayer_save_compare {a}` (one save) says which block version each holds.
+- **Each round** (one game, instance 1): load every test save with `save_load`, `save_checkpoint` at once, and once a night (`debug_next_day`, its autosave) in S3. Three rounds: the mod's folder moved out of `BepInEx\plugins` for one start, then `Active = false` in `BepInEx\config\TOTS.Multiplayer.cfg` (keep a copy of the file and put it back), then the mod on, loading the first round's results. ModdingTools' Auto Continue loads the newest save at start: wait for it, and count it as a load.
+- **Compare** each result with its original with the mod on (`multiplayer_save_compare {a, b}` reads both files and never loads them; it works with `Active` off too): `multiplayer.blockEqual` and every record `equal` after a session without the mod; `itemsMissingInB` 0 for every record; `items.onlyInA` 0 (nothing lost). The game's own blocks always differ a little after a load and a save (`StreamingManager` near the player, `CameraManager`, `TutorialManager`, `NPCManager`, `DateTime`, `MiscReferenceDataLookup`, sometimes `QuestManager`): S1 resaved without the mod is the baseline. A block upgraded to a new version differs byte for byte: compare its records field by field with `multiplayer_save_contents` (every field but the new ones the same).
+- **Then host** a result of the mod-removed round with a client joining (How, above): the client's own home (`multiplayer_test_home {placed}` fingerprint), inventories and every home's setting as before.
+- **Logs:** no exception from the mod. Known noise: TOTS_Control's `Start() can not take parameters`, the game's `ParticleSystem with name … not found` (footsteps).
+- **Anything that does not load, loses or changes data:** tell the user before fixing it (the user's rule, 4.12).
+
 ## Other options
 
 | Option | Verdict |

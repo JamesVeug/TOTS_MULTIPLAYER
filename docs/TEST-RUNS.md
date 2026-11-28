@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — 4.12: save compatibility, multiplayer and single-player saves with the mod removed, off and on
+
+Build of A-18d with `multiplayer_save_compare` (`ControlTools.SaveCompare.cs`). Instance 1 (and instance 2 for the multiplayer saves and the rejoin), Direct. The test set is kept as the save backup `20261129-045310-4_12-test-saves`; the save folder was restored afterwards, and the host's config put back. Steps: `TESTING.md`, Save compatibility.
+
+**The saves:** S1 a single-player save the mod never touched; S2 S1 saved with the mod on offline; S3 a multiplayer save (block version 7: five records, homes made and brought, each home's setting); S4 the same while the host showed Balbo's home and Balbo decided the host's, after moving a table there; S5 older blocks (version 5, version 6, and a March prototype save with an empty block); S6 Balbo's own save written offline after the host left. Each was loaded and saved at once in each round, and S3 also played through a night (its autosave).
+
+| Round | What was compared | Seen |
+|---|---|---|
+| Mod on, offline: S1 saved | S1 → S2 | Loaded; the mod's block added (version 7, no record, the host's home "only the owner"); no item lost; the game's own blocks changed as after any load and save |
+| **Mod removed** (folder out of `plugins`) | Each save → its resave | Every save loaded to a player who could move, no exception. **This mod's block byte for byte the same** in S2, S3, S4, S5 (versions 5 and 6), S6; every record equal (5 of 5); no item missing from any record; no item lost (S3's night: 242 new items from the shops' restock, 0 gone). S4 showed the host's home with Balbo's table where he moved it. The only other differences: the game's own blocks a load and a save change (S1 resaved without the mod is the same) |
+| **Multiplayer off** (`Active = false`) | Each save → its resave | The same as with the mod removed, cell for cell (S3's night: 238 new items, 0 gone) |
+| **Mod on again**, loading the mod-removed results | Original → result | Records equal 5 of 5 (S3 after its night, S4, S6), no item missing or lost; S4's host's home `13c0db52741f`, as Balbo left it. Versions 5 and 6 upgraded to 7: every field of every record the same (`multiplayer_save_contents`), the home setting added (the host's default, "only the owner") for the records with a home |
+| Mod on, hosted: S3 after the night without the mod; Balbo joins | His game | His own home shown (`b5137aa2bf8f`, as when saved), coins 50, backpack (milk, oats, rhubarb), seed bag, every home's setting |
+| Logs | Every round | No exception from the mod. The game's own: footstep particles not found (3), seen before |
+
+**Found, the game's own and harmless:** after a multiplayer save has been loaded, the game (with the mod removed or off) writes an empty multiplayer block into the next save that had none (S1's resave; the March prototype save already had one). `SaveGameManager` keeps an entry for every save system it has seen in the session. With the mod, an empty block reads as no block ("ReadEmptySaveGame"), and the next save writes a proper one (seen with S1's resave and the prototype save).
+
+**Nothing failed.** Not covered: a client's own offline save hosted by that client with the original host joining (4.11's other way round), a save written on Steam, a save of another game build.
+
 ## 2026-11-29 — A-18d: who may change a home, and the host's home decided as any other, Direct, two and three copies on one machine
 
 Build of A-18d (`HomeAccess.cs`, `HomeRules.cs`, `HomeActions.cs` op Access, `MailboxPeopleTab.cs`, save block version 7) with the host's home decided as any other (`HomeDeciders.cs`, `HomeLayer.KeepBaseSnapshot`; the user's review of A-18c). Direct, one machine: the host (instance 1, the test save, "MrPlayer Tunnelly"), Balbo (instance 2, his own home) and a third copy (instance 3, user `ce986…`, also named MrPlayer Tunnelly, his own home). The saves and the host's config were restored afterwards.

@@ -42,6 +42,8 @@ internal static partial class ControlTools
             "\"area\": {\"type\": \"string\", \"description\": \"Only this area's hash (a scene name such as World_1_3, or part of one).\"}, " +
             "\"items\": {\"type\": \"array\", \"items\": {\"type\": \"number\"}, \"description\": \"Item IDs to look for.\"}}}",
             readOnly: true);
+
+        RegisterSaveCompare(addTool); // 4.12
     }
 
     /// <summary>Saving in a room (G-20), for multiplayer_status.</summary>
