@@ -120,6 +120,8 @@ internal static partial class ControlTools
             cravingsFingerprint = fingerprint,
             cravings = Bool(args, "cravings") ? cravings : null,
             round = SharedMealRoundReport(),
+            // A-18e: the home a meal at the home takes place in, the venues seen at the home, the guests hidden here
+            mealHome = SharedMealHome.Report(),
             log = SharedMealSync.Log.ToList(),
         });
     }

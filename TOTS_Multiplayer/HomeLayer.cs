@@ -201,6 +201,7 @@ internal static class HomeLayer
         Forcing.Clear();
         HomeRules.ResetWorld();
         HomeHobbits.ShowAll();
+        SharedMealHome.ResetWorld(); // A-18e: the next world's save says where its meal is
     }
 
     // ------------------------------------------------------------------ the homestead
@@ -2088,6 +2089,7 @@ internal static class HomeLayer
             HomeHandler.TellShown();
             switched = true;
             MailboxPeopleTab.Refresh();
+            CookingSync.RefreshPrompts(); // A-18e: the kitchen shown is now this home's
             Record($"Now showing {HomeRules.HomeName(owner)} ({Time.realtimeSinceStartup - start:0.00} s): {string.Join("; ", log)}" +
                    (failed.Count > 0 ? $"; not shown: {string.Join(", ", failed.Take(10))}" : ""));
             return new { switched = true, seconds = Math.Round(Time.realtimeSinceStartup - start, 2), log, failed, report = Report() };

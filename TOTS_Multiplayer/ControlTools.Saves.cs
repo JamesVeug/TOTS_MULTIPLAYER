@@ -149,6 +149,7 @@ internal static partial class ControlTools
         List<object> players = new List<object>();
         string playersError = null;
         string hostHomeAccess = null;
+        string mealHome = null;
         byte[] block = SaveFileReader.ReadSystemBlock(file, "NetworkPlayerSaveData");
         if (block == null)
         {
@@ -201,6 +202,14 @@ internal static partial class ControlTools
                 if (version >= 7 && reader.ReadBoolean())
                 {
                     hostHomeAccess = HomeAccess.Read(reader).ToString();
+                }
+
+                if (version >= 8 && reader.ReadBoolean())
+                {
+                    // A-18e: the home the queued shared meal takes place in
+                    string uuid = reader.ReadString();
+                    string home = reader.ReadString();
+                    mealHome = $"meal {uuid}: {(home.Length == 0 ? "the host's home" : home)}";
                 }
             }
             catch (Exception e)
@@ -308,6 +317,7 @@ internal static partial class ControlTools
             players,
             playersError,
             hostHomeAccess,
+            mealHome,
             household,
             itemRecords,
             scenes,

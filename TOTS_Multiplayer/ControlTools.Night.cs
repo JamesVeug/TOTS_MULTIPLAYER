@@ -98,6 +98,11 @@ internal static partial class ControlTools
                 warpedHere = night.WarpedHere,
                 warpedTo = night.WarpedHere ? Vec(night.WarpedTo) : null,
                 warpedAtUtc = night.WarpedHere ? Utc(night.WarpedAtUtc) : null,
+                // A-18e: this game shows another home than the host's: the bed of that home it sleeps beside, or that it
+                // looks again as the night wakes the player, and where it woke them
+                homeBed = night.HomeBed,
+                homeBedLater = night.HomeBedLater,
+                wokeAt = night.WokeAt.HasValue ? Vec(night.WokeAt.Value) : null,
                 subStates = night.SubStates.Select(s => new { subState = s.Key, atUtc = Utc(s.Value) }).ToList(),
             },
             // The host: each client's last word on whether it waits in bed
@@ -107,6 +112,8 @@ internal static partial class ControlTools
             nightsStarted = ClockService.NightsStarted,
             nightsPlayed = ClockService.NightsPlayed,
             autosavesRefused = ClockService.AutosavesRefused,
+            // A-18e: the nights this player slept beside a bed of the home its game shows (not the host's)
+            homeBeds = new { slept = HomeBeds.SleptHere, last = HomeBeds.Last, wanted = HomeBeds.Wanted },
             last = ClockService.LastNightEvent,
         };
     }

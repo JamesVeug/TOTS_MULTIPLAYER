@@ -77,6 +77,18 @@ public sealed class NightPlan
     public Vector3 WarpedTo;
     public DateTime WarpedAtUtc;
 
+    /// <summary>
+    /// A-18e: this game shows another home than the host's, so its player sleeps beside a bed of that home (<see cref="HomeBeds"/>):
+    /// how its spot was found ("" while it sleeps beside the host's bed).
+    /// </summary>
+    public string HomeBed = "";
+
+    /// <summary>A-18e: no bed of this game's home was found as the night started: looked for again when the night wakes the player.</summary>
+    public bool HomeBedLater;
+
+    /// <summary>A-18e: where the night woke this game's player, if it moved them to a bed of their home there.</summary>
+    public Vector3? WokeAt;
+
     /// <summary>Wall-clock times (UTC, to compare between games on one machine): the plan here, this game's night starting.</summary>
     public DateTime ReceivedAtUtc;
     public DateTime StartedAtUtc;

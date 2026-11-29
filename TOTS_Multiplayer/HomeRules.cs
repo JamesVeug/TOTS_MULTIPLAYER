@@ -441,23 +441,21 @@ internal static class HomeRules
     }
 
     /// <summary>
-    /// The kitchen's Use (A-06): true (and the player told why) when it is refused here. The kitchen is the host's home's
-    /// until each home has its own (A-18e): only in the home the host shows, as A-18b's rule.
+    /// The kitchen's Use (A-06): true (and the player told why) when it is refused here. A-18e: every home has its own kitchen
+    /// (one cook each, <see cref="CookingSync.KitchenKey"/>) and pantry, decided by the home's decider, so the kitchen works
+    /// in any home whose pantry someone decides; who may change the home does not count for the Use (A-18d: its pantry
+    /// ingredients are checked as they are taken).
     /// </summary>
     public static bool BlocksKitchen()
     {
-        if (!WorldActionService.InSharedWorld)
+        string why = EditRefusal("", access: false);
+        if (why == null)
         {
             return false;
         }
 
-        if (!Same(ShownKey, HostHome) && !WorldActionService.LocalIsHost)
-        {
-            TellRefused($"The kitchen can be used only in the home the host has chosen at the letterbox. You are at {HomeName(ShownKey)}; the host has chosen {HomeName(HostHome)}.");
-            return true;
-        }
-
-        return Blocks("");
+        TellRefused(why);
+        return true;
     }
 
     /// <summary>Tells the player why a change was refused, with the game's toast (at most once every few seconds for the same words).</summary>

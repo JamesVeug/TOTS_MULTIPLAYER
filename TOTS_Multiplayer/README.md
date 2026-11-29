@@ -288,7 +288,7 @@ The host's clock is everyone's clock: the time, the date, the weather and the se
 
 The host picks how the day ends:
 
-- **The host's bed ends the day** (the usual). When the host goes to bed, everyone else is brought beside that bed and sleeps too. A joined player's own bed says that the host ends the day.
+- **The host's bed ends the day** (the usual). When the host goes to bed, everyone else is brought beside that bed and sleeps too. If you are in another home than the host's (your own, say), you are brought beside a bed of that home instead, and wake there. A joined player's own bed says that the host ends the day.
 - **Everyone goes to bed** (the host's **Everyone Goes To Bed** setting, or the tick box in the Host Game menu). Each player goes to a bed of their own, and the day ends when the last one does. Whoever is in bed first waits, and the players still up are told who is in bed.
 
 Either way, at midnight everyone still up falls asleep where they stand, and everyone wakes up on the same morning.
@@ -310,7 +310,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 
 - **Foraging**: when one player picks a mushroom, herb or berry, it is gone for everyone. If two players pick the same one at once, only the first gets it. New ones grow back the same for everyone after a night.
 - **Gardening**: planting, watering and harvesting show for everyone, and plants grow the same for everyone. Seeds come from your own seed bag, and your watering can holds its own water.
-- **Cooking**: **one player at a time** in the kitchen. The pantry is shared: ingredients you take are gone for everyone, and meals you store there are there for everyone.
+- **Cooking**: **one player at a time** in each home's kitchen, so two players in their own homes can cook at the same time. The pantry is the home's: ingredients you take are gone for everyone in that home, and meals you store there are there for them.
 - **Fishing**: everyone sees the same fish in the water. A fish that has noticed one player's float is theirs; the others' floats don't draw it. Your catch goes into your own backpack.
 
 **Things and coins**
@@ -329,7 +329,7 @@ Almost everything in the game works together. Here is what you will notice, and 
   - Inside the homestead you only see the players who are in the same home as you. At the letterbox and outside the homestead everyone sees everyone, and the map says whose home a player is in.
   - **You can change your own home whenever you are in it**, wherever the host is: decorating, styling, the garden and its storage, pantry and chicken trough. Everyone in it sees the changes. The host's game keeps your changes even if you leave the game a moment after making them (at most the last two seconds are lost, and a piece of furniture you were holding stays where it was last put down). The same goes for the host's home: the players in it can change it while the host is somewhere else.
   - **Who may change your home is up to you.** On the People tab, press **Who may change your home** under your home. Each press of the choice gives the next one: **Only you**, **Everyone**, or **Chosen players**, which lists the players who have been in this world, three at a time (**More players** for the next ones): press a name to let that player change your home, or press it again to take it back. Everyone may still visit and look. A visitor who may not change your home cannot start decorating there, plant, water, harvest, move things in or out of its storage, pantry or chicken trough, or cook with its pantry's food; a note at the top of the screen says whose home it is. A new home starts as the host chose in the **Everyone May Change New Homes** setting (only its owner, unless the host ticked it). If you have no home yet, you live in the host's, and the host's choice counts for you.
-  - A home the host has chosen can be changed only while the host is close by. **The kitchen** works only in the home the host has chosen, for now. Otherwise the change is refused, and a note at the top of the screen says why.
+  - A home the host has chosen can be changed only while the host is close by. Otherwise the change is refused, and a note at the top of the screen says why.
   - A home's garden keeps growing while nobody is looking at it.
   - The host cannot choose another home while someone is holding a piece of furniture: put it down first.
 - **Decorating**: furniture one player takes out of storage, places, moves or puts away shows for everyone in that home.
@@ -344,7 +344,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 - **Clubs are your own**: your club experience, levels and missions. So are the tutorials you have seen, your cookbook and your fish journal.
 - **The story is shared**: one tale for everyone, the host's. When any player does a step, the tale moves on for everyone. Quest items, such as a lost package, are in everyone's quest pocket, so anyone can deliver them. A step like "catch three fish" counts everyone's fish.
 - **Story scenes play for everyone together**: you are brought beside the player who started it (or it plays once you are free, if you are busy). Other scenes play only for the player who started them, and the name over their hobbit says "watching a cutscene" meanwhile.
-- **Shared meals**: one meal is planned for the household at a time, by anyone. The player who rings the bell hosts it, and every player standing at the table when it starts sits with them; the friendship the guests give is the household's.
+- **Shared meals**: one meal is planned for the household at a time, by anyone. The player who rings the bell hosts it, and every player standing at the table when it starts sits with them; the friendship the guests give is the household's. A meal at home takes place in the home it was planned in (at the letter desk of that home): only players in that home can ring its bell and sit at its table, and the guests are seen at the table only there. A player in another home hears that the meal is in that home and can go there at the letterbox.
 - **Festivals**: the host's festival is everyone's.
 
 ---
@@ -360,7 +360,7 @@ None of these should harm your saves, but you may notice them.
 - **Another player's fishing line and float are not shown**, only their rod. Only tools show in other players' hands, not other things they carry.
 - **What a tale makes a villager do** (walking somewhere for a scene, for example) shows on every player's game as the host's game has it, which may not match what your own game shows.
 - **A player who joins during a shared meal** does not see the meal.
-- **Homes:** the kitchen works only in the home the host has chosen. Beds, shared meals and eggs still belong to the host's home. After decorating is refused, the map opens when you let go of the button: just close it.
+- **Homes:** the chickens' eggs are still the same in every home (they eat from the chicken trough of the home the host's game shows). After decorating is refused, the map opens when you let go of the button: just close it.
 - **Gifts are backpack items only**: no coins.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
@@ -378,7 +378,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **Homes**: sleeping and cooking in your own home, and shared meals and eggs there.
+- **Homes**: each home's eggs from its own chicken trough.
 - **Ideas being looked into:** letters you write yourself to the other players; and inviting the other players to a shared meal, not just the villagers.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 

@@ -222,18 +222,23 @@ public static class CookingSync
 
     // ------------------------------------------------------------------ kitchens
 
-    /// <summary>A kitchen's key, the same on every game: its scene's key and the controller's place in the scene.</summary>
+    /// <summary>
+    /// A kitchen's key, the same on every game: the home this game shows (A-18e: every home has its own kitchen, at the same
+    /// place), its scene's key and the controller's place in the scene.
+    /// </summary>
     public static string KitchenKey(CookingController controller, out string name)
     {
+        string home = HomeRules.ShownKey;
         string path = PathOf(controller.transform);
+        string where = home.Length == 0 ? "the host's home" : HomeRules.PlayerName(home) + "'s home";
         if (WorldActionService.TryGetArea(controller.gameObject, out string key, out string area))
         {
-            name = $"the kitchen in {area}";
-            return key + "#" + path;
+            name = $"the kitchen in {area} ({where})";
+            return home + "|" + key + "#" + path;
         }
 
-        name = "the kitchen"; // the home's is in no streamed scene
-        return "#" + path;
+        name = $"the kitchen of {where}"; // the home's is in no streamed scene
+        return home + "|#" + path;
     }
 
     private static string PathOf(Transform transform)
@@ -613,7 +618,7 @@ public sealed class CookingHandler : IWorldActionHandler
 
         if (HomeRules.BlocksKitchen())
         {
-            // A-18b: the kitchen and its pantry are the home's: only in the home the host has chosen (until A-18e)
+            // A-18e: a home whose decider is changing hands (its pantry has nobody to decide it for a moment)
             RefusedOwn++;
             CookingSync.PlayFailedSound();
             return false;
@@ -624,10 +629,11 @@ public sealed class CookingHandler : IWorldActionHandler
             return true;
         }
 
+        // A-18e: who cooks at which home's kitchen is the host's table (the kitchen's key names the home), so the request is
+        // global: the host decides it whichever home it shows; the pantry's half goes to the home's decider
         CookAction start = new CookAction { Kind = CookAction.Op.Start, Kitchen = kitchen, KitchenName = kitchenName, Actor = LocalActor, ActorName = LocalName };
         StartContext context = new StartContext { Controller = controller, Sender = sender, Args = args };
-        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, CookingSync.TargetOf(kitchen, CookAction.Op.Start), start.Serialize(), context,
-                HomeRules.TagHouse()))
+        if (WorldActionService.Request(WorldActionKind.Cooking, "", CookingSync.AreaName, CookingSync.TargetOf(kitchen, CookAction.Op.Start), start.Serialize(), context))
         {
             Requested++;
             LastAction = $"asked the host: {start}";
@@ -745,8 +751,9 @@ public sealed class CookingHandler : IWorldActionHandler
             return false;
         }
 
-        if (WorldActionService.IsAuthorityFor(""))
+        if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(take.Inventory)))
         {
+            // The home's decider (A-18e: the host for the home it shows, else the first client showing it): its live pantry
             own = new OwnTake { Take = take };
             return true;
         }
@@ -881,7 +888,7 @@ public sealed class CookingHandler : IWorldActionHandler
 
         CookAction take = new CookAction { Kind = CookAction.Op.Take, Why = CookAction.Reason.Seasoning, Inventory = pantry.ID, Name = CookingSync.NameOf(seasoning) };
         take.Ids.Add(seasoning.ID);
-        if (WorldActionService.IsAuthorityFor(""))
+        if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(pantry.ID)))
         {
             own = new OwnTake { Take = take };
             return true;
@@ -932,7 +939,7 @@ public sealed class CookingHandler : IWorldActionHandler
             return true;
         }
 
-        if (WorldActionService.IsAuthorityFor(""))
+        if (WorldActionService.IsAuthorityFor("", HomeRules.TagStore(target.ID)))
         {
             own = new OwnStore { To = target, Before = new HashSet<ulong>(target.Items.Where(i => i != null).Select(i => (ulong)i.ID)) };
             return true;

@@ -426,6 +426,9 @@ public partial class NetworkPlayerSaveDataManager
         writer.Write(HomeAccess.Base != null);
         HomeAccess.Base?.Write(writer);
 
+        // Version 8 (A-18e): the home the household's queued shared meal takes place in
+        SharedMealHome.Write(writer);
+
         LastWriteRecords = records.Count;
         LastWriteAway = away;
         Debug.Log($"[NetworkPlayerSaveDataManager] Wrote {records.Count} player record(s), {away} of them for players who are not here");
@@ -484,6 +487,7 @@ public partial class NetworkPlayerSaveDataManager
                 case 5:
                 case 6:
                 case 7:
+                case 8:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -518,7 +522,8 @@ public partial class NetworkPlayerSaveDataManager
     /// Versions 1 to 6: the same layout, except that each version 2 record ends with its inventory flag, each version 3
     /// record then with its fishing counters (A-07), each version 4 record then with its mail (A-05), each version 5
     /// record then with its clubs, missions and tutorials (A-11), each version 6 record then with its home (A-18b), and
-    /// version 7 records then with who may change that home, and the block then with who may change the host's (A-18d).
+    /// version 7 records then with who may change that home, and the block then with who may change the host's (A-18d), and
+    /// version 8 the block then with the home the queued shared meal takes place in (A-18e).
     /// </summary>
     private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
     {
@@ -564,6 +569,11 @@ public partial class NetworkPlayerSaveDataManager
         if (version >= 7 && reader.ReadBoolean())
         {
             HomeAccess.Base = HomeAccess.Read(reader);
+        }
+
+        if (version >= 8)
+        {
+            SharedMealHome.Read(reader); // A-18e
         }
 
         // The host (or offline): homes with no say yet on who may change them take its default (A-18d); a joiner reads the host's

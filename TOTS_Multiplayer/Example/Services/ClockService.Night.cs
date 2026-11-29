@@ -506,7 +506,8 @@ namespace RealtimeService
                 {
                     if (InConfirmation(controller))
                     {
-                        ContinueBed(controller, s_Night, s_Night.WarpedHere ? "the host's bed (warped beside it)" : "bed (after the night started)");
+                        ContinueBed(controller, s_Night, !s_Night.WarpedHere ? "bed (after the night started)"
+                            : s_Night.HomeBed.Length > 0 ? "a bed of this game's home (warped beside it)" : "the host's bed (warped beside it)");
                     }
                 }
                 else if (StateRunsClock())
@@ -829,6 +830,26 @@ namespace RealtimeService
                 .OrderBy(b => (b.transform.position - at).sqrMagnitude)
                 .FirstOrDefault();
 
+            List<NightPlan.BedSpot> beside = SpotsBeside(bed, at, others.Count, host);
+            for (int i = 0; i < others.Count; i++)
+            {
+                beside[i].Actor = others[i].ActorID;
+                spots.Add(beside[i]);
+            }
+
+            return spots;
+        }
+
+        /// <summary>
+        /// <paramref name="count"/> spots beside <paramref name="bed"/>: its own bedside spots (where the game wakes a sleeper),
+        /// the one farthest from <paramref name="farFrom"/> first; with more players than spots, a step further out each time
+        /// round. Each faces the bed. With no bed, beside <paramref name="fallback"/>. Actors are left 0.
+        /// </summary>
+        public static List<NightPlan.BedSpot> SpotsBeside(DayTransitionTrigger bed, Vector3 farFrom, int count, Location fallback)
+        {
+            List<NightPlan.BedSpot> spots = new List<NightPlan.BedSpot>();
+            Vector3 at = farFrom;
+            Location host = fallback;
             List<Vector3> candidates = new List<Vector3>();
             Vector3 bedAt = bed != null ? bed.transform.position : at + host.Forward;
             BedSpawnPointProvider provider = bed != null ? bed.m_SpawnPointProvider : null;
@@ -857,7 +878,7 @@ namespace RealtimeService
             }
 
             candidates = candidates.OrderByDescending(c => (c - at).sqrMagnitude).ToList();
-            for (int i = 0; i < others.Count; i++)
+            for (int i = 0; i < count; i++)
             {
                 Vector3 spot = candidates[i % candidates.Count];
                 int round = i / candidates.Count;
@@ -873,7 +894,7 @@ namespace RealtimeService
                 Vector3 look = bedAt - spot;
                 look.y = 0f;
                 float yaw = look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look, Vector3.up).eulerAngles.y : host.Rotation.eulerAngles.y;
-                spots.Add(new NightPlan.BedSpot { Actor = others[i].ActorID, Position = spot, Yaw = yaw });
+                spots.Add(new NightPlan.BedSpot { Position = spot, Yaw = yaw });
             }
 
             return spots;
@@ -984,10 +1005,68 @@ namespace RealtimeService
             PassOut(clock, plan);
         }
 
+        /// <summary>
+        /// This client's spot for a night the host's bed started (G-23): beside the host's bed, or (A-18e) when this game shows
+        /// another home than the host's, beside a bed of that home (<see cref="HomeBeds"/>); if none is loaded yet, beside the
+        /// host's bed for now and looked for again as the night wakes the player.
+        /// </summary>
         private NightPlan.BedSpot MySpot(NightPlan plan)
         {
             IPlayer local = m_RealtimeLayer?.GetLocalPlayer();
-            return local != null ? plan.SpotFor(local.ActorID) : null;
+            NightPlan.BedSpot hostSpot = local != null ? plan.SpotFor(local.ActorID) : null;
+            if (hostSpot == null || !plan.EveryoneToTheBed || !HomeBeds.Wanted)
+            {
+                return hostSpot;
+            }
+
+            if (HomeBeds.TryFind(out NightPlan.BedSpot spot, out string how))
+            {
+                if (plan.HomeBed != how)
+                {
+                    plan.HomeBed = how;
+                    plan.HomeBedLater = false;
+                    HomeBeds.Noted(how);
+                    NightEvent($"This game shows {HomeRules.HomeName(HomeRules.ShownKey)}, not the host's: sleeping {how} (A-18e).");
+                }
+
+                return spot;
+            }
+
+            if (!plan.HomeBedLater && plan.HomeBed.Length == 0)
+            {
+                plan.HomeBedLater = true;
+                NightEvent($"This game shows {HomeRules.HomeName(HomeRules.ShownKey)}, not the host's, but no bed of it is loaded here: beside the host's bed " +
+                           "for now, and beside this home's bed as the night wakes the player if one is there by then (A-18e).");
+            }
+
+            return hostSpot;
+        }
+
+        /// <summary>
+        /// Prefix on <c>DayTransitionController.TeleportPlayer</c> (the day summary opening: where the night wakes the player).
+        /// A-18e: a client that found no bed of its home as the night started looks again, now that its house has loaded.
+        /// </summary>
+        public static void BeforeTeleportPlayer(DayTransitionController controller)
+        {
+            ClockService service = s_Local;
+            NightPlan plan = s_Night;
+            if (service == null || plan == null || controller == null || !plan.HomeBedLater || !HomeBeds.Wanted)
+            {
+                return;
+            }
+
+            plan.HomeBedLater = false;
+            if (!HomeBeds.TryFind(out NightPlan.BedSpot spot, out string how))
+            {
+                service.NightEvent("Still no bed of this game's home loaded as the night wakes the player: waking beside the host's bed (A-18e).");
+                return;
+            }
+
+            plan.HomeBed = how + " (found as the night woke the player)";
+            plan.WokeAt = spot.Position;
+            controller.m_TeleportLocation = spot.Location;
+            HomeBeds.Noted(plan.HomeBed);
+            service.NightEvent($"Waking {plan.HomeBed} (A-18e).");
         }
 
         /// <summary>
@@ -1011,7 +1090,7 @@ namespace RealtimeService
             if (clock.m_ActiveDayTransitionController != null)
             {
                 plan.HowHere = "warped to the host's bed: its question is skipped as it shows";
-                NightEvent($"This game's bed night is set up beside the host's bed, {(Time.realtimeSinceStartup - plan.ReceivedAt) * 1000f:0} ms after the plan.");
+                NightEvent($"This game's bed night is set up beside {(plan.HomeBed.Length > 0 ? "a bed of this game's home" : "the host's bed")}, {(Time.realtimeSinceStartup - plan.ReceivedAt) * 1000f:0} ms after the plan.");
             }
             else
             {
@@ -1038,7 +1117,7 @@ namespace RealtimeService
             plan.WarpedHere = true;
             plan.WarpedTo = spot.Position;
             plan.WarpedAtUtc = DateTime.UtcNow;
-            NightEvent($"Warped to the host's bed: {NightPlan.Fmt(from)} -> {NightPlan.Fmt(spot.Position)} ({Vector3.Distance(from, spot.Position):0.0} m), " +
+            NightEvent($"Warped to {(plan.HomeBed.Length > 0 ? "a bed of this game's home" : "the host's bed")}: {NightPlan.Fmt(from)} -> {NightPlan.Fmt(spot.Position)} ({Vector3.Distance(from, spot.Position):0.0} m), " +
                        $"{(Time.realtimeSinceStartup - plan.ReceivedAt) * 1000f:0} ms after the plan.");
         }
 

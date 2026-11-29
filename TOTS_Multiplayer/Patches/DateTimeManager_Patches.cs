@@ -133,6 +133,13 @@ public static class DayTransitionController_Patches
         ClockService.AfterDoDateChange();
     }
 
+    [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.TeleportPlayer))]
+    [HarmonyPrefix]
+    public static void BeforeTeleport(DayTransitionController __instance)
+    {
+        ClockService.BeforeTeleportPlayer(__instance);
+    }
+
     [HarmonyPatch(typeof(DayTransitionController), nameof(DayTransitionController.DoDayTransitionSequenceCompleted))]
     [HarmonyFinalizer]
     public static void AfterCompleted()

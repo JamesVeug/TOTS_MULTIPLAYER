@@ -82,7 +82,7 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 18c | ~~A-18c Editing in any home: a home as an area~~ (**done 2026-11-29, seen in game**; the host's own home too, the user's review the same day) | A player decorates or gardens at their own home while the host is elsewhere |
 | 18d | ~~A-18d Who may edit a home~~ (**done 2026-11-29, seen in game**) | The user's edit rule (A-18) |
 | 18d2 | ~~4.12 Save compatibility: multiplayer and single-player saves, with and without the mod~~ (added by the user 2026-11-29; **done 2026-11-29, seen in game: every save loads and keeps its data with the mod on, off and removed; nothing to fix**) | A save must load and keep its data whichever way it is played |
-| 18e | A-18e Beds, kitchens, meals and eggs per home | The night and meals with several homes |
+| 18e | A-18e Beds, kitchens, meals and eggs per home (**beds, kitchens and meals done 2026-11-29, seen in game**; the eggs left) | The night and meals with several homes |
 | 19 | A-19 Letters players write to each other (added by the user 2026-11-26; **placed here by Claude**) | Players could leave each other messages that wait in the mailbox |
 | 20 | A-20 Inviting other players to a shared meal (added by the user 2026-11-26; **placed here by Claude**, after A-19, whose letters it may use) | Players could plan a meal together instead of happening to be at the table |
 
@@ -787,6 +787,7 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
   - Seen.
 
 ### A-18e — Beds, kitchens, meals and eggs per home
+- **First slice done 2026-11-29: beds, kitchens and shared meals** (seen in game, `TEST-RUNS.md`, two copies on Direct; `HomeBeds.cs`, `SharedMealHome.cs`; `systems/22-homes.md` section 13). B in its own home slept beside its own bed (a second bed it had placed in its garden) when the host's bed ended the day, and woke there; both cooked at once, each in their own home's kitchen, B's pantry taken by B's game as its home's decider; a meal B planned at home was held in B's home: the host's bell was refused in its own home, the guests hidden there, and once the host showed B's home it saw the table and sat at it. **Decided by Claude, review:** a player sleeps in the home their game shows (their own at home; a visitor stays the night where they are), not always their own home; a meal at home takes place in the home it was planned in. **Left: the eggs** (the design and a recommendation in section 13). Not seen: the late bed (a player far from the house), several clients sharing one home's bed.
 - **From A-18** (`22-homes.md`, section 3). **Needs:** A-18b.
 - **The work:**
   - **The night with several homes:** each player sleeps and wakes beside their own home's bed (G-23's warp and A-13's beds per home). A player with no home, or a home with no bed, sleeps as now.

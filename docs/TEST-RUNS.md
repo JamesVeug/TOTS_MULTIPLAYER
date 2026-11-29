@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — A-18e: beds, kitchens and shared meals per home, Direct, two copies on one machine
+
+Build of A-18e's first slice (`HomeBeds.cs`, `SharedMealHome.cs`, `ClockService.Night.cs`, `CookingActions.cs`, `SharedMealActions.cs`, save block version 8; `systems/22-homes.md` section 13). Direct, one machine: the host (instance 1, the test save, showing its own home) and Balbo (instance 2, showing his own home, its decider). Two game starts each (the second after choosing the bed nearest the player). The saves were restored afterwards.
+
+| Step | Seen |
+|---|---|
+| Both homes' starting bed | At the same place, (2.69, -61.76), locked by its quest (cannot be moved); so Balbo was given a second bed (test aid) and placed it in his garden at (7.40, -61.50) |
+| The host goes to bed (G-23) | The host's plan gave Balbo the spot (2.50, -61.11) beside the host's bed; Balbo's game: "This game shows your home, not the host's: sleeping beside a bed of your home at (7.40, 9.52, -61.50) (2 bed(s) there), spot 1 of 1"; warped to (7.90, -62.43) and woke there on the host's morning |
+| Both press the kitchen's Use at the same moment (`test_cook`) | The host cooked at "the kitchen of the host's home", Balbo was granted "the kitchen of Balbo Smallburrow's home" 0.15 s later |
+| Each cooks porridge with oats from their own pantry | Balbo's game took the oats and stored the meal "done here as your home's decider"; his snapshots to the host: Pantry 8 → 7 → 8; the host's pantry took its own |
+| Balbo plans a shared meal at the Home venue | Every game: "Meal 5def92c6 takes place in Balbo Smallburrow's home"; the venue recognised as at the home |
+| The meal's day: the host rings the bell in its own home | Refused with the toast "This meal is at Balbo Smallburrow's home. Choose that home at the letterbox, on its People page, to go to it." |
+| Balbo rings it | Granted; on the host the two guests hidden (`guestsHidden`: Lily, Young Tom) |
+| The host shows Balbo's home; Balbo sets the table and starts eating | The host showed the table, ate Balbo's pantry dish on its copy (it now decided that home), sat beside the table, and saw the friendship added once by Balbo's game |
+| Balbo plans another meal; the host saves; restart and load offline | "Meal 037b4015 takes place in Balbo Smallburrow's home" read back from the save |
+| Logs | No exception from the mod on either game |
+
+Not seen: the late bed (a player far from the house when the night starts: the homestead tiles stayed loaded from every place the test could warp to), several clients sharing one bed, a meal whose runner does not decide its home. The eggs are not done.
+
 ## 2026-11-29 — 4.12: save compatibility, multiplayer and single-player saves with the mod removed, off and on
 
 Build of A-18d with `multiplayer_save_compare` (`ControlTools.SaveCompare.cs`). Instance 1 (and instance 2 for the multiplayer saves and the rejoin), Direct. The test set is kept as the save backup `20261129-045310-4_12-test-saves`; the save folder was restored afterwards, and the host's config put back. Steps: `TESTING.md`, Save compatibility.

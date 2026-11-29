@@ -44,6 +44,7 @@ internal static partial class ControlTools
         public int ModVersion = -1;
         public readonly Dictionary<string, (string hash, NetworkPlayerData data)> Records = new Dictionary<string, (string, NetworkPlayerData)>(StringComparer.OrdinalIgnoreCase);
         public string BaseAccess;
+        public string MealHome;
         public string ModError;
         public readonly Dictionary<ulong, (string hash, string type)> Items = new Dictionary<ulong, (string, string)>();
         public string ItemsError;
@@ -124,6 +125,11 @@ internal static partial class ControlTools
             if (image.ModVersion >= 7 && reader.ReadBoolean())
             {
                 image.BaseAccess = HomeAccess.Read(reader).ToString();
+            }
+
+            if (image.ModVersion >= 8 && reader.ReadBoolean())
+            {
+                image.MealHome = reader.ReadString() + " at " + reader.ReadString(); // A-18e
             }
         }
         catch (Exception e)
@@ -246,6 +252,7 @@ internal static partial class ControlTools
             modBlock = image.ModVersion < 0 ? "none (a single-player save)" : $"version {image.ModVersion}, {image.Records.Count} record(s)",
             modError = image.ModError,
             hostHomeAccess = image.BaseAccess,
+            mealHome = image.MealHome,
             records = image.Records.Values.Select(r => new
             {
                 userId = r.data.UserID,
@@ -345,6 +352,8 @@ internal static partial class ControlTools
                 blockEqual = !different.Contains("NetworkPlayerSaveData"),
                 hostHomeAccessA = a.BaseAccess,
                 hostHomeAccessB = b.BaseAccess,
+                mealHomeA = a.MealHome,
+                mealHomeB = b.MealHome,
                 records,
             },
             items = new

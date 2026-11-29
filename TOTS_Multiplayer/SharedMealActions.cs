@@ -31,11 +31,12 @@ namespace Multiplayer;
 /// [seated count: int32]([actor: int32][user ID: string][name: string][chair: int32])...
 /// [XP count: int32]([guest ID: string][XP: int32])...
 /// [cravings count: int32]([guest ID: string][count: int32]([meal: string][flavour: int32])...)...
+/// [at a home: bool][home: string] (format 2, A-18e)
 /// </code>
 /// </summary>
 public sealed class MealAction
 {
-    private const byte Format = 1;
+    private const byte Format = 2;
 
     public enum Op : byte
     {
@@ -114,6 +115,12 @@ public sealed class MealAction
     public readonly List<(string guest, int xp)> Xp = new List<(string, int)>();
     public readonly List<GuestCravings> Cravings = new List<GuestCravings>();
 
+    /// <summary>
+    /// Invite (A-18e): the home the meal takes place in, for a venue at the home (the home the planner's game showed: "" the
+    /// host's, else its owner's user ID), or null (another venue).
+    /// </summary>
+    public string Home;
+
     public TotS.DateTime.ShireDate Date
     {
         get => new TotS.DateTime.ShireDate(Year, Month, Day);
@@ -188,6 +195,12 @@ public sealed class MealAction
                     writer.Write(flavour);
                 }
             }
+
+            writer.Write(Home != null);
+            if (Home != null)
+            {
+                writer.Write(Home);
+            }
         }
 
         return stream.ToArray();
@@ -198,9 +211,9 @@ public sealed class MealAction
         bytes ??= Array.Empty<byte>();
         using BinaryReader reader = new BinaryReader(new MemoryStream(bytes), Encoding.UTF8);
         byte format = reader.ReadByte();
-        if (format != Format)
+        if (format != Format && format != 1)
         {
-            throw new InvalidDataException($"shared meal action format {format}, this version reads {Format}");
+            throw new InvalidDataException($"shared meal action format {format}, this version reads 1 to {Format}");
         }
 
         MealAction action = new MealAction
@@ -260,6 +273,11 @@ public sealed class MealAction
             action.Cravings.Add(guest);
         }
 
+        if (format >= 2 && reader.ReadBoolean())
+        {
+            action.Home = reader.ReadString();
+        }
+
         return action;
     }
 
@@ -276,7 +294,7 @@ public sealed class MealAction
 
     public override string ToString() => Kind switch
     {
-        Op.Invite => $"a meal at {SharedMealSync.VenueName(Venue)} on {Date} with {string.Join(", ", Guests.Select(SharedMealSync.GuestName))}",
+        Op.Invite => $"a meal at {SharedMealSync.VenueName(Venue)}{(Home != null ? $" ({HomeRules.HomeName(Home)})" : "")} on {Date} with {string.Join(", ", Guests.Select(SharedMealSync.GuestName))}",
         Op.Start => $"{Who} runs the meal at {SharedMealSync.VenueName(Venue)}",
         Op.Table => $"{Who}'s table: {Dishes.Count} dish(es)",
         Op.Eat => $"{Who} starts eating: {Dishes.Count} dish(es), {Seated.Count} other player(s) at the table" +
@@ -316,6 +334,9 @@ public static class SharedMealSync
 
     // The runner's table shown on this game: dish ID → this game's display copy
     private static readonly Dictionary<ulong, Item> s_Copies = new Dictionary<ulong, Item>();
+
+    // The runner's last table told (A-18e: shown once this game comes to show the meal's home)
+    private static MealAction s_LastTable;
 
     // ---- on the runner's game
     // Dish ID → the inventory it came out of (decorate mode's take during the meal)
@@ -522,6 +543,7 @@ public static class SharedMealSync
     /// <summary>Postfix of <c>SharedMealLocation.SetLocationActive</c>: a venue loaded while another player runs its meal keeps its bell off.</summary>
     public static void AfterLocationActive(SharedMealLocation location)
     {
+        SharedMealHome.NoteVenue(location); // A-18e: whether the venue is at the home
         if (location != null && RunByOther(out Running running) && location.Config != null && location.Config.LocationNameKey == running.Venue)
         {
             location.DisableInteractable();
@@ -569,9 +591,19 @@ public static class SharedMealSync
     private static string TableKey(MealAction table) =>
         string.Join(";", table.Dishes.Select(d => $"{d.Id}@{d.Position.x:0.00},{d.Position.y:0.00},{d.Position.z:0.00}"));
 
-    /// <summary>Every other game: shows a copy of each of the runner's dishes, at its place; the others go.</summary>
+    /// <summary>
+    /// Every other game: shows a copy of each of the runner's dishes, at its place; the others go. A-18e: only on a game that
+    /// shows the meal's home (the table is kept, and shown as this game comes to show that home).
+    /// </summary>
     public static void ShowTable(MealAction table)
     {
+        s_LastTable = table;
+        if (!SharedMealHome.ShowsMealHome(table.Uuid))
+        {
+            DestroyCopies();
+            return;
+        }
+
         HashSet<ulong> wanted = new HashSet<ulong>(table.Dishes.Select(d => d.Id));
         foreach (ulong id in s_Copies.Keys.Where(id => !wanted.Contains(id)).ToList())
         {
@@ -626,6 +658,24 @@ public static class SharedMealSync
         }
 
         TablesShown++;
+    }
+
+    /// <summary>
+    /// A-18e: this game now shows another home: the runner's table is shown if it is the meal's home, taken away if not.
+    /// </summary>
+    public static void HomeSwitched()
+    {
+        MealAction table = s_LastTable;
+        Running running = s_Running;
+        if (table == null || running == null || running.Uuid != table.Uuid || running.Actor == LocalActor)
+        {
+            return;
+        }
+
+        ShowTable(table);
+        Note(s_Copies.Count > 0
+            ? $"This game now shows the meal's home: {running.Name}'s table shown ({s_Copies.Count} dish(es))."
+            : "This game no longer shows the meal's home: the table's copies are gone here.");
     }
 
     private static void DestroyCopy(ulong id)
@@ -865,6 +915,11 @@ public static class SharedMealSync
                 continue;
             }
 
+            if (!SharedMealHome.AtMealHome(remote, s_Running?.Uuid ?? UuidOf(Manager)))
+            {
+                continue; // A-18e: in another home, at that home's table
+            }
+
             IPlayer player = players.FirstOrDefault(p => string.Equals(p.UserID, remote.UserID, StringComparison.OrdinalIgnoreCase));
             if (player == null)
             {
@@ -895,6 +950,12 @@ public static class SharedMealSync
         if (!InTheWorld())
         {
             Note($"At {eat.RunnerName}'s table, but this player is busy ({StateName()}): not seated.");
+            return;
+        }
+
+        if (!SharedMealHome.ShowsMealHome(eat.Uuid))
+        {
+            Note($"At {eat.RunnerName}'s table, but this game shows another home than the meal's: not seated (A-18e).");
             return;
         }
 
@@ -1062,6 +1123,7 @@ public static class SharedMealSync
         Running running = s_Running;
         ClearRunning(0);
         DestroyCopies();
+        s_LastTable = null;
         if (end.Reason == MealAction.EndReason.Eaten)
         {
             TakeCravings(end.Cravings);
@@ -1163,6 +1225,7 @@ public static class SharedMealSync
     public static void Tick()
     {
         bool shared = Shared;
+        SharedMealHome.Tick(); // A-18e: a meal at a home this game does not show
         if (!shared)
         {
             if (s_WasShared)
@@ -1195,6 +1258,7 @@ public static class SharedMealSync
 
                 s_Running = null;
                 s_TableDirty = false;
+                s_LastTable = null;
             }
 
             s_WasShared = false;
@@ -1432,6 +1496,7 @@ public sealed class SharedMealHandler : IWorldActionHandler
             Date = date,
             Runner = LocalActor,
             RunnerName = SharedMealSync.LocalName,
+            Home = SharedMealHome.HomeForNewMeal(location != null ? location.LocationNameKey : ""), // A-18e: the home shown here
         };
 
         invite.Guests.AddRange((attendees ?? Array.Empty<NPCConfig>()).Where(a => a != null).Select(a => a.ID));
@@ -1449,6 +1514,14 @@ public sealed class SharedMealHandler : IWorldActionHandler
     /// <summary>Postfix: the host queued a meal of its own: everyone queues the same.</summary>
     public static void AfterQueue(SharedMealManager manager, string before)
     {
+        if (manager != null && !SharedMealSync.Applying && !SharedMealSync.Reading && !SharedMealSync.Shared && manager.SharedMealQueued &&
+            manager.QueuedSharedMealLocationConfig != null)
+        {
+            // A-18e: offline (or hosting alone) a meal at the home takes place in the home this game shows
+            string venue = manager.QueuedSharedMealLocationConfig.LocationNameKey;
+            SharedMealHome.Set(SharedMealSync.UuidOf(manager), SharedMealHome.HomeForNewMeal(venue));
+        }
+
         if (manager == null || before == null || SharedMealSync.Applying || SharedMealSync.Reading || !SharedMealSync.Shared ||
             !WorldActionService.IsAuthorityFor("") || !manager.SharedMealQueued)
         {
@@ -1472,6 +1545,8 @@ public sealed class SharedMealHandler : IWorldActionHandler
             RunnerName = SharedMealSync.LocalName,
         };
 
+        invite.Home = SharedMealHome.HomeForNewMeal(invite.Venue); // A-18e: the home the host shows
+        SharedMealHome.Set(uuid, invite.Home);
         invite.Guests.AddRange((manager.QueuedSharedMealAttendees ?? Array.Empty<NPCConfig>()).Where(a => a != null).Select(a => a.ID));
         AnnounceHere(invite);
     }
@@ -1481,6 +1556,16 @@ public sealed class SharedMealHandler : IWorldActionHandler
     /// <summary>Prefix of the bell's Use (<c>SharedMealLocation.QuickInteractEnd</c>): another player's meal is refused at once.</summary>
     public static bool BeforeBell(SharedMealLocation location)
     {
+        if (!s_Granting && location != null && SharedMealHome.Refusal(SharedMealSync.UuidOf(SharedMealSync.Manager)) != null)
+        {
+            // A-18e: the meal takes place in another home than this game shows (a toast says which)
+            RefusedOwn++;
+            LastRefusal = "the bell: " + SharedMealHome.LastRefusal;
+            SharedMealSync.Note($"{LastRefusal}; this player's bell is refused.");
+            SharedMealSync.PlayFailedSound();
+            return false;
+        }
+
         if (s_Granting || location == null || !SharedMealSync.RunByOther(out SharedMealSync.Running running))
         {
             return true;
@@ -1510,6 +1595,16 @@ public sealed class SharedMealHandler : IWorldActionHandler
         {
             RefusedOwn++;
             LastRefusal = $"the meal: {running.Name} runs it";
+            SharedMealSync.Note($"{LastRefusal}; this player's start is refused.");
+            Cancel(location, prompt);
+            return false;
+        }
+
+        if (SharedMealHome.Refusal(SharedMealSync.UuidOf(manager)) != null)
+        {
+            // A-18e: the meal takes place in another home than this game shows
+            RefusedOwn++;
+            LastRefusal = "the meal: " + SharedMealHome.LastRefusal;
             SharedMealSync.Note($"{LastRefusal}; this player's start is refused.");
             Cancel(location, prompt);
             return false;
@@ -1782,6 +1877,13 @@ public sealed class SharedMealHandler : IWorldActionHandler
                     return $"{running.Name} runs the meal";
                 }
 
+                string elsewhere = SharedMealHome.RefusalFor(action.RequesterActor, meal.Uuid);
+                if (elsewhere != null)
+                {
+                    code = HomeRules.RefusedCode; // A-18e: the requester's game shows another home than the meal's
+                    return elsewhere;
+                }
+
                 foreach (string guest in meal.Guests)
                 {
                     NpcSync.Talker talker = NpcSync.TalkerOf(guest);
@@ -1874,6 +1976,7 @@ public sealed class SharedMealHandler : IWorldActionHandler
         switch (meal.Kind)
         {
             case MealAction.Op.Invite:
+                SharedMealHome.Set(meal.Uuid, meal.Home);
                 SharedMealSync.Note(SharedMealSync.Queue(meal));
                 break;
 
@@ -1968,6 +2071,7 @@ public sealed class SharedMealHandler : IWorldActionHandler
         switch (meal.Kind)
         {
             case MealAction.Op.Invite:
+                SharedMealHome.Set(meal.Uuid, meal.Home);
                 SharedMealSync.Note(SharedMealSync.Queue(meal));
                 break;
 
