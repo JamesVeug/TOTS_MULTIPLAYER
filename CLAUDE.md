@@ -32,6 +32,13 @@ The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `
 
 `UnofficialPatch/` is a separate mod with its own solution (`UnofficialPatch.sln`, `UnofficialPatch.dll`, GUID `TOTS.UnofficialPatch`) for improvements to the game itself (fixes for its own defects first), with no multiplayer code; it will move to its own repository. It and the multiplayer projects never reference each other. A defect found to be the game's (seen with this mod removed) is fixed there only, never in `TOTS_Multiplayer` (not even a copy, and the multiplayer does not depend on it): such a fix is client-side, local to each game, with nothing to sync, so it is not the multiplayer's concern. The multiplayer's docs point to it (BUG-50's guide birds were the first). Building `TOTS_Multiplayer.sln` does not build it: `dotnet build UnofficialPatch\UnofficialPatch.sln` deploys it to `BepInEx\plugins\UnofficialPatch\`. Its own `CLAUDE.md` has its rules.
 
+## ATS_Multiplayer
+
+`ATS_Multiplayer/` is a separate mod with its own solution (`ATS_Multiplayer.sln`, `ATS_Multiplayer.dll`, GUID `ATS.Multiplayer`): multiplayer for *Against the Storm*, started 2026-11-30 (two players on the host's world map). It builds on this repository's network code and will move to its own repository once that code has one (its `docs/BACKLOG.md`, S-01). Its own `CLAUDE.md` has its build, design and rules; building `TOTS_Multiplayer.sln` does not build it. What it shares, and what that asks of changes here:
+
+- It references `RealtimeService`, `HostRelayLayer` and `DirectServiceLayer` as projects, and **compiles the game-free files of `TOTS_Multiplayer/Example/` into its own plugin by link** (the list is in `ATS_Multiplayer.csproj`: `RealtimeManager`, `RealtimeConnectionController`, `PlayerManager`, `RoomManager`, `NetworkEventDispatcher`, `ANetworkService`, `SnapshotTransfer`, the generic network events). A change to one of those files, or to the three projects, is a change to both mods: keep them free of this game's types, and compile both (`dotnet build ATS_Multiplayer\ATS_Multiplayer\ATS_Multiplayer.csproj`).
+- The two games ship different versions of UniTask, and the three library projects are compiled against this game's: there, call only what both versions have with the same signature (`UniTask.Yield()`, `UniTask.FromResult`, completion sources; not `UniTask.Delay`, whose parameters differ: a `MissingMethodException` in Against the Storm, 2026-11-30).
+
 ## Decompiled reference code
 
 `Decompiled/` (git-ignored) holds ILSpy output for the game and its dependencies. **Read the game's implementation before writing or changing a Harmony patch** — several bugs in this repo came from guessing.
