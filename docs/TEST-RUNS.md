@@ -2,6 +2,23 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-30 — the shared network code as a submodule: host and join, Direct, two copies on one machine
+
+The first build with `RealtimeService`, `HostRelayLayer`, `DirectServiceLayer` and the framework's game-free files compiled from the `UnityRealtimeNetworkService` submodule (commit `9ebbe1a`; build `fd43624b`). The code is the same, moved; this run checks that nothing was lost in the move. The host A (instance 1, the test save) and B (instance 2), both started with `--multiplayer-transport Direct`. The saves were backed up first (`20261130-033432-submodule-merge-check`); no save was written.
+
+| Step | Seen |
+|---|---|
+| **A loads its save and hosts** (`multiplayer_host`) | Room `192.168.68.108:7777`, A the host, every service synced |
+| **B joins from the main menu** (`multiplayer_join {room: "127.0.0.1:7777"}`) | Joined, the host's world loaded, `Synced` 46.7 s after the join, 51 parked packets replayed, no service left unsynced; both games list both players and show the other's hobbit |
+| **The clock and the areas** | B follows A's clock (role `Client`, the same date, a minute apart); both games have the same version of the host's area table (3, then 4) |
+| **World actions as B's world loads** | B asked 5 and was granted 5; A decided 5 and announced 64 |
+| **Chat both ways** | Both games: the same two messages in the same order, under the hobbits' names |
+| **A walks 14 m** | B's copy of A's hobbit at A's place (2.77, 9.46, -60.88), 45 movement packets, none late |
+| **B leaves** | A: one player, no remote hobbit; B: in no room |
+| **The logs** | No exception from the mod on either game (only the harness's known `Start() can not take parameters`) |
+
+**Not seen on this build:** Photon and Steam (their layers stayed in this repository, unchanged, and use the moved `RealtimeService` contracts), a drop and a recovery, a third player.
+
 ## 2026-11-30 — A-20: inviting players to a shared meal, Direct, two copies on one machine
 
 Build of A-20 (`MealInvites.cs`, `MealInvitePages.cs`, `Patches/MealInvites_Patches.cs`, `MealAction` format 3, the mod's save block version 9). The host A (instance 1, the test save; MrPlayer Tunnelly) and B (instance 2, Balbo Smallburrow); three game starts each, the last on the build that was committed (the first two lacked the fixes below). The saves were backed up first (`20261130-015310-before-a20`) and restored afterwards.
