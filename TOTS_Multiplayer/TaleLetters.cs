@@ -253,6 +253,50 @@ public static class TaleLetters
     }
 
     /// <summary>
+    /// The host (or a game outside a room): one player's letter to one other (A-19, <see cref="PlayerLetters"/>). The
+    /// recipient is this game's own player: into this game's mailbox. Anyone else: into their record, and for a player in
+    /// the room the ledger (their game puts it in from the result, and a message of theirs that does not show it yet does
+    /// not lose it). Returns where it went, for the log.
+    /// </summary>
+    internal static string GiveTo(PlayerMail.Letter letter, string toUser, int number)
+    {
+        NetworkPlayerSaveDataManager players = NetworkPlayerSaveDataManager.Instance;
+        NetworkPlayerData record = players?.AllPlayerData.FirstOrDefault(r => r != null && Same(r.UserID, toUser));
+        bool local = NetworkPlayerSaveDataManager.IsLocalUser(toUser) || (record != null && IsLocalRecord(record));
+        if (local)
+        {
+            return "this player's own: " + PutIntoGame(letter);
+        }
+
+        string where = "";
+        if (record != null)
+        {
+            where = AddToRecord(record, letter) ? "into their record's mail." : "already in their record's mail.";
+            AddedToRecords++;
+        }
+        else
+        {
+            where = "no record of theirs yet.";
+        }
+
+        if (WorldActionService.LocalUserId != null && WorldActionService.PlayerByUserId(toUser) != null)
+        {
+            if (record != null)
+            {
+                s_Ledger.Add(new LedgerEntry { Number = number, User = toUser, Letter = letter });
+            }
+
+            where += " Their game puts it in.";
+        }
+        else
+        {
+            where += " They are away: it waits for their next join.";
+        }
+
+        return where;
+    }
+
+    /// <summary>
     /// The host: a client's inventory message has just become its record (<paramref name="mail"/>: the mail it carried, or
     /// null if unchanged). A copy the message shows is done with; one it does not is laid over the record.
     /// </summary>
@@ -319,7 +363,7 @@ public static class TaleLetters
     /// by the Photon and Direct player ID, or as the record the host keeps nothing of the player's own in (a host's own
     /// record never has an inventory or mail, G-14, A-05).
     /// </summary>
-    private static bool IsLocalRecord(NetworkPlayerData record)
+    internal static bool IsLocalRecord(NetworkPlayerData record)
     {
         TotS.Player active = TotS.PlayerManager.Exists ? TotS.PlayerManager.Instance.ActivePlayer : null;
         if ((record.Player != null && record.Player == active) || Same(record.UserID, WorldActionService.LocalUserId))

@@ -169,6 +169,12 @@ public enum WorldActionKind : byte
     /// keeps for a game about to show it (asked), a new home a player made (asked). Global: the host decides.
     /// </summary>
     Home = 26,
+
+    /// <summary>
+    /// A letter one player wrote to another (A-19, <see cref="Multiplayer.PlayerLetterHandler"/>): the host puts it into the
+    /// recipient's mailbox (its own, a record's, a client's game). A global action told, not asked.
+    /// </summary>
+    PlayerLetter = 27,
 }
 
 /// <summary>Where a world action is in the request, apply, broadcast round (backlog G-13, <see cref="RealtimeService.WorldActionService"/>).</summary>

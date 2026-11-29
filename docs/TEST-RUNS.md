@@ -2,6 +2,31 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — A-19: letters players write to each other, Direct, two copies on one machine
+
+Build of A-19 (`PlayerLetters.cs`, `LetterWritingPage.cs`, `Patches/PlayerLetters_Patches.cs`). The host (instance 1, the test save; its hobbit MrPlayer Tunnelly) and Balbo (instance 2). The world keeps three old records with repeated names (an Elgantine Greenhand and two more MrPlayer Tunnellys). The saves were restored afterwards.
+
+| Step | Seen |
+|---|---|
+| A letter's items borrow a reward entry | `Reward_BSD_Completion_MealLocation` (no points, coins, club XP, unlocks or choice) on both games |
+| Balbo writes to the record named Elgantine Greenhand (`test_letter`, two quality-3 carrots and a rhubarb) | It was an away player's record, not the host: into that record's mail, "They are away: it waits for their next join"; Balbo's three items gone from his backpack |
+| Balbo writes to the host (a carrot), the host to Balbo (two mushrooms) | The host's letter queued in the host's own mailbox; Balbo's put into Balbo's queue from the host's result, the host's record of Balbo holding it, the ledger cleared by Balbo's next inventory message |
+| A night on the host | Both letters delivered; the away record's letter delivered too (Active, unread) |
+| The host opens its mailbox | The letter on the game's letter screen as typed: `[Not a token] <b>not bold</b>` shown literally, "Balbo Smallburrow" as the signature, Sent: Day 10 of Summer, the carrot to redeem; the list row with the game's gift mark |
+| Claims on both games | The host: a quality-3 carrot into its backpack ("Hearty Vegetables Discovered" at the next day's summary); Balbo: both mushrooms. No quest moved. Balbo's record on the host: read, claimed |
+| The sender's portrait in the mailbox list | Tried three of the game's sprites: `General_Hobbit` a white square, `MapIcon_PlayerMarker` the map's red arrow, `Painting_Large_Hobbit_Portrait01_AutoIcon` a small round hobbit portrait (kept) |
+| Balbo leaves; the host writes to him (the carrot back); a night (the host's autosave); both quit and start again; the host hosts; Balbo joins | The letter in Balbo's mailbox, unread, its quality-3 carrot waiting; claimed into his backpack |
+| Names | A record's name can be an old one (the host's own record named its hobbit in an earlier world); a player here is named by their hobbit's look, repeated names told apart by the start of the user ID, "here now" or "away" on the page. Fixed: a name wrapped twice for TextMesh Pro showed `<noparse>` in the title |
+| The letter desk on Balbo's game | Plan a Shared Meal, Read Letters and **Write a letter** (a copy of Read Letters); the page over the desk: To (each press the next player), the sheet, Add items from your backpack, Send, Cancel |
+| Writing (`test_chat_keys`) | Typed text, Enter for a new line, four Backspaces, more text; holding W did not move the hobbit; Esc stopped the writing and kept the draft ("Dear host,\nWriting at the desk. Typo now fixed!\nBalbo"). Steam's keyboard was wanted (gamepad mode) but not shown off a Deck, so the keyboard typed |
+| Add items | The backpack's kinds of item with quality; a press "sending 1"; Done back to the letter, "Sending: 1 Rhubarb" |
+| Send | The page closed back to the desk; the letter in the host's queue with its rhubarb; "Letter" toast once the desk closed |
+| Esc on the open page, Esc again | The page closed and the desk stayed; then the desk closed |
+| The host's save loaded with the multiplayer off (`Active = false`) | The player letter in the mailbox with its words, its rhubarb claimed with the game's claim and its gained-item note |
+| Logs | No exception from the mod. The harness's mail tools report a `NullReferenceException` in `MailListUIItem.UpdateMailStateIndicators` for every letter, the game's own too (its own call on the list's empty row) |
+
+Not seen: a letter refused by the host (to a player it does not know: the sender gets its items back); a letter while the host gets no answer; Steam's on-screen keyboard; a third player; Steam.
+
 ## 2026-11-29 — 60 s for a dropped player, and the save prompt's three choices, Direct and Photon, two copies on one machine
 
 Build of the user's change the same day: a dropped player waited for 60 s on every transport (`Plugin.cs` TTLs, `PhotonService.cs`), the client's prompt with three choices that each save first, the host's Save (`SessionNotice.cs`). The host (instance 1, the test save) and Balbo (instance 2). The saves were restored afterwards (the test's saves discarded first).

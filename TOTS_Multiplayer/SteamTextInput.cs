@@ -77,7 +77,7 @@ internal static class SteamTextInput
     /// they cancel. False when Steam does not show it (not on a Steam Deck or in Big Picture mode, or one is up already): the
     /// caller lets the keyboard type instead.
     /// </summary>
-    public static bool Show(string description, string existing, int maxChars, bool password, Action<string> done)
+    public static bool Show(string description, string existing, int maxChars, bool password, Action<string> done, bool multiLine = false)
     {
         if (Active || !SteamReady)
         {
@@ -88,7 +88,7 @@ internal static class SteamTextInput
         try
         {
             shown = SteamUtils.ShowGamepadTextInput(password ? GamepadTextInputMode.Password : GamepadTextInputMode.Normal,
-                GamepadTextInputLineMode.SingleLine, description ?? "", Math.Max(1, maxChars), existing ?? "");
+                multiLine ? GamepadTextInputLineMode.MultipleLines : GamepadTextInputLineMode.SingleLine, description ?? "", Math.Max(1, maxChars), existing ?? "");
         }
         catch (Exception e)
         {
@@ -192,13 +192,15 @@ internal sealed class SteamKeyboardField : MonoBehaviour, ISubmitHandler, IPoint
     private TMP_InputField m_Field;
     private string m_Description;
     private bool m_Password;
+    private bool m_MultiLine;
 
-    public static void Attach(TMP_InputField field, string description, bool password = false)
+    public static void Attach(TMP_InputField field, string description, bool password = false, bool multiLine = false)
     {
         SteamKeyboardField keyboard = field.gameObject.AddComponent<SteamKeyboardField>();
         keyboard.m_Field = field;
         keyboard.m_Description = description;
         keyboard.m_Password = password;
+        keyboard.m_MultiLine = multiLine;
     }
 
     private void Update()
@@ -229,14 +231,15 @@ internal sealed class SteamKeyboardField : MonoBehaviour, ISubmitHandler, IPoint
         }
 
         int limit = field.characterLimit > 0 ? field.characterLimit : 64;
-        if (!SteamTextInput.Show(m_Description, field.text, limit, m_Password, text => Done(field, text)))
+        bool multiLine = m_MultiLine;
+        if (!SteamTextInput.Show(m_Description, field.text, limit, m_Password, text => Done(field, text, multiLine), multiLine))
         {
             // No Steam keyboard here (a gamepad outside Big Picture mode): the field takes the keyboard's typing
             field.ActivateInputField();
         }
     }
 
-    private static void Done(TMP_InputField field, string text)
+    private static void Done(TMP_InputField field, string text, bool multiLine)
     {
         if (field == null)
         {
@@ -245,7 +248,7 @@ internal sealed class SteamKeyboardField : MonoBehaviour, ISubmitHandler, IPoint
 
         if (text != null)
         {
-            field.text = text.Replace("\r", "").Replace("\n", "");
+            field.text = multiLine ? text.Replace("\r", "") : text.Replace("\r", "").Replace("\n", "");
         }
 
         field.DeactivateInputField();

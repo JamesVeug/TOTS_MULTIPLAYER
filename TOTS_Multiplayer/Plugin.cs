@@ -110,6 +110,7 @@ internal class Plugin : BaseUnityPlugin
         WorldActionService.RegisterHandler(new SharedMealHandler());
         WorldActionService.RegisterHandler(new QuestHandler());
         WorldActionService.RegisterHandler(new TaleLetterHandler());
+        WorldActionService.RegisterHandler(new PlayerLetterHandler());
         WorldActionService.RegisterHandler(new StoryRecipeHandler());
         WorldActionService.RegisterHandler(new HomeHandler());
         HomeRules.ExemptFromRule(StorageMoveHandler.IsTold);

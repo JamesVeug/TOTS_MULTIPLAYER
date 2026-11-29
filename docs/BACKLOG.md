@@ -83,7 +83,7 @@ The scheduled triage re-ordered the open work toward the wider goal: **two playe
 | 18d | ~~A-18d Who may edit a home~~ (**done 2026-11-29, seen in game**) | The user's edit rule (A-18) |
 | 18d2 | ~~4.12 Save compatibility: multiplayer and single-player saves, with and without the mod~~ (added by the user 2026-11-29; **done 2026-11-29, seen in game: every save loads and keeps its data with the mod on, off and removed; nothing to fix**) | A save must load and keep its data whichever way it is played |
 | 18e | ~~A-18e Beds, kitchens, meals and eggs per home~~ (**done 2026-11-29, seen in game**; the last of A-18) | The night and meals with several homes |
-| 19 | A-19 Letters players write to each other (added by the user 2026-11-26; **placed here by Claude**) | Players could leave each other messages that wait in the mailbox |
+| 19 | ~~A-19 Letters players write to each other~~ (added by the user 2026-11-26; **placed here by Claude**; **done 2026-11-29, seen in game**) | Players could leave each other messages that wait in the mailbox |
 | 20 | A-20 Inviting other players to a shared meal (added by the user 2026-11-26; **placed here by Claude**, after A-19, whose letters it may use) | Players could plan a meal together instead of happening to be at the table |
 
 ## M0 — Hygiene
@@ -802,7 +802,13 @@ Same format, to be detailed when they come up. Each starts by deciding shared or
   - Each home's chickens lay from its own trough.
   - Seen.
 
-### A-19 — Letters players write to each other
+### A-19 — Letters players write to each other — done 2026-11-29
+- **Done 2026-11-29, seen in game** (`TEST-RUNS.md`; `systems/16-world-actions.md`, Player letters). **Decided by Claude, review:**
+  - **Where:** the letter desk, a third button Write a letter (a copy of its own Read Letters) opening a page of this mod's: To (the world's players, a press for the next; "here now" or "away"), the letter (up to 800 characters: the keyboard's typing as the chat takes it, Steam's on-screen keyboard on a Deck or in gamepad mode), Add items from your backpack, Send, Cancel. The draft is kept until sent. Typing adds and removes at the end only (no caret to move), as the chat.
+  - **What a letter is:** one of the game's own letters (`MailManager.MailItem`, category Response, the game's default letter style), its words and the sender's name its replacement variables (saved with it), so it is kept, delivered, read and claimed by the game's own code and by A-05's records, and a save holding one loads with the mod off or removed (the letter reads; only the sender's portrait and name below the text are this mod's).
+  - **When it arrives:** the recipient's next morning, as the game's letters do; an away player's at the host's morning (A-18a's delivery), waiting at their next join. The sender keeps no copy.
+  - **Items:** up to 6 kinds from the backpack, the letter's reward in the game's form (type, quality, flavour; a fish's weight is not kept): the sender's game destroys its items as it sends, the recipient's claim makes them again in its own ID range. So an item moves once without the host deciding: the backpack is the sender's own (G-14). A letter the host refuses (to a player it does not know) gives the items back; one with no answer does not (the host may have delivered it). Coins are not sent.
+  - **Safety:** the text shown as typed (TextMesh Pro's markup off, an Articy token's bracket escaped); a blocked player cannot join, so cannot send.
 - **Added 2026-11-26 at the user's request** ("look at players writing their own letters to send to other players").
 - **The idea:** at the letter desk (or the mailbox) a player writes a letter of their own words to another player of the world, who finds it in their mailbox, read with the game's letter screen, as from them. Perhaps with items attached (a parcel), as gifts (G-16) are.
 - **Questions:**
