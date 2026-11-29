@@ -4,14 +4,14 @@
 
 ## Key files
 
-- `RealtimeService/Online/RealtimeService/Scripts/Service/IRealtimeLayer.cs` — the contract.
-- `RealtimeService/.../Service/` — `IPlayer`, `IRoom`, `Packet`, `PacketCodes`, `Authority`, `Result`, `ConnectionResult`, `RealtimeConfig`, listener interfaces.
+- `UnityRealtimeNetworkService/RealtimeService/Online/RealtimeService/Scripts/Service/IRealtimeLayer.cs` — the contract.
+- `UnityRealtimeNetworkService/RealtimeService/.../Service/` — `IPlayer`, `IRoom`, `Packet`, `PacketCodes`, `Authority`, `Result`, `ConnectionResult`, `RealtimeConfig`, listener interfaces.
 - `PhotonServiceLayer/Photon/PhotonService.cs` — Photon implementation.
 - `PhotonServiceLayer/Photon/PhotonPingServer.cs`, `PhotonPlayer.cs`, `PhotonRoom.cs`, `Photon*Properties.cs`, `MyLoadBalancingClient.cs`.
-- `HostRelayLayer/Relay/HostRelayService*.cs` — the host-relay protocol shared by Steam and Direct (6.5): an abstract `IRealtimeLayer` over five files (core, `Rooms`, `Host`, `Client`, `Packets`); `RelayPeer.cs`, `RelayPlayer.cs`, `RelayRoom.cs`, `RelayPlayerProperties.cs`, `RelayWire.cs`. Moved out of the Steam layer on 2026-11-26.
+- `UnityRealtimeNetworkService/HostRelayLayer/Relay/HostRelayService*.cs` — the host-relay protocol shared by Steam and Direct (6.5): an abstract `IRealtimeLayer` over five files (core, `Rooms`, `Host`, `Client`, `Packets`); `RelayPeer.cs`, `RelayPlayer.cs`, `RelayRoom.cs`, `RelayPlayerProperties.cs`, `RelayWire.cs`. Moved out of the Steam layer on 2026-11-26.
 - `SteamServiceLayer/Steam/SteamService*.cs` — Steam on top of it: `Transport` (Steam's connections), `Rooms` (lobbies), `Browsing`.
-- `DirectServiceLayer/Direct/DirectService*.cs` — Direct on top of it, with LiteNetLib 1.3.1 (MIT, NuGet; shipped with the mod, `THIRD-PARTY-NOTICES.txt`): `DirectService.cs` (connections, create, join), `Browsing` (the local network's rooms).
-- `RealtimeService/.../Mock/MockRealtimeService.cs`, `MockRelayServer.cs` — in-memory implementation, not wired into the plugin.
+- `UnityRealtimeNetworkService/DirectServiceLayer/Direct/DirectService*.cs` — Direct on top of it, with LiteNetLib 1.3.1 (MIT, NuGet; shipped with the mod, `THIRD-PARTY-NOTICES.txt`): `DirectService.cs` (connections, create, join), `Browsing` (the local network's rooms).
+- `UnityRealtimeNetworkService/RealtimeService/.../Mock/MockRealtimeService.cs`, `MockRelayServer.cs` — in-memory implementation, not wired into the plugin.
 - `Photon/` — vendored Photon Realtime SDK.
 
 ## How it works
@@ -76,7 +76,7 @@ On receive, `OnEventReceived` builds a `Packet(receiver = local, sender, sequenc
 
 ### Traffic counter
 
-`TrafficCounter` (`RealtimeService/.../Service/TrafficCounter.cs`, A-02) counts the bytes and packets each transport hands to the network per packet code (once per send call, the wire format with its 9-byte header; Photon's and Steam's own framing, acks and the relay's copies are not counted) and every game packet it receives. `multiplayer_perf` reports the rate per code over its sampling window (`traffic`).
+`TrafficCounter` (`UnityRealtimeNetworkService/RealtimeService/.../Service/TrafficCounter.cs`, A-02) counts the bytes and packets each transport hands to the network per packet code (once per send call, the wire format with its 9-byte header; Photon's and Steam's own framing, acks and the relay's copies are not counted) and every game packet it receives. `multiplayer_perf` reports the rate per code over its sampling window (`traffic`).
 
 ### Ping
 

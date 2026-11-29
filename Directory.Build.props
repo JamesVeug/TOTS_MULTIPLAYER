@@ -1,3 +1,9 @@
 <Project>
   <Import Project="Directory.Path.props" />
+  <!-- For the shared network code (the UnityRealtimeNetworkService submodule, its Game.props): the game it is compiled
+       for here. Its projects take UniTask.dll from GameManaged and the Unity modules package of this version. -->
+  <PropertyGroup>
+    <GameManaged>$(TOTSPath)/TotS_Data/Managed</GameManaged>
+    <UnityModulesVersion>2022.3.38</UnityModulesVersion>
+  </PropertyGroup>
 </Project>

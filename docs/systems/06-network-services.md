@@ -4,7 +4,7 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/Example/Services/ANetworkService.cs` — base class.
+- `UnityRealtimeNetworkService/Framework/Services/ANetworkService.cs` — base class.
 - `.../Services/HostPacketService.cs` — kick.
 - `.../Services/MessagingPacketService.cs` — chat.
 - `.../Services/SyncPacketService.cs` — the join handshake.

@@ -6,8 +6,8 @@
 
 - `TOTS_Multiplayer/Configs.cs`
 - `TOTS_Multiplayer/NetworkMetre.cs`
-- `TOTS_Multiplayer/Example/Util/WDebug.cs`, `Example/BaseMonoBehaviour.cs`
-- `RealtimeService/.../Service/RealtimeConfig.cs`
+- `UnityRealtimeNetworkService/Framework/Util/WDebug.cs`, `UnityRealtimeNetworkService/Framework/BaseMonoBehaviour.cs`
+- `UnityRealtimeNetworkService/RealtimeService/.../Service/RealtimeConfig.cs`
 
 ## Config entries (BepInEx config file)
 

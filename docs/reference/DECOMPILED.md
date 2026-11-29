@@ -10,7 +10,7 @@
 | `Assembly-CSharp-firstpass/` | `Managed\Assembly-CSharp-firstpass.dll` | 92 | Third-party plugins compiled with the game (UniStorm weather, DOTween glue, light probes) and a little `TotS`/`WW` code. Rarely needed. |
 | `ModdingTools/` | `BepInEx\plugins\ModdingTools\ModdingTools.dll` | 123 | The ModdingTools mod this plugin depends on: `ModdedSaveManager`, the in-game Mods settings tab, hotkeys, helpers. See [MODDINGTOOLS.md](MODDINGTOOLS.md). |
 | `WW.Core.Runtime/` | `Managed\WW.Core.Runtime.dll` | 18 | Studio utility attributes (`AutoPopulate…`) and error reporting used throughout game code. |
-| `WDebugCore/` | `Managed\WDebugCore.dll` | 8 | `WDebug<T>` logging base class. The game declares a nested `WDebug` in most managers; the plugin's `Example/Util/WDebug.cs` is a stand-in for it. |
+| `WDebugCore/` | `Managed\WDebugCore.dll` | 8 | `WDebug<T>` logging base class. The game declares a nested `WDebug` in most managers; the plugin's `UnityRealtimeNetworkService/Framework/Util/WDebug.cs` is a stand-in for it. |
 | `ArticyRuntime/` | `Managed\ArticyRuntime.dll` | 166 | The Articy dialogue runtime: the global variables' storage and change notification (`Articy/Unity/BaseGlobalVariables.cs`, `ArticyNotificationManager.cs`), forecasts (shadow states), the flow player. Decompiled for A-01. |
 | `Facepunch.Steamworks.Win64/` | `Managed\Facepunch.Steamworks.Win64.dll` | 542 | The Steam wrapper the game ships and initialises. Shows exactly which Steam APIs are available for a Steam transport (`ALTERNATIVES.md` §1). |
 

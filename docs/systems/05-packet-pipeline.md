@@ -4,11 +4,11 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/Example/NetworkEventDispatcher.cs`
-- `TOTS_Multiplayer/Example/NetworkEvents.cs` — `NetworkEvents<T>` bus, `INetworkEvent`.
+- `UnityRealtimeNetworkService/Framework/NetworkEventDispatcher.cs`
+- `UnityRealtimeNetworkService/Framework/NetworkEvents.cs` — `NetworkEvents<T>` bus, `INetworkEvent`.
 - `TOTS_Multiplayer/Example/NetworkEvents/*.cs` — one struct per event.
-- `TOTS_Multiplayer/Example/PacketDatabase.cs`, `SequencedType.cs`
-- `RealtimeService/.../Service/PacketCodes.cs`, `Authority.cs`, `Packet.cs`
+- `UnityRealtimeNetworkService/Framework/PacketDatabase.cs`, `SequencedType.cs`
+- `UnityRealtimeNetworkService/RealtimeService/.../Service/PacketCodes.cs`, `Authority.cs`, `Packet.cs`
 - `TOTS_Multiplayer/Plugin.cs` — fills the `PacketDatabase`.
 
 ## Concepts
@@ -72,7 +72,7 @@ PhotonService.OnEventReceived
 
 `HobbitMove` goes 10 times a second per player, so it does not use the send path above: `HobbitMovementService` serializes it and calls `IRealtimeLayer.SendUnreliablePacket` itself (`02-transport-layer.md`), and the host relays a client's packet the same way. Its pre-send callback exists only because the dispatcher drops a packet nobody pre-sends; a `HobbitMove` broadcast through the dispatcher is sent the same way and not processed locally. It arrives through the normal receive path.
 
-`FrequentPackets` (`RealtimeService/.../Service/FrequentPackets.cs`) lists such codes (`Plugin.Awake` adds `HobbitMove`, `Clock`, `ClockVote` and, since A-02, `NpcState`). The transports, the dispatcher and `ANetworkService` leave out their per-packet log lines for them ("Received custom event …", "Received packet … for service", "Processing packet …") unless `FrequentPackets.Verbose` says so, which the plugin ties to `Debug` / `Trace Logging`. Warnings and errors are always logged.
+`FrequentPackets` (`UnityRealtimeNetworkService/RealtimeService/.../Service/FrequentPackets.cs`) lists such codes (`Plugin.Awake` adds `HobbitMove`, `Clock`, `ClockVote` and, since A-02, `NpcState`). The transports, the dispatcher and `ANetworkService` leave out their per-packet log lines for them ("Received custom event …", "Received packet … for service", "Processing packet …") unless `FrequentPackets.Verbose` says so, which the plugin ties to `Debug` / `Trace Logging`. Warnings and errors are always logged.
 
 ## Fan-out to app code
 

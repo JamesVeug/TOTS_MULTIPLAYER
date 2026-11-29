@@ -4,9 +4,9 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/Example/RealtimeConnectionController.cs`
-- `TOTS_Multiplayer/Example/RealtimeManager.cs`
-- `TOTS_Multiplayer/Example/RoomManager/RoomManager.cs`, `Room.cs`, `RoomProperties.cs`
+- `UnityRealtimeNetworkService/Framework/RealtimeConnectionController.cs`
+- `UnityRealtimeNetworkService/Framework/RealtimeManager.cs`
+- `UnityRealtimeNetworkService/Framework/RoomManager/RoomManager.cs`, `Room.cs`, `RoomProperties.cs`
 - `TOTS_Multiplayer/NetworkManager.cs` — kicks off the initial connection.
 
 ## How it works
