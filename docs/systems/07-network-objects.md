@@ -4,11 +4,11 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/Example/NetworkObject.cs`
-- `TOTS_Multiplayer/Example/NetworkObjectCollection.cs`
-- `RealtimeService/.../Service/INetworkObject.cs` — `INetworkObject`, `IByteSerializable`, `IntSerializable`.
-- `RealtimeService/.../Service/IRealtimeObjectUpdateListener.cs`
-- `TOTS_Multiplayer/Example/NetworkEvents/NetworkObject{Created,Updated,Destroyed}NetworkEvent.cs`
+- `UnityRealtimeNetworkService/Framework/NetworkObject.cs`
+- `UnityRealtimeNetworkService/Framework/NetworkObjectCollection.cs`
+- `UnityRealtimeNetworkService/RealtimeService/.../Service/INetworkObject.cs` — `INetworkObject`, `IByteSerializable`, `IntSerializable`.
+- `UnityRealtimeNetworkService/RealtimeService/.../Service/IRealtimeObjectUpdateListener.cs`
+- `UnityRealtimeNetworkService/Framework/NetworkEvents/NetworkObject{Created,Updated,Destroyed}NetworkEvent.cs`
 
 ## Intended design
 

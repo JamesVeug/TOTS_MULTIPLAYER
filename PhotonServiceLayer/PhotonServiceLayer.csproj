@@ -16,7 +16,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Photon\Photon.csproj" />
-        <ProjectReference Include="..\RealtimeService\RealtimeService.csproj" />
+        <ProjectReference Include="../UnityRealtimeNetworkService/RealtimeService/RealtimeService.csproj" />
     </ItemGroup>
     
     <ItemGroup>

@@ -6,8 +6,8 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 
 ## Key files
 
-- `TOTS_Multiplayer/Example/PlayerManager/PlayerManager.cs`, `PlayerManager.Events.cs`
-- `TOTS_Multiplayer/Example/PlayerManager/Player.cs`, `PlayerProperties.cs`
+- `UnityRealtimeNetworkService/Framework/PlayerManager/PlayerManager.cs`, `PlayerManager.Events.cs`
+- `UnityRealtimeNetworkService/Framework/PlayerManager/Player.cs`, `PlayerProperties.cs`
 - `PhotonServiceLayer/Photon/PhotonPlayer.cs`, `PhotonPlayerProperties.cs`
 - `SteamServiceLayer/Steam/SteamPlayer.cs`, `SteamPlayerProperties.cs`
 

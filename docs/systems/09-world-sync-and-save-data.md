@@ -7,7 +7,7 @@ Related pieces: sending the host's world to a joiner, storing more than one play
 ## Key files
 
 - `TOTS_Multiplayer/Example/Services/SaveGameManagerService/SaveGameManagerService.cs`, `SyncFile.cs`
-- `TOTS_Multiplayer/Example/Services/SnapshotTransfer.cs`, `Example/NetworkEvents/SnapshotChunkNetworkEvent.cs` — how the snapshot travels
+- `UnityRealtimeNetworkService/Framework/Services/SnapshotTransfer.cs`, `UnityRealtimeNetworkService/Framework/NetworkEvents/SnapshotChunkNetworkEvent.cs` — how the snapshot travels
 - `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` (+ `.SaveLoad.cs`, `.Network.cs`)
 - `TOTS_Multiplayer/SaveData/NetworkPlayerData.cs`
 - `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs`, `InventoryManager_Patches.cs`, `SaveGameManager_Patches.cs`

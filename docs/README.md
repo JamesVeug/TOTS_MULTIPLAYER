@@ -49,5 +49,5 @@ Written from a read-through of the source. Nothing here was verified in the runn
 ## Conventions
 
 - `BUG-nn` IDs are defined in `BUGS.md`; `F-nn` IDs in `FEATURES.md`.
-- Paths are relative to the repo root; `Example/…` is short for `TOTS_Multiplayer/Example/…`.
+- Paths are relative to the repo root; `Example/…` is short for `TOTS_Multiplayer/Example/…`. Since 2026-11-30 the framework's game-free files and three library projects are in the `UnityRealtimeNetworkService/` submodule: a page that names a file under `Example/` that is not there means `UnityRealtimeNetworkService/Framework/`.
 - When a bug is fixed, delete it from `BUGS.md` and update the status line of the affected system page.

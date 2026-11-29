@@ -32,10 +32,10 @@
     <ItemGroup>
         <ProjectReference Include="..\Photon\Photon.csproj" />
         <ProjectReference Include="..\PhotonServiceLayer\PhotonServiceLayer.csproj" />
-        <ProjectReference Include="..\RealtimeService\RealtimeService.csproj" />
+        <ProjectReference Include="../UnityRealtimeNetworkService/RealtimeService/RealtimeService.csproj" />
         <ProjectReference Include="..\SteamServiceLayer\SteamServiceLayer.csproj" />
-        <ProjectReference Include="..\HostRelayLayer\HostRelayLayer.csproj" />
-        <ProjectReference Include="..\DirectServiceLayer\DirectServiceLayer.csproj" />
+        <ProjectReference Include="../UnityRealtimeNetworkService/HostRelayLayer/HostRelayLayer.csproj" />
+        <ProjectReference Include="../UnityRealtimeNetworkService/DirectServiceLayer/DirectServiceLayer.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -78,18 +78,23 @@
     </ItemGroup>
       
 
+    <!-- The network framework (rooms, players, packets by service, sequencing, snapshots): source in the shared
+         UnityRealtimeNetworkService submodule, compiled into this plugin. Its game-free files lived in Example/ until
+         2026-11-30; what is left there is this mod's own services and events on top of it. -->
+    <Import Project="../UnityRealtimeNetworkService/Framework/Framework.props" />
+
     <Target Name="Deploy" AfterTargets="Build">
         <ItemGroup>
             <Assembly Include="$(OutputPath)\$(AssemblyName).dll" />
             <PhotonAssembly Include="..\Photon\bin\$(Configuration)\net48\Photon.dll" /> 
             <PhotonAssembly Include="..\Photon\PhotonLibs\netstandard2.0\Photon3Unity3D.dll" />
             <PhotonAssembly Include="..\PhotonServiceLayer\bin\$(Configuration)\net48\PhotonServiceLayer.dll" />
-            <PhotonAssembly Include="..\RealtimeService\bin\$(Configuration)\net48\RealtimeService.dll" />
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/RealtimeService/bin\$(Configuration)\net48\RealtimeService.dll" />
             <PhotonAssembly Include="..\SteamServiceLayer\bin\$(Configuration)\net48\SteamServiceLayer.dll" />
-            <PhotonAssembly Include="..\HostRelayLayer\bin\$(Configuration)\net48\HostRelayLayer.dll" />
-            <PhotonAssembly Include="..\DirectServiceLayer\bin\$(Configuration)\net48\DirectServiceLayer.dll" />
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/HostRelayLayer/bin\$(Configuration)\net48\HostRelayLayer.dll" />
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/DirectServiceLayer/bin\$(Configuration)\net48\DirectServiceLayer.dll" />
             <!-- LiteNetLib (MIT), the Direct transport's UDP library; its licence is in THIRD-PARTY-NOTICES.txt -->
-            <PhotonAssembly Include="..\DirectServiceLayer\bin\$(Configuration)\net48\LiteNetLib.dll" />
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/DirectServiceLayer/bin\$(Configuration)\net48\LiteNetLib.dll" />
         </ItemGroup>
 
         <!-- clear previous NexusMods package so old files aren't retained -->

@@ -9,10 +9,12 @@ A BepInEx 5 plugin (`Multiplayer.dll`, GUID `TOTS.Multiplayer`) that adds online
 ## Build
 
 ```
+git submodule update --init                                        # after a clone: the shared network code
 dotnet build TOTS_Multiplayer\TOTS_Multiplayer.csproj -t:Compile   # compile everything, no deploy
 dotnet build TOTS_Multiplayer.sln                                  # build AND deploy into the game
 ```
 
+- **The shared network code is a git submodule**, `UnityRealtimeNetworkService/` (its own repository, also carried by the Against the Storm mod; section below). The root `Directory.Build.props` names this game for it (`GameManaged`, `UnityModulesVersion`).
 - **A full build of `TOTS_Multiplayer` deploys.** Its `Deploy` target (AfterTargets=Build) packages the DLLs into `bin\<Config>\net48\NexusMods\` and then copies them into the game's `BepInEx\plugins\Multiplayer\` folder. Use the `-t:Compile` form to check that code compiles; it builds the six library projects and compiles the plugin but never reaches `Deploy`. Only deploy when the user wants to test in game.
 - The build needs the game installed. `Directory.Path.props` (git-ignored, imported by `Directory.Build.props`) sets `TOTSPath`; game assemblies are referenced from `$(TOTSPath)\TotS_Data\Managed\`. The deploy destination `BepInExPath` is `$(TOTSPath)\BepInEx\`.
 - The **ModdingTools** mod must be installed in the game (`$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`) — it is a compile-time and runtime dependency (`TOTS_ModdingTools` namespace, e.g. `ModdedSaveManager.AddCustomSaveSystem`).
@@ -22,7 +24,7 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ### Language versions
 
-`TOTS_Multiplayer` compiles with `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new` are used). `Photon`, `PhotonServiceLayer`, `SteamServiceLayer`, `HostRelayLayer`, `DirectServiceLayer` and `RealtimeService` are **C# 7.3** — don't use newer syntax there. All target `net48`.
+`TOTS_Multiplayer` compiles with `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new` are used). `Photon`, `PhotonServiceLayer`, `SteamServiceLayer`, and the submodule's `HostRelayLayer`, `DirectServiceLayer` and `RealtimeService` are **C# 7.3** — don't use newer syntax there. All target `net48`. The submodule's `Framework/` sources are compiled into the plugin, with its language version.
 
 ## Other files
 
@@ -32,12 +34,19 @@ The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `
 
 `UnofficialPatch/` is a separate mod with its own solution (`UnofficialPatch.sln`, `UnofficialPatch.dll`, GUID `TOTS.UnofficialPatch`) for improvements to the game itself (fixes for its own defects first), with no multiplayer code; it will move to its own repository. It and the multiplayer projects never reference each other. A defect found to be the game's (seen with this mod removed) is fixed there only, never in `TOTS_Multiplayer` (not even a copy, and the multiplayer does not depend on it): such a fix is client-side, local to each game, with nothing to sync, so it is not the multiplayer's concern. The multiplayer's docs point to it (BUG-50's guide birds were the first). Building `TOTS_Multiplayer.sln` does not build it: `dotnet build UnofficialPatch\UnofficialPatch.sln` deploys it to `BepInEx\plugins\UnofficialPatch\`. Its own `CLAUDE.md` has its rules.
 
-## ATS_Multiplayer
+## The shared network code: `UnityRealtimeNetworkService`
 
-`ATS_Multiplayer/` is a separate mod with its own solution (`ATS_Multiplayer.sln`, `ATS_Multiplayer.dll`, GUID `ATS.Multiplayer`): multiplayer for *Against the Storm*, started 2026-11-30 (two players on the host's world map). It builds on this repository's network code and will move to its own repository once that code has one (its `docs/BACKLOG.md`, S-01). Its own `CLAUDE.md` has its build, design and rules; building `TOTS_Multiplayer.sln` does not build it. What it shares, and what that asks of changes here:
+`UnityRealtimeNetworkService/` is a git submodule: a repository of its own (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/JamesVeug/UnityRealtimeNetworkService) cut from this one on 2026-11-30 with its history, and carried by this mod and by the Against the Storm mod (`C:\GitProjects\ATS_Multiplayer`, which began as a folder here and has its own repository since the same day). Its `README.md` has what is in it and its rules. It holds:
 
-- It references `RealtimeService`, `HostRelayLayer` and `DirectServiceLayer` as projects, and **compiles the game-free files of `TOTS_Multiplayer/Example/` into its own plugin by link** (the list is in `ATS_Multiplayer.csproj`: `RealtimeManager`, `RealtimeConnectionController`, `PlayerManager`, `RoomManager`, `NetworkEventDispatcher`, `ANetworkService`, `SnapshotTransfer`, the generic network events). A change to one of those files, or to the three projects, is a change to both mods: keep them free of this game's types, and compile both (`dotnet build ATS_Multiplayer\ATS_Multiplayer\ATS_Multiplayer.csproj`).
-- The two games ship different versions of UniTask, and the three library projects are compiled against this game's: there, call only what both versions have with the same signature (`UniTask.Yield()`, `UniTask.FromResult`, completion sources; not `UniTask.Delay`, whose parameters differ: a `MissingMethodException` in Against the Storm, 2026-11-30).
+- the projects `RealtimeService`, `HostRelayLayer` and `DirectServiceLayer`, compiled here for this game (its `Game.props` reads `GameManaged` and `UnityModulesVersion` from the root `Directory.Build.props`);
+- `Framework/`: the framework's game-free files, which lived in `TOTS_Multiplayer/Example/` until then (`RealtimeManager`, `RealtimeConnectionController`, `PlayerManager`, `RoomManager`, `NetworkEventDispatcher`, `ANetworkService`, `SnapshotTransfer`, `PacketDatabase`, the generic network events), compiled into this plugin through `Framework.props`, which `TOTS_Multiplayer.csproj` imports.
+
+What that asks of changes:
+
+- **A change inside the submodule is a change to both mods.** It knows no game: nothing of this game goes in there. Commit in the submodule first, then commit its new commit here. The other mod takes the change when its submodule is moved forward: build it then (`dotnet build ATS_Multiplayer\ATS_Multiplayer.csproj` in its repository) and say whether it was run in its game.
+- What is left in `TOTS_Multiplayer/Example/` is this mod's own: its services and events on top of the framework, the bots, and the sample's leftovers.
+- `PhotonServiceLayer`, `SteamServiceLayer` (on this game's Facepunch wrapper) and `Photon` stay in this repository.
+- The two games ship different versions of UniTask; the submodule's projects are compiled once per game, so a call the other game's version lacks is a compile error in that mod, not here. Keep to what both have (`UniTask.Yield()`, `UniTask.FromResult`, completion sources).
 
 ## Decompiled reference code
 
@@ -64,7 +73,7 @@ The root `README.md` is the repository overview. `TOTS_Multiplayer/README.md`, `
 
 ## Architecture
 
-Seven projects, layered bottom-up:
+Seven projects, layered bottom-up. `RealtimeService`, `HostRelayLayer` and `DirectServiceLayer` are in the `UnityRealtimeNetworkService` submodule; the others are folders of this repository:
 
 | Project | Role |
 |---|---|
@@ -74,9 +83,9 @@ Seven projects, layered bottom-up:
 | `SteamServiceLayer` | `SteamService` — the `IRealtimeLayer` implementation over Steam (lobby to find the room, relayed connections to the host), using the `Facepunch.Steamworks.Win64.dll` the game ships. The default since 2026-11-26 (Photon for testing, after the Photon licence check); hosting alone seen, a client never run. |
 | `HostRelayLayer` | `HostRelayService` — the abstract `IRealtimeLayer` of the transports with no server of their own (6.5, moved out of the Steam layer 2026-11-26): the host hands out actor IDs, keeps the player list and forwards packets between clients; a transport supplies only its connections (`Transport...` members) and how a room is found. |
 | `DirectServiceLayer` | `DirectService` (6.5) — the relay over UDP with LiteNetLib 1.3.1 (MIT, NuGet, shipped as `LiteNetLib.dll` with `THIRD-PARTY-NOTICES.txt`): no service; the host listens on `Direct` / `Port`, a room is named and joined by the host's address; the local network's public rooms by broadcast. Seen working 2026-11-26 with two copies on one machine. |
-| `TOTS_Multiplayer` | The plugin: game integration (`Multiplayer` namespace) **plus** the high-level networking framework under `Example/` (`RealtimeService.*` namespaces). |
+| `TOTS_Multiplayer` | The plugin: game integration (`Multiplayer` namespace) **plus** the high-level networking framework (`RealtimeService.*` namespaces): its game-free core compiled in from the submodule's `Framework/`, this mod's own services and events under `Example/`. |
 
-`TOTS_Multiplayer/Example/` is a port of a standalone Unity networking sample. Despite the folder name, it is the live framework (`RealtimeManager`, `NetworkEventDispatcher`, services, `PlayerManager`, `RoomManager`). The `Example*UI`/`ExampleScene` scripts in it are leftovers from the sample.
+The framework is a port of a standalone Unity networking sample: `RealtimeManager`, `NetworkEventDispatcher`, `ANetworkService`, `PlayerManager`, `RoomManager` and the generic events are in `UnityRealtimeNetworkService/Framework/`; `TOTS_Multiplayer/Example/` holds this mod's services (`Example/Services/`), its events (`Example/NetworkEvents/`), the bots (`Example/Bot/`) and, despite the folder's name, all of it live. The `Example*UI`/`ExampleScene` scripts in it are leftovers from the sample.
 
 ### Name collisions to watch
 

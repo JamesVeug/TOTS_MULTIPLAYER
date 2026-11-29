@@ -10,12 +10,13 @@ For players: [`TOTS_Multiplayer/README.md`](TOTS_Multiplayer/README.md) is the g
 
 | Folder | Contents |
 |---|---|
-| `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and the networking framework (under `Example/`) |
+| `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and this mod's network services and events (under `Example/`) on the shared framework |
 | `PhotonServiceLayer/` | Photon implementation of the transport interface |
 | `SteamServiceLayer/` | Steam implementation of the transport interface (lobbies and Steam's relay network), the default |
-| `DirectServiceLayer/` | Direct implementation: the players' games connect to the host's address over UDP (LiteNetLib), no service |
-| `HostRelayLayer/` | The host-relay protocol Steam and Direct share: the host keeps the room and forwards packets |
-| `RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
+| `UnityRealtimeNetworkService/` | **A git submodule** (`git submodule update --init`): the network code shared with the Against the Storm mod. The three projects below and `Framework/`, the framework for rooms, players and packets, compiled into the plugin |
+| `UnityRealtimeNetworkService/DirectServiceLayer/` | Direct implementation: the players' games connect to the host's address over UDP (LiteNetLib), no service |
+| `UnityRealtimeNetworkService/HostRelayLayer/` | The host-relay protocol Steam and Direct share: the host keeps the room and forwards packets |
+| `UnityRealtimeNetworkService/RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
 | `Photon/` | Vendored Photon Realtime SDK |
 | `docs/` | Documentation: one page per system, known bugs, backlog, design alternatives |
 | `UnofficialPatch/` | A separate mod with its own solution: improvements to the game itself (bug fixes first), no multiplayer code (to move to its own repository) |
