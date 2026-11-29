@@ -150,6 +150,7 @@ internal static partial class ControlTools
         string playersError = null;
         string hostHomeAccess = null;
         string mealHome = null;
+        string mealInvites = null;
         byte[] block = SaveFileReader.ReadSystemBlock(file, "NetworkPlayerSaveData");
         if (block == null)
         {
@@ -210,6 +211,24 @@ internal static partial class ControlTools
                     string uuid = reader.ReadString();
                     string home = reader.ReadString();
                     mealHome = $"meal {uuid}: {(home.Length == 0 ? "the host's home" : home)}";
+                }
+
+                if (version >= 9 && reader.ReadBoolean())
+                {
+                    // A-20: the players invited to the queued shared meal, with their answers
+                    string uuid = reader.ReadString();
+                    reader.ReadString(); // the planner's user ID
+                    string planner = reader.ReadString();
+                    int invited = reader.ReadInt32();
+                    List<string> names = new List<string>();
+                    for (int i = 0; i < invited; i++)
+                    {
+                        reader.ReadString();
+                        string name = reader.ReadString();
+                        names.Add($"{name} {MealInvites.Words((MealInvites.Reply)reader.ReadByte())}");
+                    }
+
+                    mealInvites = $"meal {uuid}, planned by {planner}: {string.Join(", ", names)}";
                 }
             }
             catch (Exception e)
@@ -318,6 +337,7 @@ internal static partial class ControlTools
             playersError,
             hostHomeAccess,
             mealHome,
+            mealInvites,
             household,
             itemRecords,
             scenes,

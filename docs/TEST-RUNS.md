@@ -2,6 +2,31 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-30 — A-20: inviting players to a shared meal, Direct, two copies on one machine
+
+Build of A-20 (`MealInvites.cs`, `MealInvitePages.cs`, `Patches/MealInvites_Patches.cs`, `MealAction` format 3, the mod's save block version 9). The host A (instance 1, the test save; MrPlayer Tunnelly) and B (instance 2, Balbo Smallburrow); three game starts each, the last on the build that was committed (the first two lacked the fixes below). The saves were backed up first (`20261130-015310-before-a20`) and restored afterwards.
+
+| Step | Seen |
+|---|---|
+| **A plans at the letter desk** (the game's own screens, `shared_meal_invite`: Home, Lily Cotton and Fosco Burrows) with B here (invited by default) | Both games: the meal and "MrPlayer Tunnelly invited Balbo Smallburrow"; the host wrote the invitation into B's record and told B's game, which queued it in B's letterbox |
+| **The meal's day** (A's night) | B's game: the invitation delivered, and the reminder toast "MrPlayer Tunnelly invited you to a shared meal here today. Be by the table when it begins." (screenshot) |
+| **B reads it** | The game's letter screen with the words, the planner's name below; this mod's panel at the bottom "Will you come to MrPlayer Tunnelly's shared meal at Home?" with I'll come and I can't come (screenshot) |
+| **B: I'll come** | On A 0.25 s later, with the toast "Balbo Smallburrow will come to your shared meal at Home." on A; both games: Balbo `Coming` |
+| **A runs the meal, B beside the table** | A's Eat: "1 other player(s) at the table (Player2 beside it)"; B's game: "At Player's table (invited): beside it (no free chair)"; the guests' friendship once, on both games (the Home seats exactly two guests at a three-chair table) |
+| **The save, a restart of both and B's rejoin** (the 6:00 AM autosave of the meal's day, written on the first build, read on the third) | Both games: the meal's invitations as saved (Balbo not answered yet); B reminded as it joined that day (`MealInvites.Tick`); B's letter in B's record |
+| **Inviting a player who is away** (B left; A, alone in its room, planned with B chosen) | The invitation into B's record ("They are away: it waits for their next join"); the host's morning delivered it there (A-18a's delivery); B rejoined and found it in its letterbox, worded "Home (MrPlayer Tunnelly's home) on 13th Summer. Farmer Cotton and Nora Burrows will be there too." |
+| **B: I can't come** (a real click on the panel) | A's toast "Balbo Smallburrow cannot come to your shared meal at Home."; both games `NotComing`; the panel says "You said you cannot come. MrPlayer Tunnelly knows."; B's older invitation (a meal no longer planned) opens no panel |
+| **B plans at the desk, choosing players** (a client planner): the confirmation page's new button, the players page (screenshots), Elgantine Greenhand (away) added, Send Invites | The page listed the world's four other players, here now or away, the host invited by default; on the host: Elgantine's invitation into her record (away), A's own queued in A's letterbox; both games the same invitations |
+| **A's morning: A reads B's invitation, I'll come** | B's toast (the client planner's) "MrPlayer Tunnelly (b6d7) will come to your shared meal at Home."; A had its reminder |
+
+**Found and fixed during the run:**
+- The mod's save block's reader refused version 9 ("Unhandled NetworkPlayerSaveDataManager version 9") and so read no records at all on the second start: the host had no records for that session (B came back as new to the world, with the joiner's wardrobe). Fixed (the reader takes version 9) before anything was saved; the third start read the first start's autosave with every record and the invitations.
+- The letter named the villagers by their editor IDs, called the host's home "your home" in a letter to B, carried the players page's "(b6d7)" tag into the name, and wrote "01st"; the answer panel covered the mailbox's Archive hint; the desk button covered the guests' portraits. All fixed; the last three seen fixed, the rest in letters written after the fix.
+
+**Found, the game's own (BUG-88, for UnofficialPatch):** a planned meal saved while the player's knowledge of the guests' cravings is empty (no reply letter read since the last meal) does not load: the game's read throws (`SharedMealNPCKnowledge`'s constructor turns a list the save reads back as null into a dictionary) and drops the meal, silently. A joiner on such a day had no meal while the host had one (seen twice, from the main menu and from inside a world); once the host had read one reply letter, B's next join had the meal.
+
+**Not seen:** an invited player seated in a chair (the test save's Home seats exactly two guests), Steam's keyboard or a gamepad on the new pages, a third player, Steam play.
+
 ## 2026-11-29 — A-19: letters players write to each other, Direct, two copies on one machine
 
 Build of A-19 (`PlayerLetters.cs`, `LetterWritingPage.cs`, `Patches/PlayerLetters_Patches.cs`). The host (instance 1, the test save; its hobbit MrPlayer Tunnelly) and Balbo (instance 2). The world keeps three old records with repeated names (an Elgantine Greenhand and two more MrPlayer Tunnellys). The saves were restored afterwards.

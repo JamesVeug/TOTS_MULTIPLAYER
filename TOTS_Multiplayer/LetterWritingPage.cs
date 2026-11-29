@@ -35,10 +35,10 @@ internal sealed class LetterWritingPage : MonoBehaviour
     private const float RepeatEvery = 0.04f;
     private const float RestoreAfterSeconds = 1f;
 
-    private static readonly Color Ink = new Color(0.29f, 0.2f, 0.12f);
-    private static readonly Color ErrorInk = new Color(0.62f, 0.16f, 0.1f);
-    private static readonly Color Paper = new Color(0.98f, 0.95f, 0.86f);
-    private static readonly Color ButtonPaper = new Color(0.93f, 0.85f, 0.62f);
+    internal static readonly Color Ink = new Color(0.29f, 0.2f, 0.12f);
+    internal static readonly Color ErrorInk = new Color(0.62f, 0.16f, 0.1f);
+    internal static readonly Color Paper = new Color(0.98f, 0.95f, 0.86f);
+    internal static readonly Color ButtonPaper = new Color(0.93f, 0.85f, 0.62f);
     private static readonly Color Sheet = new Color(1f, 0.99f, 0.95f);
 
     private static LetterWritingPage s_Open;
@@ -729,7 +729,7 @@ internal sealed class LetterWritingPage : MonoBehaviour
         Link(m_Done, up: last ?? m_Done, down: rows.FirstOrDefault() ?? m_Done, left: m_More.gameObject.activeSelf ? m_More : null);
     }
 
-    private static void Link(Selectable selectable, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
+    internal static void Link(Selectable selectable, Selectable up = null, Selectable down = null, Selectable left = null, Selectable right = null)
     {
         UnityEngine.UI.Navigation navigation = new UnityEngine.UI.Navigation
         {
@@ -830,7 +830,7 @@ internal sealed class LetterWritingPage : MonoBehaviour
         m_Cancel = NewButton(p, "Cancel", new Vector2(220f, -375f), new Vector2(360f, 66f), () => Close("cancel"));
     }
 
-    private static GameObject Group(Transform parent, string name)
+    internal static GameObject Group(Transform parent, string name)
     {
         GameObject go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(parent, false);
@@ -840,7 +840,7 @@ internal sealed class LetterWritingPage : MonoBehaviour
         return go;
     }
 
-    private static Image NewImage(string name, Transform parent, Color color)
+    internal static Image NewImage(string name, Transform parent, Color color)
     {
         GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(parent, false);
@@ -849,7 +849,7 @@ internal sealed class LetterWritingPage : MonoBehaviour
         return image;
     }
 
-    private static void Stretch(RectTransform rect)
+    internal static void Stretch(RectTransform rect)
     {
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
@@ -857,7 +857,7 @@ internal sealed class LetterWritingPage : MonoBehaviour
         rect.offsetMax = Vector2.zero;
     }
 
-    private static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Vector2 position, Vector2 box, FontStyles style,
+    internal static TextMeshProUGUI Text(Transform parent, string name, string text, float size, Vector2 position, Vector2 box, FontStyles style,
         TextAlignmentOptions alignment = TextAlignmentOptions.Center)
     {
         GameObject go = new GameObject(name, typeof(RectTransform));
@@ -881,7 +881,7 @@ internal sealed class LetterWritingPage : MonoBehaviour
         return label;
     }
 
-    private static Button NewButton(Transform parent, string label, Vector2 position, Vector2 size, UnityAction onClick)
+    internal static Button NewButton(Transform parent, string label, Vector2 position, Vector2 size, UnityAction onClick)
     {
         Image image = NewImage(label.Replace(" ", "") + "Button", parent, ButtonPaper);
         Outline buttonEdge = image.gameObject.AddComponent<Outline>();

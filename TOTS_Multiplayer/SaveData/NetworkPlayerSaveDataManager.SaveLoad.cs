@@ -429,6 +429,9 @@ public partial class NetworkPlayerSaveDataManager
         // Version 8 (A-18e): the home the household's queued shared meal takes place in
         SharedMealHome.Write(writer);
 
+        // Version 9 (A-20): the players invited to the household's queued shared meal, with their answers
+        MealInvites.Write(writer);
+
         LastWriteRecords = records.Count;
         LastWriteAway = away;
         Debug.Log($"[NetworkPlayerSaveDataManager] Wrote {records.Count} player record(s), {away} of them for players who are not here");
@@ -488,6 +491,7 @@ public partial class NetworkPlayerSaveDataManager
                 case 6:
                 case 7:
                 case 8:
+                case 9:
                     ReadRecords(context, reader, version);
                     break;
                 default:
@@ -574,6 +578,11 @@ public partial class NetworkPlayerSaveDataManager
         if (version >= 8)
         {
             SharedMealHome.Read(reader); // A-18e
+        }
+
+        if (version >= 9)
+        {
+            MealInvites.Read(reader); // A-20
         }
 
         // The host (or offline): homes with no say yet on who may change them take its default (A-18d); a joiner reads the host's

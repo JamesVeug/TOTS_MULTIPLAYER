@@ -401,7 +401,8 @@ public static class PlayerLetters
     }
 
     /// <summary>A player letter in the game's own form: queued, with its words, signature and items.</summary>
-    internal static PlayerMail.Letter Make(string from, string fromName, string to, string text, IList<(Variation variation, int count)> attach)
+    internal static PlayerMail.Letter Make(string from, string fromName, string to, string text, IList<(Variation variation, int count)> attach,
+        string title = null, string meal = null)
     {
         string id = Guid.NewGuid().ToString("N");
         Dictionary<string, ArticyExtensions.VariableValue> variables = new Dictionary<string, ArticyExtensions.VariableValue>
@@ -410,8 +411,13 @@ public static class PlayerLetters
             [SenderVariable] = new ArticyExtensions.VariableValue(Shown(fromName), ArticyExtensions.ResolveMode.Direct),
         };
 
+        if (meal != null)
+        {
+            variables[MealInvites.MealVariable] = new ArticyExtensions.VariableValue(meal, ArticyExtensions.ResolveMode.Direct); // A-20: a meal's invitation
+        }
+
         DateTimeManager clock = Singleton<DateTimeManager>.Instance;
-        MailManager.MailParams param = new MailManager.MailParams(Category, "A letter from " + Shown(fromName), SenderId, "[" + TextVariable + "]", "",
+        MailManager.MailParams param = new MailManager.MailParams(Category, title ?? "A letter from " + Shown(fromName), SenderId, "[" + TextVariable + "]", "",
             clock.CurrentDateTime.Date.Day.ToString(), clock.CurrentSeason.ToString(), MailId,
             CustomPrefix + "1;" + id + ";" + (from ?? "") + ";" + (to ?? ""), variables);
 

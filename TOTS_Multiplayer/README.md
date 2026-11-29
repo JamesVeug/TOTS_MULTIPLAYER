@@ -324,6 +324,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 - **Each home's storage and pantry are shared by everyone in it**: what one player puts in or takes out, everyone sees. Each home has its own.
 - **Gifts**: stand next to another player, open your backpack and choose an item: the hint reads "Give to" and their name. Only backpack items can be given (not coins).
 - **Shops**: everyone sees the same goods, and what one player buys is gone for everyone. Furniture you buy goes into the storage of your own home (the host's, if you have none yet). The shops restock once a night, for everyone. The tailor offers each player the clothes they do not have yet: clothes you already own are not shown to you.
+- **Inviting friends to a shared meal**: when you plan a meal at the writing desk, the last page (the letter with the place and the guests) has a button beside **Send Invites**: press it to choose which players to invite, here now or away (everyone here now is invited unless you change it). Each one gets a letter from you on the morning of the meal, and a player who is away finds it when they come back. While they read it they can answer **I'll come** or **I can't come**, and you are told. On the day they are reminded, and when the meal starts the players you invited who are by the table get the free chairs first (at home there are none, so they stand beside it). Anyone by the table still joins in, invited or not.
 - **Letters to each other**: at the writing desk in the home, choose **Write a letter**. Press **To** until it shows the player you are writing to (it says whether they are here now or away), press the page and write (Enter starts a new line; Esc stops writing), and if you like press **Add items from your backpack** and press an item once for each one to send. **Send** puts it in their letterbox: it arrives the next morning, as the game's letters do, and a player who is away finds it when they come back. They read it like any letter, with your name at the bottom, and take the items out of it. The items leave your backpack when you send. On a Steam Deck the page opens Steam's keyboard. Coins can't be sent, and you can only add to or delete from the end of what you have written.
 - **Mail**: your letters are your own; furniture from a letter goes into the storage of your own home (the host's, if you have none yet). The letters the story sends (a villager asking you to come and see them, a friend's thank-you) reach every player's letterbox, also the letterbox of a player who is away when it is sent, who finds it there when they come back. When such a letter brings a gift, every player gets their own; furniture in it goes into the shared storage once, from the letter of the player who brought it about.
 
@@ -367,6 +368,7 @@ None of these should harm your saves, but you may notice them.
 - **Another player's fishing line and float are not shown**, only their rod. Only tools show in other players' hands, not other things they carry.
 - **What a tale makes a villager do** (walking somewhere for a scene, for example) shows on every player's game as the host's game has it, which may not match what your own game shows.
 - **A player who joins during a shared meal** does not see the meal.
+- **A friend who joins on the day of a shared meal may not see it planned** if nobody has read any of the guests' replies yet (the game's own problem). Read one of the replies in your letterbox first.
 - **Homes:** after decorating is refused, the map opens when you let go of the button: just close it.
 - **Gifts are backpack items only**: no coins.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
@@ -384,7 +386,6 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **An idea being looked into:** inviting the other players to a shared meal, not just the villagers.
 - **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 
 ---

@@ -27,6 +27,136 @@ internal static partial class ControlTools
             "{\"type\": \"object\", \"properties\": {" +
             "\"cravings\": {\"type\": \"boolean\", \"description\": \"List every villager's cravings (the fingerprint is always there).\"}}}",
             readOnly: true);
+
+        Add(addTool, "test_meal_invite",
+            "TEST AID (A-20): inviting players to the shared meal. action 'choose': the players the letter desk's planner invites " +
+            "(players: names or user IDs; an empty list invites no one). 'plan': plan a meal for tomorrow as the desk's Send does, " +
+            "with the players chosen (venue: a venue key or name, default the first unlocked; guests: villager IDs, default the first " +
+            "the venue seats who will come). 'confirm': the open planner (the letter desk's Plan a Shared Meal) goes to its confirmation page " +
+            "with the venue and guests (as plan picks them), as picking them on its pages does. 'open': the players page over the open confirmation page; 'row': press its row (row); " +
+            "'done': close it. 'answer': answer the invitation of the meal planned now (coming: true or false), as the letter " +
+            "screen's panel does; 'press': press the open panel's button (coming). Answers the invitations report.",
+            (Func<string, string>)TestMealInviteTool,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"action\": {\"type\": \"string\", \"enum\": [\"choose\", \"plan\", \"confirm\", \"open\", \"row\", \"done\", \"answer\", \"press\"]}, " +
+            "\"players\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"venue\": {\"type\": \"string\"}, " +
+            "\"guests\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}}, \"row\": {\"type\": \"integer\"}, \"coming\": {\"type\": \"boolean\"}}, " +
+            "\"required\": [\"action\"]}");
+    }
+
+    private static string TestMealInviteTool(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        string action = Str(args, "action") ?? throw new ArgumentException("action is required");
+        object result;
+        switch (action)
+        {
+            case "choose":
+            {
+                List<(string userId, string name)> candidates = MealInvites.Candidates();
+                List<string> chosen = new List<string>();
+                foreach (JToken token in args["players"] as JArray ?? new JArray())
+                {
+                    string want = token.Value<string>() ?? "";
+                    (string userId, string name) match = candidates.FirstOrDefault(c => string.Equals(c.userId, want, StringComparison.OrdinalIgnoreCase) ||
+                                                                                       (c.name ?? "").IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (match.userId == null)
+                    {
+                        throw new ArgumentException($"no player '{want}' to invite");
+                    }
+
+                    chosen.Add(match.userId);
+                }
+
+                MealInvites.Choose(chosen);
+                result = new { chosen = MealInvites.Chosen().Select(c => c.name).ToList() };
+                break;
+            }
+
+            case "plan":
+            case "confirm":
+            {
+                SharedMealManager manager = SharedMealSync.Manager ?? throw new InvalidOperationException("no world loaded");
+                List<SharedMealLocationConfig> venues = manager.GetAvailableSharedMealConfigs() ?? new List<SharedMealLocationConfig>();
+                string want = Str(args, "venue");
+                SharedMealLocationConfig venue = want == null
+                    ? venues.FirstOrDefault()
+                    : venues.FirstOrDefault(v => v != null && (v.LocationNameKey == want || SharedMealSync.VenueName(v.LocationNameKey).IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0));
+                if (venue == null)
+                {
+                    throw new ArgumentException("no unlocked venue " + (want ?? ""));
+                }
+
+                List<NPCConfig> guests = new List<NPCConfig>();
+                foreach (JToken token in args["guests"] as JArray ?? new JArray())
+                {
+                    guests.Add(SharedMealSync.GuestConfig(token.Value<string>()) ?? throw new ArgumentException("no villager " + token));
+                }
+
+                if (guests.Count == 0)
+                {
+                    guests = Singleton<NPCManager>.Instance.GetIDsOfAllNPCs().Where(n => n != null && !n.IsUnavailable && n.HasMetPlayer &&
+                                                                                      Singleton<NPCManager>.Instance.HasCraving(n) &&
+                                                                                      Singleton<NPCManager>.Instance.MoodResponse(n).WillAttendSharedMeals)
+                        .Take(venue.LocationCapacity).ToList();
+                }
+
+                if (action == "confirm")
+                {
+                    TotS.Mail.LetterDeskSharedMealInviteUI planner = UnityEngine.Object.FindObjectsOfType<TotS.Mail.LetterDeskSharedMealInviteUI>().FirstOrDefault(c => c != null && c.isActiveAndEnabled)
+                                                                     ?? throw new InvalidOperationException("the letter desk's planner is not open");
+                    planner.StartSelectingAttendees(venue);
+                    planner.StartConfirmation(guests);
+                    result = new { venue = SharedMealSync.VenueName(venue.LocationNameKey), guests = guests.Select(g => g.ID).ToList(), confirmation = true };
+                    break;
+                }
+
+                MealInvites.BeginDeskConfirm();
+                try
+                {
+                    manager.QueueSharedMealForTomorrow(guests.ToArray(), venue);
+                }
+                finally
+                {
+                    MealInvites.EndDeskConfirm();
+                }
+
+                result = new { venue = SharedMealSync.VenueName(venue.LocationNameKey), guests = guests.Select(g => g.ID).ToList(), queued = manager.SharedMealQueued };
+                break;
+            }
+
+            case "open":
+            {
+                TotS.Mail.LetterDeskConfirmSharedMealUI confirm = UnityEngine.Object.FindObjectsOfType<TotS.Mail.LetterDeskConfirmSharedMealUI>().FirstOrDefault(c => c != null && c.isActiveAndEnabled)
+                                                                  ?? throw new InvalidOperationException("the planner's confirmation page is not open");
+                UnityEngine.UI.Button button = MealGuestsPage.ButtonOf(confirm);
+                result = new { button = button != null, buttonShown = button != null && button.gameObject.activeInHierarchy, opened = MealGuestsPage.Open(confirm) != null };
+                break;
+            }
+
+            case "row":
+                MealGuestsPage.PressRow(Int(args, "row") ?? throw new ArgumentException("row is required"));
+                result = new { pressed = "row" };
+                break;
+
+            case "done":
+                result = new { closed = MealGuestsPage.OnBack() };
+                break;
+
+            case "answer":
+                result = new { why = MealInvites.Answer(Bool(args, "coming") ? MealInvites.Reply.Coming : MealInvites.Reply.NotComing, "test_meal_invite") };
+                break;
+
+            case "press":
+                MealAnswerPage.Press(Bool(args, "coming"));
+                result = new { pressed = Bool(args, "coming") ? "I'll come" : "I can't come" };
+                break;
+
+            default:
+                throw new ArgumentException($"no action '{action}'");
+        }
+
+        return Json(new { result, invites = MealInvites.Report() });
     }
 
     private static string SharedMealTool(string argsJson)
@@ -122,6 +252,7 @@ internal static partial class ControlTools
             round = SharedMealRoundReport(),
             // A-18e: the home a meal at the home takes place in, the venues seen at the home, the guests hidden here
             mealHome = SharedMealHome.Report(),
+            invites = MealInvites.Report(),
             log = SharedMealSync.Log.ToList(),
         });
     }

@@ -14,6 +14,7 @@ A new one goes in this table: ID, severity, area, one line.
 
 | ID | Severity | Area | What |
 |---|---|---|---|
+| BUG-88 | Medium | Shared meals (the game's) | A planned meal saved before any reply letter was read does not load: a joiner (or a load of that save) has no meal |
 | BUG-87 | Low | Homes (A-18b) | After decorate mode is refused (a home the player may not change), the map opens when Select is let go |
 
 ---
@@ -26,7 +27,9 @@ None open.
 
 ## Medium
 
-None open.
+### BUG-88 — a planned meal saved before any reply letter was read does not load (the game's)
+
+Found 2026-11-30 in A-20's run (`TEST-RUNS.md`). The game saves the queued shared meal with what the player knows of each guest's craving (`SharedMealNPCKnowledge`), a list that is empty until a guest's reply letter is read (and emptied again whenever a meal ends). protobuf reads an empty list back as null, and the game's read (`SharedMealManager.ReadVersionData1`) passes it to `new SharedMealNPCKnowledge(data)`, whose `ToDictionary` throws `ArgumentNullException` before `QueueSharedMeal`; the game swallows it, so the meal is silently not queued. Verified against game code; seen with the trace log on a joiner. In multiplayer a player joining on such a day has no meal while the host has one (and the host itself loses it if it loads that save); once anyone in the save's world has read one reply letter, the meal loads. Expected with the mod removed too (not yet checked). **The game's own defect: to be fixed in UnofficialPatch** (CLAUDE.md), not here. Workaround for players: read one of the guests' replies before saving or before a friend joins.
 
 ---
 

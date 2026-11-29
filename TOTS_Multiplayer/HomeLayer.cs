@@ -202,6 +202,7 @@ internal static class HomeLayer
         HomeRules.ResetWorld();
         HomeHobbits.ShowAll();
         SharedMealHome.ResetWorld(); // A-18e: the next world's save says where its meal is
+        MealInvites.ResetWorld(); // A-20: the next world's save says who is invited to its meal
         HomeEggs.ResetWorld();
     }
 

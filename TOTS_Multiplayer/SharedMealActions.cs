@@ -32,11 +32,12 @@ namespace Multiplayer;
 /// [XP count: int32]([guest ID: string][XP: int32])...
 /// [cravings count: int32]([guest ID: string][count: int32]([meal: string][flavour: int32])...)...
 /// [at a home: bool][home: string] (format 2, A-18e)
+/// [planner: string][invited count: int32]([user ID: string][name: string][answer: byte])... (format 3, A-20)
 /// </code>
 /// </summary>
 public sealed class MealAction
 {
-    private const byte Format = 2;
+    private const byte Format = 3;
 
     public enum Op : byte
     {
@@ -54,6 +55,9 @@ public sealed class MealAction
 
         /// <summary>The meal is over (or its runner left): the guests go back to the host, the queued meal is cleared.</summary>
         End = 5,
+
+        /// <summary>An invited player's answer to the invitation (A-20): coming or not (told; <see cref="Invited"/> holds the answer).</summary>
+        Answer = 6,
     }
 
     public enum EndReason : byte
@@ -88,6 +92,14 @@ public sealed class MealAction
         public int Chair = -1;
     }
 
+    /// <summary>A player invited to the meal (A-20): their user ID, name and answer.</summary>
+    public sealed class Invitee
+    {
+        public string UserId = "";
+        public string Name = "";
+        public MealInvites.Reply Answer;
+    }
+
     public sealed class GuestCravings
     {
         public string Guest = "";
@@ -120,6 +132,12 @@ public sealed class MealAction
     /// host's, else its owner's user ID), or null (another venue).
     /// </summary>
     public string Home;
+
+    /// <summary>Invite and Answer (A-20): the planner's user ID (the player who planned the meal at the letter desk), or empty.</summary>
+    public string PlannerId = "";
+
+    /// <summary>Invite: the players invited (A-20); Answer: the one answering, with the answer.</summary>
+    public readonly List<Invitee> Invited = new List<Invitee>();
 
     public TotS.DateTime.ShireDate Date
     {
@@ -201,6 +219,15 @@ public sealed class MealAction
             {
                 writer.Write(Home);
             }
+
+            writer.Write(PlannerId ?? "");
+            writer.Write(Invited.Count);
+            foreach (Invitee invitee in Invited)
+            {
+                writer.Write(invitee.UserId ?? "");
+                writer.Write(invitee.Name ?? "");
+                writer.Write((byte)invitee.Answer);
+            }
         }
 
         return stream.ToArray();
@@ -211,7 +238,7 @@ public sealed class MealAction
         bytes ??= Array.Empty<byte>();
         using BinaryReader reader = new BinaryReader(new MemoryStream(bytes), Encoding.UTF8);
         byte format = reader.ReadByte();
-        if (format != Format && format != 1)
+        if (format < 1 || format > Format)
         {
             throw new InvalidDataException($"shared meal action format {format}, this version reads 1 to {Format}");
         }
@@ -278,6 +305,16 @@ public sealed class MealAction
             action.Home = reader.ReadString();
         }
 
+        if (format >= 3)
+        {
+            action.PlannerId = reader.ReadString();
+            int invited = Count(reader, bytes.Length);
+            for (int i = 0; i < invited; i++)
+            {
+                action.Invited.Add(new Invitee { UserId = reader.ReadString(), Name = reader.ReadString(), Answer = (MealInvites.Reply)reader.ReadByte() });
+            }
+        }
+
         return action;
     }
 
@@ -294,7 +331,9 @@ public sealed class MealAction
 
     public override string ToString() => Kind switch
     {
-        Op.Invite => $"a meal at {SharedMealSync.VenueName(Venue)}{(Home != null ? $" ({HomeRules.HomeName(Home)})" : "")} on {Date} with {string.Join(", ", Guests.Select(SharedMealSync.GuestName))}",
+        Op.Invite => $"a meal at {SharedMealSync.VenueName(Venue)}{(Home != null ? $" ({HomeRules.HomeName(Home)})" : "")} on {Date} with {string.Join(", ", Guests.Select(SharedMealSync.GuestName))}" +
+                     (Invited.Count > 0 ? $", players invited: {string.Join(", ", Invited.Select(i => i.Name))}" : ""),
+        Op.Answer => $"{string.Join(", ", Invited.Select(i => $"{i.Name} {MealInvites.Words(i.Answer)}"))} (the meal {(Uuid.Length > 8 ? Uuid.Substring(0, 8) : Uuid)})",
         Op.Start => $"{Who} runs the meal at {SharedMealSync.VenueName(Venue)}",
         Op.Table => $"{Who}'s table: {Dishes.Count} dish(es)",
         Op.Eat => $"{Who} starts eating: {Dishes.Count} dish(es), {Seated.Count} other player(s) at the table" +
@@ -908,7 +947,7 @@ public static class SharedMealSync
         int next = location.AttendeeConfigs != null ? location.AttendeeConfigs.Length : 0;
         int runnerChair = location.ChairNPCPairs != null ? location.ChairNPCPairs.Length - 1 : -1;
         List<IPlayer> players = WorldActionService.PlayersInRoom();
-        foreach (RemotePlayer remote in RemotePlayer.All.Where(r => r != null).OrderBy(r => r.UserID))
+        foreach (RemotePlayer remote in RemotePlayer.All.Where(r => r != null).OrderBy(r => MealInvites.SeatOrder(r.UserID)).ThenBy(r => r.UserID))
         {
             if (Vector3.Distance(remote.transform.position, location.transform.position) > location.ExitRadius)
             {
@@ -964,13 +1003,24 @@ public static class SharedMealSync
             Transform spot = seat.Chair >= 0 && seat.Chair < location.ChairNPCPairs.Length ? location.ChairNPCPairs[seat.Chair].Chair : location.m_HobbitStandPos;
             CharacterMovement.MovementRequestArgs args = new CharacterMovement.MovementRequestArgs(new global::Location(spot), applyDestinationRotation: true,
                 CharacterMovement.MovementRequestArgs.DestinationMode.ExactPosition);
+            int beside = seat.Chair >= 0 ? -1 : eat.Seated.Where(s => s.Chair < 0).ToList().FindIndex(s => s.Actor == seat.Actor);
+            if (beside > 0)
+            {
+                // A-20: the second player beside the table and after stand to either side of the first, not on the same spot
+                float side = (beside + 1) / 2 * 1.1f * (beside % 2 == 1 ? 1f : -1f);
+                Vector3 position = NavMeshUtils.FindNearestNavMeshPosition(spot.position + spot.right * side);
+                args = new CharacterMovement.MovementRequestArgs(new global::Location(position, spot.rotation), applyDestinationRotation: true,
+                    CharacterMovement.MovementRequestArgs.DestinationMode.ExactPosition);
+            }
+
+            bool invited = MealInvites.IsInvited(seat.UserId);
             player.Movement.WarpToDestination(new SharedMealLocation.DerpThingToDoWarp(), args);
             if (seat.Chair >= 0)
             {
                 s_SitHandle = player.Animator.PlayGenericAnimation(location.m_SharedMealSitAnimationInfo, canMove: false, null, continuouslyUpdateAim: false, null);
             }
 
-            Note($"At {eat.RunnerName}'s table: {(seat.Chair >= 0 ? $"seated in chair {seat.Chair}" : "beside it (no free chair)")}.");
+            Note($"At {eat.RunnerName}'s table{(invited ? " (invited)" : "")}: {(seat.Chair >= 0 ? $"seated in chair {seat.Chair}" : $"beside it (no free chair{(beside > 0 ? $", spot {beside}" : "")})")}.");
         }
         catch (Exception e)
         {
@@ -1226,6 +1276,7 @@ public static class SharedMealSync
     {
         bool shared = Shared;
         SharedMealHome.Tick(); // A-18e: a meal at a home this game does not show
+        MealInvites.Tick(); // A-20: an invited player's reminder on the meal's day
         if (!shared)
         {
             if (s_WasShared)
@@ -1500,6 +1551,7 @@ public sealed class SharedMealHandler : IWorldActionHandler
         };
 
         invite.Guests.AddRange((attendees ?? Array.Empty<NPCConfig>()).Where(a => a != null).Select(a => a.ID));
+        MealInvites.Fill(invite); // A-20: the players chosen at the desk
         if (WorldActionService.Request(WorldActionKind.SharedMeal, "", SharedMealSync.AreaName, SharedMealSync.TargetOf(invite.Uuid + "#invite"), invite.Serialize(),
                 new InviteContext { Invite = invite }))
         {
@@ -1520,6 +1572,25 @@ public sealed class SharedMealHandler : IWorldActionHandler
             // A-18e: offline (or hosting alone) a meal at the home takes place in the home this game shows
             string venue = manager.QueuedSharedMealLocationConfig.LocationNameKey;
             SharedMealHome.Set(SharedMealSync.UuidOf(manager), SharedMealHome.HomeForNewMeal(venue));
+            if (MealInvites.Planning != null && MealInvites.Planning.Count > 0)
+            {
+                // A-20: offline (or hosting alone) the players invited get their letters into their records
+                MealAction offline = new MealAction
+                {
+                    Kind = MealAction.Op.Invite,
+                    Uuid = SharedMealSync.UuidOf(manager),
+                    Venue = venue,
+                    Date = manager.QueuedSharedMealDate,
+                    Runner = LocalActor,
+                    RunnerName = PlayerLetters.LocalName(),
+                    Home = SharedMealHome.For(SharedMealSync.UuidOf(manager)),
+                };
+
+                offline.Guests.AddRange((manager.QueuedSharedMealAttendees ?? Array.Empty<NPCConfig>()).Where(a => a != null).Select(a => a.ID));
+                MealInvites.Fill(offline);
+                MealInvites.Set(offline);
+                MealInvites.SendLetters(offline);
+            }
         }
 
         if (manager == null || before == null || SharedMealSync.Applying || SharedMealSync.Reading || !SharedMealSync.Shared ||
@@ -1548,7 +1619,10 @@ public sealed class SharedMealHandler : IWorldActionHandler
         invite.Home = SharedMealHome.HomeForNewMeal(invite.Venue); // A-18e: the home the host shows
         SharedMealHome.Set(uuid, invite.Home);
         invite.Guests.AddRange((manager.QueuedSharedMealAttendees ?? Array.Empty<NPCConfig>()).Where(a => a != null).Select(a => a.ID));
+        MealInvites.Fill(invite); // A-20: the players the host chose at its desk
+        MealInvites.Set(invite);
         AnnounceHere(invite);
+        MealInvites.SendLetters(invite);
     }
 
     // ------------------------------------------------------------------ the game's side: the bell
@@ -1978,6 +2052,18 @@ public sealed class SharedMealHandler : IWorldActionHandler
             case MealAction.Op.Invite:
                 SharedMealHome.Set(meal.Uuid, meal.Home);
                 SharedMealSync.Note(SharedMealSync.Queue(meal));
+                if (meal.Invited.Count > 0 || meal.PlannerId.Length > 0)
+                {
+                    // A-20: the planner is the requester; the players invited get their letters from the host
+                    meal.PlannerId = WorldActionService.UserIdOf(request.RequesterActor) ?? meal.PlannerId;
+                    MealInvites.Set(meal);
+                    MealInvites.SendLetters(meal);
+                }
+
+                break;
+
+            case MealAction.Op.Answer:
+                MealInvites.ApplyAnswer(meal); // A-20
                 break;
 
             case MealAction.Op.Start:
@@ -2073,6 +2159,15 @@ public sealed class SharedMealHandler : IWorldActionHandler
             case MealAction.Op.Invite:
                 SharedMealHome.Set(meal.Uuid, meal.Home);
                 SharedMealSync.Note(SharedMealSync.Queue(meal));
+                MealInvites.Set(meal); // A-20: the players invited
+                break;
+
+            case MealAction.Op.Answer:
+                if (!mine)
+                {
+                    MealInvites.ApplyAnswer(meal); // A-20
+                }
+
                 break;
 
             case MealAction.Op.Start:

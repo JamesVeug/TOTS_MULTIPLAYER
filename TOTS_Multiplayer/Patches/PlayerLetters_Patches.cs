@@ -42,6 +42,7 @@ public static class PlayerLetters_Patches
     [HarmonyPostfix]
     private static void AfterInitMailDisplay(InspectingMailUI __instance, IMail mail)
     {
+        MealAnswerPage.OnLetterShown(__instance, mail); // A-20: an invitation to the meal planned now asks for an answer
         LocalizedText sender = __instance.m_MailSenderText;
         if (sender == null || mail == null)
         {
