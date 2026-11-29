@@ -505,6 +505,30 @@ public static class SharedMealSync
 
     public static string UuidOf(SharedMealManager manager) => manager != null && manager.m_SharedMealUUID != default ? manager.m_SharedMealUUID.ToString() : "";
 
+    /// <summary>
+    /// BUG-88: the game writes a queued meal with what this player knows of each guest's craving, and cannot read that list
+    /// back empty (its save format reads an empty list as none, and the read throws before it queues the meal, silently).
+    /// The game itself queues a meal only at the letter desk, whose guest list asks it about the townsfolk it shows, which
+    /// adds an entry (unknown) for each, so its list is never empty. A meal this mod queues (another player's invitation,
+    /// on the host and every other game) never passes the desk. So every guest of a queued meal is asked here as the desk
+    /// asks: one not in the list gets an unknown entry, and nothing else changes.
+    /// </summary>
+    public static void NoteGuestsKnowledge(SharedMealManager manager)
+    {
+        if (manager == null || !manager.SharedMealQueued || manager.QueuedSharedMealAttendees == null)
+        {
+            return;
+        }
+
+        foreach (NPCConfig guest in manager.QueuedSharedMealAttendees)
+        {
+            if (guest != null)
+            {
+                manager.KnowsCraving(guest);
+            }
+        }
+    }
+
     public static bool IsToday(TotS.DateTime.ShireDate date) =>
         Singleton<TotS.DateTime.DateTimeManager>.Exists && Singleton<TotS.DateTime.DateTimeManager>.Instance.CurrentDateTime.Date.Equals(date);
 

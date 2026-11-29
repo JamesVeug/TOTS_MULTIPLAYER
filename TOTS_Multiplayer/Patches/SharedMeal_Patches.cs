@@ -44,6 +44,7 @@ public static class SharedMeal_Patches
     {
         try
         {
+            SharedMealSync.NoteGuestsKnowledge(__instance); // BUG-88: a meal queued without the desk must still load from a save
             SharedMealHandler.AfterQueue(__instance, __state);
         }
         catch (Exception e)

@@ -2,6 +2,17 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-30 — BUG-88: a meal another player planned, missing after a join or a load, Direct, two copies on one machine
+
+The saves were backed up first (`20261130-034352-before-bug88`) and restored afterwards.
+
+| Step | Seen |
+|---|---|
+| **The game alone** (the multiplayer off, `Multiplayer` / `Active`, so no patch; UnofficialPatch without a fix): a meal planned at the letter desk (`shared_meal_invite`: Home, Nora and Fosco Burrows), saved and that save loaded | The meal queued after the load: the desk's guest list had given the guests' craving knowledge an entry each, so the game's read did not throw. Not the game's defect in play |
+| **The build before the fix**: A hosts, B joins, B plans (`test_meal_invite {plan}`: the host queues it from B's invitation, without the desk), B leaves and joins again from inside its world | Before the rejoin both games had the meal; after it the host had it and B had none (BUG-88 reproduced) |
+| **The fix** (`SharedMealSync.NoteGuestsKnowledge`), the same steps | After B's rejoin both games had the same meal (same UUID and guests); no exception in B's log |
+| **The host saves and loads that save** (B gone) | The meal queued after the load |
+
 ## 2026-11-30 — the shared network code as a submodule: host and join, Direct, two copies on one machine
 
 The first build with `RealtimeService`, `HostRelayLayer`, `DirectServiceLayer` and the framework's game-free files compiled from the `UnityRealtimeNetworkService` submodule (commit `9ebbe1a`; build `fd43624b`). The code is the same, moved; this run checks that nothing was lost in the move. The host A (instance 1, the test save) and B (instance 2), both started with `--multiplayer-transport Direct`. The saves were backed up first (`20261130-033432-submodule-merge-check`); no save was written.
@@ -40,7 +51,7 @@ Build of A-20 (`MealInvites.cs`, `MealInvitePages.cs`, `Patches/MealInvites_Patc
 - The mod's save block's reader refused version 9 ("Unhandled NetworkPlayerSaveDataManager version 9") and so read no records at all on the second start: the host had no records for that session (B came back as new to the world, with the joiner's wardrobe). Fixed (the reader takes version 9) before anything was saved; the third start read the first start's autosave with every record and the invitations.
 - The letter named the villagers by their editor IDs, called the host's home "your home" in a letter to B, carried the players page's "(b6d7)" tag into the name, and wrote "01st"; the answer panel covered the mailbox's Archive hint; the desk button covered the guests' portraits. All fixed; the last three seen fixed, the rest in letters written after the fix.
 
-**Found, the game's own (BUG-88, for UnofficialPatch):** a planned meal saved while the player's knowledge of the guests' cravings is empty (no reply letter read since the last meal) does not load: the game's read throws (`SharedMealNPCKnowledge`'s constructor turns a list the save reads back as null into a dictionary) and drops the meal, silently. A joiner on such a day had no meal while the host had one (seen twice, from the main menu and from inside a world); once the host had read one reply letter, B's next join had the meal.
+**Found (BUG-88, first taken for the game's own; this mod's, fixed the same day, see above):** a planned meal saved while the player's knowledge of the guests' cravings is empty (no reply letter read since the last meal) does not load: the game's read throws (`SharedMealNPCKnowledge`'s constructor turns a list the save reads back as null into a dictionary) and drops the meal, silently. A joiner on such a day had no meal while the host had one (seen twice, from the main menu and from inside a world); once the host had read one reply letter, B's next join had the meal.
 
 **Not seen:** an invited player seated in a chair (the test save's Home seats exactly two guests), Steam's keyboard or a gamepad on the new pages, a third player, Steam play.
 
