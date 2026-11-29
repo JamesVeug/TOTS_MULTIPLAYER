@@ -2,6 +2,27 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — A-18e: each home's eggs, Direct, two copies on one machine
+
+Build of A-18e's eggs (`HomeEggs.cs`, `ForageRefresh.cs` format 2, `Patches/ItemSpawner_Patches.cs`, `Patches/ForageableItem_Patches.cs`, `HomeLayer.cs`, `HomeRecord` layout 2; `systems/22-homes.md` section 13). Direct, one machine: the host (instance 1, the test save) and Balbo (instance 2, his own home). The test save had no chicken: the four chicken unlocks were given with `debug_unlock` and the troughs fed with `debug_give` (oats into `ChickenTrough`). The saves were restored afterwards.
+
+| Step | Seen |
+|---|---|
+| The coop | Four egg spawners, static items 78, 87, 88 and 89 of `World_3_2` at (2.5, -58.6), each refreshing every day |
+| Balbo joins and shows his home (no eggs kept yet) | "4 egg spawner(s) now your home's (none kept yet: fresh)"; named his home's decider, his game refreshed them at once (his trough empty: no egg) and announced the four refreshes with his home; his snapshot to the host "4 egg spawner(s) with 0 egg(s)" |
+| Balbo's trough 3 oats, the host's 2; the host's debug night | The host's home: 2 eggs (spawners 89 and 78); Balbo's home: 3 eggs, in his ID range; each game saw only its own home's |
+| The host shows Balbo's home | "taken over from actor 2 … 4 egg spawner(s) with 3 egg(s)"; the host saw his 3 eggs, its own kept aside as the base (2 eggs) |
+| Balbo picks one of his eggs there | Asked and granted: "ForagePick of item 4294968543 in World_3_2 (Balbo's home) … done here as the area's authority"; 2 left on both games |
+| The host picks one at Balbo's home | Refused on its own game with the toast "Only Balbo Smallburrow may change this home. They can let others at the letterbox, on its People page." |
+| The host saves while showing Balbo's home | 12 base writes (3 behaviours × 4 spawners); loaded offline afterwards: the coop held the host's own eggs 4099 and 4101 (spawners 89 and 78), none of Balbo's |
+| The host back at its own home | Its 2 eggs back (4099, 4101); Balbo's record "4 egg spawner(s) with 2 egg(s)" |
+| Both coops emptied; the host's trough 2 oats, Balbo's 1; the host at Balbo's home for a debug night | Balbo's home: 1 egg, laid by the host (its decider then) from Balbo's oat, which went from Balbo's trough on his game too; `World_3_2`'s forage fingerprint `3d3592851eb0` on both games; the host's own coop laid nothing |
+| The host back at its own home | "Eggs of your home: … refreshed (shown)": its 2 oats laid as 2 eggs at once (the catch-up) |
+| Checkpoint save; restart of both games; the host hosts, Balbo rejoins | The host's home: 2 eggs; Balbo's home (from his record): 1 egg |
+| Logs | No exception from this change. The game's own BUG-67 (`Multiple detector entries attempted`, twice, walking into the house after a switch). Balbo's join made while his game was still starting logged a `NullReferenceException` in the join's wait (`WaitForHostWorld`: no `SaveGameManager` yet; the join went ahead): guarded since |
+
+Not seen: a client deciding the host's own home through a night, the coop's tile unloading and loading under another home. **Seen once, not followed up:** an autosave written at the end of an offline night (the previous build, chickens just unlocked) had the trough's feed eaten but no egg in the coop when loaded; a later checkpoint kept its eggs. Not looked into; if it is the game's own, it belongs in UnofficialPatch.
+
 ## 2026-11-29 — A-18e: beds, kitchens and shared meals per home, Direct, two copies on one machine
 
 Build of A-18e's first slice (`HomeBeds.cs`, `SharedMealHome.cs`, `ClockService.Night.cs`, `CookingActions.cs`, `SharedMealActions.cs`, save block version 8; `systems/22-homes.md` section 13). Direct, one machine: the host (instance 1, the test save, showing its own home) and Balbo (instance 2, showing his own home, its decider). Two game starts each (the second after choosing the bed nearest the player). The saves were restored afterwards.

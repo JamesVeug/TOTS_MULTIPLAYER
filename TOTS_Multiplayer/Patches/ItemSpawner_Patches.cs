@@ -7,6 +7,7 @@ using TotS.Scripts.DateTime;
 using TotS.Events;
 using TotS.Foraging;
 using TotS.Items;
+using TotS.Scripts.Foraging;
 using TotS;
 
 namespace Multiplayer;
@@ -15,7 +16,8 @@ namespace Multiplayer;
 /// Forage spawners in a shared world (G-19, BUG-61, <see cref="ForageRefreshHandler"/>): only the game that decides a
 /// spawner's area refreshes it at a date or season change, and announces the result; the others skip the game's own
 /// refresh and take that one. BUG-70 (<see cref="ForageSwitches"/>): the others also skip the refresh as the spawner's
-/// scene loads and keep the game's conditional switches as the spawner's flag only.
+/// scene loads and keep the game's conditional switches as the spawner's flag only. A-18e (<see cref="HomeEggs"/>): an egg
+/// spawner is the shown home's: refreshed by that home's decider, written as the base's while another home shows.
 /// </summary>
 [HarmonyPatch]
 public static class ItemSpawner_Patches
@@ -26,6 +28,13 @@ public static class ItemSpawner_Patches
 
     private static bool SkipHere(ItemSpawnerLocation location, string why)
     {
+        if (s_Loading && HomeEggs.SkipLoadRefresh(location))
+        {
+            // A-18e: an egg spawner has just read the base's state under another home: the shown home's goes in, then its refresh
+            ForageTrace.Detail(location, () => "skipped the game's refresh at its scene's load (another home shows: its eggs' state goes in first)");
+            return true;
+        }
+
         if (s_Loading)
         {
             // The refresh as the scene loads (BUG-70): on a replica the scene shows the host's copy (G-12); the game's own
@@ -41,7 +50,7 @@ public static class ItemSpawner_Patches
 
         if (location == null || !WorldActionService.InSharedWorld ||
             !WorldActionService.TryGetArea(location.gameObject, out string areaKey, out string areaName) ||
-            WorldActionService.IsAuthorityFor(areaKey))
+            HomeEggs.DecidesSpawner(location, areaKey))
         {
             return false;
         }
@@ -93,13 +102,71 @@ public static class ItemSpawner_Patches
         s_Loading = false;
     }
 
+    /// <summary>A-18e: the feed an egg spawner's refresh ate, before the game's handler destroys it.</summary>
+    [HarmonyPatch(typeof(ItemSpawner), nameof(ItemSpawner.DoItemsRefresh))]
+    [HarmonyPrefix]
+    public static void BeforeItemsRefresh(ItemSpawner __instance, ItemSpawner.RefreshReason reason, out ulong __state)
+    {
+        __state = HomeEggs.FeedEaten(__instance, reason);
+    }
+
     /// <summary>The spawner made its items (or emptied them): the area's authority tells the others.</summary>
     [HarmonyPatch(typeof(ItemSpawner), nameof(ItemSpawner.DoItemsRefresh))]
     [HarmonyPostfix]
-    public static void AfterItemsRefresh(ItemSpawner __instance, ItemSpawner.RefreshReason reason)
+    public static void AfterItemsRefresh(ItemSpawner __instance, ItemSpawner.RefreshReason reason, ulong __state)
     {
         ForageTrace.Detail(__instance, () => $"items changed: {reason}");
-        ForageRefreshHandler.AfterItemsRefresh(__instance, reason);
+        ForageRefreshHandler.AfterItemsRefresh(__instance, reason, __state);
+    }
+
+    // ------------------------------------------------------------------ A-18e: an egg spawner's write while another home shows
+
+    /// <summary>The base's eggs (the game's own home's), not the shown home's, go into the tile's buffer (a save, an unload, an area copy).</summary>
+    [HarmonyPatch(typeof(ItemSpawner), nameof(ItemSpawner.GetPersistentData))]
+    [HarmonyPrefix]
+    public static bool BeforeSpawnerWrite(ItemSpawner __instance, ref ItemSpawner.PersistentData __result)
+    {
+        EggSpawnerState state = HomeEggs.BaseFor(__instance);
+        if (state == null)
+        {
+            return true;
+        }
+
+        __result = new ItemSpawner.PersistentData
+        {
+            forceSpawn = state.ForceSpawn,
+            itemIDs = state.Items.ToList(),
+            refreshInitialHarvestableCount = state.InitialCount,
+        };
+        return false;
+    }
+
+    [HarmonyPatch(typeof(ItemSpawnerLocation), nameof(ItemSpawnerLocation.GetPersistentData))]
+    [HarmonyPrefix]
+    public static bool BeforeLocationWrite(ItemSpawnerLocation __instance, ref ItemSpawnerLocation.PersistentData __result)
+    {
+        EggSpawnerState state = HomeLayer.ShowsOther ? HomeEggs.BaseFor(__instance) : null;
+        if (state == null)
+        {
+            return true;
+        }
+
+        __result = new ItemSpawnerLocation.PersistentData { lastRefreshDate = state.LastRefresh, refreshRateInDays = state.DaysToRefresh };
+        return false;
+    }
+
+    [HarmonyPatch(typeof(SpawnCountOverrideOnePerUnlockedChicken), nameof(SpawnCountOverrideOnePerUnlockedChicken.GetPersistentData))]
+    [HarmonyPrefix]
+    public static bool BeforeChickenWrite(SpawnCountOverrideOnePerUnlockedChicken __instance, ref SpawnCountOverrideOnePerUnlockedChicken.PersistentData __result)
+    {
+        EggSpawnerState state = HomeLayer.ShowsOther ? HomeEggs.BaseFor(__instance) : null;
+        if (state == null)
+        {
+            return true;
+        }
+
+        __result = new SpawnCountOverrideOnePerUnlockedChicken.PersistentData { CurrentStreakValue = state.Streak };
+        return false;
     }
 
     /// <summary>BUG-70: on a replica the game's conditional switch of a spawner sets its flag only (<see cref="ForageSwitches"/>).</summary>

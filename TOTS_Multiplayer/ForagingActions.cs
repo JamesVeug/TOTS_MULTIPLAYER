@@ -72,7 +72,7 @@ public sealed class ForagePickHandler : IWorldActionHandler
     /// Prefix half on a game that does not decide the forageable's area: asks the area's authority and picks nothing now.
     /// Returns whether the game's own Interact should run after all (only when it would pick nothing anyway).
     /// </summary>
-    public static bool RequestPick(ForageableItem forageable, Item item, string areaKey, string areaName)
+    public static bool RequestPick(ForageableItem forageable, Item item, string areaKey, string areaName, string home = null)
     {
         ForageableAspect.Instance aspect = item.GetAspect<ForageableAspect.Instance>();
         if (aspect == null || !aspect.IsHarvestable())
@@ -101,7 +101,7 @@ public sealed class ForagePickHandler : IWorldActionHandler
             FailSoundCategory = interactable != null && interactable.m_SoundPlayer != null ? interactable.m_SoundPlayer.m_CategoryId : null,
         };
 
-        if (WorldActionService.Request(WorldActionKind.ForagePick, areaKey, areaName, id, Array.Empty<byte>(), context))
+        if (WorldActionService.Request(WorldActionKind.ForagePick, areaKey, areaName, id, Array.Empty<byte>(), context, home))
         {
             Requested++;
         }
@@ -161,10 +161,10 @@ public sealed class ForagePickHandler : IWorldActionHandler
     }
 
     /// <summary>The authority's own player picked with the game's code (postfix of Interact): tell everyone.</summary>
-    public static void AnnounceOwnPick(ulong id, string areaKey, string areaName, bool destroyed, string name)
+    public static void AnnounceOwnPick(ulong id, string areaKey, string areaName, bool destroyed, string name, string home = null)
     {
         AnnouncedHere++;
-        WorldActionService.Announce(WorldActionKind.ForagePick, areaKey, areaName, id, new[] { destroyed ? (byte)1 : (byte)0 });
+        WorldActionService.Announce(WorldActionKind.ForagePick, areaKey, areaName, id, new[] { destroyed ? (byte)1 : (byte)0 }, home: home);
     }
 
     // ------------------------------------------------------------------ every game

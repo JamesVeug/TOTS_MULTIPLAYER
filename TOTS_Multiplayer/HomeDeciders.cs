@@ -262,6 +262,10 @@ internal static class HomeDeciders
         {
             s_GaveUp.Remove(home);
             s_DirtyAt = Time.realtimeSinceStartup;
+            if (HomeRules.ShowsHere(home))
+            {
+                HomeEggs.CatchUp("this game now decides " + HomeRules.HomeName(home)); // A-18e: its eggs laid as the game would after a load
+            }
         }
     }
 

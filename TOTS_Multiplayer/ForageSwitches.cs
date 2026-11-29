@@ -58,7 +58,8 @@ public static class ForageSwitches
             return false;
         }
 
-        return WorldActionService.JoiningAsClient || (WorldActionService.InSharedWorld && !WorldActionService.IsAuthorityFor(areaKey));
+        // A-18e: an egg spawner is the shown home's decider's
+        return WorldActionService.JoiningAsClient || (WorldActionService.InSharedWorld && !HomeEggs.DecidesSpawner(location, areaKey));
     }
 
     /// <summary>
@@ -164,10 +165,12 @@ public static class ForageSwitches
                 continue;
             }
 
-            if (!decides.TryGetValue(entry.AreaKey, out bool here))
+            bool egg = HomeEggs.IsEggLocation(entry.Location);
+            string decideKey = egg ? "egg:" + entry.AreaKey : entry.AreaKey;
+            if (!decides.TryGetValue(decideKey, out bool here))
             {
-                here = WorldActionService.IsAuthorityFor(entry.AreaKey) && WorldActionService.IsAreaLive(entry.AreaKey);
-                decides[entry.AreaKey] = here;
+                here = HomeEggs.DecidesSpawner(entry.Location, entry.AreaKey) && WorldActionService.IsAreaLive(entry.AreaKey);
+                decides[decideKey] = here;
             }
 
             if (!here)

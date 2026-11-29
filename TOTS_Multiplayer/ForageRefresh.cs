@@ -30,15 +30,19 @@ namespace Multiplayer;
 /// </list>
 /// Target: the spawner's static item ID in its scene. Data:
 /// <code>
-/// [format: byte = 1][reason: byte][last refresh: int64][days to refresh: int32][location state: byte][force spawn: bool]
+/// [format: byte = 2][reason: byte][last refresh: int64][days to refresh: int32][location state: byte][force spawn: bool]
 /// [initial count: int32][prevent activation: bool][item count: int32]
 /// ([ID: uint64][type: string][record length: int32][record][shown: bool][position: 3 × float][rotation: 4 × float]
 ///  [harvestable: bool][destroy on forage: bool][quality: int32 (-1: none)])...
+/// [streak: float (NaN: not an egg spawner)][feed eaten count: int32]([feed item ID: uint64])...
 /// </code>
+/// A-18e (<see cref="HomeEggs"/>): an egg spawner's refresh is the shown home's: decided by that home's decider, announced
+/// with the home (only the games showing it take it), with the laying streak and the feed it ate from that home's trough
+/// (taken from the trough on the games that take it).
 /// </summary>
 public sealed class ForageRefreshHandler : IWorldActionHandler
 {
-    private const byte Format = 1;
+    private const byte Format = 2;
 
     public WorldActionKind Kind => WorldActionKind.ForageRefresh;
 
@@ -108,20 +112,30 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
 
     // ------------------------------------------------------------------ the authority
 
-    /// <summary>Postfix of <c>ItemSpawner.DoItemsRefresh</c>: the authority's spawner refreshed (or emptied out of season).</summary>
-    public static void AfterItemsRefresh(ItemSpawner spawner, ItemSpawner.RefreshReason reason)
+    /// <summary>
+    /// Postfix of <c>ItemSpawner.DoItemsRefresh</c>: the authority's spawner refreshed (or emptied out of season).
+    /// <paramref name="feedEaten"/>: an egg spawner's feed this refresh ate (A-18e), or 0.
+    /// </summary>
+    public static void AfterItemsRefresh(ItemSpawner spawner, ItemSpawner.RefreshReason reason, ulong feedEaten = 0UL)
     {
         if (s_Applying || reason == ItemSpawner.RefreshReason.DestroyedOne || !WorldActionService.InSharedWorld ||
-            !TryKey(spawner, out string areaKey, out string areaName, out ulong target) || !WorldActionService.IsAuthorityFor(areaKey))
+            !TryKey(spawner, out string areaKey, out string areaName, out ulong target))
+        {
+            return;
+        }
+
+        // A-18e: an egg spawner's refresh is the shown home's, decided by that home's decider
+        string home = HomeEggs.IsEggSpawner(spawner) ? HomeEggs.Tag() : null;
+        if (!WorldActionService.IsAuthorityFor(areaKey, home))
         {
             return;
         }
 
         try
         {
-            byte[] data = Write(spawner, reason);
+            byte[] data = Write(spawner, reason, feedEaten);
             AnnouncedHere++;
-            WorldActionService.Announce(WorldActionKind.ForageRefresh, areaKey, areaName, target, data);
+            WorldActionService.Announce(WorldActionKind.ForageRefresh, areaKey, areaName, target, data, home: home);
         }
         catch (Exception e)
         {
@@ -129,7 +143,7 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
         }
     }
 
-    private static byte[] Write(ItemSpawner spawner, ItemSpawner.RefreshReason reason)
+    private static byte[] Write(ItemSpawner spawner, ItemSpawner.RefreshReason reason, ulong feedEaten)
     {
         ItemSpawnerLocation location = spawner.m_Location;
         List<Item> items = (spawner.m_CurrentItems ?? new List<Item>()).Where(i => i != null).ToList();
@@ -170,6 +184,13 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
                 writer.Write(forageable == null || forageable.DestroyOnHarvest());
                 writer.Write(item.TryGetAspect(out QualityAspect.Instance quality) ? quality.Quality : -1);
             }
+
+            writer.Write(HomeEggs.StreakOf(spawner));
+            writer.Write(feedEaten != 0UL ? 1 : 0);
+            if (feedEaten != 0UL)
+            {
+                writer.Write(feedEaten);
+            }
         }
 
         return stream.ToArray();
@@ -199,7 +220,7 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
 
     public void ApplyResult(WorldAction result)
     {
-        if (WorldActionService.IsAuthorityFor(result.AreaKey))
+        if (WorldActionService.IsAuthorityFor(result.AreaKey, result.Home))
         {
             return;
         }
@@ -239,6 +260,17 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
             });
         }
 
+        float streak = reader.ReadSingle();
+        int eatenCount = reader.ReadInt32();
+        List<ulong> eaten = new List<ulong>(eatenCount);
+        for (int i = 0; i < eatenCount; i++)
+        {
+            eaten.Add(reader.ReadUInt64());
+        }
+
+        // A-18e: an egg spawner's feed went from the home's trough (shown here, whether the coop's tile is loaded or not)
+        HomeEggs.TakeFeed(eaten);
+
         ItemSpawner spawner = Find(result.AreaKey, result.Target);
         if (spawner == null || !WorldActionService.IsAreaLive(result.AreaKey))
         {
@@ -256,6 +288,7 @@ public sealed class ForageRefreshHandler : IWorldActionHandler
         try
         {
             Match(spawner, entries, reason, lastRefresh, daysToRefresh, locationState, forceSpawn, initialCount, prevent, result);
+            HomeEggs.TakeStreak(spawner, streak); // A-18e: the laying streak follows
         }
         catch (Exception e)
         {

@@ -15,6 +15,8 @@ namespace Multiplayer;
 /// everyone.</item>
 /// <item>Any other game asks the area's authority instead and picks nothing yet: the plant stays until the answer comes,
 /// and a granted pick runs this method again for this player (<see cref="ForagePickHandler.Granting"/>).</item>
+/// <item>A-18e: an egg is its home's (<see cref="HomeEggs"/>): its pick is a home action, decided by the home's decider and
+/// refused, as a harvest is, where this player may not change the home.</item>
 /// </list>
 /// </summary>
 [HarmonyPatch(typeof(ForageableItem), nameof(ForageableItem.Interact))]
@@ -27,6 +29,7 @@ public static class ForageableItem_Patches
         public string AreaKey;
         public string AreaName;
         public string Name;
+        public string Home;
     }
 
     [HarmonyPrefix]
@@ -44,18 +47,24 @@ public static class ForageableItem_Patches
             return true; // not an item of a streamed area: nobody else has it
         }
 
-        if (WorldActionService.IsAuthorityFor(areaKey))
+        string home = HomeEggs.IsEgg(item) ? HomeEggs.Tag() : null;
+        if (home != null && HomeRules.Blocks(areaKey))
+        {
+            return false; // A-18d: a home this player may not change (a toast says whose)
+        }
+
+        if (WorldActionService.IsAuthorityFor(areaKey, home))
         {
             ForageableAspect.Instance aspect = item.GetAspect<ForageableAspect.Instance>();
             if (aspect != null && aspect.IsHarvestable())
             {
-                __state = new OwnPick { Id = item.ID, AreaKey = areaKey, AreaName = areaName, Name = ForagePickHandler.NameOf(item) };
+                __state = new OwnPick { Id = item.ID, AreaKey = areaKey, AreaName = areaName, Name = ForagePickHandler.NameOf(item), Home = home };
             }
 
             return true;
         }
 
-        return ForagePickHandler.RequestPick(__instance, item, areaKey, areaName);
+        return ForagePickHandler.RequestPick(__instance, item, areaKey, areaName, home);
     }
 
     [HarmonyPostfix]
@@ -74,6 +83,6 @@ public static class ForageableItem_Patches
             return;
         }
 
-        ForagePickHandler.AnnounceOwnPick(__state.Id, __state.AreaKey, __state.AreaName, destroyed: item == null, __state.Name);
+        ForagePickHandler.AnnounceOwnPick(__state.Id, __state.AreaKey, __state.AreaName, destroyed: item == null, __state.Name, __state.Home);
     }
 }

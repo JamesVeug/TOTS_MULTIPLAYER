@@ -150,7 +150,8 @@ public static class FrontEndMainMenuPagePatches
             // could miss it and leave the room 120 s later. The join handshake's phase says it for good: once every service
             // has its part of the snapshot the handshake waits for the world itself (SyncPacketService, its own time limit).
             SyncPacketService sync = RealtimeManager.Instance.GetComponent<SyncPacketService>();
-            bool WorldComing() => SaveGameManager.Instance.m_CurrentOperation != null ||
+            // (no SaveGameManager yet: a join made while the game is still starting)
+            bool WorldComing() => SaveGameManager.Instance?.m_CurrentOperation != null ||
                                   (sync != null && sync.Phase is SyncPacketService.JoinPhase.LoadingWorld or SyncPacketService.JoinPhase.Synced);
 
             float deadline = Time.realtimeSinceStartup + WorldSyncWaitSeconds;

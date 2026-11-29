@@ -202,6 +202,7 @@ internal static class HomeLayer
         HomeRules.ResetWorld();
         HomeHobbits.ShowAll();
         SharedMealHome.ResetWorld(); // A-18e: the next world's save says where its meal is
+        HomeEggs.ResetWorld();
     }
 
     // ------------------------------------------------------------------ the homestead
@@ -257,6 +258,9 @@ internal static class HomeLayer
     public static bool IsHomeContext(Item item) =>
         item != null && (item.CurrentContext == PlaceableAspect.ContextId || item.CurrentContext == GardenableAspect.ContextId);
 
+    /// <summary>An item a home keeps among its placed items: placed, a plant, or one of its chickens' eggs (A-18e, <see cref="HomeEggs"/>).</summary>
+    public static bool IsKept(Item item) => IsHomeContext(item) || HomeEggs.IsEgg(item);
+
     private static Item ItemOf(DynamicStreamedItem streamed) => streamed != null && streamed.IsAttachedToItem ? streamed.m_ItemClient.Item : null;
 
     /// <summary>Where a shown item stands: the bottom of its stack (what decides the homestead), and its own place.</summary>
@@ -280,7 +284,7 @@ internal static class HomeLayer
     private static bool IsHomeItem(DynamicStreamedItem streamed, out Item item)
     {
         item = ItemOf(streamed);
-        return IsHomeContext(item) && InShape(RootPosition(streamed.gameObject));
+        return (IsHomeContext(item) && InShape(RootPosition(streamed.gameObject))) || HomeEggs.IsEgg(item);
     }
 
     private static IEnumerable<StreamingScene> Scenes() =>
@@ -433,7 +437,7 @@ internal static class HomeLayer
             foreach (HomeItem old in s_Shown.Items)
             {
                 Item item = DecorSync.FindItem(old.Id);
-                if (!live.ContainsKey(old.Id) && IsHomeContext(item) && item.ContextGameObject == null)
+                if (!live.ContainsKey(old.Id) && IsKept(item) && item.ContextGameObject == null)
                 {
                     items.Add(old);
                 }
@@ -471,6 +475,7 @@ internal static class HomeLayer
             }
 
             s_Shown.Styles = CaptureStyles();
+            s_Shown.Eggs = HomeEggs.CaptureInto(s_Shown.Eggs); // A-18e: its egg spawners (those live here)
         }
         catch (Exception e)
         {
@@ -637,7 +642,8 @@ internal static class HomeLayer
 
         ulong id = (ulong)item.ID;
         return s_ShownIds.Contains(id) ||
-               (streamed.gameObject.activeSelf && !s_HiddenBaseIds.Contains(id) && IsHomeContext(item) && InShape(RootPosition(streamed.gameObject)));
+               (streamed.gameObject.activeSelf && !s_HiddenBaseIds.Contains(id) &&
+                ((IsHomeContext(item) && InShape(RootPosition(streamed.gameObject))) || HomeEggs.IsEgg(item)));
     }
 
     /// <summary>An interior's buffer field after the game wrote it (an unload, a save): the base's (none: null, never an empty buffer).</summary>
@@ -678,6 +684,7 @@ internal static class HomeLayer
         else if (s_Shown != null && !s_Busy && scene?.m_DynamicItems != null && !IsInterior(scene))
         {
             NoteShownItemsIn(scene);
+            s_Shown.Eggs = HomeEggs.CaptureInto(s_Shown.Eggs, scene.m_Key); // A-18e: its egg spawners there, before they go
         }
     }
 
@@ -792,6 +799,10 @@ internal static class HomeLayer
             return;
         }
 
+        // A-18e: the egg spawners there have just read the base's state (its buffer is the base's): kept, then the shown
+        // home's put in once its items are made
+        HomeEggs.KeepBase(scene.m_Key);
+
         // Even during a switch: the switch shows its home's items once its interiors are back
         int hidden = HideBase(scene);
         if (s_Busy)
@@ -803,11 +814,11 @@ internal static class HomeLayer
         {
             // A client's copy of the home it shows may be behind (it applies the changes of that home only where it has it
             // loaded): the host's copy first (its decider's live one, A-18c). The decider's own is the latest.
-            RefreshShownFromHost($"{scene.Name} loaded").Forget();
+            RefreshShownFromHost($"{scene.Name} loaded", scene.m_Key).Forget();
             return;
         }
 
-        ShowAfterLoad(scene.Name, hidden).Forget();
+        ShowAfterLoad(scene.Name, scene.m_Key, hidden).Forget();
     }
 
     /// <summary>A client: an interior of the homestead loaded under another player's home: the host's copy, which may be newer.</summary>
@@ -820,7 +831,7 @@ internal static class HomeLayer
     }
 
     /// <summary>The shown home's items in a scene just loaded, once the scene counts as live (a frame after its post-load).</summary>
-    private static async UniTaskVoid ShowAfterLoad(string scene, int hidden)
+    private static async UniTaskVoid ShowAfterLoad(string scene, string key, int hidden)
     {
         await UniTask.Yield();
         HomeRecord home = s_Shown;
@@ -830,6 +841,7 @@ internal static class HomeLayer
         }
 
         int shown = ShowItems(home, out _);
+        ShowEggs(home, $"{scene} loaded", key);
         if (hidden > 0 || shown > 0)
         {
             Record($"{scene} loaded under {Name(s_ShownOwner)}'s home: {hidden} base item(s) switched off, {shown} of the shown home's made");
@@ -995,8 +1007,9 @@ internal static class HomeLayer
             return false;
         }
 
+        // A-18e: a home's eggs are in its list too (the forageable context: a home's list holds no other forageables)
         ContextID context = new ContextID(entry.Context);
-        if (context != PlaceableAspect.ContextId && context != GardenableAspect.ContextId)
+        if (context != PlaceableAspect.ContextId && context != GardenableAspect.ContextId && context != ForageableAspect.ContextId)
         {
             return false;
         }
@@ -1214,6 +1227,7 @@ internal static class HomeLayer
         }
 
         home.Styles = s_Shown == null ? CaptureStyles() : s_BaseStyles;
+        home.Eggs = s_Shown == null ? HomeEggs.CaptureInto(null) : HomeEggs.BaseStates(); // A-18e
         copy.Home = home;
         copy.AddRecords();
         return copy;
@@ -1259,7 +1273,7 @@ internal static class HomeLayer
         foreach (HomeItem entry in copy.Home.Items)
         {
             Item item = DecorSync.FindItem(entry.Id);
-            if (item != null && item.ContextGameObject == null && IsHomeContext(item) && item.CurrentContext.ToString() != entry.Context)
+            if (item != null && item.ContextGameObject == null && IsKept(item) && item.CurrentContext.ToString() != entry.Context)
             {
                 item.SwitchToNullContext(); // placed in the other way (a plant dug and planted again): placed again below
             }
@@ -1276,9 +1290,9 @@ internal static class HomeLayer
         foreach (HomeItem entry in old?.Items ?? new List<HomeItem>())
         {
             Item item = DecorSync.FindItem(entry.Id);
-            if (!kept.Contains(entry.Id) && IsHomeContext(item) && item.ContextGameObject == null)
+            if (!kept.Contains(entry.Id) && IsKept(item) && item.ContextGameObject == null)
             {
-                item.SwitchToNullContext();
+                LeftHome(item);
                 left++;
             }
         }
@@ -1326,6 +1340,8 @@ internal static class HomeLayer
         {
             s_BaseStyles = copy.Home.Styles;
         }
+
+        HomeEggs.KeepBaseStates(copy.Home.Eggs); // A-18e: the base's spawners as its decider has them
 
         int interiors = 0;
         foreach (KeyValuePair<string, byte[]> pair in copy.Home.Interiors)
@@ -1416,7 +1432,7 @@ internal static class HomeLayer
             foreach (HomeItem entry in copy.Home.Items.Where(e => !LiveHere(e)))
             {
                 Item item = DecorSync.FindItem(entry.Id);
-                if (item != null && item.ContextGameObject == null && IsHomeContext(item) && item.CurrentContext.ToString() != entry.Context)
+                if (item != null && item.ContextGameObject == null && IsKept(item) && item.CurrentContext.ToString() != entry.Context)
                 {
                     item.SwitchToNullContext();
                 }
@@ -1457,9 +1473,9 @@ internal static class HomeLayer
             foreach (ulong id in dropped.Where(id => !still.Contains(id)))
             {
                 Item item = DecorSync.FindItem(id);
-                if (IsHomeContext(item) && item.ContextGameObject == null)
+                if (IsKept(item) && item.ContextGameObject == null)
                 {
-                    item.SwitchToNullContext();
+                    LeftHome(item);
                     left++;
                 }
             }
@@ -1635,6 +1651,41 @@ internal static class HomeLayer
         }
     }
 
+    /// <summary>
+    /// An item a home's snapshot no longer has: in no place (a hand, a store, a destruction tells the rest). An egg no longer
+    /// in the home was picked (its pick destroys it on the deciding game): destroyed here too (A-18e).
+    /// </summary>
+    private static void LeftHome(Item item)
+    {
+        if (HomeEggs.IsEgg(item))
+        {
+            Singleton<ItemManager>.Instance.DestroyItem(item);
+            return;
+        }
+
+        item.SwitchToNullContext();
+    }
+
+    /// <summary>
+    /// A-18e: the shown home's egg spawner state into the live spawners (those of one area, or all), once its items (its
+    /// eggs among them) are made; then the game's own refresh on the game that lays for that home.
+    /// </summary>
+    private static void ShowEggs(HomeRecord home, string why, string onlyArea = null)
+    {
+        try
+        {
+            if (HomeEggs.ApplyAll(home?.Eggs, $"{HomeRules.HomeName(s_ShownOwner)}, {why}", onlyArea) > 0)
+            {
+                HomeEggs.CatchUp(why, onlyArea);
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogException(e);
+            Record($"Could not put the eggs of {HomeRules.HomeName(s_ShownOwner)} in ({why}): {e.Message}");
+        }
+    }
+
     /// <summary>Whether a shown item stands where a home's entry has it (the same context, parent and display, within 1 cm and half a degree).</summary>
     private static bool SamePlace(HomeItem now, HomeItem entry) =>
         now.Context == entry.Context && now.ParentId == entry.ParentId && now.Display == entry.Display &&
@@ -1679,7 +1730,7 @@ internal static class HomeLayer
     /// A client showing another player's home: takes the host's copy of it again and shows that (its own copy may be behind:
     /// it applied that home's changes only where it had them loaded). One at a time; asked again if needed meanwhile.
     /// </summary>
-    private static async UniTaskVoid RefreshShownFromHost(string why)
+    private static async UniTaskVoid RefreshShownFromHost(string why, string sceneKey = null)
     {
         if (s_Refreshing)
         {
@@ -1712,6 +1763,10 @@ internal static class HomeLayer
                     if (s_Shown != null && !s_Busy)
                     {
                         ShowItems(s_Shown, out _);
+                        if (sceneKey != null)
+                        {
+                            ShowEggs(s_Shown, why, sceneKey);
+                        }
                     }
 
                     return;
@@ -1727,6 +1782,10 @@ internal static class HomeLayer
                     // The same home as shown (only the scene just loaded is new): its items' records, and the items not made yet
                     AreaState.ApplyResult same = AreaState.ApplyItemRecords(copy.Records);
                     int made = ShowItems(s_Shown, out List<string> notMade);
+                    if (sceneKey != null)
+                    {
+                        ShowEggs(s_Shown, why, sceneKey); // its egg spawners read the base's state as it loaded
+                    }
                     if (made > 0 || notMade.Count > 0 || same.Created > 0 || same.Updated > 0)
                     {
                         Record($"{HomeRules.HomeName(owner)} taken from the host again ({why}): unchanged, {same}, {made} made" +
@@ -1786,6 +1845,7 @@ internal static class HomeLayer
 
                     HideBase();
                     int shown = ShowItems(copy.Home, out List<string> failed);
+                    ShowEggs(copy.Home, why);
                     Record($"{HomeRules.HomeName(owner)} taken from the host again ({why}): {hidden} item(s) taken out, {records}, {shown} shown" +
                            (stale.Count > 0 ? $", {stale.Count} interior(s) loaded again" : "") + (failed.Count > 0 ? $"; not shown: {string.Join(", ", failed.Take(5))}" : ""));
                 }
@@ -1891,6 +1951,14 @@ internal static class HomeLayer
         List<string> log = new List<string>();
         try
         {
+            // A-18e: an egg spawner laying now (its feed taken from the trough shown, its egg not made yet) finishes first
+            while (HomeEggs.Laying() && Time.realtimeSinceStartup - start < 3f)
+            {
+                await UniTask.Yield();
+            }
+
+            SameWorld(generation);
+
             string fromName = HomeRules.HomeName(s_ShownOwner);
             HomeRecord target = null;
             HomeCopy copy = null;
@@ -1960,6 +2028,7 @@ internal static class HomeLayer
                 }
 
                 s_BaseStyles = CaptureStyles();
+                HomeEggs.KeepBase(); // A-18e: the base's egg spawners, written while another home shows
                 log.Add($"{HideBase()} placed item(s) of the host's home switched off");
             }
 
@@ -2070,6 +2139,8 @@ internal static class HomeLayer
             {
                 HideBase(); // a tile that loaded during the switch
                 log.Add($"interiors loaded in {Time.realtimeSinceStartup - loadStart:0.00} s; {ShowItems(target, out failed)} of {target.Items.Count} placed item(s) of {HomeRules.HomeName(owner)} made");
+                log.Add($"{HomeEggs.ApplyAll(target.Eggs, $"{HomeRules.HomeName(owner)} shown")} egg spawner(s) now {HomeRules.HomeName(owner)}'s" +
+                        (target.Eggs == null ? " (none kept yet: fresh)" : ""));
             }
             else
             {
@@ -2078,6 +2149,7 @@ internal static class HomeLayer
                 int made = baseCopy != null ? ShowItems(baseCopy, out failed) : 0;
                 log.Add($"interiors loaded in {Time.realtimeSinceStartup - loadStart:0.00} s; {back} placed item(s) of the host's home back" +
                         (baseCopy != null ? $", {made} made from the host's copy" : ""));
+                log.Add($"{HomeEggs.ApplyBase(baseCopy?.Eggs, "the host's home shown")} egg spawner(s) of the host's home back");
             }
 
             int held = EndDefer();
@@ -2090,6 +2162,8 @@ internal static class HomeLayer
             switched = true;
             MailboxPeopleTab.Refresh();
             CookingSync.RefreshPrompts(); // A-18e: the kitchen shown is now this home's
+            s_Busy = false;
+            HomeEggs.CatchUp("shown"); // A-18e: on the game that lays for it (a client named its decider catches up then)
             Record($"Now showing {HomeRules.HomeName(owner)} ({Time.realtimeSinceStartup - start:0.00} s): {string.Join("; ", log)}" +
                    (failed.Count > 0 ? $"; not shown: {string.Join(", ", failed.Take(10))}" : ""));
             return new { switched = true, seconds = Math.Round(Time.realtimeSinceStartup - start, 2), log, failed, report = Report() };
@@ -2137,6 +2211,7 @@ internal static class HomeLayer
             baseStores = s_BaseStores.ToDictionary(p => p.Key, p => p.Value.Count),
             stores = StoreIds.ToDictionary(id => id, id => LiveStore(id).Count),
             rules = HomeRules.Report(),
+            eggs = HomeEggs.Report(),
             hobbits = HomeHobbits.Report(),
             copiesKept = s_Copies.ToDictionary(p => p.Key, p => p.Value.Summary),
             homesteadAreas = Singleton<StreamingManager>.TryGetInstance(out StreamingManager streamingNow) && streamingNow != null

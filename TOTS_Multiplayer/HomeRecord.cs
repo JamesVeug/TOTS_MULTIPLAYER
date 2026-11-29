@@ -68,7 +68,8 @@ public sealed class HomeItem
 /// </summary>
 public sealed class HomeRecord
 {
-    private const int Version = 1;
+    // 2: the eggs (A-18e)
+    private const int Version = 2;
 
     /// <summary>The home's interior scenes' buffers by scene key (<c>HouseInterior</c>, later its rooms); a key with null: the game's new-game styling.</summary>
     public Dictionary<string, byte[]> Interiors = new Dictionary<string, byte[]>();
@@ -82,12 +83,20 @@ public sealed class HomeRecord
     /// <summary>Its "apply everywhere" styles: the game's <c>StylingManager</c> block, or null for none.</summary>
     public byte[] Styles;
 
-    public IEnumerable<ulong> AllItemIds => Items.Select(i => i.Id).Concat(Stores.Values.SelectMany(s => s));
+    /// <summary>
+    /// Its egg spawners' state (A-18e, <see cref="HomeEggs"/>), or null when none was kept yet (a new home, or one from
+    /// before A-18e): its spawners then start as the game's with no saved data. Its eggs are among <see cref="Items"/>.
+    /// </summary>
+    public List<EggSpawnerState> Eggs;
+
+    public IEnumerable<ulong> AllItemIds =>
+        Items.Select(i => i.Id).Concat(Stores.Values.SelectMany(s => s)).Concat(Eggs?.SelectMany(e => e.Items) ?? Enumerable.Empty<ulong>());
 
     public string Summary =>
         $"{Items.Count} placed item(s), stores {string.Join(", ", Stores.Select(s => $"{s.Key} {s.Value.Count}"))}, " +
         $"interiors {string.Join(", ", Interiors.Select(p => $"{System.IO.Path.GetFileNameWithoutExtension(p.Key)} {(p.Value == null ? "new" : p.Value.Length + " bytes")}"))}" +
-        (Styles != null ? ", universal styles" : "");
+        (Styles != null ? ", universal styles" : "") +
+        (Eggs != null ? $", {Eggs.Count} egg spawner(s) with {Eggs.Sum(e => e.Items.Count)} egg(s)" : "");
 
     public void Write(BinaryWriter writer)
     {
@@ -117,12 +126,22 @@ public sealed class HomeRecord
         }
 
         WriteBytes(writer, Styles);
+
+        writer.Write(Eggs != null);
+        if (Eggs != null)
+        {
+            writer.Write(Eggs.Count);
+            foreach (EggSpawnerState state in Eggs)
+            {
+                state.Write(writer);
+            }
+        }
     }
 
     public static HomeRecord Read(BinaryReader reader)
     {
         int version = reader.ReadInt32();
-        if (version != Version)
+        if (version < 1 || version > Version)
         {
             throw new InvalidDataException($"a home of version {version}, which this mod cannot read");
         }
@@ -156,6 +175,16 @@ public sealed class HomeRecord
         }
 
         home.Styles = ReadBytes(reader);
+        if (version >= 2 && reader.ReadBoolean())
+        {
+            int spawners = reader.ReadInt32();
+            home.Eggs = new List<EggSpawnerState>(spawners);
+            for (int i = 0; i < spawners; i++)
+            {
+                home.Eggs.Add(EggSpawnerState.Read(reader));
+            }
+        }
+
         return home;
     }
 
