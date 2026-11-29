@@ -44,7 +44,7 @@ A change made in the tab applies as the descriptions say: what a text entry sets
 
 `Region` is restricted to the display names in the `regions` table (`Configs.PhotonRegions`, 18 since `ru` and `rue` were added in 5.9 part 3) and mapped to a Photon region code.
 
-`Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with 1-second empty-room and player TTLs. Commented-out properties in `Configs.cs` show the TTLs were meant to be configurable.
+`Plugin.CreateRealtimeManager` copies these into a `RealtimeConfig` ScriptableObject together with 60-second empty-room and player TTLs (1 s until 2026-11-29: a dropped player is waited for 60 s on every transport, the user's decision). Commented-out properties in `Configs.cs` show the TTLs were meant to be configurable.
 
 `Room Name` is generated on first run (and whenever it is empty or still the old shared default `My World`), so no two installs share a name by accident. Players who want to play together set the same name.
 

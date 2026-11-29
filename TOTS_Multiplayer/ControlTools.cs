@@ -76,12 +76,12 @@ internal static partial class ControlTools
         Add(addTool, "test_notice",
             "TEST AID (4.3a, 4.4): the messages a player is shown when the session changes. queue: as if it had happened (kind: " +
             "hostLeft, gaveUp, hostGaveUp, roomOpenAgain; it shows once the player is free in the world, as the real one does); dismiss: " +
-            "close the one showing as its OK button does; save / dontSave: press the host-left prompt's Save or Don't save (4.4 case 5: " +
-            "the game's manual save first with save, then the main menu); banner / hideBanner: the 'Connection lost. Reconnecting...' " +
-            "banner. Answers the notices' state (also in multiplayer_status notices).",
+            "close the one showing as its OK button does; offline / menu / exit: press a client's prompt's Save and play offline, Save " +
+            "and quit to menu or Save and exit game (each the game's manual save first); save: the host's prompt's Save; banner / " +
+            "hideBanner: the 'Connection lost. Reconnecting...' banner. Answers the notices' state (also in multiplayer_status notices).",
             (Func<string, string>)TestNotice,
             "{\"type\": \"object\", \"properties\": {" +
-            "\"action\": {\"type\": \"string\", \"enum\": [\"queue\", \"dismiss\", \"save\", \"dontSave\", \"banner\", \"hideBanner\"], \"description\": \"What to do (default: only report).\"}, " +
+            "\"action\": {\"type\": \"string\", \"enum\": [\"queue\", \"dismiss\", \"offline\", \"menu\", \"exit\", \"save\", \"banner\", \"hideBanner\"], \"description\": \"What to do (default: only report).\"}, " +
             "\"kind\": {\"type\": \"string\", \"enum\": [\"hostLeft\", \"gaveUp\", \"hostGaveUp\", \"roomOpenAgain\"], \"description\": \"For queue (default hostLeft).\"}}}");
 
         Add(addTool, "test_drop",
@@ -396,11 +396,13 @@ internal static partial class ControlTools
             null => true,
             "queue" => SessionNotice.TestQueue(kind),
             "dismiss" => SessionNotice.Dismiss(),
-            "save" => SessionNotice.Answer(true),
-            "dontSave" => SessionNotice.Answer(false),
+            "offline" => SessionNotice.Answer(SessionNotice.Choice.PlayOffline),
+            "menu" => SessionNotice.Answer(SessionNotice.Choice.QuitToMenu),
+            "exit" => SessionNotice.Answer(SessionNotice.Choice.ExitGame),
+            "save" => SessionNotice.Answer(SessionNotice.Choice.Save),
             "banner" => SessionNotice.TestBanner(true),
             "hideBanner" => SessionNotice.TestBanner(false),
-            _ => throw new ArgumentException("action: queue, dismiss, save, dontSave, banner or hideBanner"),
+            _ => throw new ArgumentException("action: queue, dismiss, offline, menu, exit, save, banner or hideBanner"),
         };
         return Json(new { action, kind = action == "queue" ? kind.ToString() : null, done, notices = SessionNotice.Report() });
     }

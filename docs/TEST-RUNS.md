@@ -2,6 +2,23 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — 60 s for a dropped player, and the save prompt's three choices, Direct and Photon, two copies on one machine
+
+Build of the user's change the same day: a dropped player waited for 60 s on every transport (`Plugin.cs` TTLs, `PhotonService.cs`), the client's prompt with three choices that each save first, the host's Save (`SessionNotice.cs`). The host (instance 1, the test save) and Balbo (instance 2). The saves were restored afterwards (the test's saves discarded first).
+
+| Step | Seen |
+|---|---|
+| Direct: the host leaves its room | Balbo: "The host has left. Your copy of the world is saved as one of your own saves first." with Save and play offline (selected), Save and quit to menu, Save and exit game, in the game's popup; the third, a copy of the first button, first showed at half size (its intro animation left half done): fixed, all three the same size |
+| Save and play offline | "saved as \"Balbo Smallburrow 10th Summer 1390, 09_15 AM\"" (24 → 25 saves); Balbo still in the world, free to move, offline |
+| Photon: the host drops for 15 s (`multiplayer_test_drop`) | Balbo: "The host Player dropped: this player leaves the room and tries to rejoin it for up to 60 s"; its first rejoin refused ("[-40] The host is not in the room (it may be reconnecting)": joined as the master, left quietly); the host's recovery rejoined its kept room as the host; Balbo's second try rejoined, loaded the host's world and synced, within about 25 s. The first build let the client's rejoin run before it had left (Photon answered "already in the room") and then took its own leave for the host leaving: fixed by leaving first and reporting the drop from `OnLeftRoom` |
+| Photon: the host drops for 90 s | Both recoveries gave up after 60 s. Balbo: "Could not reconnect to the host." with the three choices; Save and quit to menu saved ("… 02_15 PM") and went to the main menu. The host: "Could not reconnect. The other players can no longer reach your world." with Save (it waited behind the earlier "Reconnected. Your room is open again." until that was closed); Save saved ("MrPlayer Tunnelly … 01_15 PM") and the host played on offline |
+| Photon: rejoin; the host leaves; Save and exit game | Saved ("… 02_00 PM"), then Balbo's game closed |
+| Photon: the empty room kept 1 s instead (to let a host re-host under the same name at once) | A 15 s host drop then lost the room ("Game does not exist" for Balbo): Photon removes a room with only inactive players after its empty-room time. Back to 60 s, with a host's create taking over a leftover room of its name when nobody is active in it: a leave and a re-host straight after worked ("Room E9E4B322 still exists (left over from an earlier session): hosting it if nobody is in it"), and the 15 s host drop came back again |
+| Photon: Balbo drops for 10 s | The host had 1 player at once (Balbo gone for the game); Balbo rejoined its kept actor ("Rejoining room"), loaded the host's world and synced |
+| Logs | No exception from the mod on either game |
+
+Not seen: Steam; the leftover room refused because someone is active in it; the prompt for a resync that failed or a removal (the same prompt); a host on Direct, which never notices its own drop (its clients time out on it).
+
 ## 2026-11-29 — 4.4 case 5: the host leaving asks to save, Direct, two copies on one machine
 
 Build of the host-left prompt (`SessionNotice.cs`; the user's decision the same day: no host migration on any transport, the save prompt everywhere). Direct, one machine: the host (instance 1, the test save) and Balbo (instance 2). The saves were restored afterwards (the test's save discarded first).

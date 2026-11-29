@@ -53,6 +53,25 @@ namespace RealtimeService.Scripts.PhotonService {
         // Set when the host left the room this player is in; the room is over for it and it is on its way out.
         private bool m_HostLeft = false;
 
+        // Players who dropped and are kept inactive for the room's player TTL (60 s): the game was told they left at once,
+        // so their later final leave is not told again (and a rejoin as the same actor is an ordinary join)
+        private readonly HashSet<int> m_ReportedGone = new HashSet<int>();
+
+        // A join that must not make this game the host: a client's join or rejoin (JoinRoom without createIfNotExists).
+        // Joined as the master client means the host is not in the room (it dropped and has not come back yet): left quietly.
+        private bool m_JoiningAsClient;
+        private bool m_QuietLeave;
+
+        // Leaving because the host dropped: the drop is reported once out of the room, before the room's Left (OnLeftRoom)
+        private bool m_LeavingForHostDrop;
+
+        // A host creating a room whose name a room left over from an earlier session still has (kept for the room's TTLs): it
+        // joins it and hosts it, but only when nobody is active in it (it is its master); otherwise the name is in use
+        private bool m_JoiningLeftover;
+
+        /// <summary>The error code of a client's join refused because the host is not in the room (it may be on its way back).</summary>
+        public const int ErrorHostNotInRoom = -40;
+
         // Photon calls OnLeftRoom before OnDisconnected when the connection is lost in a room. The room's Left is then raised
         // after the connection listeners have heard of the drop (BACKLOG 4.4), so a drop is never taken for a leave: the
         // connection controller would otherwise take it for the host ending the room (4.3a) and forget the room it must rejoin.
@@ -777,6 +796,7 @@ namespace RealtimeService.Scripts.PhotonService {
         /// <param name="roomName">Name for the room; a random one when null or empty. Fails if the name is taken.</param>
         public async UniTask<Result> CreateRoom(string roomName = null)
         {
+            m_JoiningAsClient = false; // the host's own room: it is its master
             await WaitForLobbyJoinToEnd(); // BUG-77
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
@@ -807,6 +827,32 @@ namespace RealtimeService.Scripts.PhotonService {
             if (!createAnswered)
             {
                 joinResult = TimedOut("create room");
+            }
+
+            if (!joinResult.Successful && joinResult.ErrorCode == ErrorCode.GameIdAlreadyExists)
+            {
+                // A room of that name is still kept (its players left or dropped within the room's TTLs, 60 s): taken over
+                // when nobody is active in it (OnJoinedRoom refuses it otherwise), with this game's settings
+                Log($"Room {newRoomArgs.RoomName} still exists (left over from an earlier session): hosting it if nobody is in it.");
+                m_JoiningLeftover = true;
+                try
+                {
+                    joinResult = await JoinRoom(newRoomArgs.RoomName, createIfNotExists: true);
+                }
+                finally
+                {
+                    m_JoiningLeftover = false;
+                }
+
+                if (joinResult.Successful && m_LoadBalancingClient != null && m_LoadBalancingClient.InRoom)
+                {
+                    Room room = m_LoadBalancingClient.CurrentRoom;
+                    room.MaxPlayers = m_Config.MaxPlayers;
+                    room.IsOpen = true;
+                    HostedRoomListing listing = m_HostedListing ?? new HostedRoomListing();
+                    m_HostedListing = new HostedRoomListing { Public = !listing.Public }; // every value differs: all applied
+                    SetHostedRoomListing(listing);
+                }
             }
 
             if (!joinResult.Successful)
@@ -873,6 +919,7 @@ namespace RealtimeService.Scripts.PhotonService {
         /// </summary>
         public async UniTask<Result> JoinRoom(string roomName, bool createIfNotExists = false)
         {
+            m_JoiningAsClient = !createIfNotExists;
             await WaitForLobbyJoinToEnd(); // BUG-77
             if (m_LoadBalancingClient == null || !m_LoadBalancingClient.IsConnectedAndReady)
             {
@@ -964,6 +1011,7 @@ namespace RealtimeService.Scripts.PhotonService {
                 }
             }
 
+            m_JoiningAsClient = false;
             if (!joinResult.Successful)
             {
                 LogError( $"[{joinResult.ErrorCode}] {joinResult.Message}");
@@ -1289,8 +1337,49 @@ namespace RealtimeService.Scripts.PhotonService {
 
         public void OnJoinedRoom()
         {
+            if (m_JoiningLeftover && !m_LoadBalancingClient.LocalPlayer.IsMasterClient)
+            {
+                // Somebody is active in the room of that name: it is theirs, not a leftover to host
+                LogWarning($"Room {m_LoadBalancingClient.CurrentRoom.Name} has players in it: not hosting it. Leaving it again.");
+                m_JoiningLeftover = false;
+                m_QuietLeave = true;
+                LeaveQuietly().Forget();
+                if (onInternalJoinRoomResult != null)
+                {
+                    onInternalJoinRoomResult.Invoke(Result.Failure(ErrorCode.GameIdAlreadyExists, "A room with that name is already being played."));
+                }
+
+                return;
+            }
+
+            if (m_JoiningAsClient && m_LoadBalancingClient.LocalPlayer.IsMasterClient)
+            {
+                // A client is never the host of someone else's room: the host is not in it (dropped, kept for the room's
+                // player TTL, and not back yet). Out again quietly; the caller may try again (RealtimeConnectionController)
+                LogWarning($"Joined room {m_LoadBalancingClient.CurrentRoom.Name} as its master client: its host is not in it. Leaving it again.");
+                m_JoiningAsClient = false;
+                m_QuietLeave = true;
+                LeaveQuietly().Forget();
+                if (onInternalJoinRoomResult != null)
+                {
+                    onInternalJoinRoomResult.Invoke(Result.Failure(ErrorHostNotInRoom, "The host is not in the room (it may be reconnecting)."));
+                }
+
+                return;
+            }
+
+            bool hosting = !m_JoiningAsClient;
+            m_JoiningAsClient = false;
             Log("Joined room successfully with name: " + m_LoadBalancingClient.CurrentRoom.Name);
             m_HostLeft = false;
+            m_ReportedGone.Clear();
+            if (hosting && !m_LoadBalancingClient.LocalPlayer.IsMasterClient)
+            {
+                // The host back in its room (rejoined as its actor) while a client is still its master for a moment (the
+                // clients leave as the host drops): the host takes the room back
+                LogWarning($"Rejoined room {m_LoadBalancingClient.CurrentRoom.Name} as the host but not as its master client: asking to be the master again.");
+                m_LoadBalancingClient.CurrentRoom.SetMasterClient(m_LoadBalancingClient.LocalPlayer);
+            }
             m_CurrentRoom = new PhotonRoom(m_LoadBalancingClient.CurrentRoom, m_ActivePlayers);
             m_LastPublishedPing = -1000; // publish our ping afresh in this room
 
@@ -1367,6 +1456,16 @@ namespace RealtimeService.Scripts.PhotonService {
 
         public void OnLeftRoom()
         {
+            if (m_LeavingForHostDrop)
+            {
+                // Out of the room the dropped host was in: reported as this game's own drop, then the room's Left, so the
+                // connection controller tries to get back in (for the room's player TTL) instead of taking it for the host leaving
+                m_LeavingForHostDrop = false;
+                ReportHostDrop();
+                FinishLeftRoom();
+                return;
+            }
+
             // A leave asked for (OpLeaveRoom) goes through DisconnectingFromGameServer; anything else here is the connection
             // lost while in the room (a timeout sets Disconnecting), and OnDisconnected follows at once
             if (m_LoadBalancingClient != null && m_LoadBalancingClient.State != ClientState.DisconnectingFromGameServer &&
@@ -1382,10 +1481,23 @@ namespace RealtimeService.Scripts.PhotonService {
 
         private void FinishLeftRoom()
         {
+            if (m_QuietLeave)
+            {
+                // A room joined as its master while its host was away (OnJoinedRoom): nothing was told of it, nothing is now
+                m_QuietLeave = false;
+                Log("Left the room whose host was away.");
+                m_AllPlayers.Clear();
+                m_PlayerUserIDToUniqueID.Clear();
+                ActivePlayers.Clear();
+                m_NextPlayerUniqueID = 1;
+                return;
+            }
+
             Log("Left room successfully.");
             // Notify listeners that the player has left the room
             m_CurrentRoom = null;
             m_HostLeft = false;
+            m_ReportedGone.Clear();
             m_AllPlayers.Clear();
             m_PlayerUserIDToUniqueID.Clear(); // it indexes m_AllPlayers; unique IDs start again in the next room
             ActivePlayers.Clear();
@@ -1406,7 +1518,13 @@ namespace RealtimeService.Scripts.PhotonService {
         {
             // Notify listeners about the new player entering the room.
             // This is about another player: it must not complete a local join that is still waiting
-            // (OnJoinedRoom and the failure callbacks do that).
+            // (OnJoinedRoom and the failure callbacks do that). A dropped player rejoining as the same actor comes here too.
+            if (m_QuietLeave)
+            {
+                return; // in a room this client is leaving unannounced (OnJoinedRoom)
+            }
+
+            m_ReportedGone.Remove(newPlayer.ActorNumber);
             IPlayer player = GetOrCreatePhotonPlayer(newPlayer);
 
             foreach (var listener in m_PlayerChangedListeners)
@@ -1418,23 +1536,37 @@ namespace RealtimeService.Scripts.PhotonService {
         public void OnPlayerLeftRoom(Player otherPlayer)
         {
             // Notify listeners about the player leaving the room
-            IPlayer player = GetOrCreatePhotonPlayer(otherPlayer);
-            if (!m_LoadBalancingClient.CurrentRoom.Players.ContainsKey(otherPlayer.ActorNumber))
+            if (m_QuietLeave)
             {
-                Log($"Player {otherPlayer.NickName} left the room.");
-                m_ActivePlayers.Remove(player);
-                foreach (var listener in m_PlayerChangedListeners)
-                {
-                    listener.OnPlayerStatusChanged(player, PlayerChangeType.Left);
-                }
+                return; // in a room this client is leaving unannounced (OnJoinedRoom)
+            }
+
+            IPlayer player = GetOrCreatePhotonPlayer(otherPlayer);
+            bool gone = !m_LoadBalancingClient.CurrentRoom.Players.ContainsKey(otherPlayer.ActorNumber);
+            if (gone && m_ReportedGone.Remove(otherPlayer.ActorNumber))
+            {
+                // Dropped earlier and not back within the room's player TTL: the game was told then
+                Log($"Player {otherPlayer.NickName} did not come back within {m_Config.PlayerTTL} s: gone from the room.");
+                return;
+            }
+
+            if (!gone)
+            {
+                // Dropped: Photon keeps the actor inactive for the room's player TTL (60 s) so the player can rejoin as it.
+                // For the game the player has left now (its hobbit goes, its record stays, nothing waits on it, G-21); a
+                // rejoin is an ordinary join
+                Log($"Player {otherPlayer.NickName} dropped: kept inactive for up to {m_Config.PlayerTTL} s; left for the game now.");
+                m_ReportedGone.Add(otherPlayer.ActorNumber);
             }
             else
             {
-                Log($"Player {otherPlayer.NickName} is now inactive.");
-                foreach (var listener in m_PlayerChangedListeners)
-                {
-                    listener.OnPlayerStatusChanged(player, PlayerChangeType.Inactive);
-                }
+                Log($"Player {otherPlayer.NickName} left the room.");
+            }
+
+            m_ActivePlayers.Remove(player);
+            foreach (var listener in m_PlayerChangedListeners)
+            {
+                listener.OnPlayerStatusChanged(player, PlayerChangeType.Left);
             }
 
             // Another player leaving does not complete a local LeaveRoom; OnLeftRoom does.
@@ -1482,6 +1614,10 @@ namespace RealtimeService.Scripts.PhotonService {
         public void OnMasterClientSwitched(Player newMasterClient)
         {
             Log($"Master client switched to {newMasterClient.NickName}.");
+            if (m_QuietLeave)
+            {
+                return; // in a room this client is leaving unannounced (OnJoinedRoom)
+            }
 
             // Photon switches the master client only when the master leaves or drops: the host has gone. There is no
             // host migration (BACKLOG 4.3), so the room ends for everyone, as on Steam: this player leaves it and its
@@ -1492,8 +1628,20 @@ namespace RealtimeService.Scripts.PhotonService {
                 if (!m_HostLeft)
                 {
                     m_HostLeft = true;
-                    Log($"The host {m_HostPlayer.Name} left the room: there is no host migration, so this player leaves it too.");
-                    LeaveBecauseTheHostLeft().Forget();
+                    Player host;
+                    if (m_LoadBalancingClient.CurrentRoom.Players.TryGetValue(m_HostPlayer.ActorID, out host) && host != null && host.IsInactive)
+                    {
+                        // The host dropped (kept inactive for the room's player TTL, 60 s): this player waits for it as for a
+                        // drop of its own: out of the room, and its recovery tries to get back in until the host is back (a
+                        // client is never the room's master, OnJoinedRoom) or the 60 s are up
+                        Log($"The host {m_HostPlayer.Name} dropped: this player leaves the room and tries to rejoin it for up to {m_Config.PlayerTTL} s.");
+                        LeaveBecauseTheHostDropped().Forget();
+                    }
+                    else
+                    {
+                        Log($"The host {m_HostPlayer.Name} left the room: there is no host migration, so this player leaves it too.");
+                        LeaveBecauseTheHostLeft().Forget();
+                    }
                 }
                 return;
             }
@@ -1503,6 +1651,49 @@ namespace RealtimeService.Scripts.PhotonService {
             foreach (var listener in m_PlayerChangedListeners)
             {
                 listener.OnHostStatusChanged(photonPlayer);
+            }
+        }
+
+        /// <summary>
+        /// The host dropped: reported as this game's own drop (the connection listeners first, as Photon reports a lost
+        /// connection, so the controller starts its recovery rather than taking the room's Left for the host leaving), then
+        /// out of the room, once Photon's callback that said so has returned.
+        /// </summary>
+        private async UniTaskVoid LeaveBecauseTheHostDropped()
+        {
+            await UniTask.Yield();
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.InRoom)
+            {
+                return;
+            }
+
+            // Out of the room first (a rejoin attempted while still in it would read as already in), then the drop is
+            // reported from OnLeftRoom, before the room's Left
+            m_LeavingForHostDrop = true;
+            if (!m_LoadBalancingClient.OpLeaveRoom(false))
+            {
+                m_LeavingForHostDrop = false;
+                LogError("Could not leave the room after the host dropped: " + m_LoadBalancingClient.DebugReturnString);
+                ReportHostDrop();
+            }
+        }
+
+        private void ReportHostDrop()
+        {
+            ConnectionResult dropped = ConnectionResult.Disconnected(ConnectionResult.Reason.ClientTimeout, "The host's connection dropped");
+            foreach (var listener in m_ConnectionChangedListeners)
+            {
+                listener.OnConnectionChanged(dropped);
+            }
+        }
+
+        /// <summary>Out of a room this client joined as its master (the host not in it), with nothing told to the game.</summary>
+        private async UniTaskVoid LeaveQuietly()
+        {
+            await UniTask.Yield();
+            if (m_LoadBalancingClient == null || !m_LoadBalancingClient.InRoom || !m_LoadBalancingClient.OpLeaveRoom(false))
+            {
+                m_QuietLeave = false;
             }
         }
 

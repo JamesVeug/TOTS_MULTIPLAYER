@@ -19,12 +19,17 @@ namespace Multiplayer;
 /// What the player is told on screen when the session changes under them (BACKLOG 4.3a, 4.4). Before this, nothing told
 /// either player that the host had left or that the connection had dropped.
 /// <list type="bullet">
-/// <item><b>The host left</b> (4.3a, 4.4 case 5; <see cref="RealtimeConnectionController.RoomEndedByHost"/>, transport-agnostic:
+/// <item><b>A client out of the room</b> (the user, 2026-11-29: the prompt always comes up, three choices that each save
+/// first): the host left (4.3a, 4.4 case 5; <see cref="RealtimeConnectionController.RoomEndedByHost"/>, transport-agnostic:
 /// the room left while this game was a client in it, not by its own leave; or a client's recovery refused because the room
-/// has gone): "The host has left. Save your copy of the world before returning to the main menu?" with Save and Don't save
-/// (<see cref="Kind.HostLeft"/>): Save writes the game's own manual save (a new save: the game never writes over one of the
-/// same name), then both go to the main menu as the Lorebook's quit does. There is no host migration (BUG-65; the user,
-/// 2026-11-29: the save prompt on every transport, no migration); the world runs on, out of the room, until the answer.</item>
+/// has gone), a recovery that gave up, a reload of the host's world that failed, a removal by the host (5.5). It says why,
+/// with <b>Save and play offline</b>, <b>Save and quit to menu</b> and <b>Save and exit game</b>: the game's own manual save (a
+/// new save: the game never writes over one of the same name), then this world played on offline, the main menu as the
+/// Lorebook's quit goes there, or the game closed. There is no host migration (BUG-65, the user, 2026-11-29); the world
+/// runs on, out of the room, until the answer.</item>
+/// <item><b>The host cut off</b> (its recovery gave up, <see cref="Kind.HostGaveUp"/>): "Could not reconnect. The other
+/// players can no longer reach your world." with <b>Save</b>: the game's manual save, then this world played on offline (it
+/// can be hosted again from the pause menu, 5.8).</item>
 /// <item><b>A drop</b> (4.4; <see cref="RealtimeConnectionController.RecoveryStarted"/> / <c>RecoveryEnded</c>): "Connection
 /// lost. Reconnecting…" as a banner (this mod's own overlay, no button, not a modal: it stays up across the world reload
 /// that follows a client's rejoin) while the recovery runs; a client back in the room keeps it, saying it loads the host's
@@ -34,7 +39,7 @@ namespace Multiplayer;
 /// <item><b>Hosting from inside a world</b> (5.8, the pause menu's Host Multiplayer, <see cref="LorebookHostButton"/>): that this
 /// world is open to others and the room name they join with, or why it could not be opened (<see cref="Tell"/>).</item>
 /// <item><b>Removed by the host</b> (5.5, the Lorebook's Players tab, <see cref="LorebookPlayersPage"/>): "The host has removed you from
-/// the room. You are now playing offline in a copy of their world." (<see cref="TellRemoved"/>).</item>
+/// the room." with the three choices above (<see cref="TellRemoved"/>).</item>
 /// </list>
 /// A message (with an OK button, or the host-left prompt's two) waits until the player is free in the world (the game's <c>InGameState</c> is the current
 /// state: no dialogue, menu, cutscene or night) and shows in the game's own modal (<c>ModalUI</c>, with a copy of the game's
@@ -64,14 +69,14 @@ public class SessionNotice : MonoBehaviour
 
     public static string TextOf(Kind kind) => kind switch
     {
-        Kind.HostLeft => "The host has left.\nSave your copy of the world before returning to the main menu?",
-        Kind.GaveUp => "Could not reconnect to the host.\nYou are now playing offline in a copy of their world.",
-        Kind.HostGaveUp => "Could not reconnect.\nYou are now playing offline.",
-        Kind.RoomOpenAgain => "Reconnected. Your room is open again;\nthe others need to join again.",
-        Kind.ResyncFailed => "Could not reload the host's world.\nYou are now playing offline in a copy of their world.",
+        Kind.HostLeft => "The host has left.\nYour copy of the world is saved as one of your own saves first.",
+        Kind.GaveUp => "Could not reconnect to the host.\nYour copy of the world is saved as one of your own saves first.",
+        Kind.HostGaveUp => "Could not reconnect.\nThe other players can no longer reach your world.",
+        Kind.RoomOpenAgain => "Reconnected. Your room is open again.",
+        Kind.ResyncFailed => "Could not reload the host's world.\nYour copy of the world is saved as one of your own saves first.",
         Kind.Hosting => "You are hosting this world.\nOther players can join it with its room name.",
         Kind.HostFailed => "Could not open this world to other players.",
-        Kind.Removed => "The host has removed you from the room.\nYou are now playing offline in a copy of their world.",
+        Kind.Removed => "The host has removed you from the room.\nYour copy of the world is saved as one of your own saves first.",
         _ => "",
     };
 
@@ -97,10 +102,35 @@ public class SessionNotice : MonoBehaviour
     private string m_ShowingText;
     private bool m_ShowingPrompt;
 
-    public const string SaveLabel = "Save";
-    public const string DontSaveLabel = "Don't save";
+    /// <summary>A prompt's answers (every one saves first).</summary>
+    public enum Choice
+    {
+        PlayOffline,
+        QuitToMenu,
+        ExitGame,
 
-    // The host-left prompt's answer: saving and going to the main menu
+        /// <summary>The host's: save, and play on.</summary>
+        Save,
+    }
+
+    public static string LabelOf(Choice choice) => choice switch
+    {
+        Choice.PlayOffline => "Save and play offline",
+        Choice.QuitToMenu => "Save and quit to menu",
+        Choice.ExitGame => "Save and exit game",
+        Choice.Save => "Save",
+        _ => "",
+    };
+
+    /// <summary>The answers a message offers: a client out of the room three, the host cut off one; null: a message with OK.</summary>
+    public static Choice[] ChoicesOf(Kind kind) => kind switch
+    {
+        Kind.HostLeft or Kind.GaveUp or Kind.ResyncFailed or Kind.Removed => new[] { Choice.PlayOffline, Choice.QuitToMenu, Choice.ExitGame },
+        Kind.HostGaveUp => new[] { Choice.Save },
+        _ => null,
+    };
+
+    // A prompt's answer: saving, then playing on, the main menu or closing the game
     private static bool s_Leaving;
     private static string s_LastAnswer;
     private static string s_LastSave;
@@ -139,7 +169,7 @@ public class SessionNotice : MonoBehaviour
             lastEvent = s_LastEvent,
             // "game" = the game's DLC popup with the message; "own" = this mod's own panel (the popup was not found)
             lastStyle = s_LastStyle,
-            prompt = notice != null && notice.m_Modal != null && notice.m_ShowingPrompt,
+            prompt = notice != null && notice.m_Modal != null && notice.m_ShowingPrompt ? ChoicesOf(notice.m_ShowingKind).Select(LabelOf).ToList() : null,
             leaving = s_Leaving,
             lastAnswer = s_LastAnswer,
             lastSave = s_LastSave,
@@ -191,15 +221,16 @@ public class SessionNotice : MonoBehaviour
         return true;
     }
 
-    /// <summary>Test aid: presses the host-left prompt's Save (true) or Don't save (false). Whether the prompt was showing.</summary>
-    public static bool Answer(bool save)
+    /// <summary>Test aid: presses one of the prompt's answers. Whether the prompt showing offers it.</summary>
+    public static bool Answer(Choice choice)
     {
-        if (s_Instance == null || s_Instance.m_Modal == null || !s_Instance.m_ShowingPrompt)
+        if (s_Instance == null || s_Instance.m_Modal == null || !s_Instance.m_ShowingPrompt ||
+            ChoicesOf(s_Instance.m_ShowingKind)?.Contains(choice) != true)
         {
             return false;
         }
 
-        s_Instance.Answered(save, "pressed by a tool");
+        s_Instance.Answered(choice, "pressed by a tool");
         return true;
     }
 
@@ -557,13 +588,14 @@ public class SessionNotice : MonoBehaviour
 
         string message = text ?? TextOf(kind);
         m_ShowingText = message;
-        m_ShowingPrompt = kind == Kind.HostLeft;
+        Choice[] choices = ChoicesOf(kind);
+        m_ShowingPrompt = choices != null;
         GameStateManager.GameState parent = Singleton<GameStateManager>.Instance.CurrentState;
-        m_Content = MakeFromGamePopup(message, m_ShowingPrompt, out Button ok);
+        m_Content = MakeFromGamePopup(message, choices, out Button ok);
         s_LastStyle = m_Content != null ? "game" : "own";
         if (m_Content == null)
         {
-            m_Content = MakeOwnPanel(message, m_ShowingPrompt, out ok);
+            m_Content = MakeOwnPanel(message, choices, out ok);
         }
 
         Button okButton = ok;
@@ -611,7 +643,7 @@ public class SessionNotice : MonoBehaviour
     /// shown the way <c>DLCManager.ShowPurchasedDLCPopup</c> shows it), with this message, its Resume button saying OK and
     /// its Quit button hidden. Null when the template is not there or not as expected.
     /// </summary>
-    private GameObject MakeFromGamePopup(string message, bool prompt, out Button ok)
+    private GameObject MakeFromGamePopup(string message, Choice[] choices, out Button ok)
     {
         ok = null;
         if (!Singleton<DLCManager>.TryGetInstance(out DLCManager dlc) || dlc == null || dlc.m_DLCPurchasedModalTemplate == null)
@@ -626,18 +658,8 @@ public class SessionNotice : MonoBehaviour
         root.SetActive(false); // ModalUI shows it
         try
         {
-            // The popup's Quit button answers true, its Resume false
-            popup.Init(quit =>
-            {
-                if (prompt)
-                {
-                    Answered(!quit, quit ? DontSaveLabel : SaveLabel);
-                }
-                else
-                {
-                    Close("OK");
-                }
-            });
+            // A message's OK is the popup's Resume (its callback); a prompt's buttons answer through listeners of their own
+            popup.Init(_ => Close("OK"));
 
             // The message: the texts outside the buttons. The one shown (on under the popup's root) with the largest box says it,
             // the others are emptied (the popup's heading text is off: the first text found said nothing, seen 2026-11-22)
@@ -659,10 +681,11 @@ public class SessionNotice : MonoBehaviour
                 SetText(text, text == body ? message : "");
             }
 
-            // The buttons: Resume (its onClick runs DLCPurchasedModal.Resume) becomes OK (the prompt's Save), Quit is hidden
-            // (the prompt's Don't save)
+            // The buttons: Resume (its onClick runs DLCPurchasedModal.Resume) becomes OK, Quit is hidden. A prompt: Resume
+            // gives its first answer, Quit its second, copies of Resume the others, each answering through a listener of its
+            // own (the popup's own calls switched off), in the answers' order
             Button[] buttons = root.GetComponentsInChildren<Button>(true);
-            Button other = null;
+            Button quit = null;
             foreach (Button button in buttons)
             {
                 string method = PersistentMethods(button).FirstOrDefault(m => m == nameof(DLCPurchasedModal.Resume) || m == nameof(DLCPurchasedModal.Quit));
@@ -670,9 +693,10 @@ public class SessionNotice : MonoBehaviour
                 {
                     ok = button;
                 }
-                else if (prompt && method == nameof(DLCPurchasedModal.Quit) && other == null)
+                else if (method == nameof(DLCPurchasedModal.Quit) && quit == null)
                 {
-                    other = button;
+                    quit = button;
+                    button.gameObject.SetActive(false);
                 }
                 else
                 {
@@ -680,29 +704,76 @@ public class SessionNotice : MonoBehaviour
                 }
             }
 
-            if (ok == null || (prompt && other == null))
+            if (ok == null || (choices != null && choices.Length > 1 && quit == null))
             {
                 Event($"the game's popup has no {(ok == null ? "Resume" : "Quit")} button (buttons: {string.Join(", ", buttons.Select(b => b.name))}): using this mod's own panel");
                 Destroy(root);
                 return null;
             }
 
-            foreach (TMP_Text label in ok.GetComponentsInChildren<TMP_Text>(true))
+            if (choices == null)
             {
-                SetText(label, prompt ? SaveLabel : "OK");
-            }
-
-            if (other != null)
-            {
-                other.gameObject.SetActive(true);
-                foreach (TMP_Text label in other.GetComponentsInChildren<TMP_Text>(true))
+                foreach (TMP_Text label in ok.GetComponentsInChildren<TMP_Text>(true))
                 {
-                    SetText(label, DontSaveLabel);
+                    SetText(label, "OK");
+                }
+            }
+            else
+            {
+                Button template = ok;
+                List<Button> made = new List<Button>();
+                for (int i = 0; i < choices.Length; i++)
+                {
+                    Button button = i == 0 ? ok : i == 1 ? quit : Instantiate(template, template.transform.parent);
+                    if (i > 1)
+                    {
+                        // A copy is not one of the popup's intro animations: shown as the others end up
+                        foreach (MonoBehaviour tween in button.GetComponents<MonoBehaviour>().Where(m => m != null && m.GetType().Name == "IntroTween"))
+                        {
+                            DestroyImmediate(tween);
+                        }
+
+                        button.transform.localScale = Vector3.one;
+                        CanvasGroup group = button.GetComponent<CanvasGroup>();
+                        if (group != null)
+                        {
+                            group.alpha = 1f;
+                        }
+                    }
+
+                    made.Add(button);
+                    button.gameObject.SetActive(true);
+                    button.name = "Multiplayer_" + choices[i];
+                    for (int j = 0; j < button.onClick.GetPersistentEventCount(); j++)
+                    {
+                        button.onClick.SetPersistentListenerState(j, UnityEngine.Events.UnityEventCallState.Off);
+                    }
+
+                    Choice choice = choices[i];
+                    button.onClick.AddListener(() => Answered(choice, LabelOf(choice)));
+                    foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
+                    {
+                        SetText(label, LabelOf(choice));
+                    }
+
+                    button.transform.SetSiblingIndex(template.transform.parent.childCount - 1); // laid out in the answers' order
+                }
+
+                // A gamepad's left and right go along the row
+                for (int i = 0; i < made.Count; i++)
+                {
+                    Navigation navigation = made[i].navigation;
+                    navigation.mode = Navigation.Mode.Explicit;
+                    navigation.selectOnLeft = i > 0 ? made[i - 1] : null;
+                    navigation.selectOnRight = i < made.Count - 1 ? made[i + 1] : null;
+                    navigation.selectOnUp = null;
+                    navigation.selectOnDown = null;
+                    made[i].navigation = navigation;
                 }
             }
 
             Event($"the game's popup: message in '{body.name}' ({body.rectTransform.rect.width:0}x{body.rectTransform.rect.height:0}), {texts.Count - 1} other text(s) emptied ({string.Join(", ", texts.Where(t => t != body).Select(t => t.name + (OnUnder(t.transform, root.transform) ? "" : " (off)")))}), " +
-                  (prompt ? $"{SaveLabel} is '{ok.name}', {DontSaveLabel} is '{other.name}', {buttons.Length - 2}" : $"OK is '{ok.name}', {buttons.Length - 1}") + " button(s) hidden");
+                  (choices != null ? $"{choices.Length} answer(s): {string.Join(", ", choices.Select(LabelOf))}" : $"OK is '{ok.name}', {buttons.Length - 1} button(s) hidden"));
             return root;
         }
         catch (Exception e)
@@ -747,7 +818,7 @@ public class SessionNotice : MonoBehaviour
     }
 
     /// <summary>This mod's own panel, used when the game's popup is not found: a dimmed screen, the message and OK (the prompt's two buttons).</summary>
-    private GameObject MakeOwnPanel(string message, bool prompt, out Button ok)
+    private GameObject MakeOwnPanel(string message, Choice[] choices, out Button ok)
     {
         GameObject root = new GameObject("Multiplayer_SessionNotice", typeof(RectTransform));
         root.SetActive(false);
@@ -792,10 +863,17 @@ public class SessionNotice : MonoBehaviour
             return button;
         }
 
-        if (prompt)
+        if (choices != null)
         {
-            ok = MakeButton("Save", SaveLabel, new Vector2(0.15f, 0.08f), new Vector2(0.45f, 0.28f), () => Answered(true, SaveLabel));
-            MakeButton("DontSave", DontSaveLabel, new Vector2(0.55f, 0.08f), new Vector2(0.85f, 0.28f), () => Answered(false, DontSaveLabel));
+            ok = null;
+            float width = 0.9f / choices.Length;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                Choice choice = choices[i];
+                Button button = MakeButton(choice.ToString(), LabelOf(choice), new Vector2(0.05f + i * width + 0.01f, 0.08f),
+                    new Vector2(0.05f + (i + 1) * width - 0.01f, 0.28f), () => Answered(choice, LabelOf(choice)));
+                ok ??= button;
+            }
         }
         else
         {
@@ -807,19 +885,19 @@ public class SessionNotice : MonoBehaviour
 
     // ------------------------------------------------------------------ the host-left prompt's answer (4.4 case 5)
 
-    private void Answered(bool save, string how)
+    private void Answered(Choice choice, string how)
     {
         Close(how);
-        s_LastAnswer = save ? SaveLabel : DontSaveLabel;
-        LeaveWorld(save).Forget();
+        s_LastAnswer = LabelOf(choice);
+        LeaveWorld(choice).Forget();
     }
 
     /// <summary>
-    /// The host has left and the player answered: with Save, the game's own manual save first (the pause menu's: its save
-    /// screen, a new save named after the hobbit and the date, never written over another), then the main menu as the
-    /// Lorebook's quit goes there.
+    /// The player answered a prompt: the game's own manual save first (the pause menu's: its save screen, a new save named
+    /// after the hobbit and the date, never written over another), then this world played on (offline), the main menu as the
+    /// Lorebook's quit goes there, or the game closed as the main menu's Quit does.
     /// </summary>
-    private static async UniTaskVoid LeaveWorld(bool save)
+    private static async UniTaskVoid LeaveWorld(Choice choice)
     {
         if (s_Leaving)
         {
@@ -829,26 +907,34 @@ public class SessionNotice : MonoBehaviour
         s_Leaving = true;
         try
         {
-            if (save)
+            s_LastSave = await SaveCopy();
+            Event($"{LabelOf(choice)}: {s_LastSave}");
+
+            bool inWorld = Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates system) && system != null &&
+                           system.Current == TotsSystemGameStates.RunningState.InWorld;
+            if (!inWorld || !Singleton<TotsGameStates>.TryGetInstance(out TotsGameStates game) || game == null)
             {
-                s_LastSave = await SaveCopy();
-                Event("the host has left: " + s_LastSave);
-            }
-            else
-            {
-                Event("the host has left: not saved");
+                return;
             }
 
-            if (Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates system) && system != null &&
-                system.Current == TotsSystemGameStates.RunningState.InWorld && Singleton<TotsGameStates>.TryGetInstance(out TotsGameStates game) && game != null)
+            switch (choice)
             {
-                Event("back to the main menu");
-                game.RestartGame();
+                case Choice.QuitToMenu:
+                    Event("back to the main menu");
+                    game.RestartGame();
+                    break;
+                case Choice.ExitGame:
+                    Event("closing the game");
+                    game.ExitGame();
+                    break;
+                default:
+                    Event("playing on offline");
+                    break;
             }
         }
         catch (Exception e)
         {
-            Debug.LogError("[SessionNotice] Saving or going back to the main menu after the host left: " + e);
+            Debug.LogError($"[SessionNotice] Saving, then {choice}: " + e);
         }
         finally
         {

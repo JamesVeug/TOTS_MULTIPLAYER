@@ -255,8 +255,12 @@ internal class Plugin : BaseUnityPlugin
         RealtimeConfig config = ScriptableObject.CreateInstance<RealtimeConfig>();
         config.AppId = Configs.Photon_AppId;
         config.FixedRegion = Configs.Photon_FixedRegion.Code;
-        config.EmptyRoomTTL = 1;
-        config.PlayerTTL = 1;
+        // A dropped player is kept 60 s (the user, 2026-11-29: 60 s on every transport): Photon keeps their actor that long
+        // so they can rejoin, and the others wait that long for a host that dropped. The room with no active player kept as
+        // long (Photon removes a room with only inactive players after EmptyRoomTTL, seen 2026-11-29); a host hosting again
+        // under the same name meanwhile takes the room left over (PhotonService.CreateRoom)
+        config.EmptyRoomTTL = 60;
+        config.PlayerTTL = 60;
         config.MaxPlayers = Configs.Photon_MaxPlayers;
         config.Port = Configs.Direct_Port;
         manager.SetRealtimeConfig(config);

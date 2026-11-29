@@ -33,7 +33,7 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 `PlayerManager` implements `IPlayerChangedListener`:
 
 - `OnPlayerListChanged` — rebuilds `Players` from scratch (fires when the local client joins a room) and raises `PlayerListChangedNetworkEvent`.
-- `OnPlayerStatusChanged` — `Joined` / `Left` / `Inactive` for *other* players; raises `PlayerStatusNetworkEvent`, whose `EventType` has the same three (BUG-48, fixed in G-21: `Inactive` used to be reported as `Joined`). On Photon a player whose connection drops is `Inactive` (still listed, `IsActive` false, their hobbit kept) for the room's player TTL, then `Left`; seen with a killed process: inactive 8 s after the kill, gone 1 s later.
+- `OnPlayerStatusChanged` — `Joined` / `Left` / `Inactive` for *other* players; raises `PlayerStatusNetworkEvent`, whose `EventType` has the same three (BUG-48, fixed in G-21: `Inactive` used to be reported as `Joined`). On Photon a player whose connection drops is kept by Photon for the room's player TTL (60 s since 2026-11-29) but reported `Left` at once (`PhotonService.OnPlayerLeftRoom`), so nothing waits on them; they rejoin as the kept actor. Until 2026-11-29 (a 1 s TTL) they were `Inactive` first: seen with a killed process, inactive 8 s after the kill, gone 1 s later.
 - `OnHostStatusChanged` — updates `IsHost` flags; raises `PlayerHostChangedNetworkEvent`.
 - `OnPlayerPropertiesChanged` — applies sparse property changes; raises `PlayerPropertiesChangedNetworkEvent`.
 
