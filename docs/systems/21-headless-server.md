@@ -8,7 +8,7 @@
 
 - **It can be done; nothing found is architectural.** The game runs as a host with no window and no GPU device after three small skips, at 30 frames a second on about 1.5 CPU cores and 4.3 GB of memory, and everything a host does for its clients worked there in the spike: the join snapshot, villagers walking on the NavMesh, streaming, area claims, world actions, the clock and the save.
 - **What stands in the way is the code's assumption that the host is a player** (about 25-30 places): the server's hobbit is "a player" everywhere (seen by the others, counted for the clock, the night, story cutscenes, meals and gifts), the default night needs the host's bed, the server would sit on the night's summary page and on any modal for ever, and the story falls back to the host as "the acting player" when the player who started a step is not known or not there.
-- **Recommendation (decided by Claude, review):** worth doing, as six sessions after 13b (host migration), which needs two of the same changes (every player's state in a record, a rule for the acting player). On the Direct transport (no service, players type the server's address) or Photon; on Steam only with a Steam account of its own. Follow-up task 6.9 in `BACKLOG.md`.
+- **Recommendation (decided by Claude, review):** worth doing, as six sessions (once after 13b's host migration, which needed two of the same changes, every player's state in a record and a rule for the acting player; the user dropped the migration on 2026-11-29, so they are 6.9's alone). On the Direct transport (no service, players type the server's address) or Photon; on Steam only with a Steam account of its own. Follow-up task 6.9 in `BACKLOG.md`.
 
 ## The spike's test aid
 

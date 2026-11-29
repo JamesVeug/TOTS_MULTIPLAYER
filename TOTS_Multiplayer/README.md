@@ -264,7 +264,7 @@ The host's save keeps everything that is yours in their world: your backpack, co
 - **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual.
 - **To come back**, join again with the same room name once the host is playing.
 - **Your things wait for you in the host's world**, where you left them: your backpack, coins, letters, clubs and the rest. That stays true if the host plays the world on their own in between, saves it, or even plays it without this mod.
-- **When the host leaves**, everyone else sees "The host has left. You are now playing offline in a copy of their world." You can carry on in that copy on your own, and even save it as one of your own saves, but it is now separate from the host's world: what you do there does not reach them. To play together again, go back to the main menu and join once the host is back.
+- **When the host leaves** (or their game closes), everyone else is asked "The host has left. Save your copy of the world before returning to the main menu?" **Save** keeps your copy as a new save of your own (it never replaces one of your saves), then takes you to the main menu; **Don't save** goes straight there. A saved copy is separate from the host's world: what you do in it does not reach them. To play together again, join once the host is back. If you are busy (talking, in a cutscene, asleep), the question waits until you are free.
 - **If your internet drops**, "Connection lost. Reconnecting…" shows at the top of the screen, and the game tries to get you back for a minute. If it does, the host's world loads again and you carry on. If it can't, you are told so and carry on on your own in a copy of the world.
 
 ### Playing without Steam (Direct)
@@ -355,7 +355,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 None of these should harm your saves, but you may notice them.
 
 - **It has mostly been tried with two players.** Three or more players should work, but may show problems nobody has seen yet.
-- **There is no new host when the host leaves.** Everyone else carries on on their own, in a copy of the world. Join again once the host is back.
+- **There is no new host when the host leaves.** Everyone else is asked whether to save their copy of the world and goes back to the main menu. Join again once the host is back.
 - **A friend can join a new game only after its opening** (the first scenes and making your hobbit). Until then they are told there is no room with that name.
 - **Things lying on the ground** that you pick up (not plants: those are shared) may still show for the other players.
 - **Another player's fishing line and float are not shown**, only their rod. Only tools show in other players' hands, not other things they carry.
@@ -375,7 +375,6 @@ None of these should harm your saves, but you may notice them.
 
 There are no dates: this is made in spare time. Ideas being worked on or looked into:
 
-- **A new host when the host leaves**, so the others can carry on together in the shared world.
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.

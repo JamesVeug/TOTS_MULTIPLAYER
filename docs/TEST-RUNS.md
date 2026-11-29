@@ -2,6 +2,21 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-29 — 4.4 case 5: the host leaving asks to save, Direct, two copies on one machine
+
+Build of the host-left prompt (`SessionNotice.cs`; the user's decision the same day: no host migration on any transport, the save prompt everywhere). Direct, one machine: the host (instance 1, the test save) and Balbo (instance 2). The saves were restored afterwards (the test's save discarded first).
+
+| Step | Seen |
+|---|---|
+| Balbo joined; the host leaves its room (`multiplayer_leave`) | Within the second on Balbo's game: "The host has left. Save your copy of the world before returning to the main menu?" in the game's own popup (its DLC popup: Save on its Resume button, selected with A; Don't save on its Quit button) |
+| Balbo presses Save (`ui_click`) | "saved as \"Balbo Smallburrow 10th Summer 1390, 09_45 AM\"" (a new save: 24 saves → 25, a Manual save named after his hobbit), then the main menu |
+| Rejoin; the host leaves again; Balbo presses Don't save | Straight to the main menu; no new save (still 25) |
+| Rejoin; the host quits the game (`game_quit`) | The same prompt on Balbo's game; answered with the test aid (`multiplayer_test_notice {action: dontSave}`): the main menu |
+| The host's own leaves and quit | No notice on the host |
+| Logs | No exception from the mod on either game |
+
+Not seen: Photon and Steam (the prompt follows the same `RoomEndedByHost` as 4.3a's message, seen on Photon before); a recovery that finds the room gone (case 3) since the change; the prompt waiting while the player is busy (a dialogue, a cutscene, the night).
+
 ## 2026-11-29 — A-18e: each home's eggs, Direct, two copies on one machine
 
 Build of A-18e's eggs (`HomeEggs.cs`, `ForageRefresh.cs` format 2, `Patches/ItemSpawner_Patches.cs`, `Patches/ForageableItem_Patches.cs`, `HomeLayer.cs`, `HomeRecord` layout 2; `systems/22-homes.md` section 13). Direct, one machine: the host (instance 1, the test save) and Balbo (instance 2, his own home). The test save had no chicken: the four chicken unlocks were given with `debug_unlock` and the troughs fed with `debug_give` (oats into `ChickenTrough`). The saves were restored afterwards.

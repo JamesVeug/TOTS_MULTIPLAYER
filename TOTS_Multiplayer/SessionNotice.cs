@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Cysharp.Threading.Tasks;
 using RealtimeService;
 using RealtimeService.Scripts;
 using TMPro;
 using TotS;
+using TotS.SaveGame;
 using TotS.Scripts.DLC;
 using TotS.UI;
 using UnityEngine;
@@ -17,9 +19,12 @@ namespace Multiplayer;
 /// What the player is told on screen when the session changes under them (BACKLOG 4.3a, 4.4). Before this, nothing told
 /// either player that the host had left or that the connection had dropped.
 /// <list type="bullet">
-/// <item><b>The host left</b> (4.3a; <see cref="RealtimeConnectionController.RoomEndedByHost"/>, transport-agnostic: the room
-/// left while this game was a client in it, not by its own leave; or a client's recovery refused because the room has gone):
-/// "The host has left. You are now playing offline in a copy of their world." There is no host migration (BUG-65).</item>
+/// <item><b>The host left</b> (4.3a, 4.4 case 5; <see cref="RealtimeConnectionController.RoomEndedByHost"/>, transport-agnostic:
+/// the room left while this game was a client in it, not by its own leave; or a client's recovery refused because the room
+/// has gone): "The host has left. Save your copy of the world before returning to the main menu?" with Save and Don't save
+/// (<see cref="Kind.HostLeft"/>): Save writes the game's own manual save (a new save: the game never writes over one of the
+/// same name), then both go to the main menu as the Lorebook's quit does. There is no host migration (BUG-65; the user,
+/// 2026-11-29: the save prompt on every transport, no migration); the world runs on, out of the room, until the answer.</item>
 /// <item><b>A drop</b> (4.4; <see cref="RealtimeConnectionController.RecoveryStarted"/> / <c>RecoveryEnded</c>): "Connection
 /// lost. Reconnecting…" as a banner (this mod's own overlay, no button, not a modal: it stays up across the world reload
 /// that follows a client's rejoin) while the recovery runs; a client back in the room keeps it, saying it loads the host's
@@ -31,7 +36,7 @@ namespace Multiplayer;
 /// <item><b>Removed by the host</b> (5.5, the Lorebook's Players tab, <see cref="LorebookPlayersPage"/>): "The host has removed you from
 /// the room. You are now playing offline in a copy of their world." (<see cref="TellRemoved"/>).</item>
 /// </list>
-/// A message with an OK button waits until the player is free in the world (the game's <c>InGameState</c> is the current
+/// A message (with an OK button, or the host-left prompt's two) waits until the player is free in the world (the game's <c>InGameState</c> is the current
 /// state: no dialogue, menu, cutscene or night) and shows in the game's own modal (<c>ModalUI</c>, with a copy of the game's
 /// DLC popup: the message and one OK button; this mod's own panel if the popup is not found). One waits at a time (the
 /// latest). It is only queued when this game is in a world (or loading one); a join or host of a new room, or the main menu,
@@ -59,7 +64,7 @@ public class SessionNotice : MonoBehaviour
 
     public static string TextOf(Kind kind) => kind switch
     {
-        Kind.HostLeft => "The host has left.\nYou are now playing offline in a copy of their world.",
+        Kind.HostLeft => "The host has left.\nSave your copy of the world before returning to the main menu?",
         Kind.GaveUp => "Could not reconnect to the host.\nYou are now playing offline in a copy of their world.",
         Kind.HostGaveUp => "Could not reconnect.\nYou are now playing offline.",
         Kind.RoomOpenAgain => "Reconnected. Your room is open again;\nthe others need to join again.",
@@ -90,6 +95,15 @@ public class SessionNotice : MonoBehaviour
     private GameObject m_Content;
     private Kind m_ShowingKind;
     private string m_ShowingText;
+    private bool m_ShowingPrompt;
+
+    public const string SaveLabel = "Save";
+    public const string DontSaveLabel = "Don't save";
+
+    // The host-left prompt's answer: saving and going to the main menu
+    private static bool s_Leaving;
+    private static string s_LastAnswer;
+    private static string s_LastSave;
 
     private GameObject m_Banner;
     private TextMeshProUGUI m_BannerText;
@@ -125,6 +139,10 @@ public class SessionNotice : MonoBehaviour
             lastEvent = s_LastEvent,
             // "game" = the game's DLC popup with the message; "own" = this mod's own panel (the popup was not found)
             lastStyle = s_LastStyle,
+            prompt = notice != null && notice.m_Modal != null && notice.m_ShowingPrompt,
+            leaving = s_Leaving,
+            lastAnswer = s_LastAnswer,
+            lastSave = s_LastSave,
             log = s_Log.ToList(),
         };
     }
@@ -161,15 +179,27 @@ public class SessionNotice : MonoBehaviour
         return true;
     }
 
-    /// <summary>Closes the message showing, as its OK button does. Whether one was showing.</summary>
+    /// <summary>Closes the message showing, as its OK button does (not the host-left prompt: <see cref="Answer"/>). Whether one was showing.</summary>
     public static bool Dismiss()
     {
-        if (s_Instance == null || s_Instance.m_Modal == null)
+        if (s_Instance == null || s_Instance.m_Modal == null || s_Instance.m_ShowingPrompt)
         {
             return false;
         }
 
         s_Instance.Close("dismissed by a tool");
+        return true;
+    }
+
+    /// <summary>Test aid: presses the host-left prompt's Save (true) or Don't save (false). Whether the prompt was showing.</summary>
+    public static bool Answer(bool save)
+    {
+        if (s_Instance == null || s_Instance.m_Modal == null || !s_Instance.m_ShowingPrompt)
+        {
+            return false;
+        }
+
+        s_Instance.Answered(save, "pressed by a tool");
         return true;
     }
 
@@ -527,12 +557,13 @@ public class SessionNotice : MonoBehaviour
 
         string message = text ?? TextOf(kind);
         m_ShowingText = message;
+        m_ShowingPrompt = kind == Kind.HostLeft;
         GameStateManager.GameState parent = Singleton<GameStateManager>.Instance.CurrentState;
-        m_Content = MakeFromGamePopup(message, out Button ok);
+        m_Content = MakeFromGamePopup(message, m_ShowingPrompt, out Button ok);
         s_LastStyle = m_Content != null ? "game" : "own";
         if (m_Content == null)
         {
-            m_Content = MakeOwnPanel(message, out ok);
+            m_Content = MakeOwnPanel(message, m_ShowingPrompt, out ok);
         }
 
         Button okButton = ok;
@@ -580,7 +611,7 @@ public class SessionNotice : MonoBehaviour
     /// shown the way <c>DLCManager.ShowPurchasedDLCPopup</c> shows it), with this message, its Resume button saying OK and
     /// its Quit button hidden. Null when the template is not there or not as expected.
     /// </summary>
-    private GameObject MakeFromGamePopup(string message, out Button ok)
+    private GameObject MakeFromGamePopup(string message, bool prompt, out Button ok)
     {
         ok = null;
         if (!Singleton<DLCManager>.TryGetInstance(out DLCManager dlc) || dlc == null || dlc.m_DLCPurchasedModalTemplate == null)
@@ -595,7 +626,18 @@ public class SessionNotice : MonoBehaviour
         root.SetActive(false); // ModalUI shows it
         try
         {
-            popup.Init(_ => Close("OK"));
+            // The popup's Quit button answers true, its Resume false
+            popup.Init(quit =>
+            {
+                if (prompt)
+                {
+                    Answered(!quit, quit ? DontSaveLabel : SaveLabel);
+                }
+                else
+                {
+                    Close("OK");
+                }
+            });
 
             // The message: the texts outside the buttons. The one shown (on under the popup's root) with the largest box says it,
             // the others are emptied (the popup's heading text is off: the first text found said nothing, seen 2026-11-22)
@@ -617,8 +659,10 @@ public class SessionNotice : MonoBehaviour
                 SetText(text, text == body ? message : "");
             }
 
-            // The buttons: Resume (its onClick runs DLCPurchasedModal.Resume) becomes OK, Quit is hidden
+            // The buttons: Resume (its onClick runs DLCPurchasedModal.Resume) becomes OK (the prompt's Save), Quit is hidden
+            // (the prompt's Don't save)
             Button[] buttons = root.GetComponentsInChildren<Button>(true);
+            Button other = null;
             foreach (Button button in buttons)
             {
                 string method = PersistentMethods(button).FirstOrDefault(m => m == nameof(DLCPurchasedModal.Resume) || m == nameof(DLCPurchasedModal.Quit));
@@ -626,25 +670,39 @@ public class SessionNotice : MonoBehaviour
                 {
                     ok = button;
                 }
+                else if (prompt && method == nameof(DLCPurchasedModal.Quit) && other == null)
+                {
+                    other = button;
+                }
                 else
                 {
                     button.gameObject.SetActive(false);
                 }
             }
 
-            if (ok == null)
+            if (ok == null || (prompt && other == null))
             {
-                Event($"the game's popup has no Resume button (buttons: {string.Join(", ", buttons.Select(b => b.name))}): using this mod's own panel");
+                Event($"the game's popup has no {(ok == null ? "Resume" : "Quit")} button (buttons: {string.Join(", ", buttons.Select(b => b.name))}): using this mod's own panel");
                 Destroy(root);
                 return null;
             }
 
             foreach (TMP_Text label in ok.GetComponentsInChildren<TMP_Text>(true))
             {
-                SetText(label, "OK");
+                SetText(label, prompt ? SaveLabel : "OK");
             }
 
-            Event($"the game's popup: message in '{body.name}' ({body.rectTransform.rect.width:0}x{body.rectTransform.rect.height:0}), {texts.Count - 1} other text(s) emptied ({string.Join(", ", texts.Where(t => t != body).Select(t => t.name + (OnUnder(t.transform, root.transform) ? "" : " (off)")))}), OK is '{ok.name}', {buttons.Length - 1} button(s) hidden");
+            if (other != null)
+            {
+                other.gameObject.SetActive(true);
+                foreach (TMP_Text label in other.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    SetText(label, DontSaveLabel);
+                }
+            }
+
+            Event($"the game's popup: message in '{body.name}' ({body.rectTransform.rect.width:0}x{body.rectTransform.rect.height:0}), {texts.Count - 1} other text(s) emptied ({string.Join(", ", texts.Where(t => t != body).Select(t => t.name + (OnUnder(t.transform, root.transform) ? "" : " (off)")))}), " +
+                  (prompt ? $"{SaveLabel} is '{ok.name}', {DontSaveLabel} is '{other.name}', {buttons.Length - 2}" : $"OK is '{ok.name}', {buttons.Length - 1}") + " button(s) hidden");
             return root;
         }
         catch (Exception e)
@@ -688,8 +746,8 @@ public class SessionNotice : MonoBehaviour
         text.text = value;
     }
 
-    /// <summary>This mod's own panel, used when the game's popup is not found: a dimmed screen, the message and OK.</summary>
-    private GameObject MakeOwnPanel(string message, out Button ok)
+    /// <summary>This mod's own panel, used when the game's popup is not found: a dimmed screen, the message and OK (the prompt's two buttons).</summary>
+    private GameObject MakeOwnPanel(string message, bool prompt, out Button ok)
     {
         GameObject root = new GameObject("Multiplayer_SessionNotice", typeof(RectTransform));
         root.SetActive(false);
@@ -716,20 +774,137 @@ public class SessionNotice : MonoBehaviour
         text.alignment = TextAlignmentOptions.Center;
         Stretch(text.rectTransform, new Vector2(0.05f, 0.35f), new Vector2(0.95f, 0.95f));
 
-        Image buttonImage = NewChild<Image>(panel.transform, "OK");
-        buttonImage.color = new Color(0.36f, 0.45f, 0.25f, 1f);
-        Stretch(buttonImage.rectTransform, new Vector2(0.4f, 0.08f), new Vector2(0.6f, 0.28f));
-        ok = buttonImage.gameObject.AddComponent<Button>();
-        ok.targetGraphic = buttonImage;
-        ok.onClick.AddListener(() => Close("OK"));
+        Button MakeButton(string name, string text, Vector2 min, Vector2 max, UnityEngine.Events.UnityAction onClick)
+        {
+            Image buttonImage = NewChild<Image>(panel.transform, name);
+            buttonImage.color = new Color(0.36f, 0.45f, 0.25f, 1f);
+            Stretch(buttonImage.rectTransform, min, max);
+            Button button = buttonImage.gameObject.AddComponent<Button>();
+            button.targetGraphic = buttonImage;
+            button.onClick.AddListener(onClick);
 
-        TextMeshProUGUI label = NewChild<TextMeshProUGUI>(buttonImage.transform, "Label");
-        label.text = "OK";
-        label.color = Color.white;
-        label.fontSize = 32;
-        label.alignment = TextAlignmentOptions.Center;
-        Stretch(label.rectTransform, Vector2.zero, Vector2.one);
+            TextMeshProUGUI label = NewChild<TextMeshProUGUI>(buttonImage.transform, "Label");
+            label.text = text;
+            label.color = Color.white;
+            label.fontSize = 32;
+            label.alignment = TextAlignmentOptions.Center;
+            Stretch(label.rectTransform, Vector2.zero, Vector2.one);
+            return button;
+        }
+
+        if (prompt)
+        {
+            ok = MakeButton("Save", SaveLabel, new Vector2(0.15f, 0.08f), new Vector2(0.45f, 0.28f), () => Answered(true, SaveLabel));
+            MakeButton("DontSave", DontSaveLabel, new Vector2(0.55f, 0.08f), new Vector2(0.85f, 0.28f), () => Answered(false, DontSaveLabel));
+        }
+        else
+        {
+            ok = MakeButton("OK", "OK", new Vector2(0.4f, 0.08f), new Vector2(0.6f, 0.28f), () => Close("OK"));
+        }
+
         return root;
+    }
+
+    // ------------------------------------------------------------------ the host-left prompt's answer (4.4 case 5)
+
+    private void Answered(bool save, string how)
+    {
+        Close(how);
+        s_LastAnswer = save ? SaveLabel : DontSaveLabel;
+        LeaveWorld(save).Forget();
+    }
+
+    /// <summary>
+    /// The host has left and the player answered: with Save, the game's own manual save first (the pause menu's: its save
+    /// screen, a new save named after the hobbit and the date, never written over another), then the main menu as the
+    /// Lorebook's quit goes there.
+    /// </summary>
+    private static async UniTaskVoid LeaveWorld(bool save)
+    {
+        if (s_Leaving)
+        {
+            return;
+        }
+
+        s_Leaving = true;
+        try
+        {
+            if (save)
+            {
+                s_LastSave = await SaveCopy();
+                Event("the host has left: " + s_LastSave);
+            }
+            else
+            {
+                Event("the host has left: not saved");
+            }
+
+            if (Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates system) && system != null &&
+                system.Current == TotsSystemGameStates.RunningState.InWorld && Singleton<TotsGameStates>.TryGetInstance(out TotsGameStates game) && game != null)
+            {
+                Event("back to the main menu");
+                game.RestartGame();
+            }
+        }
+        catch (Exception e)
+        {
+            Debug.LogError("[SessionNotice] Saving or going back to the main menu after the host left: " + e);
+        }
+        finally
+        {
+            s_Leaving = false;
+        }
+    }
+
+    /// <summary>The game's manual save, waited for (at most a minute). Says what was written.</summary>
+    private static async UniTask<string> SaveCopy()
+    {
+        SaveGameManager saves = SaveGameManager.Instance;
+        if (saves == null)
+        {
+            return "not saved: the game's save manager is not there";
+        }
+
+        // A save already under way (an autosave) finishes first
+        float start = Time.realtimeSinceStartup;
+        while (!saves.IsIdle && Time.realtimeSinceStartup - start < 30f)
+        {
+            await UniTask.Yield();
+        }
+
+        string name = TotsSaveUtils.GetSaveName();
+        bool manual = saves.CanManualSave() && Singleton<TotsGameStates>.TryGetInstance(out TotsGameStates game) && game != null;
+        if (manual)
+        {
+            Singleton<TotsGameStates>.Instance.SaveGame(); // the pause menu's save, with its save screen
+        }
+        else if (string.IsNullOrEmpty(name) || saves.SaveGame(name, SaveGameManager.SaveType.Manual) == null)
+        {
+            return "not saved: the game would not save now";
+        }
+
+        // Started (the save state enters a frame later), then done
+        float wait = Time.realtimeSinceStartup;
+        while (saves.IsIdle && Time.realtimeSinceStartup - wait < 3f)
+        {
+            await UniTask.Yield();
+        }
+
+        if (saves.IsIdle)
+        {
+            return "not saved: the save did not start";
+        }
+
+        wait = Time.realtimeSinceStartup;
+        while (!saves.IsIdle && Time.realtimeSinceStartup - wait < 60f)
+        {
+            await UniTask.Yield();
+        }
+
+        // The save screen closes itself once the save is done
+        await UniTask.DelayFrame(5);
+        string written = saves.m_FileSystem?.GetMostRecentSaveFile()?.DisplayName ?? name;
+        return saves.IsIdle ? $"saved as \"{written}\"" + (manual ? "" : " (directly: the game's save screen was not available)") : "the save had not finished after a minute";
     }
 
     private static T NewChild<T>(Transform parent, string name) where T : Component
