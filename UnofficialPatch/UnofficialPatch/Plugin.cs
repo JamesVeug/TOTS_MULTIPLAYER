@@ -32,6 +32,7 @@ public class Plugin : BaseUnityPlugin
         s_SavePictures = Config.Bind("Main Menu", "Picture Each Save", true,
             "Take a picture of the view (without hobbits or animals) when the game saves, and show it for that save. Off: only the pictures this mod comes with.");
         Patches.SavePictures.Create(gameObject);
+        Patches.FirePitClock.Create(gameObject);
         Harmony.CreateAndPatchAll(typeof(Plugin).Assembly, PluginInfo.PLUGIN_GUID);
         Log.LogInfo($"{PluginInfo.PLUGIN_NAME} {PluginInfo.PLUGIN_VERSION} loaded");
     }

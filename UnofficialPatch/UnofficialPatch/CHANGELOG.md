@@ -2,18 +2,12 @@
 
 ## 0.1.0
 
-### What's new
-
-- All food can be placed in decorate mode, not just meals.
-- The main menu shows the Continue save's place at its time of day: a picture taken as it saved, or one of 25 recorded places.
-- The Peculiarly Stacked Wood Pile is a store for Windfall Wood and flowers.
-
-### What's changed
-
-- Fish stack up to 5.
-
-### Bug fixes
-
-- Guide birds no longer throw errors, or go missing from signposts, after loading a save a second time in one session.
-- Guide birds no longer throw rare errors when a signpost loads early or the path changes mid-flight.
-- A letter with a gift no longer gives its points twice.
+- Added a Fire Pit for the garden that burns Windfall Wood and lights the garden at night.
+- Added a store to the Peculiarly Stacked Wood Pile for Windfall Wood and flowers.
+- Added all food to decorate mode, not just meals.
+- Added a picture of the Continue save's place behind the main menu.
+- Changed how many fish fit in one slot from 1 to 5.
+- Fixed decorations near the edge of the garden that could not be picked up again.
+- Fixed errors from guide birds, and birds missing from signposts, after loading a save a second time.
+- Fixed rare errors from guide birds when a signpost loads early or the path changes.
+- Fixed letters with a gift giving their points twice.

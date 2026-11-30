@@ -56,6 +56,156 @@ internal static class ControlTools
             (Func<string, string>)Stores,
             "{\"type\": \"object\", \"properties\": {}}",
             readOnly: true);
+
+        Add(addTool, "decorate_reach",
+            "U-03: the decorating boundary in use here (the homestead's outline or the area's; its points), and the placed decorations within radius of the player that reach over it " +
+            "(their footprint's corners outside) or stand outside it; how often the fix kept a hit on one. {fix: false} turns the fix off for this session (the game's own behaviour, to compare), {fix: true} back on.",
+            (Func<string, string>)DecorateReach,
+            "{\"type\": \"object\", \"properties\": {\"radius\": {\"type\": \"number\", \"description\": \"Default 25 m.\"}, \"fix\": {\"type\": \"boolean\"}, \"points\": {\"type\": \"boolean\", \"description\": \"Also the boundary's outline points.\"}}}");
+
+        Add(addTool, "inspect",
+            "A game object and its children (to depth): each one's active flag, layer, local position, and components (lights, particle systems, renderers with materials, colliders; a behaviour's fields). " +
+            "{path}: the end of a scene object's path (loaded scenes first, inactive ones too); or {item}: an item type's placeable prefab.",
+            (Func<string, string>)Inspect,
+            "{\"type\": \"object\", \"properties\": {\"path\": {\"type\": \"string\"}, \"item\": {\"type\": \"string\", \"description\": \"Item type ID, e.g. Campfire_Spit_Noakes.\"}, \"depth\": {\"type\": \"integer\", \"description\": \"Default 3.\"}}}",
+            readOnly: true);
+
+        Add(addTool, "firepit",
+            "U-04's fire pits: the prefab, the flame template found (the home fireplace's), each burning fire pit's minutes left by item ID and whether it stands placed, " +
+            "and the loaded ones (position, minutes left, fire, flames, light, the Use prompt). TEST AID: {minutes} sets the nearest loaded fire pit's burn time.",
+            (Func<string, string>)FirePitTool,
+            "{\"type\": \"object\", \"properties\": {\"minutes\": {\"type\": \"number\", \"description\": \"Set the nearest loaded fire pit's burn time (game minutes).\"}, " +
+            "\"look\": {\"type\": \"object\", \"description\": \"Tune the fire's look for this session: intensity, range, height (the light's), flameScale.\", " +
+            "\"properties\": {\"intensity\": {\"type\": \"number\"}, \"range\": {\"type\": \"number\"}, \"height\": {\"type\": \"number\"}, \"flameScale\": {\"type\": \"number\"}}}}}");
+    }
+
+    private static string FirePitTool(string json)
+    {
+        JObject args = Args(json);
+        if (args["minutes"] != null)
+        {
+            Vector3 player = TotS.Player.Instance != null ? TotS.Player.Instance.transform.position : Vector3.zero;
+            FirePit nearest = UnityEngine.Object.FindObjectsOfType<FirePit>().OrderBy(p => (p.transform.position - player).sqrMagnitude).FirstOrDefault()
+                              ?? throw new InvalidOperationException("no fire pit is loaded");
+            TotS.Items.Item item = nearest.GetComponent<TotS.Placeable>()?.Item ?? throw new InvalidOperationException("the fire pit has no item");
+            FirePit_Patches.SetMinutes(item, (float)args["minutes"]);
+        }
+
+        if (args["look"] is JObject look)
+        {
+            FirePit_Patches.Look.LightIntensity = (float?)look["intensity"] ?? FirePit_Patches.Look.LightIntensity;
+            FirePit_Patches.Look.LightRange = (float?)look["range"] ?? FirePit_Patches.Look.LightRange;
+            FirePit_Patches.Look.LightHeight = (float?)look["height"] ?? FirePit_Patches.Look.LightHeight;
+            FirePit_Patches.Look.FlameScale = (float?)look["flameScale"] ?? FirePit_Patches.Look.FlameScale;
+        }
+
+        return JsonConvert.SerializeObject(FirePit_Patches.Report());
+    }
+
+    private static string Inspect(string json)
+    {
+        JObject args = Args(json);
+        int depth = (int?)args["depth"] ?? 3;
+        GameObject root = null;
+        if (args["item"] != null)
+        {
+            string id = (string)args["item"];
+            TotS.Items.ItemManager items = global::Singleton<TotS.Items.ItemManager>.Instance;
+            TotS.Items.ItemType type = items.m_ItemTypes.Values.FirstOrDefault(t => t != null && t.name == id) ?? throw new ArgumentException($"no item type {id}");
+            root = type.TryGetAspect(out TotS.Items.PlaceableAspect placeable) && placeable != null ? placeable.m_Prefab : throw new ArgumentException($"{id} is not placeable");
+        }
+        else
+        {
+            string path = (string)args["path"] ?? throw new ArgumentException("path or item is required");
+            root = Resources.FindObjectsOfTypeAll<Transform>().Where(t => t != null && PathOf(t).EndsWith(path, StringComparison.Ordinal))
+                .OrderBy(t => t.gameObject.scene.IsValid() ? 0 : 1).Select(t => t.gameObject).FirstOrDefault() ?? throw new InvalidOperationException($"nothing at {path}");
+        }
+
+        return JsonConvert.SerializeObject(Describe(root.transform, depth), new JsonSerializerSettings { ReferenceLoopHandling = ReferenceLoopHandling.Ignore });
+    }
+
+    private static object Describe(Transform t, int depth)
+    {
+        return new
+        {
+            name = t.name,
+            active = t.gameObject.activeSelf,
+            layer = LayerMask.LayerToName(t.gameObject.layer),
+            local = new[] { Round(t.localPosition.x), Round(t.localPosition.y), Round(t.localPosition.z) },
+            scale = Round(t.lossyScale.x),
+            components = t.GetComponents<Component>().Where(c => c != null && !(c is Transform)).Select(DescribeComponent).ToList(),
+            children = depth > 0 ? t.Cast<Transform>().Select(c => Describe(c, depth - 1)).ToList() : null,
+            childCount = t.childCount,
+        };
+    }
+
+    private static object DescribeComponent(Component c)
+    {
+        switch (c)
+        {
+            case Light light:
+                return new { type = "Light", light.enabled, kind = light.type.ToString(), light.range, light.intensity, color = ColorOf(light.color), shadows = light.shadows.ToString(), light.cullingMask, baked = light.bakingOutput.isBaked };
+            case ParticleSystem ps:
+                return new { type = "ParticleSystem", ps.main.playOnAwake, ps.main.loop, ps.isPlaying, ps.main.maxParticles, startSize = ps.main.startSizeMultiplier, ps.main.simulationSpace };
+            case Renderer r:
+                return new { type = c.GetType().Name, r.enabled, materials = r.sharedMaterials.Select(m => m != null ? m.name + " (" + (m.shader != null ? m.shader.name : "?") + ")" : null).ToArray() };
+            case Collider col:
+                return new { type = c.GetType().Name, col.enabled, col.isTrigger, bounds = new[] { Round(col.bounds.size.x), Round(col.bounds.size.y), Round(col.bounds.size.z) } };
+            case Behaviour b:
+                return new { type = c.GetType().FullName, b.enabled, fields = FieldsOf(c) };
+            default:
+                return new { type = c.GetType().FullName };
+        }
+    }
+
+    private static Dictionary<string, string> FieldsOf(object o)
+    {
+        Dictionary<string, string> fields = new();
+        for (Type type = o.GetType(); type != null && type != typeof(MonoBehaviour) && type != typeof(Behaviour); type = type.BaseType)
+        {
+            foreach (System.Reflection.FieldInfo f in type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+            {
+                if (fields.Count >= 30 || fields.ContainsKey(f.Name))
+                {
+                    continue;
+                }
+
+                object value;
+                try
+                {
+                    value = f.GetValue(o);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                string text = value switch
+                {
+                    null => "null",
+                    UnityEngine.Object unity => unity != null ? $"{unity.GetType().Name}:{unity.name}" : "null",
+                    Color color => string.Join(",", ColorOf(color)),
+                    System.Collections.ICollection list => $"{value.GetType().Name}[{list.Count}]",
+                    _ => value.ToString(),
+                };
+                fields[f.Name] = text.Length > 120 ? text.Substring(0, 120) : text;
+            }
+        }
+
+        return fields;
+    }
+
+    private static float[] ColorOf(Color c) => new[] { Round(c.r), Round(c.g), Round(c.b), Round(c.a) };
+
+    private static string DecorateReach(string json)
+    {
+        JObject args = Args(json);
+        if (args["fix"] != null)
+        {
+            Decorate_Patches.Enabled = (bool)args["fix"];
+        }
+
+        return JsonConvert.SerializeObject(Decorate_Patches.Report((float?)args["radius"] ?? 25f, (bool?)args["points"] ?? false));
     }
 
     private static string Stores(string json)
