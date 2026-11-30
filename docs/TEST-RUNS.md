@@ -2,6 +2,32 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — E-15.1: the game without TOTS_Control's Run In Background; E-12.9 (BUG-97): a newer or damaged save block, Direct
+
+Saves backed up first (`20261201-042549-before-edge-cases`) and restored at the end (`save_discard_new`, quit, `save_restore`: the folder identical to the backup, 31 files). TOTS_Control's configs put back byte for byte.
+
+**E-15.1.** Both copies' `TOTS.Control.cfg` `Run In Background = false`, A hosting on Direct, B joined.
+
+| Check | Seen |
+|---|---|
+| `multiplayer_status` `headless.runInBackground` on both | true: the game's own build setting keeps it running (no installed mod sets it; TOTS_Control only forces it on) |
+| A's window minimised (`ShowWindow`), 60 s | A answered at 59 fps, its clock ran (10:45 to 11:40); B got the host's clock every 0.2-1.9 s and A's movement every 0.1-0.9 s, still in the room, no recovery |
+| B's window minimised, 30 s | B at 60 fps, its clock in step with A's, its votes sent |
+
+Not covered: a switch of focus to another window. The PC was locked (the foreground window was Windows' lock screen), so no window had focus and the games' `isFocused` stayed true; with `runInBackground` true Unity keeps updating either way, but the focus change itself was not seen. Photon and Steam not run.
+
+**E-12.9.** Two copies of the newest autosave (five records with homes), made with a script: the block's version raised to 10, and the second record's first bytes overwritten. A hosts each with `save_load {host: true}` and saves with `multiplayer_test_save {allowHost: true}`.
+
+| Check | Seen |
+|---|---|
+| The copies on disk (`multiplayer_save_contents`) | version 10: 5 records; damaged: 1 record, "a player record of PlayerManager version -1, which this mod cannot read" |
+| Load the version 10 copy | "Unhandled NetworkPlayerSaveDataManager version 10" in the log; one record in memory (the host's), one home; nothing on screen |
+| Its next save | One record; `multiplayer_save_compare`: the other four only in the copy. BUG-97 |
+| Load the damaged copy | `InvalidDataException` and "Could not read the multiplayer save data. Carrying on with what was read."; one record in memory |
+| Its next save | One record |
+
+Not fixed: the fix changes how a save is read and written, so it waits for the user (`BUGS.md`, BUG-97, has the proposal).
+
 ## 2026-12-01 — E-11.1 (BUG-93), E-11.2 (BUG-94), E-2.5 and E-13.1 (BUG-95), E-1.16 (BUG-96): players who leave or drop at a bad moment, Direct, two copies on one machine
 
 Saves backed up first (`20261201-042549-before-edge-cases`); nothing was saved in these runs (no night, no choice pressed on the prompts). A hosts its latest save (the 1st of Autumn, the main tale at "Find and ask Old Noakes about the missing Book of Rules", `Dlg_2F520AA1` active), B joins by `127.0.0.1:7777`. Two builds before the fixes, two with them (the E-11.1 fix needed a second build: with B gone the host was alone, so the "shared world" frame work skipped the take-over).

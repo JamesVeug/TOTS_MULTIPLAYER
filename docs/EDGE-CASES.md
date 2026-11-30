@@ -46,14 +46,14 @@ What is missing. Many Gap and Written rows below cannot be reached on one machin
 1. ~~**A delay aid**~~: since 2026-12-01, `multiplayer_test_delay` (`systems/13-control-tools.md`) holds what one game receives (world actions, or every packet) for N seconds. It reached the 10 s request timeout first (E-6.1, E-6.2); the 8 s hold for an authority and the 20 s home waits are still to be tried with it.
 2. **A loss and jitter aid** for the unreliable packets (movement, villagers, background). None has ever been lost on one machine.
 3. **A stall aid:** freeze one game's main thread for N seconds (a hitch, a dragged window, a sleeping laptop).
-4. **A run without TOTS_Control keeping the game alive in the background** (E-15.1).
+4. ~~**A run without TOTS_Control keeping the game alive in the background**~~ (E-15.1): done 2026-12-01 (its `Run In Background = false` in both copies' `TOTS.Control.cfg`; the game runs in the background by its own setting anyway).
 
 ## Do these first
 
 Suspected defects that cost a player something (Gap, risk 1). Confirm each in game, then fix:
 
 1. ~~**E-6.2**~~ An answer that came after the 10 s timeout lost or doubled items and left a villager held: BUG-89, fixed and seen 2026-12-01.
-2. **E-12.9** A save from a newer mod, or one unreadable record, silently drops every other player's record and home at the next save.
+2. **E-12.9** A save from a newer mod, or one unreadable record, silently drops every other player's record and home at the next save. Confirmed 2026-12-01 (BUG-97); the fix waits for the user's decision (it changes what a save holds).
 3. ~~**E-1.3**~~ The host's save was skipped without a word when it landed during a join: BUG-91, fixed and seen 2026-12-01.
 4. ~~**E-9.2**~~ A client that reloaded the host's world during a night kept the old night: BUG-90, fixed and seen 2026-12-01.
 5. ~~**E-9.4**~~ With "Everyone goes to bed" on, one player sitting in a menu stopped the clock for everyone: BUG-92, fixed and seen 2026-12-01.
@@ -61,7 +61,7 @@ Suspected defects that cost a player something (Gap, risk 1). Confirm each in ga
 7. ~~**E-2.5**~~, **E-2.6**, ~~**E-13.1**~~ Nothing was sent on a clean quit: BUG-95, fixed and seen 2026-12-01. A drop still sends nothing (E-2.6, and E-13.1 for a drop).
 8. ~~**E-1.16**~~ A rejoin after a drop whose world never arrived had no time limit: BUG-96, fixed and seen 2026-12-01.
 9. **E-12.13**, **E-12.12**, **E-3.6** A player's record is tied to the transport and the settings file, and to who hosts.
-10. **E-15.1** Every run so far had TOTS_Control keeping the game running without focus. What a host who switches to another window does to the session is unknown.
+10. ~~**E-15.1**~~ The game runs in the background by its own setting: a minimised host or client keeps the session going (seen 2026-12-01; a focus switch with the PC unlocked not seen).
 
 Never run at all, and likely in real play:
 
@@ -314,7 +314,7 @@ Never run at all, and likely in real play:
 | E-12.6 | A player record throws while being written | It is left out of that file and kept in memory | 1 | Written |
 | E-12.7 | The host quits or crashes during the collection or the file's write | The older save is whole | 1 | Unknown (the write is the game's) |
 | E-12.8 | A save or a join snapshot while the host is switching homes | It waits for the switch. No check was found | 1 | Unknown |
-| E-12.9 | A save from a newer mod loaded by an older one, or one record that cannot be read | The block is kept as read, or the host is told before any save. From the code: an unknown version reads nothing, a failed record stops the read (records have no length, so the rest are skipped), and the next save writes only what is in memory. Every other player's record and home is gone, with no warning and no backup | 1 | Gap |
+| E-12.9 | A save from a newer mod loaded by an older one, or one record that cannot be read | The block is kept as read, or the host is told before any save. Seen 12-01 (BUG-97, open): a copy with the block's version raised to 10 read no record; a copy with its second record damaged kept the first and skipped the rest; each time the host's next save wrote only its own record, with no word to the player | 1 | Confirmed 12-01 (BUG-97); not fixed: the fix changes how a save is read and written, so it waits for the user (`BUGS.md` has the proposal) |
 | E-12.10 | A save with an older block | Upgraded with every field | 1 | Versions 5, 6 and 7 seen 11-29 (4.12); 1 to 4 not run on this build; 8 and 9 saved and loaded with the mod on, not through the mod-off and mod-removed rounds |
 | E-12.11 | A multiplayer save played offline, with `Active` off, or with the mod removed, then hosted again | The mod's block byte for byte, no item lost | 1 | Seen 11-26 (4.11), 11-29 (4.12) |
 | E-12.12 | Someone else hosts a copy of the host's save | The new host plays the old host's inventories and home; the old host joining has a record with no inventory | 1 | Gap |
@@ -361,7 +361,7 @@ Never run at all, and likely in real play:
 
 | ID | The moment | What should happen | Risk | State |
 |---|---|---|---|---|
-| E-15.1 | The host, or any player, switches to another window or minimises the game | The session carries on. Every run had TOTS_Control's `Run In Background` on, which players do not have; the mod sets nothing itself | 1 | Unknown |
+| E-15.1 | The host, or any player, switches to another window or minimises the game | The session carries on. The game itself runs in the background: with TOTS_Control's `Run In Background` off on both copies, `Application.runInBackground` was still true (the game's build setting; no mod sets it) | 1 | Seen 12-01: a minimised host (60 s) and a minimised client (30 s) kept 59-60 fps, the clocks in step and the host's packets coming every 1-2 s. A real switch of focus not seen: the PC was locked, so no window had focus |
 | E-15.2 | Three or more players: two clients seeing and racing each other, a leaver's kitchen told to a third, the Players tab above six | As with two | 2 | Homes seen with three to five copies on Direct; nearly every other feature lists "more than one client" as not seen. `3P` |
 | E-15.3 | Any Steam client: a join, an invite, a drop and recovery, a save | As on Direct | 1 | Never run (1.13, 5.11). `Steam` |
 | E-15.4 | A Steam Deck | Menus, Steam's keyboard, a join to a PC's world | 2 | Never run (6.8). `Steam` |
