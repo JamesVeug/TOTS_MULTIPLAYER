@@ -19,7 +19,8 @@ For players: [`TOTS_Multiplayer/README.md`](TOTS_Multiplayer/README.md) is the g
 | `UnityRealtimeNetworkService/RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
 | `Photon/` | Vendored Photon Realtime SDK |
 | `docs/` | Documentation: one page per system, known bugs, backlog, design alternatives |
-| `UnofficialPatch/` | A separate mod with its own solution: improvements to the game itself (bug fixes first), no multiplayer code (to move to its own repository) |
+
+Fixes for the game's own bugs are not here: they are in a separate mod, [Unofficial Patch](https://github.com/JamesVeug/TOTS_UNOFFICIALPATCH), which this mod does not need.
 
 ## Requirements
 
