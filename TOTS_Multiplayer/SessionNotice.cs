@@ -314,6 +314,19 @@ public class SessionNotice : MonoBehaviour
         }
     }
 
+    /// <summary>
+    /// BUG-96 (E-1.16): a rejoin (after a drop, a resync) asked for the host's world and it never started to arrive: the join
+    /// gave up and left the room. A player in a world is told and chooses as when the recovery gives up.
+    /// </summary>
+    internal static void OnWorldNeverCame(string why)
+    {
+        if (s_Instance != null && InWorldOrLoading(out _))
+        {
+            s_Instance.HideBanner("the host's world never came");
+            s_Instance.QueueInWorld(Kind.GaveUp, why);
+        }
+    }
+
     /// <summary>4.2: the reload could not get back into the room.</summary>
     internal static void OnResyncFailed(string why)
     {

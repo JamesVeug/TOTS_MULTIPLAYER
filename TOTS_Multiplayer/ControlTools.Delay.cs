@@ -21,7 +21,7 @@ internal static partial class ControlTools
             "arguments: the aid's state (also the status's worldActions.testDelay). In memory only.",
             (Func<string, string>)TestDelay,
             "{\"type\": \"object\", \"properties\": {" +
-            "\"seconds\": {\"type\": \"number\", \"description\": \"How long each packet is held (0.1-120).\"}, " +
+            "\"seconds\": {\"type\": \"number\", \"description\": \"How long each packet is held (0.1-600).\"}, " +
             "\"scope\": {\"type\": \"string\", \"enum\": [\"worldActions\", \"all\"], \"description\": \"Which packets (default worldActions).\"}, " +
             "\"codes\": {\"type\": \"array\", \"items\": {\"type\": \"string\"}, \"description\": \"Instead of scope: these packet codes (PacketCodes names).\"}, " +
             "\"forSeconds\": {\"type\": \"number\", \"description\": \"New packets are held for this long from now (0-600; default 0 = until off).\"}, " +
@@ -44,9 +44,9 @@ internal static partial class ControlTools
             return Json(PacketDelay.Report());
         }
 
-        if (seconds < 0.1 || seconds > 120)
+        if (seconds < 0.1 || seconds > 600)
         {
-            throw new ArgumentException("'seconds' must be 0.1-120");
+            throw new ArgumentException("'seconds' must be 0.1-600");
         }
 
         double forSeconds = Number(args, "forSeconds") ?? 0;

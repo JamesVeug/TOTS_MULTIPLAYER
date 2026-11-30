@@ -352,6 +352,9 @@ internal static partial class ControlTools
             headless = Safe(() => new
             {
                 batchMode = HeadlessServer.BatchMode,
+                // E-15.1: whether the game keeps updating while its window is not focused, and whether it has focus now
+                runInBackground = Application.runInBackground,
+                focused = Application.isFocused,
                 noGraphics = HeadlessServer.NoGraphics,
                 graphicsDevice = SystemInfo.graphicsDeviceType.ToString(),
                 targetFrameRate = Application.targetFrameRate,
@@ -557,6 +560,8 @@ internal static partial class ControlTools
         {
             phase = sync.Phase.ToString(),
             failReason = sync.FailReason,
+            // BUG-96: joins given up because the host's world never started to arrive (120 s after asking)
+            worldNeverCame = sync.WorldNeverCame,
             // 4.9: this game's build, the host's (a joiner, from the snapshot), joins refused, other plugins not shared
             build = Multiplayer.BuildIdentity.Local.Report(),
             hostBuild = sync.HostBuild?.Report(),

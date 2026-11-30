@@ -8,8 +8,10 @@ using Articy.Tots;
 using Articy.Unity;
 using Articy.Unity.Interfaces;
 using RealtimeService;
+using RealtimeService.Scripts;
 using TotS;
 using TotS.Quests;
+using TotS.Speech;
 using UnityEngine;
 
 namespace Multiplayer;
@@ -53,6 +55,11 @@ public static class QuestSync
 
         /// <summary>A quest's counter changed on a client (a catch, a pick, an item...): told, the host's total is everyone's.</summary>
         Count = 7,
+
+        /// <summary>
+        /// BUG-94: a client gave a story reward the host passed on to it (its number): told, the host stops keeping it as owed.
+        /// </summary>
+        RewardGiven = 8,
 
         /// <summary>A result: the host's changes, in order, with its fingerprint.</summary>
         Changes = 10,
@@ -112,7 +119,53 @@ public static class QuestSync
         public bool ShowMassPrompt;
         public int CounterIndex;
         public int CounterValue;
+
+        /// <summary>A reward passed on (BUG-94): its number, the same each time the host sends it, until its game says it gave it.</summary>
+        public int RewardNumber;
     }
+
+    /// <summary>
+    /// BUG-93 (E-11.1), the host: a forced dialogue or a reward placeholder it left to the client who did the step. If that
+    /// player leaves before the quest moves on, the host takes it over.
+    /// </summary>
+    private sealed class LeftPart
+    {
+        public QuestDialogueManager Manager;
+        public IQuest Quest;
+        public ArticyObject Object;
+        public bool Silently;
+        public int Actor;
+        public string UserId;
+        public string What;
+    }
+
+    /// <summary>
+    /// BUG-94 (E-11.2), the host: a story reward passed on to a client, kept until that player's game says it gave it, and sent
+    /// again while they are in the room without having said so (a player who left or dropped first gets it when back). In
+    /// memory only: not in the save.
+    /// </summary>
+    private sealed class Owed
+    {
+        public Change Reward;
+        public string UserId;
+        public string Name;
+        public float SentAt;
+        public QuestManager Quests;
+    }
+
+    private static readonly List<LeftPart> s_LeftParts = new List<LeftPart>();
+    private static readonly Dictionary<int, Owed> s_Owed = new Dictionary<int, Owed>();
+
+    // A client: the passed-on rewards it has given (their numbers), so one sent again is not given twice
+    private static readonly HashSet<int> s_GivenRewards = new HashSet<int>();
+
+    /// <summary>A passed-on reward not said to be given is sent again after this long while its player is in the room.</summary>
+    private const float OwedResendSeconds = 20f;
+
+    public static int PartsTakenOver { get; private set; }
+    public static int RewardsResent { get; private set; }
+    public static int RewardsAcknowledged { get; private set; }
+    public static int RewardsGivenTwiceSkipped { get; private set; }
 
     // ---- this game's state
     private static int s_Loading;
@@ -370,11 +423,19 @@ public static class QuestSync
         }
 
         RewardsPassedOn++;
-        Add(new Change
+        Change reward = new Change
         {
             Kind = Entry.Reward, Actor = scope, Call = call, RewardKey = rewardKey ?? "", TargetKey = targetKey ?? "", TechnicalName = technicalName ?? "",
-            ShowPrompt = showPrompt, ShowMassPrompt = showMassPrompt,
-        });
+            ShowPrompt = showPrompt, ShowMassPrompt = showMassPrompt, RewardNumber = NewRewardNumber(),
+        };
+        Add(reward);
+        string userId = WorldActionService.UserIdOf(scope);
+        if (userId != null && Singleton<QuestManager>.TryGetInstance(out QuestManager owedIn))
+        {
+            // BUG-94: kept until their game says it gave it
+            s_Owed[reward.RewardNumber] = new Owed { Reward = reward, UserId = userId, Name = NameOfActor(scope), SentAt = Time.realtimeSinceStartup, Quests = owedIn };
+        }
+
         Note($"Reward {call} \"{rewardKey}\" ({targetKey}{technicalName}) given by the story for actor {scope}: passed on to their game.");
         return true;
     }
@@ -435,6 +496,8 @@ public static class QuestSync
                 s_ActingByQuest.Clear();
             }
 
+            // BUG-93: the last other player left: the parts left to them are this game's now (it is the story's only game)
+            TakeOverLeftParts();
             return;
         }
 
@@ -447,6 +510,9 @@ public static class QuestSync
         {
             FlushPending();
         }
+
+        TakeOverLeftParts();
+        ResendOwedRewards();
 
         float now = Time.realtimeSinceStartup;
         if (now >= s_NextHeartbeat)
@@ -588,7 +654,7 @@ public static class QuestSync
     {
         reasonCode = null;
         ReadRequest(request.Data, out Op op, out ulong questId, out _, out _, out _, out Why why, out _);
-        if (op == Op.SetGlobal || op == Op.State || op == Op.Count)
+        if (op == Op.SetGlobal || op == Op.State || op == Op.Count || op == Op.RewardGiven)
         {
             return null; // told: a counter the host no longer shows is left (QuestCounters.ApplyTold logs it)
         }
@@ -626,6 +692,20 @@ public static class QuestSync
             WholeStatesAsked++;
             Note($"{request.RequesterName} asked for the whole story: sent.");
             return quests != null ? WholeStateResult(quests) : Result(Op.WholeState, null);
+        }
+
+        if (op == Op.RewardGiven)
+        {
+            // BUG-94: no longer owed
+            int number = count.Index;
+            if (s_Owed.TryGetValue(number, out Owed owed))
+            {
+                s_Owed.Remove(number);
+                RewardsAcknowledged++;
+                Note($"{request.RequesterName} gave the story's reward \"{owed.Reward.RewardKey}\" (#{number}): no longer owed.");
+            }
+
+            return Result(Op.Changes, w => w.Write(0));
         }
 
         // Changes the host made itself before this request go out first, in order
@@ -932,6 +1012,16 @@ public static class QuestSync
             return;
         }
 
+        if (change.RewardNumber != 0 && !s_GivenRewards.Add(change.RewardNumber))
+        {
+            // BUG-94: sent again before the host heard this game gave it: not given twice, said again
+            RewardsGivenTwiceSkipped++;
+            Note($"Reward {change.Call} \"{change.RewardKey}\" (#{change.RewardNumber}) given here already; telling the host again.");
+            TellRewardGiven(change.RewardNumber);
+            return;
+        }
+
+        TellRewardGiven(change.RewardNumber);
         RewardsGivenHere++;
         try
         {
@@ -1249,6 +1339,9 @@ public static class QuestSync
                 questId = r.ReadUInt64();
                 count = (r.ReadInt32(), r.ReadInt32(), r.ReadBoolean());
                 break;
+            case Op.RewardGiven:
+                count = (r.ReadInt32(), 0, false);
+                break;
             case Op.SetGlobal:
                 (name, value) = ReadValue(r);
                 break;
@@ -1301,6 +1394,7 @@ public static class QuestSync
                         w.Write(change.TechnicalName ?? "");
                         w.Write(change.ShowPrompt);
                         w.Write(change.ShowMassPrompt);
+                        w.Write(change.RewardNumber);
                         break;
                     case Entry.Counter:
                         w.Write(change.QuestId);
@@ -1347,6 +1441,7 @@ public static class QuestSync
                     change.TechnicalName = r.ReadString();
                     change.ShowPrompt = r.ReadBoolean();
                     change.ShowMassPrompt = r.ReadBoolean();
+                    change.RewardNumber = r.ReadInt32();
                     break;
                 case Entry.Counter:
                     change.QuestId = r.ReadUInt64();
@@ -1437,6 +1532,157 @@ public static class QuestSync
     }
 
     /// <summary>For multiplayer_quests and the status.</summary>
+    // ------------------------------------------------------------------ BUG-93, BUG-94: a player who leaves before the story reaches them
+
+    /// <summary>
+    /// The host, from <c>QuestDialogueManager.QuestActivated</c>'s patch: a forced dialogue or a reward placeholder left to the
+    /// client who did the step (<see cref="ActsHere"/> false here). Kept until the quest moves on, or the host takes it over.
+    /// </summary>
+    internal static void NoteLeftPart(QuestDialogueManager manager, IQuest quest, ArticyObject articyObject, bool startSilently, string what)
+    {
+        if (!WorldActionService.InSharedWorld || !WorldActionService.LocalIsHost || manager == null || quest == null || s_Loading > 0)
+        {
+            return;
+        }
+
+        int actor = ActorOf(quest.ID);
+        string userId = WorldActionService.UserIdOf(actor);
+        if (userId == null || actor == WorldActionService.LocalActorNumber)
+        {
+            return;
+        }
+
+        s_LeftParts.RemoveAll(p => p.Quest == quest && p.Object == articyObject);
+        s_LeftParts.Add(new LeftPart { Manager = manager, Quest = quest, Object = articyObject, Silently = startSilently, Actor = actor, UserId = userId, What = what });
+    }
+
+    /// <summary>
+    /// BUG-93 (E-11.1), every frame on the host: a part left to a client that has left the room while its quest is still active is
+    /// the host's now (the player who did the step stayed its actor, so every game skipped it until a load), played once the
+    /// host's player is free.
+    /// </summary>
+    private static void TakeOverLeftParts()
+    {
+        if (s_LeftParts.Count == 0)
+        {
+            return;
+        }
+
+        for (int i = s_LeftParts.Count - 1; i >= 0; i--)
+        {
+            LeftPart part = s_LeftParts[i];
+            if (part.Manager == null || part.Quest == null || part.Quest.State != QuestState.Active)
+            {
+                s_LeftParts.RemoveAt(i); // the quest moved on (the player did it), or its world is gone
+                continue;
+            }
+
+            if (WorldActionService.UserIdOf(part.Actor) != null || !HostPlayerFree())
+            {
+                continue; // still theirs, or the host is busy: later
+            }
+
+            s_LeftParts.RemoveAt(i);
+            int local = WorldActionService.LocalActorNumber;
+            s_ActingByQuest[part.Quest.ID] = local;
+            PartsTakenOver++;
+            Note($"{part.What}: the player who did the step (actor {part.Actor}) left before it; the host takes it over.");
+            try
+            {
+                RunAs(local, () => part.Manager.QuestActivated(part.Quest, part.Object, part.Silently));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Quests] Taking over {part.What} failed: {e}");
+            }
+        }
+    }
+
+    /// <summary>The host's player is out and about (not in a dialogue, a menu, a cutscene or a night).</summary>
+    private static bool HostPlayerFree()
+    {
+        return Singleton<GameStateManager>.TryGetInstance(out GameStateManager states) && states != null &&
+               states.StateCapabilityTimeState == GameStateManager.IStateCapabilityTimeScale.TimeState.DateTimeRunning;
+    }
+
+    private static int NewRewardNumber()
+    {
+        int number;
+        do
+        {
+            number = UnityEngine.Random.Range(1, int.MaxValue);
+        }
+        while (s_Owed.ContainsKey(number));
+
+        return number;
+    }
+
+    private static string NameOfActor(int actor)
+    {
+        string userId = WorldActionService.UserIdOf(actor);
+        IPlayer player = WorldActionService.PlayerByUserId(userId);
+        return player?.Name ?? $"actor {actor}";
+    }
+
+    /// <summary>
+    /// BUG-94 (E-11.2), every frame on the host: a passed-on reward its player's game has not said it gave is sent again, as a
+    /// change for that player's actor now, while they are in the room (after a leave or a drop, once they are back). A reward
+    /// of another world (the host loaded a save since) is dropped.
+    /// </summary>
+    private static void ResendOwedRewards()
+    {
+        if (s_Owed.Count == 0)
+        {
+            return;
+        }
+
+        float now = Time.realtimeSinceStartup;
+        Singleton<QuestManager>.TryGetInstance(out QuestManager quests);
+        foreach (KeyValuePair<int, Owed> pair in s_Owed.ToList())
+        {
+            Owed owed = pair.Value;
+            if (owed.Quests == null || owed.Quests != quests)
+            {
+                s_Owed.Remove(pair.Key);
+                continue;
+            }
+
+            if (now - owed.SentAt < OwedResendSeconds)
+            {
+                continue;
+            }
+
+            IPlayer player = WorldActionService.PlayerByUserId(owed.UserId);
+            if (player == null)
+            {
+                continue; // away: when back
+            }
+
+            owed.SentAt = now;
+            RewardsResent++;
+            Change again = new Change
+            {
+                Kind = Entry.Reward, Actor = player.ActorID, Call = owed.Reward.Call, RewardKey = owed.Reward.RewardKey, TargetKey = owed.Reward.TargetKey,
+                TechnicalName = owed.Reward.TechnicalName, ShowPrompt = owed.Reward.ShowPrompt, ShowMassPrompt = owed.Reward.ShowMassPrompt,
+                RewardNumber = owed.Reward.RewardNumber,
+            };
+            Add(again);
+            Note($"The story's reward \"{owed.Reward.RewardKey}\" (#{owed.Reward.RewardNumber}) for {player.Name}: their game has not said it gave it; sent again.");
+        }
+    }
+
+    /// <summary>A client: tells the host it gave a passed-on reward (BUG-94).</summary>
+    private static void TellRewardGiven(int number)
+    {
+        if (number == 0 || !Following)
+        {
+            return;
+        }
+
+        byte[] data = Request(Op.RewardGiven, w => w.Write(number));
+        WorldActionService.Request(WorldActionKind.Quest, "", "quests", NextTarget(Op.RewardGiven), data, "reward given");
+    }
+
     public static object Report() => new
     {
         following = Following,
@@ -1454,6 +1700,14 @@ public static class QuestSync
         refusedHere = RefusedHere,
         rewardsPassedOn = RewardsPassedOn,
         rewardsGivenHere = RewardsGivenHere,
+        // BUG-94: the host's passed-on rewards not said to be given yet, sent again, said given; a client's sent-again ones skipped
+        rewardsOwed = s_Owed.Values.Select(o => $"#{o.Reward.RewardNumber} {o.Reward.RewardKey} for {o.Name} ({o.UserId}), sent {Time.realtimeSinceStartup - o.SentAt:0} s ago").ToList(),
+        rewardsResent = RewardsResent,
+        rewardsAcknowledged = RewardsAcknowledged,
+        rewardsGivenTwiceSkipped = RewardsGivenTwiceSkipped,
+        // BUG-93: forced dialogues and reward placeholders left to a client, and those the host took over when that player left
+        partsLeftToOthers = s_LeftParts.Select(p => $"{p.What} for actor {p.Actor}").ToList(),
+        partsTakenOver = PartsTakenOver,
         skippedNotActing = SkippedNotActing,
         mismatches = Mismatches,
         checksDeferred = ChecksDeferred,

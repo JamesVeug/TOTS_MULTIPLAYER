@@ -72,6 +72,9 @@ internal static partial class ControlTools
             testInJoinSnapshot = new { armed = HostSaves.TestSaveInJoinSnapshot?.ToString(), outcome = HostSaves.TestSaveInJoinSnapshotOutcome },
             // BUG-91: saves asked for while a join snapshot held the save manager, and how many of them were written after it
             heldForJoinSnapshot = HostSaves.SavesHeldForSnapshot,
+            // BUG-95: a client's clean quits that sent the host their last changes first, and the last one
+            cleanQuits = CleanLeave.Sent,
+            lastCleanQuit = CleanLeave.Last,
             heldSavesWritten = HostSaves.HeldSavesWritten,
             lastCollect,
             handItemsWritten = HostSaves.HandItemsWritten,

@@ -364,7 +364,7 @@ The host's save keeps everything that is yours in their world: your backpack, co
 
 ### Leaving and coming back
 
-- **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual.
+- **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual. In someone else's world it takes a moment longer: your game first passes on what you just did, so it is there when you come back.
 - **To come back**, join again with the same room name once the host is playing.
 - **Your things wait for you in the host's world**, where you left them: your backpack, coins, letters, clubs and the rest. That stays true if the host plays the world on their own in between, saves it, or even plays it without this mod.
 - **When the host leaves** (or their game closes), or you can't get back in, or the host removes you, you are told why and given three choices. Each one first keeps your copy of the world as a new save of your own (it never replaces one of your saves):
@@ -373,7 +373,7 @@ The host's save keeps everything that is yours in their world: your backpack, co
   - **Save and exit game**: close the game.
 
   Your saved copy is separate from the host's world: what you do in it does not reach them. To play together again, join once the host is back. If you are busy (talking, in a cutscene, asleep), the question waits until you are free.
-- **If someone's internet drops, everyone waits a minute for them.** For the one who dropped, "Connection lost. Reconnecting…" shows at the top of the screen and the game tries to get them back for a minute; if it does, the host's world loads again and they carry on. When it's the host who dropped, the others wait that minute too and join again by themselves once the host is back. If the minute runs out, the others get the three choices above, and the host is told "Could not reconnect. The other players can no longer reach your world." with **Save**, which saves the world and carries on with it on your own (you can host it again from the pause menu). On **Direct** the host's game doesn't notice its own connection going: it just sees the others leave.
+- **If someone's internet drops, everyone waits a minute for them.** For the one who dropped, "Connection lost. Reconnecting…" shows at the top of the screen and the game tries to get them back for a minute; if it does, the host's world loads again and they carry on. If they get back in but the host's world does not start to come within two minutes, they get the three choices above. When it's the host who dropped, the others wait that minute too and join again by themselves once the host is back. If the minute runs out, the others get the three choices above, and the host is told "Could not reconnect. The other players can no longer reach your world." with **Save**, which saves the world and carries on with it on your own (you can host it again from the pause menu). On **Direct** the host's game doesn't notice its own connection going: it just sees the others leave.
 
 ### Playing without Steam (Direct)
 

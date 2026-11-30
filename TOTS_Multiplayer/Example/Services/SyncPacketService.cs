@@ -58,6 +58,12 @@ namespace RealtimeService
         // How long a joiner waits for the next piece of the snapshot once the first has come
         private const float LateChunkSeconds = 15f;
 
+        // BUG-96 (E-1.16): how long a joiner waits for the first piece once it has asked (the menu's join waits as long)
+        private const float FirstChunkSeconds = 120f;
+
+        /// <summary>Joins given up because the host's world never started to arrive (BUG-96).</summary>
+        public int WorldNeverCame { get; private set; }
+
         public JoinPhase Phase { get; private set; } = JoinPhase.None;
 
         /// <summary>Why the last join failed, until the next join.</summary>
@@ -256,6 +262,34 @@ namespace RealtimeService
                 (Multiplayer.RoomPassword.IsSet ? ", with this game's room password. " : ". ") +
                 "Incoming packets stay parked until the world has loaded.");
             m_RealtimeLayer.SendCustomPacket(PacketCodes.RequestSyncServices, JoinRequest(), host.ActorID);
+            WatchForFirstChunk(m_RoomGeneration).Forget();
+        }
+
+        /// <summary>
+        /// BUG-96 (E-1.16): fails the join if the host's snapshot has not started to arrive within <see cref="FirstChunkSeconds"/>.
+        /// Only the menu's join had a limit; a rejoin after a drop (and a resync's) stayed in the room, every packet parked,
+        /// for good, the banner gone after 150 s. A player in a world is then told, with the choices to save their copy.
+        /// </summary>
+        private async UniTaskVoid WatchForFirstChunk(int generation)
+        {
+            float deadline = Time.realtimeSinceStartup + FirstChunkSeconds;
+            while (generation == m_RoomGeneration && Phase == JoinPhase.WaitingForSnapshot && Transfer == null)
+            {
+                if (Time.realtimeSinceStartup > deadline)
+                {
+                    WorldNeverCame++;
+                    string why = $"the host's world did not start to arrive within {FirstChunkSeconds:0} s of asking for it";
+                    Fail(why);
+                    if (RealtimeManager.Instance != null && RealtimeManager.Instance.GetComponent<SyncPacketService>() == this)
+                    {
+                        Multiplayer.SessionNotice.OnWorldNeverCame(why);
+                    }
+
+                    return;
+                }
+
+                await UniTask.Yield();
+            }
         }
 
         /// <summary>

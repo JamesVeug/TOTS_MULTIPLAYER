@@ -1,6 +1,10 @@
 # 0.1.0
 Unreleased prototype.
 
+- Fixed: when the player who did a step of the tale left before its conversation started by itself (Old Noakes sending you to the pond, for one), nobody got it until the host loaded the game again. The host now gets it.
+- Fixed: a reward from the tale for a step a friend did could be lost if they left or lost their connection at that moment. They now get it when they come back (while the host's game is still running).
+- Fixed: when you quit a friend's world to the main menu, what you had done in the last second or two (something you picked up, something you put away in your own home) could be missing the next time you joined. Quitting now waits a moment for it to reach the host.
+- Fixed: if your game lost its connection and the host's world then never came back, it waited for ever. After two minutes you are now told that it could not reconnect, and choose how to save and go on.
 - Fixed: with **Everyone Goes To Bed** on, a player in bed waited for ever when the only other player was in a menu or a conversation: the clock stopped and midnight never came. Time now runs on while someone waits in bed, so at midnight everyone goes to sleep (the player who was busy as soon as they are done).
 - Fixed: a friend whose game reconnected (or got back in step with the host's) during the night found their clock stopped in the morning and missed the next nights' start. It now runs on, and the next night comes for them as for everyone.
 - Fixed: the host's save (the night's save, or one from the menu) could be skipped without a word when a friend joined in that very moment. It is now written a moment later.

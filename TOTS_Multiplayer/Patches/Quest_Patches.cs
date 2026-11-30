@@ -193,7 +193,7 @@ public static class Quest_Patches
     /// </summary>
     [HarmonyPatch(typeof(QuestDialogueManager), nameof(QuestDialogueManager.QuestActivated))]
     [HarmonyPrefix]
-    private static bool QuestDialogueManagerActivated_Prefix(IQuest quest, ArticyObject articyObject)
+    private static bool QuestDialogueManagerActivated_Prefix(QuestDialogueManager __instance, IQuest quest, ArticyObject articyObject, bool startSilently)
     {
         bool playerOnly = articyObject is Dialogue
             ? !(articyObject is IObjectWithFeatureForcedDialogueOnInteraction) && !(articyObject is IObjectWithFeatureQuestDialoguePrompt) &&
@@ -204,7 +204,9 @@ public static class Quest_Patches
             return true;
         }
 
-        QuestSync.Note($"{articyObject?.TechnicalName}: {(articyObject is Dialogue ? "forced dialogue" : "reward")} left to the player who did the step.");
+        string what = $"{articyObject?.TechnicalName}: {(articyObject is Dialogue ? "forced dialogue" : "reward")}";
+        QuestSync.Note($"{what} left to the player who did the step.");
+        QuestSync.NoteLeftPart(__instance, quest, articyObject, startSilently, what); // BUG-93: the host takes it over if they leave
         return false;
     }
 

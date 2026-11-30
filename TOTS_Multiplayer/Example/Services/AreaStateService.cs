@@ -1280,6 +1280,69 @@ namespace RealtimeService
 
         private readonly Dictionary<string, float> m_LastPeriodicAt = new Dictionary<string, float>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// BUG-95 (E-2.5): a client about to quit sends a final snapshot of each area it owns that changed since its last one
+        /// (the periodic ones go every 5 s). Answers how many it sent; stops at <paramref name="deadline"/> (real time).
+        /// </summary>
+        public async UniTask<int> SendFinalsBeforeLeaving(float deadline)
+        {
+            if (!IsGame || !IsSyncedClient)
+            {
+                return 0;
+            }
+
+            List<string> owned = NoteOwnership();
+            if (owned.Count == 0)
+            {
+                return 0;
+            }
+
+            while ((m_Capturing || !CanCapture()) && Time.realtimeSinceStartup < deadline)
+            {
+                await UniTask.Yield(); // a periodic write under way, or the game saving
+            }
+
+            int sent = 0;
+            int generation = m_RoomGeneration;
+            m_Capturing = true;
+            try
+            {
+                foreach (string key in owned)
+                {
+                    StreamingScene scene = FindScene(key);
+                    if (Time.realtimeSinceStartup >= deadline || scene?.StreamedScene == null || !IsLive(scene) || !CanCapture())
+                    {
+                        continue;
+                    }
+
+                    string name = AreaClaimService.SceneName(scene, key);
+                    AreaState state = await CaptureLive(scene, key, name, AreaState.StateKind.OwnerFinal, 0, $"{LocalName} (leaving the room)");
+                    if (state == null || generation != m_RoomGeneration || !IsSyncedClient)
+                    {
+                        continue;
+                    }
+
+                    string hash = AreaState.HashOf(state.Buffer);
+                    if (m_LastSentHash.TryGetValue(key, out string last) && last == hash)
+                    {
+                        continue; // the host has this one
+                    }
+
+                    m_LastSentHash[key] = hash;
+                    SendStateToHost(state);
+                    FinalsSent++;
+                    sent++;
+                    Record($"{name}: leaving the room as its owner: sent the final snapshot to the host ({state.BufferLength:N0} bytes, hash {hash}).");
+                }
+            }
+            finally
+            {
+                m_Capturing = false;
+            }
+
+            return sent;
+        }
+
         /// <summary>Writes each owned area that is due (every <see cref="PeriodicSeconds"/>) and sends those that changed.</summary>
         private async UniTaskVoid SendPeriodic(List<string> owned, int generation)
         {

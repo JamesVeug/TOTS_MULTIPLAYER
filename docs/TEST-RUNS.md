@@ -2,6 +2,20 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — E-11.1 (BUG-93), E-11.2 (BUG-94), E-2.5 and E-13.1 (BUG-95), E-1.16 (BUG-96): players who leave or drop at a bad moment, Direct, two copies on one machine
+
+Saves backed up first (`20261201-042549-before-edge-cases`); nothing was saved in these runs (no night, no choice pressed on the prompts). A hosts its latest save (the 1st of Autumn, the main tale at "Find and ask Old Noakes about the missing Book of Rules", `Dlg_2F520AA1` active), B joins by `127.0.0.1:7777`. Two builds before the fixes, two with them (the E-11.1 fix needed a second build: with B gone the host was alone, so the "shared world" frame work skipped the take-over).
+
+| Check | Before | After |
+|---|---|---|
+| E-11.1: B holds world action answers 13 s, asks the host to complete Old Noakes' prompt (`multiplayer_test_quest {op: complete, pin: 0}`), leaves 2 s later | The host: "Dlg_3890147A: forced dialogue left to the player who did the step", then nothing: no dialogue on the host in 40 s, the pond step active with nobody to play it. BUG-93 | "the player who did the step (actor 2) left before it; the host takes it over" 1.4 s after the leave; Old Noakes' "Catch three fish..." open on the host; played out |
+| E-11.2: B rejoins, holds answers 13 s, completes the pond step, leaves 2 s later, rejoins | The host passed on three rewards for actor 3 (`Reward_MTV_Completion_Fishing_Recipe`, `_Deco`, the rod's); at the rejoin B had no rod, 3 recipes, `rewardsGivenHere` 0. BUG-94 | The three owed (`rewardsOwed`), sent again once B was back (`rewardsResent` 6: the first resend fell in B's join), given once ("from the story given here"), the Beginner Rod in B's tools and its record, 4 recipes, `rewardsAcknowledged` 3, `rewardsGivenTwiceSkipped` 0 |
+| E-2.5 and E-13.1: B, showing and deciding its own home, gains a Carrot (`debug_give`), puts a Rhubarb into its own pantry (`multiplayer_test_storage_move`) and quits to the main menu at once (`/saves/load`, the Lorebook's quit) | The host's record of B: no Carrot, Rhubarb 2 (its last message 67 s old); its copy of B's home: Pantry 8. B's log: the move done there as decider, then "quitting the game so leave the room". BUG-95 | "Clean quit (BUG-95): quit to the main menu after 0.65 s: inventory sent; sent the host a snapshot of your home ... Pantry 9"; the host's record: Carrot 1, Rhubarb 1; its copy: Pantry 9; B rejoined with both |
+| E-1.16: B holds every `SnapshotChunk` it receives 400 s (`multiplayer_test_delay {codes}`), then `multiplayer_test_drop {seconds: 5}` | Rejoined, `WaitingForSnapshot` at 222 s, still in the room, the banner gone at about 150 s, nothing said. BUG-96 | "the host's world did not start to arrive within 120 s of asking for it": out of the room at about 140 s from the drop, the prompt "Could not reconnect to the host." with its three choices on screen (screenshot) |
+| Logs | No exception on either game | No exception |
+
+**Not covered:** E-11.1's other player parts (a teleport, a cost, a cutscene component) and a third player taking over; E-11.2 after the host restarted (owed rewards are kept in memory only, by design for now) and a drop (the same path as the leave); E-2.5 with **Exit** (the same prefix), with owned areas (the host loaded every area: no client-owned area), and a drop (E-2.6, still a gap); E-1.16 on Photon or Steam, and a first piece that comes after the 120 s.
+
 ## 2026-12-01 — E-9.2 (BUG-90), E-1.3 (BUG-91), E-9.4 (BUG-92): a resync in the night, a save during a join, a bed under "everyone to bed", Direct, two copies on one machine
 
 The saves were backed up first (`20261201-042549-before-edge-cases`); the host's nights wrote autosaves, discarded at the end. A hosts its latest save on Direct, B joins by `127.0.0.1:7777`. Three builds: the first as before, the second with BUG-90's fix and E-1.3's test aid, the third with BUG-91's and BUG-92's fixes.

@@ -57,9 +57,9 @@ Suspected defects that cost a player something (Gap, risk 1). Confirm each in ga
 3. ~~**E-1.3**~~ The host's save was skipped without a word when it landed during a join: BUG-91, fixed and seen 2026-12-01.
 4. ~~**E-9.2**~~ A client that reloaded the host's world during a night kept the old night: BUG-90, fixed and seen 2026-12-01.
 5. ~~**E-9.4**~~ With "Everyone goes to bed" on, one player sitting in a menu stopped the clock for everyone: BUG-92, fixed and seen 2026-12-01.
-6. **E-11.1**, **E-11.2** The player who did a story step leaves: its forced dialogue or reward is nobody's.
-7. **E-2.5**, **E-2.6**, **E-13.1** Nothing is sent on leaving, so a clean quit loses the same last second as a crash; a move in a client-decided home can end in neither place or both.
-8. **E-1.16** A rejoin after a drop whose world never arrives has no time limit.
+6. ~~**E-11.1**, **E-11.2**~~ The player who did a story step left: its forced dialogue or reward was nobody's: BUG-93, BUG-94, fixed and seen 2026-12-01.
+7. ~~**E-2.5**~~, **E-2.6**, ~~**E-13.1**~~ Nothing was sent on a clean quit: BUG-95, fixed and seen 2026-12-01. A drop still sends nothing (E-2.6, and E-13.1 for a drop).
+8. ~~**E-1.16**~~ A rejoin after a drop whose world never arrived had no time limit: BUG-96, fixed and seen 2026-12-01.
 9. **E-12.13**, **E-12.12**, **E-3.6** A player's record is tied to the transport and the settings file, and to who hosts.
 10. **E-15.1** Every run so far had TOTS_Control keeping the game running without focus. What a host who switches to another window does to the session is unknown.
 
@@ -91,7 +91,7 @@ Never run at all, and likely in real play:
 | E-1.13 | The world arrives damaged (length or hash wrong) | As E-1.12 | 2 | Written (the aid only drops or delays) |
 | E-1.14 | The joiner quits or drops during the transfer or the load | The host stops sending; the joiner ends at the menu or offline in the loaded world | 2 | Seen 11-19 (G-03), 11-22 (soak) |
 | E-1.15 | The host quits or crashes during the transfer or the joiner's load | The joiner is told, and is not left playing a half-joined world as if it were shared | 2 | Written |
-| E-1.16 | A rejoin after a drop whose world never starts to arrive | It gives up and says so. From the code: only a menu join and a resync have the 120 s limit; after a drop's rejoin nothing times out, the banner hides at 150 s and the game stays in the room holding every packet | 1 | Gap |
+| E-1.16 | A rejoin after a drop whose world never starts to arrive | It gives up and says so. Was BUG-96: nothing timed out; seen 12-01 still in the room at 222 s, the banner gone at 150 s. Now every join gives up 120 s after asking with no piece in, and a player in a world gets "Could not reconnect to the host" with the save choices | 1 | Seen fixed 12-01 (BUG-96, the delay aid holding the snapshot): failed at 120 s, the prompt shown |
 | E-1.17 | The host never answers the join | The join gives up (30 s to ask, 120 s for the world) and says so | 2 | Written; not seen (G-02) |
 | E-1.18 | The room is full | "The room is full", no retry | 3 | Seen on Direct 11-26; Photon and Steam not |
 | E-1.19 | No password, a wrong one, removed and blocked, another build or other mods | Told in the menu in words; the joiner's own world untouched | 3 | Seen with the test aids (4.9, 5.9, 5.5); a real older build or game version, and a build refusal's words in the menu, not seen |
@@ -112,7 +112,7 @@ Never run at all, and likely in real play:
 | E-2.2 | It fails for over 60 s | "Could not reconnect" with the three save choices | 2 | Seen on Photon 11-22, 11-29; not on Direct |
 | E-2.3 | A drop in the middle of a world action (a storage move, gift, purchase, cooking commit, harvest, letter) | No item lost or doubled on either game (4.4's open "done means") | 1 | Written; only a pantry take seen (soak 11-22) |
 | E-2.4 | A client's process is killed | Its hobbit goes within about 10 s, the record stays, its kitchen, villager, fish shadow and decorate hand are freed, a rejoin starts from the record | 1 | Seen on Photon (G-21, soak); the freed holds only for a clean leave (A-06, G-18); on Direct only a simulated drop |
-| E-2.5 | A clean quit to the menu | The player's last changes reach the host first. From the code: nothing is sent on leaving, so a quit loses what a crash does: about 1 s of inventory, 2 s of a home's edits, 5 s of owned areas and progress | 1 | Gap |
+| E-2.5 | A clean quit to the menu | The player's last changes reach the host first. Was BUG-95: nothing was sent on leaving (seen 12-01: a Carrot gained just before the quit missing from the host's record). Now the quit waits (at most 4 s) while the client sends its inventory, a changed home and owned areas | 1 | Seen fixed 12-01 (BUG-95): the quit 0.65 s later, the Carrot in the record and back at the rejoin. An exit (not the menu) and owned areas not run |
 | E-2.6 | A pick, catch or harvest, then a drop within a second | The item is in the player's record. Now the world half is the host's at once and the backpack half only comes with the next inventory message (0.3 to 1 s) | 1 | Gap (a known window) |
 | E-2.7 | A connection that fails again and again (poor Wi-Fi) | Each time recovers; never two hobbits. A second resync within 120 s is only logged: check the games still agree | 2 | Unknown |
 | E-2.8 | A drop during a join, or during the reload that follows a rejoin | It ends in the room or at the prompt, never in between | 2 | Unknown |
@@ -290,8 +290,8 @@ Never run at all, and likely in real play:
 
 | ID | The moment | What should happen | Risk | State |
 |---|---|---|---|---|
-| E-11.1 | The player who did a step leaves before its part "to the player" is done (a forced dialogue, a reward, a teleport, a cost) | The host takes it over. From the code (`QuestSync.ActsHere`): the departed player stays the actor, every other game skips the part, and only a load clears it | 1 | Gap |
-| E-11.2 | A story reward passed to a client that drops before it arrives | Given at the rejoin. Now the host has skipped it and the rejoin does not replay it | 1 | Gap |
+| E-11.1 | The player who did a step leaves before its part "to the player" is done (a forced dialogue, a reward, a teleport, a cost) | The host takes it over. Was BUG-93: the departed player stayed the actor and every game skipped the part (seen 12-01: Old Noakes' pond dialogue never came to the host). Now the host takes over a forced dialogue or reward placeholder left to a player who left | 1 | Seen fixed 12-01 (BUG-93): the dialogue on the host 1.4 s after the leave. A teleport, a cost, a cutscene component still not taken over (Gap) |
+| E-11.2 | A story reward passed to a client that drops before it arrives | Given at the rejoin. Was BUG-94: the host skipped it and the rejoin did not replay it (seen 12-01: three rewards lost). Now owed on the host until the player's game says it gave it, sent again while they are in the room | 1 | Seen fixed 12-01 (BUG-94): a leave 2 s after the step, the three given once at the rejoin. A rejoin after the host restarted loses them (kept in memory only) |
 | E-11.3 | A story cutscene with one player busy or idle | The host holds the story until everyone has watched, at most 60 s after the first to finish | 2 | Hold and deferral seen 11-22; the 60 s limit never |
 | E-11.4 | A shared cutscene nobody has finished: the 60 s starts only at the first to finish | The story is not held for good | 2 | Written |
 | E-11.5 | A player leaves, drops or joins during the hold | A leaver is not counted; a joiner is, up to the limit; whether the joiner's load plays the cutscene is not known | 2 | Written; Unknown (the joiner) |
@@ -327,7 +327,7 @@ Never run at all, and likely in real play:
 
 | ID | The moment | What should happen | Risk | State |
 |---|---|---|---|---|
-| E-13.1 | A store move in a home a client decides, then a drop or quit | The item is in one place. From the code: the host learns the backpack half in about 1 s and the store half in 2 s, so a leave between the two leaves it in neither or in both | 1 | Gap |
+| E-13.1 | A store move in a home a client decides, then a drop or quit | The item is in one place. Was BUG-95 for a quit: neither half reached the host (seen 12-01). Now a clean quit sends both | 1 | Seen fixed 12-01 for a quit (BUG-95): the Rhubarb in the client's pantry on the host, not in its backpack. A drop still sends nothing: Gap |
 | E-13.2 | The decider leaves the room holding an item | The host keeps its last copy, the item where last placed | 2 | Seen 11-29 (A-18c) |
 | E-13.3 | The decider leaves the home with a visitor inside; the decider drops instead | Handed to the next player showing it; a request passed on to a gone decider times out after 10 s with the item put back | 2 | The hand-on seen 11-29; the drop Written |
 | E-13.4 | Two editors in one home | The decider decides | 2 | A visitor's placement seen 11-29; a same-moment race, a styling change and a store move by a visitor not seen |

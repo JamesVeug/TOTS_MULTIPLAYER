@@ -119,6 +119,9 @@ internal static class HomeDeciders
     /// <summary>Whether this game (a client) decides the home it shows.</summary>
     public static bool DecidesShownHome => DecidesHere(HomeRules.ShownKey);
 
+    /// <summary>The decider changed the home it shows since its last snapshot (sent 2 s after a change).</summary>
+    public static bool ChangeWaiting => s_DirtyAt >= 0f;
+
     /// <summary>
     /// The home a request is routed by (the host passes it on to that home's decider): a home action's home that is not told
     /// (<see cref="HomeRules.ExemptFromRule"/>), or the home a copy is asked of. Null: routed as before (A-18b). The host's
