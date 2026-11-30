@@ -23,7 +23,7 @@ For players: [`TOTS_Multiplayer/README.md`](TOTS_Multiplayer/README.md) is the g
 
 ## Requirements
 
-- *Tales of the Shire* (Steam) with BepInEx 5 installed
+- *Tales of the Shire* (Steam) with the [BepInEx Pack for Tales of the Shire](https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6) installed from Nexus Mods: the build of BepInEx 5 made for this game, which every Tales of the Shire mod needs
 - The [ModdingTools mod](https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3/), installed in the game; it is needed to build and to run
 
 ## Building

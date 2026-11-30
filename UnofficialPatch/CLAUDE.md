@@ -31,6 +31,7 @@ dotnet build UnofficialPatch.sln                                 # build AND dep
 ## Conventions
 
 - **Every change to the game is noted in `UnofficialPatch/README.md`**, in the same change as the code: a new patch, a patch that changes what it does, or one removed. The README is player-facing (it ships in the package), so it must always list exactly what this mod changes in the game. Its "Changes to the game" has three bullet lists: **What's new** (something the game did not have), **What's changed** (game behaviour made different on purpose), **Bug fixes**. One short, plain bullet per change, said to a player (no class or method names). Every bullet is relative to the game without any mods, never to an earlier version of this mod: when a patch changes, rewrite its bullet; an empty list says "Nothing yet."
+- Every Tales of the Shire mod's README recommends installing the [BepInEx Pack for Tales of the Shire](https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6) from Nexus Mods to play mods (the user, 2026-11-30); keep it in any README or install step written here.
 - `CHANGELOG.md` is the version history: under each version, the same three lists, holding only what that version changed, with short bullets too.
 - One file per game area, `Patches/<Area>_Patches.cs`, static `[HarmonyPatch]` classes applied in bulk by `Plugin.Awake`.
 - Read the game's code before writing a patch: ILSpy output is in the multiplayer repository's `Decompiled/` (git-ignored, copyrighted: never commit it or copy game code here). For a transpiler, check real IL.

@@ -24,7 +24,7 @@ Everything this mod changes, compared with the game without any mods.
 
 ## Install
 
-Install BepInEx 5, then copy the `UnofficialPatch` folder into `BepInEx\plugins\`.
+First install the [BepInEx Pack for Tales of the Shire](https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6) from Nexus Mods: every Tales of the Shire mod needs it to load. Then copy the `UnofficialPatch` folder into the game folder's `BepInEx\plugins\`.
 
 ## Removing the mod
 
