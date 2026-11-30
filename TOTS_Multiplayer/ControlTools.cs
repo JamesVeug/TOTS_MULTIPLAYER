@@ -237,6 +237,7 @@ internal static partial class ControlTools
         RegisterBackground(addTool);
         RegisterMenu(addTool);
         RegisterPlayers(addTool);
+        RegisterFriends(addTool);
         RegisterUiTree(addTool);
         RegisterHomes(addTool);
         RegisterLetters(addTool);

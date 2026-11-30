@@ -118,6 +118,19 @@ namespace RealtimeService.Scripts.SteamLayer
             m_RoomOperationRunning = true;
             try
             {
+                // A friend's room (an invite or Join Game in Steam, SteamService.Friends.cs): its lobby is known, no search
+                Lobby friendLobby;
+                if (TakeFriendLobby(roomName, out friendLobby))
+                {
+                    Log("Joining a friend's room: " + roomName + " (lobby " + friendLobby.Id + ")");
+                    Result viaFriend = await JoinLobby(friendLobby, roomName);
+                    if (!viaFriend)
+                    {
+                        LogError("[" + viaFriend.ErrorCode + "] " + viaFriend.Message);
+                    }
+                    return viaFriend;
+                }
+
                 Log("Looking for room: " + roomName);
                 LobbySearch search = await FindLobbies(roomName);
                 if (!search.Result)

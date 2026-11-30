@@ -356,6 +356,7 @@ namespace RealtimeService.Scripts.SteamLayer
         protected override void OnServiceUpdate()
         {
             ServiceBrowsing(); // 5.9 part 3, SteamService.Browsing.cs
+            ServiceFriends(); // F-57, SteamService.Friends.cs
         }
 
         #endregion

@@ -99,7 +99,7 @@ Grouped to match `BACKLOG.md` milestones.
 | F-54 | ~~Kick / ban from the UI~~ (done 2026-11-26: the Lorebook's Players tab's Remove and Remove and block, the block until the host's room ends; `BACKLOG.md` 5.5) |
 | F-55 | ~~Connection status and error dialogs~~ (done by earlier work, closed 2026-11-26: `SessionNotice`, the Multiplayer menu's failures in words, the metre; `BACKLOG.md` 5.6) |
 | F-56 | Settings in the ModdingTools "Mods" tab — ModdingTools already builds this from every plugin's BepInEx config entries, so it may only need confirming in game and tidying of labels |
-| F-57 | Steam friend invites and "Join game" (on top of the Steam transport; see `systems/02-transport-layer.md`, Extension points) |
+| F-57 | Steam friend invites and "Join game" (first slice done 2026-11-30, backlog 5.11: Join Game in the friends list, Invite Steam friends in the Players tab, a friend's invite or Join Game taken on the main menu or in a world; seen with one Steam account only, `systems/02-transport-layer.md`, Steam friends) |
 | F-58 | Emotes or quick-chat |
 
 ### Tooling

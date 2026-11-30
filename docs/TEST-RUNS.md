@@ -2,6 +2,23 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-30 — 5.11: joining through Steam friends, Steam, two copies on one machine (one Steam account)
+
+The saves were backed up first (`20261130-145304-before-steam-friends`). Both copies started with `--multiplayer-transport Steam` from the harness (Steam's launch environment, not the Steam client), so both are the same Steam user and Steam's overlay is off in both.
+
+| Step | Seen |
+|---|---|
+| A loads its save and hosts on Steam (`multiplayer_host`) | Room `E9E4B322`, lobby 109775241733330659; the log "Friends can join through Steam (rich presence connect to lobby …)"; `multiplayer_friends`: `presenceConnect` "+connect_lobby 109775241733330659", `canInvite` true |
+| A's pause menu, Players tab | **Invite Steam friends** under the two cards (screenshot), on the page |
+| Pressing it | "the overlay is off": Steam's dialog cannot open in a copy started outside the Steam client; the room card says so and that friends can join from the friends list (screenshot). Not seen: the dialog itself |
+| B starts on Steam and stays at the main menu; a friend's request for A's lobby, as an invite (`request`, `allowOwn`) | Steam answered the lobby's data at once from outside the `Invisible` lobby (no need to enter it): "The friend's room is 'E9E4B322'". The Multiplayer menu opened with the room filled in, joined by the lobby ("Joining a friend's room: E9E4B322 (lobby …)", no search), and Steam's own refusal showed on the status line: "Room 'E9E4B322' is hosted by this Steam account. A second player needs their own Steam account." (screenshot), as one account must |
+| B loads its own save offline (Continue); the request again, as a Join Game | Once B was free the game's popup asked "A friend invited you to their world. Save this world and join them?" with **Save and join** and **Not now** (screenshot) |
+| Save and join | B saved with the game's manual save (a new file, "… 08_15 AM_1"), went back to the main menu, opened the Multiplayer menu and joined the friend's lobby by itself; refused as above |
+| A leaves the room | The rich presence cleared: `presenceConnect` null, `canInvite` false |
+| Logs | No exception on either game |
+
+**Not seen:** a second Steam account (an invite in Steam's chat, Join Game in the friends list, the game started by Steam with `+connect_lobby`, a join that gets in), Steam's overlay invite dialog, Leave and join (a client of another room), a password asked after a friend's join, a Steam Deck.
+
 ## 2026-11-30 — BUG-88: a meal another player planned, missing after a join or a load, Direct, two copies on one machine
 
 The saves were backed up first (`20261130-034352-before-bug88`) and restored afterwards.

@@ -2,39 +2,51 @@
 
 Play Tales of the Shire with your friends, in one shared Shire, over the internet.
 
-This is a free, unofficial **mod**: an add-on, made by fans, that changes how the game works. It is not made or supported by the game's makers. It is also **unfinished**: most of the game works together already, but you may meet things that look wrong or don't work, and it has mostly been tried with two players at a time. Please back up your saves before you start (this guide shows you how).
+This is a free, unofficial **mod**: an add-on, made by fans, that changes how the game works. It is not made or supported by the game's makers. It is also **unfinished**: most of the game works together already, but you may meet things that look wrong or don't work, and it has mostly been tried with two players at a time. Please back up your saves before you start: the setup steps show you how.
 
 **Contents**
 
 1. [Before you start](#1-before-you-start)
-2. [Setting it up](#2-setting-it-up)
-3. [Playing together](#3-playing-together)
-4. [What you can do together](#4-what-you-can-do-together)
-5. [Known problems](#5-known-problems)
-6. [What is coming](#6-what-is-coming)
-7. [Help](#7-help)
+2. [Setting it up on Windows](#2-setting-it-up-on-windows)
+3. [Setting it up on a Steam Deck](#3-setting-it-up-on-a-steam-deck)
+4. [Your settings](#4-your-settings)
+5. [Playing together](#5-playing-together)
+6. [What you can do together](#6-what-you-can-do-together)
+7. [Known problems](#7-known-problems)
+8. [What is coming](#8-what-is-coming)
+9. [Help](#9-help)
 
 A few words this guide uses:
 
 - **Host**: the player whose world everyone plays in. The host's save is the shared world.
 - **Joining**: going into the host's world from your own game.
 - **Room name**: a name the host makes up and tells their friends, like a password for the game. Anyone who knows it can join.
-- **Game folder**: the folder on your computer where Steam installed the game.
+- **Game folder**: the folder where Steam installed the game.
 
 ---
 
 ## 1. Before you start
 
-### What everyone needs
+- **Everyone needs their own copy of Tales of the Shire on Steam**, on a Windows PC or a Steam Deck, and their own Steam account. A Steam Deck and a PC can play together. The mod plays together through Steam, so there is nothing else to sign up for.
+- **Everyone needs the same version of everything**: the game, this mod and every other mod. The game refuses to let someone join when anything differs. Steam keeps the game up to date by itself, so in practice: everyone installs the same download of this mod, and nobody has an extra mod the others don't have.
+- **A way to tell each other the room name** (a message, a call), unless you invite each other through Steam.
+- **An internet connection.** You don't need to change anything on your router.
 
-- **Tales of the Shire on Steam**, on a Windows PC or a Steam Deck, each player with their own copy and their own Steam account. The mod plays together through Steam, so there is nothing else to sign up for. A Steam Deck and a PC can play together. On a Steam Deck, see [Setting it up on a Steam Deck](#setting-it-up-on-a-steam-deck) as well.
-- **The same version of everything.** Every player needs the same version of the game, of this mod and of every other mod they use. The game refuses to let someone join when anything differs. Steam updates the game by itself, so this usually means: everyone installs the same download of this mod, and nobody has an extra mod the others don't have.
-- **A friend to play with**, and a way to tell each other the room name (a message, a call).
-- **An internet connection.** You don't need to open anything on your router.
+Then follow the steps for your machine: [Windows](#2-setting-it-up-on-windows) or [Steam Deck](#3-setting-it-up-on-a-steam-deck). Each player sets up their own game.
 
-### Back up your saves first
+---
 
-This mod changes how the game loads and saves. Make a copy of your saves now, so that whatever happens you can get them back. It takes a minute.
+## 2. Setting it up on Windows
+
+This takes about 15 minutes. You back up your saves, then download three things and copy each one into the game folder:
+
+1. **BepInEx**: a free tool that lets the game load mods.
+2. **ModdingTools**: another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
+3. **This mod.**
+
+### Step 1: Back up your saves
+
+This mod changes how the game loads and saves. Make a copy of your saves now, so that whatever happens you can get them back.
 
 1. Quit the game if it is running.
 2. On your keyboard, hold the **Windows key** and press **R**. A small box called **Run** opens in the corner of the screen.
@@ -44,102 +56,178 @@ This mod changes how the game loads and saves. Make a copy of your saves now, so
    %USERPROFILE%\AppData\LocalLow\WetaWorkshop\TotS
    ```
 
-   A folder opens. It has a folder called **Saves** in it (your saves are the files inside, one per save).
+   A folder opens. It has a folder called **Saves** in it.
 4. Right-click **Saves** and choose **Copy**.
-5. Open your **Desktop** (or your **Documents** folder), right-click an empty space and choose **Paste**. You now have your own copy of the Saves folder there.
-6. Rename the copy so you know what it is: right-click it, choose **Rename**, and call it something like `Tales of the Shire saves backup`.
+5. Open your **Desktop**, right-click an empty space and choose **Paste**.
+6. Right-click the copy, choose **Rename**, and call it `Tales of the Shire saves backup`.
 
-**To put your saves back later:** quit the game, open the folder from step 3 again, rename the **Saves** folder there to `Saves old`, then copy your backup into that folder and rename it to `Saves`. Steam keeps a copy of your saves online too: if, the next time you start the game, Steam says your saves differ from the ones it has online, choose the files **on this computer** (the local ones).
+To put your saves back later, see [I want my old saves back](#9-help).
 
-**On a Steam Deck**, the saves are somewhere else. Switch to Desktop Mode (see [Setting it up on a Steam Deck](#setting-it-up-on-a-steam-deck), step 1), open the **Dolphin** file manager, click its address bar at the top, type this line and press **Enter**:
+### Step 2: Download the three files
 
-```
-~/.local/share/Steam/steamapps/compatdata/2016460/pfx/drive_c/users/steamuser/AppData/LocalLow/WetaWorkshop/TotS
-```
+1. **BepInEx Pack for Tales of the Shire**: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6>
+2. **ModdingTools**: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3>
+3. **This mod**: from the page where you found this guide.
 
-Then copy the **Saves** folder to your **Home** folder, as in steps 4 to 6. If the game is installed on a memory card, look on the card instead: open the card in Dolphin, then **steamapps**, and go on from **compatdata** in the line above.
+The first two are on **Nexus Mods**, a website for game mods. It asks you to make a free account before you can download. On each mod's page, open the **Files** tab, press **Manual download**, then **Slow download** (it is free; it only means a short wait).
+
+Each download is a file ending in **.zip**, saved in your **Downloads** folder.
+
+### Step 3: Open your game folder
+
+1. Open **Steam** and go to your **Library**.
+2. Right-click **Tales of the Shire**, choose **Manage**, then **Browse local files**.
+3. A folder opens. You should see a file called **TotS** (or **TotS.exe**) and a folder called **TotS_Data**. This is your **game folder**. Keep this window open.
+
+### Step 4: Install BepInEx
+
+1. Open your **Downloads** folder and double-click the BepInEx download (the .zip file). Windows shows what is inside it.
+2. Select everything inside: press **Ctrl** and **A** together. Copy it: **Ctrl** and **C**.
+3. Click into your game folder window and paste: **Ctrl** and **V**.
+4. **Check:** the game folder now has a folder called **BepInEx**, next to **TotS** and **TotS_Data**.
+   If you see one folder with the download's name instead, open it, select everything in it, and move it up into the game folder.
+
+### Step 5: Install ModdingTools
+
+1. Double-click the ModdingTools download, select everything inside, and copy it.
+2. Paste it into the game folder. If Windows asks whether to merge or replace folders, say **yes**.
+3. **Check:** in the game folder, open **BepInEx**, then **plugins**. There is a folder called **ModdingTools**.
+
+### Step 6: Install this mod
+
+1. Double-click this mod's download, select everything inside, and copy it.
+2. Paste it into the game folder. If Windows asks whether to replace files, choose **Replace the files in the destination**.
+3. **Check:** in **BepInEx**, then **plugins**, there is now a folder called **Multiplayer** with a file called **Multiplayer.dll** in it.
+
+### Step 7: Start the game and check
+
+Start the game from Steam as usual. The first start with mods takes a little longer.
+
+The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner says **Offline: in no room**. You are ready: go on to [Playing together](#5-playing-together).
+
+![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Offline: in no room".](images/main-menu.jpg)
+
+**If you don't see the new buttons:**
+
+- **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. The **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 4 to 6 again.
+- **There is a Mods tab but no Host Game button**: check step 6. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked, then restart the game.
+- **The game goes straight into your last save without showing the main menu**: ModdingTools' **Auto Continue Save** setting is on. Untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
+
+### Updating or removing the mod on Windows
+
+- **To update** to a new version: do step 6 again with the new download, and choose to replace the files. Everyone you play with needs the same new version.
+- **To play without it for a while**: untick **Active** in **Settings**, **Mods**, and restart the game.
+- **To remove it**: delete the **Multiplayer** folder from **BepInEx**, then **plugins**. Your saves still load without it, and keep what they hold of your friends in case you come back.
 
 ---
 
-## 2. Setting it up
+## 3. Setting it up on a Steam Deck
 
-You install three things, in this order. Each is a download that you copy into the game folder.
+This takes about 20 minutes. The Steam Deck runs the Windows version of the game, so it uses the same three downloads:
 
 1. **BepInEx**: a free tool that lets the game load mods.
 2. **ModdingTools**: another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
 3. **This mod.**
 
-The first two come from **Nexus Mods**, a website for game mods. It asks you to make a free account before you can download. On a mod's page, open the **Files** tab, press **Manual download**, and then **Slow download** (it is free; it only means a short wait).
+You install them in the Deck's **Desktop Mode**, then add one line to the game's properties in Steam so that it loads mods. Nobody has tried the mod on a Steam Deck yet: please tell us how it goes (see [Reporting a problem](#reporting-a-problem)).
 
-### Step 1: Find your game folder
+**Getting around Desktop Mode.** A mouse and keyboard plugged into the Deck make this much easier, but the Deck's own controls work too: the **right trackpad** moves the pointer, the **right trigger** (R2) clicks and the **left trigger** (L2) right-clicks. Press the **Steam** button and **X** together to bring up the on-screen keyboard.
 
-1. Open **Steam** and go to your **Library**.
-2. Right-click **Tales of the Shire** and choose **Manage**, then **Browse local files**.
-3. A folder opens. You should see a file called **TotS** (or **TotS.exe**) and a folder called **TotS_Data**. This is your **game folder**. Keep this window open: you will copy things into it.
+### Step 1: Switch to Desktop Mode
 
-### Step 2: Install BepInEx
+Press the **Steam** button, choose **Power**, then **Switch to Desktop**.
 
-1. Download the **BepInEx Pack for Tales of the Shire** from Nexus Mods: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6>
-2. Find the downloaded file (it ends in **.zip**; usually in your **Downloads** folder) and double-click it. Windows shows what is inside.
-3. Select everything inside (press **Ctrl** and **A** together) and copy it (**Ctrl** and **C**).
-4. Go to your game folder window and paste (**Ctrl** and **V**).
-5. Check: your game folder now has a folder called **BepInEx**, next to **TotS** and **TotS_Data**. If you see a single folder with the download's name instead, open it, and move what is inside it up into the game folder.
+### Step 2: Back up your saves
 
-### Step 3: Install ModdingTools
+This mod changes how the game loads and saves. Make a copy of your saves now, so that whatever happens you can get them back.
 
-1. Download **ModdingTools** from Nexus Mods: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3>
-2. Copy everything inside its .zip into your game folder, just as in step 2. If Windows asks whether to merge or replace folders, say **yes**.
-3. Check: the game folder's **BepInEx** folder now has a folder called **plugins**, and in it a folder called **ModdingTools** with files in it.
+1. Open the **Dolphin** file manager (the folder icon on the taskbar at the bottom).
+2. Click the address bar at the top of the window, type this line, and press **Enter**:
 
-### Step 4: Install this mod
+   ```
+   ~/.local/share/Steam/steamapps/compatdata/2016460/pfx/drive_c/users/steamuser/AppData/LocalLow/WetaWorkshop/TotS
+   ```
 
-1. Copy everything inside this mod's .zip into your game folder, just as before. If Windows asks whether to replace files (when you update the mod), choose **Replace the files in the destination**.
-2. Check: in your game folder, **BepInEx**, then **plugins**, there is now a folder called **Multiplayer** with a file called **Multiplayer.dll** in it.
+   You see a folder called **Saves**.
+   If the game is installed on a memory card, the folder is on the card instead: open the card in Dolphin (on the left), then **steamapps**, and go on from **compatdata** in the line above.
+3. Right-click **Saves** and choose **Copy**.
+4. Click **Home** on the left, right-click an empty space and choose **Paste**.
+5. Right-click the copy, choose **Rename**, and call it `Tales of the Shire saves backup`.
 
-### Step 5: Check that it worked
+To put your saves back later, see [I want my old saves back](#9-help).
 
-Start the game from Steam as usual. The first start with mods takes a little longer.
+### Step 3: Download the three files
 
-The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner says **Offline: in no room** (while you play together it shows the room and how fast your connection to the host is).
+1. **BepInEx Pack for Tales of the Shire**: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/6>
+2. **ModdingTools**: <https://www.nexusmods.com/talesoftheshirealordoftheringsgame/mods/3>
+3. **This mod**: from the page where you found this guide.
 
-![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Offline: in no room".](images/main-menu.jpg)
+Open a web browser on the Deck's desktop. (If there is none, open **Discover**, the shopping-bag icon on the taskbar, and install **Firefox** from it.) The first two are on **Nexus Mods**, a website for game mods. It asks you to make a free account before you can download. On each mod's page, open the **Files** tab, press **Manual download**, then **Slow download**.
 
-If you don't see them:
+Each download is a file ending in **.zip**, saved in your **Downloads** folder.
 
-- **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. Check steps 2 and 3: the **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 2 to 4 again.
-- **There is a Mods tab but no Host Game button**: check step 4. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked (then restart the game).
-- **The game goes straight into your last save without showing the main menu**: ModdingTools' **Auto Continue Save** setting is on. Untick it in **Settings**, **Mods** (it is in the ModdingTools part, above Multiplayer).
+You can also download the three files on a PC and copy them to the Deck with a USB stick.
 
-### Setting it up on a Steam Deck
+### Step 4: Open your game folder
 
-The Steam Deck runs the Windows version of the game, so the same three downloads work on it. You install them from the Deck's **Desktop Mode**, and add one line to the game's settings in Steam so that it loads mods. Nobody has tried the mod on a Steam Deck yet: please tell us how it goes (see [Reporting a problem](#reporting-a-problem)).
+1. Open **Steam** on the desktop and go to your **Library**.
+2. Right-click **Tales of the Shire**, choose **Manage**, then **Browse local files**.
+3. Dolphin opens on the game folder: a folder with **TotS.exe** and **TotS_Data** in it. Keep this window open.
 
-A mouse and keyboard plugged into the Deck make this much easier, but you can do it all with the touchscreen and the trackpads. In Desktop Mode, press the **Steam** button and **X** together to bring up the on-screen keyboard.
+### Step 5: Install BepInEx
 
-1. **Switch to Desktop Mode.** Press the **Steam** button, choose **Power**, then **Switch to Desktop**.
-2. **Download** BepInEx, ModdingTools and this mod with the web browser in Desktop Mode (the links are in steps 2 and 3 above). They go into your **Downloads** folder. You can also download them on a PC and copy them to the Deck with a USB stick.
-3. **Find your game folder.** Open **Steam** on the desktop, go to your **Library**, right-click **Tales of the Shire**, and choose **Manage**, then **Browse local files**. The **Dolphin** file manager opens on the game folder (a folder called **TOTS**, with **TotS.exe** and **TotS_Data** in it).
-4. **Install the three downloads, in order: BepInEx, then ModdingTools, then this mod.** For each one: open your **Downloads** folder in Dolphin, right-click the downloaded **.zip** file, choose **Extract**, then **Extract archive to…**, and pick the game folder. If it asks whether to replace files, say yes (**Overwrite All**). Then check, as in steps 2 to 4 above, that the game folder has a **BepInEx** folder next to **TotS.exe**, and that **BepInEx**, then **plugins**, has a **ModdingTools** folder and a **Multiplayer** folder.
-5. **Tell the game to load mods.** In Steam, right-click **Tales of the Shire** and choose **Properties**. On the **General** page, find **Launch Options** and type this line into it exactly:
+1. In Dolphin, open your **Downloads** folder (on the left).
+2. Right-click the BepInEx download (the .zip file), choose **Extract**, then **Extract archive to…**.
+3. In the window that opens, go to your game folder (the one from step 4). If you see a tick box called **Automatically create subfolders**, untick it. Press **Extract**.
+4. **Check:** the game folder now has a folder called **BepInEx**, next to **TotS.exe**.
+   If you see one folder with the download's name instead, open it, select everything in it, and move it up into the game folder.
+
+### Step 6: Install ModdingTools
+
+1. Extract the ModdingTools download into the game folder, just as in step 5. If it asks whether to replace files, choose **Overwrite All**.
+2. **Check:** in the game folder, open **BepInEx**, then **plugins**. There is a folder called **ModdingTools**.
+
+### Step 7: Install this mod
+
+1. Extract this mod's download into the game folder, just as in step 5. If it asks whether to replace files, choose **Overwrite All**.
+2. **Check:** in **BepInEx**, then **plugins**, there is now a folder called **Multiplayer** with a file called **Multiplayer.dll** in it.
+
+### Step 8: Tell Steam to load the mods
+
+1. In Steam, right-click **Tales of the Shire** and choose **Properties**.
+2. On the **General** page, find **Launch Options** and type this line into it, exactly as it is:
 
    ```
    WINEDLLOVERRIDES="winhttp=n,b" %command%
    ```
 
-   Without this line, the Deck starts the game without any mods. (You can also do this in Game Mode: the cog on the game's page, then **Properties**.)
-6. **Go back to Game Mode** with the **Return to Gaming Mode** icon on the desktop, and start the game. The main menu should show **Host Game** and **Multiplayer**, as in step 5 above. If it doesn't, check the line in **Launch Options** first, then steps 3 and 4.
+3. Close the window.
 
-**Typing on the Deck.** In the **Host Game** and **Multiplayer** menus, move to a box (your name, the room name, the password) and press **A**, or tap the box: Steam's keyboard opens. Type, then press its **Enter** key. **B** cancels it, and **B** in the menu goes back.
+Without this line, the Deck starts the game without any mods.
 
-**Chatting on the Deck.** The chat opens with a keyboard key (the **Chat Key** setting, Enter unless you change it), so give one of the Deck's buttons that key: while the game is running, press the **Steam** button, choose **Controller Settings**, then **Edit Layout**, then **Back Grips**, pick one of them (**L4**, **L5**, **R4** or **R5**), and set it to the keyboard's **Enter** key. That button now opens the chat, and Steam's keyboard comes up for your message: type it and press its **Enter** key to send it.
+### Step 9: Go back to Game Mode and check
 
-**Good to know on a Deck.**
+1. Double-click **Return to Gaming Mode** on the desktop.
+2. Start Tales of the Shire.
+3. The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner says **Offline: in no room**. You are ready: go on to [Playing together](#5-playing-together).
 
-- When the game updates, Steam keeps your **Launch Options** line, and the mods stay in the game folder.
+**If you don't see the new buttons:** check the line in **Launch Options** first (in Game Mode: the game's page, the cog, then **Properties**), then steps 5 to 7. If the game goes straight into your last save without showing the main menu, ModdingTools' **Auto Continue Save** setting is on: untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
+
+### Playing on a Steam Deck
+
+- **Typing.** In the **Host Game** and **Multiplayer** menus, move to a box (your name, the room name, the password) and press **A**, or tap the box: Steam's keyboard opens. Type, then press its **Enter** key. **B** cancels it.
+- **Chatting.** The chat opens with a keyboard key (the **Chat Key** setting, Enter unless you change it), so give one of the Deck's back buttons that key: while the game is running, press the **Steam** button, choose **Controller Settings**, then **Edit Layout**, then **Back Grips**, pick one (**L4**, **L5**, **R4** or **R5**) and set it to the keyboard's **Enter** key. That button now opens the chat with Steam's keyboard: type your message and press its **Enter** key to send it.
 - **Join rather than host** when you can: the host's game runs the villagers, the animals and the story for everyone, which is more work for the Deck. A PC makes a better host.
-- With a controller on a PC, Steam's keyboard opens in these menus only while Steam is in **Big Picture** mode; otherwise, type on the keyboard.
 
-### Your settings
+### Updating or removing the mod on a Steam Deck
+
+- **To update** to a new version: in Desktop Mode, do step 7 again with the new download, choosing **Overwrite All**. Everyone you play with needs the same new version. Steam keeps your **Launch Options** line when the game updates.
+- **To play without it for a while**: untick **Active** in **Settings**, **Mods**, and restart the game.
+- **To play without any mods**: empty the **Launch Options** line (step 8). Your saves still load, and keep what they hold of your friends in case you come back.
+
+---
+
+## 4. Your settings
 
 Open **Settings** (on the main menu, or from the pause menu while you play) and choose the **Mods** tab, the last one. Scroll down to the part headed **Multiplayer**.
 
@@ -156,7 +244,7 @@ You can change your name, the room name and the password in the Host Game and Mu
 | **Public Room** | Ticked: the room you host shows in everyone's list of open rooms, so anyone can find it. Unticked (the usual): only people who know the room name can find it. |
 | **Max Players** | The most players a room you host can have, you included: 2 to 10. |
 | **Everyone Goes To Bed** | Unticked (the usual): in a world you host, your bed ends the day for everyone. Ticked: the day ends when every player has gone to bed. See [The day and the night](#the-day-and-the-night). |
-| **Everyone May Change New Homes** | Unticked (the usual): in a world you host, a home made from now on can be changed only by the player it belongs to. Ticked: by everyone. It counts for the homes other players make or bring, and for your own home in a world you host for the first time. Each player can change it for their own home at the letterbox. See [What you can do together](#4-what-you-can-do-together), The home. |
+| **Everyone May Change New Homes** | Unticked (the usual): in a world you host, a home made from now on can be changed only by the player it belongs to. Ticked: by everyone. It counts for the homes other players make or bring, and for your own home in a world you host for the first time. Each player can change it for their own home at the letterbox. See [What you can do together](#6-what-you-can-do-together), The home. |
 | **Chat Key** | The key that opens the chat while you play. Enter, unless you change it. |
 | **Network Metre** | The small box in the top-right corner. **On** (the usual) shows the room, who hosts it, and your **ping** once you have joined someone (how long a message takes to reach the host and come back, in thousandths of a second; lower is better). **Off** shows only the ping, **Full** every player's, for finding out what is wrong. |
 | **Appearance Save** | The first time you join a friend's world, your hobbit looks like the hobbit in one of your own saves. Empty means the save the main menu's Continue would load; or type the name of a save as the save list shows it. |
@@ -168,7 +256,9 @@ Changes apply at once, except **Active**, which needs a restart.
 
 ---
 
-## 3. Playing together
+---
+
+## 5. Playing together
 
 ### Ways to connect
 
@@ -237,17 +327,30 @@ The main menu's own **Continue**, **New Game** and **Load Game** play on your ow
 
 Instead of typing a room name, you can pick a room from **Open rooms** on the right, if its host made it public.
 
+### Joining through Steam
+
+When your friend is playing together on Steam (the **Transport** setting's usual choice), you don't need the room name:
+
+- **From Steam's friends list.** Right-click your friend in Steam's friends list and choose **Join Game**. It works whether your game is running or not: Steam starts it if needed.
+- **From an invite.** Your friend can invite you from the pause menu's **Players** tab with **Invite Steam friends**. The invite comes in Steam's chat: accept it.
+
+Either way, the game takes you to your friend's world. On the main menu it opens **Multiplayer** with their room filled in and joins it. If you are already playing, it first asks whether to save your world and join them (**Save and join**), or **Not now**; if you are in someone else's world it asks whether to leave it (your things stay there for when you come back). If your friend's room has a password, the menu asks you for it.
+
+This is new and has not been tried yet with two Steam accounts: if it does not work for you, join with the room name as above, and please tell us (see [Reporting a problem](#reporting-a-problem)).
+
 **The first time you join a world**, the wardrobe opens once you are in, so you can choose how your hobbit looks in this world: change clothes, looks or name, or press **Close** to keep the look of your own save. Next time you come back to this world you are not asked again.
 
-If the join does not work, the menu says why, and you can try again at once. See [Help](#7-help) for what each message means.
+If the join does not work, the menu says why, and you can try again at once. See [Help](#9-help) for what each message means.
 
 ### In the world
 
 - **Seeing each other.** The other players' hobbits walk, run and work in the world with their own looks, and their hobbit's name floats above them. The map shows where they are.
-- **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type. On a Steam Deck, see [Chatting on the Deck](#setting-it-up-on-a-steam-deck).
+- **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type. On a Steam Deck, see [Playing on a Steam Deck](#playing-on-a-steam-deck).
 - **Who is playing.** The pause menu has a **Players** tab (after Game Options) while you play together. It shows the room name to give your friends, everyone who is playing, and how fast each joined player's connection to the host is (their ping).
 
-  ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping ("not known" for the host, who has no one to measure it against), and "Host · you".](images/players-tab.jpg)
+  ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping ("not known" for the host, who has no one to measure it against), and "Host · you". Below them, the Invite Steam friends button.](images/players-tab.jpg)
+
+- **Inviting Steam friends.** In the Players tab, press **Invite Steam friends**: Steam's own window opens, where you pick the friends to invite. Your Steam friends can also join you at any time from Steam's friends list (**Join Game**), while you are playing together. See [Joining through Steam](#joining-through-steam).
 
 - **Removing a player (the host only).** In the Players tab, pick the player and press **Remove**. You can choose **Remove** (they can join again) or **Remove and block** (they can't join again until you host again). Their game tells them and carries on on its own.
 
@@ -300,7 +403,7 @@ Either way, at midnight everyone still up falls asleep where they stand, and eve
 
 ---
 
-## 4. What you can do together
+## 6. What you can do together
 
 Almost everything in the game works together. Here is what you will notice, and the one or two rules for each.
 
@@ -357,7 +460,7 @@ Almost everything in the game works together. Here is what you will notice, and 
 
 ---
 
-## 5. Known problems
+## 7. Known problems
 
 None of these should harm your saves, but you may notice them.
 
@@ -373,12 +476,13 @@ None of these should harm your saves, but you may notice them.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
 - **On Direct, anyone who can reach your computer and knows your address can try to join.** Set a **Room Password** when you host over the internet.
-- **Nobody has tried the mod on a Steam Deck yet.** It should work (see [Setting it up on a Steam Deck](#setting-it-up-on-a-steam-deck)); if it doesn't, please tell us.
-- **Playing together over Steam is new.** Hosting has been tried, and the room shows up for others, but two players on two computers joining each other over Steam has not been tried yet. If joining does not work for you, please tell us (see [Reporting a problem](#reporting-a-problem)).
+- **Nobody has tried the mod on a Steam Deck yet.** It should work (see [Setting it up on a Steam Deck](#3-setting-it-up-on-a-steam-deck)); if it doesn't, please tell us.
+- **Playing together over Steam is new.** Hosting has been tried, and the room shows up for others, but two players on two computers joining each other over Steam has not been tried yet, nor have Steam invites and **Join Game** with two Steam accounts. If joining does not work for you, please tell us (see [Reporting a problem](#reporting-a-problem)).
+- **Invite Steam friends needs Steam's overlay.** If the overlay is off for the game (in Steam's settings), the button cannot open Steam's window; your friends can still use **Join Game** in Steam's friends list.
 
 ---
 
-## 6. What is coming
+## 8. What is coming
 
 There are no dates: this is made in spare time. Ideas being worked on or looked into:
 
@@ -389,7 +493,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 
 ---
 
-## 7. Help
+## 9. Help
 
 ### Something went wrong
 
@@ -412,7 +516,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 
 **My hobbit looks wrong in a friend's world.** Change it at the wardrobe in their world, or set **Appearance Save** to the save whose hobbit you want, before joining a world for the first time.
 
-**I want my old saves back.** See [Back up your saves first](#back-up-your-saves-first).
+**I want my old saves back.** Quit the game. Open the folder where your saves are (step 1 of [the Windows setup](#step-1-back-up-your-saves), or step 2 of [the Steam Deck setup](#step-2-back-up-your-saves)), rename the **Saves** folder there to `Saves old`, copy your backup into that folder, and rename the copy to `Saves`. Steam keeps a copy of your saves online too: if, the next time you start the game, Steam says your saves differ from the ones it has online, choose the files **on this computer** (the local ones).
 
 **I want to play without the mod for a while.** Untick **Active** in the Mods settings and restart the game. Your saves keep what they hold of your friends, for when you turn it back on.
 

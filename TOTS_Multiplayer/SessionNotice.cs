@@ -65,6 +65,15 @@ public class SessionNotice : MonoBehaviour
 
         /// <summary>5.5: the host removed this player from the room (the Players panel's Remove).</summary>
         Removed,
+
+        /// <summary>F-57: a friend's invite (or Join Game) while playing alone or hosting: Save and join, or Not now.</summary>
+        FriendInvite,
+
+        /// <summary>F-57: a friend's invite while a client of another room: Leave and join, or Not now.</summary>
+        FriendInviteInRoom,
+
+        /// <summary>F-57: a friend's request that could not be followed (the text says why).</summary>
+        FriendInviteFailed,
     }
 
     public static string TextOf(Kind kind) => kind switch
@@ -77,6 +86,9 @@ public class SessionNotice : MonoBehaviour
         Kind.Hosting => "You are hosting this world.\nOther players can join it with its room name.",
         Kind.HostFailed => "Could not open this world to other players.",
         Kind.Removed => "The host has removed you from the room.\nYour copy of the world is saved as one of your own saves first.",
+        Kind.FriendInvite => "A friend invited you to their world.\nSave this world and join them?",
+        Kind.FriendInviteInRoom => "A friend invited you to their world.\nLeave this world and join them?",
+        Kind.FriendInviteFailed => "Could not join your friend's world.",
         _ => "",
     };
 
@@ -111,6 +123,15 @@ public class SessionNotice : MonoBehaviour
 
         /// <summary>The host's: save, and play on.</summary>
         Save,
+
+        /// <summary>F-57: the game's manual save, out of the room, the main menu, then the friend's room joined.</summary>
+        SaveAndJoin,
+
+        /// <summary>F-57, a client of another room: out of it (no save: the host keeps its record), the main menu, then the friend's room.</summary>
+        LeaveAndJoin,
+
+        /// <summary>F-57: the invite turned down; nothing changes.</summary>
+        NotNow,
     }
 
     public static string LabelOf(Choice choice) => choice switch
@@ -119,6 +140,9 @@ public class SessionNotice : MonoBehaviour
         Choice.QuitToMenu => "Save and quit to menu",
         Choice.ExitGame => "Save and exit game",
         Choice.Save => "Save",
+        Choice.SaveAndJoin => "Save and join",
+        Choice.LeaveAndJoin => "Leave and join",
+        Choice.NotNow => "Not now",
         _ => "",
     };
 
@@ -127,6 +151,8 @@ public class SessionNotice : MonoBehaviour
     {
         Kind.HostLeft or Kind.GaveUp or Kind.ResyncFailed or Kind.Removed => new[] { Choice.PlayOffline, Choice.QuitToMenu, Choice.ExitGame },
         Kind.HostGaveUp => new[] { Choice.Save },
+        Kind.FriendInvite => new[] { Choice.SaveAndJoin, Choice.NotNow },
+        Kind.FriendInviteInRoom => new[] { Choice.LeaveAndJoin, Choice.NotNow },
         _ => null,
     };
 
@@ -375,6 +401,23 @@ public class SessionNotice : MonoBehaviour
         s_Instance.QueueInWorld(kind, why, text);
     }
 
+    /// <summary>
+    /// F-57: asks the player a question of this kind (its answers, <see cref="ChoicesOf"/>) with its own text, once they are free
+    /// in the world. Unlike the others it is not dropped when this game is in a room (a friend's invite comes in one too).
+    /// </summary>
+    internal static void Ask(Kind kind, string text, string why)
+    {
+        if (s_Instance == null)
+        {
+            Debug.LogWarning($"[SessionNotice] {kind} not asked (no notice component): {text}");
+            FriendInvites.Answered(false);
+            return;
+        }
+
+        s_Instance.QueueInWorld(kind, why, text);
+        s_Instance.m_PendingInRoom = true;
+    }
+
     /// <summary>5.5: this game has left the room the host removed it from (<see cref="RealtimeService.HostPacketService"/>).</summary>
     internal static void TellRemoved(string room)
     {
@@ -463,6 +506,11 @@ public class SessionNotice : MonoBehaviour
 
     private void Drop(string why)
     {
+        if (m_PendingKind is Kind.FriendInvite or Kind.FriendInviteInRoom)
+        {
+            FriendInvites.Answered(false);
+        }
+
         m_Pending = false;
         s_Dropped++;
         Event($"{m_PendingKind} not shown: {why}");
@@ -889,6 +937,15 @@ public class SessionNotice : MonoBehaviour
     {
         Close(how);
         s_LastAnswer = LabelOf(choice);
+        if (choice is Choice.SaveAndJoin or Choice.LeaveAndJoin or Choice.NotNow)
+        {
+            FriendInvites.Answered(choice != Choice.NotNow);
+            if (choice == Choice.NotNow)
+            {
+                return;
+            }
+        }
+
         LeaveWorld(choice).Forget();
     }
 
@@ -907,7 +964,8 @@ public class SessionNotice : MonoBehaviour
         s_Leaving = true;
         try
         {
-            s_LastSave = await SaveCopy();
+            // A client of a room cannot save (only the host writes, G-20): the host keeps its record
+            s_LastSave = choice == Choice.LeaveAndJoin ? "not saved: the host keeps this player's things" : await SaveCopy();
             Event($"{LabelOf(choice)}: {s_LastSave}");
 
             bool inWorld = Singleton<TotsSystemGameStates>.TryGetInstance(out TotsSystemGameStates system) && system != null &&
@@ -926,6 +984,19 @@ public class SessionNotice : MonoBehaviour
                 case Choice.ExitGame:
                     Event("closing the game");
                     game.ExitGame();
+                    break;
+                case Choice.SaveAndJoin:
+                case Choice.LeaveAndJoin:
+                    // Out of the room first (a host's leave ends it for the others, as its quit would), then the main
+                    // menu, where FriendInvites joins the friend's room
+                    if (RealtimeManager.Instance != null && RealtimeManager.Instance.HasJoinedRoom)
+                    {
+                        Event("leaving the room for a friend's");
+                        await RealtimeManager.Instance.Connection.LeaveRoom();
+                    }
+
+                    Event("back to the main menu, to join a friend's room");
+                    game.RestartGame();
                     break;
                 default:
                     Event("playing on offline");

@@ -73,6 +73,7 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
     private TMP_Text m_PlayerBody;
     private Button m_Remove;
     private Button m_RemoveBlock;
+    private Button m_Invite;
     private GameObject m_Prompt;
     private TMP_Text m_PromptHeading;
     private TMP_Text m_PromptText;
@@ -396,7 +397,34 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
 
         m_Remove = SmallButton(smallButton, right.transform, "RemoveButton", "Remove", new Vector2(-125f, -235f), () => PressRemove(m_SelectedActor));
         m_RemoveBlock = SmallButton(smallButton, right.transform, "RemoveBlockButton", "Remove and block", new Vector2(125f, -235f), () => PressRemove(m_SelectedActor));
+
+        // F-57: Steam's own invite dialog (on Steam only)
+        m_Invite = SmallButton(smallButton, right.transform, "InviteButton", "Invite Steam friends", new Vector2(0f, -320f), () => PressInvite());
+        ((RectTransform)m_Invite.transform).sizeDelta = new Vector2(320f, 80f);
+        m_Invite.gameObject.SetActive(false);
     }
+
+    /// <summary>F-57: Invite Steam friends: Steam's overlay invite dialog for the room. Says what happened.</summary>
+    public string PressInvite()
+    {
+        IFriendInvites friends = FriendInvites.Layer;
+        if (friends == null || !friends.CanInviteFriends)
+        {
+            return "no Steam room to invite friends to";
+        }
+
+        if (friends.OpenInviteDialog())
+        {
+            m_Status = "";
+            return "opened";
+        }
+
+        m_Status = "Steam's overlay is off for this game, so its invite window cannot open. Your friends can join you from Steam's friends list.";
+        Refresh(force: true);
+        return "the overlay is off";
+    }
+
+    public bool InviteShown => m_Invite != null && m_Invite.gameObject.activeSelf;
 
     // A card: its small heading, a title in the Lorebook's heading font, and lines in its body font (the heading's, plain)
     private static (TMP_Text heading, TMP_Text title, TMP_Text body) Card(GameObject template, Transform parent, string name, Vector2 position, Vector2 size)
@@ -809,7 +837,7 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
             roomText += "\n<i>" + m_Status + "</i>";
         }
 
-        string signature = roomTitle + "|" + roomText + "|" + m_SelectedActor + "|" + m_Status + "|" + string.Join("|", rows.Select(r => $"{r.ActorID}:{r.Label}:{string.Join(",", r.Marks)}:{r.PingMs}:{r.CanRemove}"));
+        string signature = roomTitle + "|" + roomText + "|" + m_SelectedActor + "|" + m_Status + "|" + (FriendInvites.Layer?.CanInviteFriends == true) + "|" + string.Join("|", rows.Select(r => $"{r.ActorID}:{r.Label}:{string.Join(",", r.Marks)}:{r.PingMs}:{r.CanRemove}"));
         if (!force && signature == m_LastSignature)
         {
             return;
@@ -903,6 +931,11 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
 
     private void ShowSelected()
     {
+        if (m_Invite != null)
+        {
+            m_Invite.gameObject.SetActive(FriendInvites.Layer?.CanInviteFriends == true);
+        }
+
         Row row = m_Rows.FirstOrDefault(r => r.ActorID == m_SelectedActor);
         if (row == null)
         {
@@ -940,6 +973,7 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
     {
         RowView current = m_RowViews.FirstOrDefault(v => v.ActorID == m_SelectedActor);
         bool removable = m_Remove != null && m_Remove.gameObject.activeSelf && m_Remove.interactable;
+        Button invite = m_Invite != null && m_Invite.gameObject.activeSelf ? m_Invite : null;
         for (int i = 0; i < m_RowViews.Count; i++)
         {
             m_RowViews[i].Button.navigation = new Navigation
@@ -947,14 +981,19 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
                 mode = Navigation.Mode.Explicit,
                 selectOnUp = m_RowViews[(i + m_RowViews.Count - 1) % m_RowViews.Count].Button,
                 selectOnDown = m_RowViews[(i + 1) % m_RowViews.Count].Button,
-                selectOnRight = removable ? m_Remove : null,
+                selectOnRight = removable ? m_Remove : invite,
             };
         }
 
         if (m_Remove != null)
         {
-            m_Remove.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = current?.Button, selectOnRight = m_RemoveBlock };
-            m_RemoveBlock.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = m_Remove };
+            m_Remove.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = current?.Button, selectOnRight = m_RemoveBlock, selectOnDown = invite };
+            m_RemoveBlock.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = m_Remove, selectOnDown = invite };
+        }
+
+        if (invite != null)
+        {
+            invite.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnLeft = current?.Button, selectOnUp = removable ? m_Remove : null };
         }
     }
 

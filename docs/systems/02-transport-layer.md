@@ -138,6 +138,16 @@ A room is two things:
 - **`JoinRoom`** — searches lobbies worldwide for the name and protocol, enters the lobby, reads the host's Steam ID from its data and connects. On connecting it sends `Hello`; the join completes when the host's `Welcome` arrives, and fails on `Refuse`, a closed connection or 30 s without an answer. `RoomChangeType.Joined` is raised from the `Welcome`, with the host connection up, which is what `SyncPacketService` needs. Only the refusal of a room nobody hosts has been seen.
 - **`LeaveRoom`** — closes the connections and leaves the lobby. A host first makes the lobby unjoinable and removes its name.
 - **`JoinRandomRoom`** — always fails: rooms are joined by name.
+
+### Steam friends (F-57, backlog 5.11)
+
+`SteamService.Friends.cs`, the layer's optional `IFriendInvites` (in the submodule's `RealtimeService`, game-free); the game's side is `FriendInvites.cs` (session flow, `08-session-flow.md`).
+
+- **Join Game in the friends list:** while this game is in a room (hosting or joined) its rich presence has `connect` = `+connect_lobby <the room's lobby>` and `status` = "Playing together", cleared as it leaves (`UpdatePresence`, every update). The lobby stays `Invisible`: the rich presence is what offers the join, so a friend can join a private room too (its password is still asked).
+- **Invites:** `OpenInviteDialog` opens Steam's overlay invite dialog for the lobby (`SteamFriends.OpenGameInviteOverlay`); false when the overlay is off for this game (a copy started outside the Steam client, as the harness starts them).
+- **Three ways in, one path:** an invite accepted in Steam's chat (`OnGameLobbyJoinRequested`), Join Game on a friend (`OnGameRichPresenceJoinRequested`, the connect string parsed), and the game started by either (Steam puts `+connect_lobby <id>` on the command line, read in `Awake`, taken once Steam is connected). Each gives a lobby; its room name, host and protocol are read from its data (`Lobby.Refresh`, 8 s; seen answering at once for an `Invisible` lobby from outside it; when Steam gives nothing, the lobby is entered for a moment to read it). A room of this Steam account, another protocol, or no room name is a failed request with the reason in words. The result is a `FriendJoinRequest` (room name, friend's name, source, error) for the game to take (`TakeJoinRequest`, the latest wins).
+- **Joining by lobby:** the resolved lobby is remembered with its room name, and `JoinRoom` with that name enters that lobby directly, with no search by name (taken once; a join by any other name searches as before).
+- **Test aid:** `RequestFriendJoin(lobbyId, source, allowOwnAccount)` makes a request as Steam would (`multiplayer_friends {request}`); `allowOwnAccount` lets a room of this account through the resolution, so two copies on one machine (one account) run the path until the join refuses it.
 - **Permanent failures** (`Result.PermanentFailure`, not retried by the controller): no room with that name (or only one of another mod version, or the player's own; not while rejoining after a drop), a name already taken, a room hosted by this Steam account, and Steam not running.
 - Lobbies hosted by the local Steam account are ignored by both searches. Steam's list can show a room for a short while after its host left it, and a host re-loading a save would otherwise be told the name is taken.
 
@@ -158,7 +168,7 @@ A room is two things:
 
 - A transport is a `MonoBehaviour : IRealtimeLayer` placed on the child object in `Plugin.CreateRealtimeManager`, plus a value in `Configs.TransportType`. One with no server of its own derives from `HostRelayService` and supplies only its connections (Steam and Direct are the examples).
 - Direct over the internet without a forwarded port needs NAT punch-through (LiteNetLib's `NatPunchModule`, with a rendezvous server someone runs) or UPnP: not done.
-- Steam invites and "Join game" (F-57) need `SteamFriends.OnGameLobbyJoinRequested` handled and a join by lobby ID; the lobby would also have to be `FriendsOnly` or `Public`.
+- Steam invites and Join Game (F-57, backlog 5.11): done, below (Steam friends).
 - `MockRealtimeService` is the only layer that dispatches network-object callbacks.
 
 ## Known issues

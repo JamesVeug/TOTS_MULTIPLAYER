@@ -652,6 +652,9 @@ public sealed class MultiplayerMenu : MonoBehaviour
         ShowRegions();
     }
 
+    /// <summary>Shows a line on the status line (F-57: why a friend's room could not be joined).</summary>
+    public void ShowStatus(string text, bool error) => SetStatus(text, error);
+
     private void SetStatus(string text, bool error)
     {
         m_StatusIsError = error;
