@@ -116,7 +116,14 @@ internal static class HomeRules
     private static float s_MapQuietUntil;
 
     /// <summary>A refused decorate mode: the same press's release does not open the map (the game takes it as a tap).</summary>
-    public static void QuietMap() => s_MapQuietUntil = Time.unscaledTime + 1f;
+    public static void QuietMap()
+    {
+        s_MapQuietUntil = Time.unscaledTime + 1f;
+        LastDecorRefusal = Time.unscaledTime;
+    }
+
+    /// <summary>When decorate mode was last refused (unscaled time), or -1.</summary>
+    public static float LastDecorRefusal { get; private set; } = -1f;
 
     /// <summary>
     /// While quiet, and for half a second after the Select button is let go: the game may take a long press it refused as a
@@ -133,7 +140,7 @@ internal static class HomeRules
 
             try
             {
-                if (TotS.Input.InputManager.Instance?.Interaction?.m_InteractionActions.GamePadOpenDecorationMode.IsPressed() == true)
+                if (SelectHeld())
                 {
                     s_MapQuietUntil = Mathf.Max(s_MapQuietUntil, Time.unscaledTime + 0.5f);
                 }
@@ -145,6 +152,36 @@ internal static class HomeRules
 
             return true;
         }
+    }
+
+    /// <summary>
+    /// The Select button (decorate mode's long press) is down. BUG-87: read from the button itself, not the action: after a
+    /// long press the game resets the action (<c>InputManager.InputButtonDownOrHeld</c>), which then reads as not pressed
+    /// while the button is still held, and the game takes its release for a tap (its start time is reset to the largest value
+    /// while the action is up), which opens the map.
+    /// </summary>
+    private static bool SelectHeld()
+    {
+        UnityEngine.InputSystem.InputAction action = TotS.Input.InputManager.Instance?.Interaction?.m_InteractionActions.GamePadOpenDecorationMode;
+        if (action == null)
+        {
+            return false;
+        }
+
+        if (action.IsPressed())
+        {
+            return true;
+        }
+
+        foreach (UnityEngine.InputSystem.InputControl control in action.controls)
+        {
+            if (control is UnityEngine.InputSystem.Controls.ButtonControl button && button.isPressed)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Every frame: keeps the map quiet while the refused press's button is still held.</summary>

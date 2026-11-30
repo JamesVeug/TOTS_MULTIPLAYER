@@ -75,10 +75,22 @@ public static class Homes_Patches
         return false;
     }
 
-    /// <summary>The map does not open from the release of a press whose decorate mode was refused.</summary>
+    /// <summary>
+    /// The map does not open from the release of a press whose decorate mode was refused (BUG-87: the game takes that release
+    /// for a tap, <see cref="HomeRules.MapQuiet"/>).
+    /// </summary>
     [HarmonyPatch(typeof(TotS.Input.InteractionInput), "StartOpeningMap")]
     [HarmonyPrefix]
-    public static bool BeforeOpeningMap() => !HomeRules.MapQuiet;
+    public static bool BeforeOpeningMap()
+    {
+        if (!HomeRules.MapQuiet)
+        {
+            return true;
+        }
+
+        UnityEngine.Debug.Log($"[Homes] The map kept shut: the release of a press whose decorate mode was refused {UnityEngine.Time.unscaledTime - HomeRules.LastDecorRefusal:0.00} s ago");
+        return false;
+    }
 
     /// <summary>A-18b's edit rule: nor does planting (a seed from the backpack).</summary>
     [HarmonyPatch(typeof(TotS.HomeDecorDecorateGameState), nameof(TotS.HomeDecorDecorateGameState.EnableIntoPlanting))]

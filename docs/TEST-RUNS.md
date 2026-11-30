@@ -2,6 +2,19 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-11-30 — BUG-87: the map after a refused decorate mode, Direct, two copies on one machine
+
+The saves were backed up first (`20261130-151454-before-bug87`); the host saved nothing. A hosts its latest save; B joins and chooses the host's home at the People tab (`multiplayer_test_home {choose: own}`); the host's home is "only the owner". B holds Select with `decorate_enter` (the virtual gamepad, 2.3 s).
+
+| Step | Seen |
+|---|---|
+| The build before the fix, with a trace on `StartOpeningMap` and `InteractionGameState.OpenMap` | The toast "Only MrPlayer Tunnelly may change this home…", one refusal, then "StartOpeningMap let through, 1.83 s after a refused decorate mode" and the map open (screenshot): the game's long press had reset the action at 0.5 s, the guard read the action as up, and the release was taken for a tap |
+| The fix (`HomeRules.SelectHeld` reads the button itself) | The same hold: the toast, decorate mode shut, "The map kept shut: the release of a press whose decorate mode was refused 1.79 s ago", no map (screenshot) |
+| A plain tap of Select (0.15 s) afterwards | The map opened, as it should |
+| Logs | No exception on either game |
+
+Earlier in the run, with B living in the host's home (no home of its own) and then the host's home open to everyone, decorate mode opened for B as it should.
+
 ## 2026-11-30 — 5.11: joining through Steam friends, Steam, two copies on one machine (one Steam account)
 
 The saves were backed up first (`20261130-145304-before-steam-friends`). Both copies started with `--multiplayer-transport Steam` from the harness (Steam's launch environment, not the Steam client), so both are the same Steam user and Steam's overlay is off in both.

@@ -1,6 +1,8 @@
 # 0.1.0
 Unreleased prototype.
 
+- Fixed: after decorating was refused in a home you may not change, the map opened when you let go of the button.
+
 - Joining through Steam friends: while you play together on Steam, your Steam friends can join you from Steam's friends list (**Join Game**), and the pause menu's **Players** tab has **Invite Steam friends**, which opens Steam's own invite window. Accepting an invite or pressing Join Game takes you to your friend's world: on the main menu the Multiplayer menu opens with their room filled in and joins it; while you play it asks first (**Save and join**, or **Leave and join** from someone else's world, or **Not now**). Steam starts the game for it if it is not running. Not yet tried with two Steam accounts.
 - The setup guide now has separate steps for Windows and for the Steam Deck, each from backing up your saves to checking it worked, and how to update or remove the mod.
 
