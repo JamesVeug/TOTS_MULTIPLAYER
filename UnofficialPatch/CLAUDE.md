@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A BepInEx 5 plugin (`UnofficialPatch.dll`, GUID `TOTS.UnofficialPatch`) that improves the game *Tales of the Shire* itself: fixes for its defects (errors the unmodded game throws, behaviour it evidently did not mean), and changes or additions to it. Nothing multiplayer.
 
-It lives inside the TOTS_Multiplayer repository for now and will move to its own repository: it must stay independent of everything outside this folder. No reference to the multiplayer projects (`TOTS_Multiplayer`, `RealtimeService`, the service layers) or to ModdingTools, and they none to it. A game defect found while working on the multiplayer belongs here, with its fix removed from the multiplayer.
+It lives inside the TOTS_Multiplayer repository for now and will move to its own repository (github.com/JamesVeug/TOTS_UNOFFICIALPATCH, created empty 2026-11-30): it must stay independent of everything outside this folder. No reference to the multiplayer projects (`TOTS_Multiplayer`, `RealtimeService`, the service layers) or to ModdingTools, and they none to it. A game defect found while working on the multiplayer belongs here, with its fix removed from the multiplayer.
 
 ## Build
 
