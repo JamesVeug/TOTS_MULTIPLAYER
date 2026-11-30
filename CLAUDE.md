@@ -62,7 +62,7 @@ Its own repository (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/Jam
 
 ## Documentation
 
-`docs/README.md` indexes everything: `docs/systems/01` to `22` (one page per system), `BACKLOG.md` (ordered tasks with a "done means" check each; task IDs `G-nn` toward the goal, `A-nn` after it, `H-nn` harness, `n.n` milestones), `BUGS.md` (`BUG-nn`; the next new one is in its intro), `FEATURES.md` (`F-nn`), `ALTERNATIVES.md`, `TESTING.md`, `TEST-RUNS.md`, `CHECKINS.md`. The root `README.md` is the repository overview.
+`docs/README.md` indexes everything: `docs/systems/01` to `22` (one page per system), `BACKLOG.md` (ordered tasks with a "done means" check each; task IDs `G-nn` toward the goal, `A-nn` after it, `H-nn` harness, `n.n` milestones), `BUGS.md` (`BUG-nn`; the next new one is in its intro), `FEATURES.md` (`F-nn`), `ALTERNATIVES.md`, `TESTING.md`, `TEST-RUNS.md`, `EDGE-CASES.md` (`E-n.n`: the edge and race checks, each with whether it has been seen in game), `CHECKINS.md`. The root `README.md` is the repository overview.
 
 ## Architecture
 

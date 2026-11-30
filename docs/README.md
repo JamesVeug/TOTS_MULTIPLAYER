@@ -43,11 +43,12 @@ Written from a read-through of the source. Nothing here was verified in the runn
 - [BACKLOG.md](BACKLOG.md) — the ordered tasks toward the goal (two players playing a day together), one session each, with what to check in the game; then what comes after the goal, and the later milestones.
 - [CHECKINS.md](CHECKINS.md) — the log of the 12-hourly scheduled check-ins and the sessions they start.
 - [TESTING.md](TESTING.md) — how to run two copies of the game on one machine as host and client (seen working 2026-11-19), and the other test options.
+- [EDGE-CASES.md](EDGE-CASES.md) — the edge and race checks (2026-12-01): joins and drops at bad moments, two players at one thing, late and missing answers, what the player is told; each with its risk and whether it has been seen in game, the suspected gaps first.
 - [FEATURES.md](FEATURES.md) — what exists and how complete it is; proposed features.
 - [ALTERNATIVES.md](ALTERNATIVES.md) — ten design decisions with options and a recommendation each.
 
 ## Conventions
 
-- `BUG-nn` IDs are defined in `BUGS.md`; `F-nn` IDs in `FEATURES.md`.
+- `BUG-nn` IDs are defined in `BUGS.md`; `F-nn` IDs in `FEATURES.md`; `E-n.n` IDs (section and number) in `EDGE-CASES.md`.
 - Paths are relative to the repo root; `Example/…` is short for `TOTS_Multiplayer/Example/…`. Since 2026-11-30 the framework's game-free files and three library projects are in the `UnityRealtimeNetworkService/` submodule: a page that names a file under `Example/` that is not there means `UnityRealtimeNetworkService/Framework/`.
 - When a bug is fixed, delete it from `BUGS.md` and update the status line of the affected system page.
