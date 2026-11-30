@@ -10,6 +10,7 @@ Everything this mod changes, compared with the game without any mods.
 
 - All food can be placed around the home in decorate mode, not just meals: ingredients, fish, cheeses, jams and seasonings, from the backpack or pantry.
 - The main menu shows the place your Continue save was made, at its time of day, slowly zooming, instead of always the mill: a picture of the view taken as the game saved (without hobbits, animals or the guide bird), or, for saves made before, the nearest of 25 places around Bywater and your home recorded at dawn, morning, afternoon, evening and night. Settings, in the Mods tab or the config file: `Main Menu` / `Place Background` turns all of it off; `Picture Each Save` stops the pictures of each save.
+- The Peculiarly Stacked Wood Pile is also a store for Windfall Wood and flowers, which otherwise only fit in your backpack: use it to put them in and take them out, up to 30 slots. Every wood pile opens the same store. If you have no wood pile, one is put in your Storage the first time you load a save. Wood and flowers in the store do not count for a quest until you take them out.
 
 ### What's changed
 
@@ -30,5 +31,7 @@ Install BepInEx 5, then copy the `UnofficialPatch` folder into `BepInEx\plugins\
 Put away any food you placed (other than meals) first: without the mod it disappears from the save.
 
 Fish go back to one per slot. Nothing is lost, but a backpack that then holds more than it has room for takes nothing new until you make room.
+
+The wood pile is a decoration again. What you put in its store stays in your save, unseen, and is back in the store when you install the mod again.
 
 The pictures of your saves are kept in `AppData\LocalLow\WetaWorkshop\TotS\UnofficialPatch\` in your user folder; delete that folder too.

@@ -6,6 +6,7 @@
 
 - All food can be placed in decorate mode, not just meals.
 - The main menu shows the Continue save's place at its time of day: a picture taken as it saved, or one of 25 recorded places.
+- The Peculiarly Stacked Wood Pile is a store for Windfall Wood and flowers.
 
 ### What's changed
 

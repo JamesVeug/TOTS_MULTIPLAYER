@@ -49,6 +49,54 @@ internal static class ControlTools
             "\"x1\": {\"type\": \"number\"}, \"z1\": {\"type\": \"number\"}, \"y\": {\"type\": \"number\"}, " +
             "\"cell\": {\"type\": \"number\", \"description\": \"Default 0.5 m.\"}}, \"required\": [\"area\", \"x0\", \"z0\", \"x1\", \"z1\", \"y\"]}",
             readOnly: true);
+
+        Add(addTool, "stores",
+            "The game's physical stores loaded now (the pantry, the chicken trough, U-02's woodpiles): each one's object, inventory, storage screen prefab (its inventory name, label key, pantry flag, tab filters) and Use prompt key; " +
+            "and U-02's woodpile store: its inventory's contents and capacity, the item types allowed in, the wood pile type's prefab, the save block.",
+            (Func<string, string>)Stores,
+            "{\"type\": \"object\", \"properties\": {}}",
+            readOnly: true);
+    }
+
+    private static string Stores(string json)
+    {
+        var stores = Resources.FindObjectsOfTypeAll<TotS.PhysicalStorage>()
+            .Where(s => s != null && s.gameObject.scene.IsValid())
+            .Select(s =>
+            {
+                TotS.UI.StorageUIScreen screen = s.m_UIPrefab != null ? s.m_UIPrefab.GetComponentInChildren<TotS.UI.StorageUIScreen>(true) : null;
+                return new
+                {
+                    path = PathOf(s.transform),
+                    active = s.isActiveAndEnabled,
+                    inventory = s.m_StorageInventory != null ? s.m_StorageInventory.m_InventoryName : null,
+                    tipKey = s.m_OpenPantryTipKey,
+                    music = s.m_UIMusicConfiguration != null ? s.m_UIMusicConfiguration.name : null,
+                    uiPrefab = s.m_UIPrefab != null ? s.m_UIPrefab.name : null,
+                    screen = screen == null ? null : new
+                    {
+                        inventory = screen.m_StorageInventoryName,
+                        labelKey = screen.m_StorageNameLocKey,
+                        isPantry = screen.m_IsPantry,
+                        filters = screen.m_NavBar != null && screen.m_NavBar.m_DisplayFilters != null
+                            ? screen.m_NavBar.m_DisplayFilters.Select(f => f == null ? null : new { type = f.GetType().Name, key = f.FilterDisplayNameKey, icon = f.FilterIcon != null ? f.FilterIcon.name : null }).ToArray()
+                            : null,
+                    },
+                };
+            })
+            .ToList();
+        return JsonConvert.SerializeObject(new { stores, woodpile = Woodpile_Patches.Report() });
+    }
+
+    private static string PathOf(Transform t)
+    {
+        string path = t.name;
+        for (Transform p = t.parent; p != null; p = p.parent)
+        {
+            path = p.name + "/" + path;
+        }
+
+        return path;
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)
