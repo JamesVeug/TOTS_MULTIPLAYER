@@ -825,7 +825,7 @@ public static class DecorSync
 /// </list>
 /// Data: <c>[format: byte = 1][item ID: uint64][inventory: string][holder actor: int32][record]</c>.
 /// </summary>
-public sealed class DecorTakeHandler : IWorldActionHandler
+public sealed class DecorTakeHandler : IWorldActionHandler, IWorldActionLateGrant
 {
     private const byte Format = 1;
 
@@ -849,6 +849,8 @@ public sealed class DecorTakeHandler : IWorldActionHandler
 
     public static int Requested { get; private set; }
     public static int GrantedHere { get; private set; }
+    /// <summary>Answers that came after this game had given up on them, acted on late (BUG-89).</summary>
+    public static int GrantedLate { get; private set; }
     public static int GivenBack { get; private set; }
     public static int RefusedHere { get; private set; }
     public static int AnnouncedHere { get; private set; }
@@ -1009,6 +1011,18 @@ public sealed class DecorTakeHandler : IWorldActionHandler
         }
 
         return input.CurrentSubState is DecorateInput.Moving ? "this player holds something else now" : null;
+    }
+
+    /// <summary>
+    /// BUG-89 (E-6.2): the host gave the item to this player's hand after this game had given up on the answer. As
+    /// <see cref="Grant"/>: into the hand if the player can still hold it, else handed back to its store, so it is not left
+    /// in nobody's hand on the host and in its store here.
+    /// </summary>
+    public void GrantLate(WorldAction result, object requestContext)
+    {
+        GrantedLate++;
+        Debug.LogWarning($"[Decor] {result}: the host's answer came after this game had given up on it; taking it now or handing it back.");
+        Grant(result, requestContext);
     }
 
     public void OnRefused(WorldAction refusal, object requestContext)

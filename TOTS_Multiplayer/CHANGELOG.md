@@ -1,6 +1,7 @@
 # 0.1.0
 Unreleased prototype.
 
+- Fixed: on a very slow connection, when the host's game took more than 10 seconds to answer, something you took out of a store or picked, harvested or took out to decorate could vanish, something you put into a store could stay in your backpack as well, and a villager you tried to talk to stayed frozen for everyone. Now you still hear the failed sound after 10 seconds, but when the answer comes you get what you took (furniture goes back into the storage if you have left decorating meanwhile), and the villager carries on.
 - Fixed: after decorating was refused in a home you may not change, the map opened when you let go of the button.
 
 - Joining through Steam friends: while you play together on Steam, your Steam friends can join you from Steam's friends list (**Join Game**), and the pause menu's **Players** tab has **Invite Steam friends**, which opens Steam's own invite window. Accepting an invite or pressing Join Game takes you to your friend's world: on the main menu the Multiplayer menu opens with their room filled in and joins it; while you play it asks first (**Save and join**, or **Leave and join** from someone else's world, or **Not now**). Steam starts the game for it if it is not running. Not yet tried with two Steam accounts.

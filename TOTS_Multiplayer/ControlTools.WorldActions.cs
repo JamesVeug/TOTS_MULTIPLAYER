@@ -75,6 +75,8 @@ internal static partial class ControlTools
             shared = WorldActionService.InSharedWorld,
             requestTimeoutSeconds = WorldActionService.RequestTimeoutSeconds,
             routeWaitSeconds = WorldActionService.RouteWaitSeconds,
+            // The delay test aid (multiplayer_test_delay)
+            testDelay = PacketDelay.Report(),
             // Requests this game sent and has no answer for yet
             pending = service.PendingRequests.Values.Select(p => new { request = p.Action.ToString(), seconds = R(now - p.SentAt) }).ToList(),
             // The host: requests held until an authority can decide them
@@ -87,6 +89,12 @@ internal static partial class ControlTools
                 granted = service.Granted,
                 refusalsReceived = service.RefusalsReceived,
                 timedOut = service.TimedOut,
+                // BUG-89: answers that came after the timeout; given late by the handlers that can; refusals that came late; given-up requests still remembered
+                lateResults = service.LateResults,
+                grantedLate = service.GrantedLate,
+                lateRefusals = service.LateRefusals,
+                gaveUpWaiting = service.GaveUpCount,
+                grantedLateByKind = new { storage = StorageMoveHandler.GrantedLate, foraging = ForagePickHandler.GrantedLate, harvest = GardenHarvestHandler.GrantedLate, decorTake = DecorTakeHandler.GrantedLate, npcTalk = NpcTalkHandler.GrantedLate },
                 announced = service.Announced,
                 requestsReceived = service.RequestsReceived,
                 decided = service.Decided,

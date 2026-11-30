@@ -809,7 +809,7 @@ public sealed class GardenWaterHandler : IWorldActionHandler
 /// Request data: <c>[dig up: bool]</c>. Result data: <c>[dig up: bool][gone: bool][produce type: string][quality: int32]
 /// [yield: int32][plant state]</c>.
 /// </summary>
-public sealed class GardenHarvestHandler : IWorldActionHandler
+public sealed class GardenHarvestHandler : IWorldActionHandler, IWorldActionLateGrant
 {
     private sealed class HarvestContext
     {
@@ -836,6 +836,8 @@ public sealed class GardenHarvestHandler : IWorldActionHandler
 
     public static int Requested { get; private set; }
     public static int GrantedHere { get; private set; }
+    /// <summary>Answers that came after this game had given up on them, acted on late (BUG-89).</summary>
+    public static int GrantedLate { get; private set; }
     public static int RefusedHere { get; private set; }
     public static int AnnouncedHere { get; private set; }
     public static int DecidedForOthers { get; private set; }
@@ -975,6 +977,17 @@ public sealed class GardenHarvestHandler : IWorldActionHandler
         Singleton<GameInventoryManager>.Instance.Backpack.AddRange(produce, showGainedItemPrompt: true);
         Singleton<GardenManager>.Instance.NewPlantHarvestedEvent(produce);
         Debug.Log($"[Garden] {result}: the {context?.Name ?? data.Produce.name} is not shown here; its produce was made from the result ({data.Yield} × {data.Produce.name}, quality {data.Quality}).");
+    }
+
+    /// <summary>
+    /// BUG-89 (E-6.2): the authority harvested the plant for this player after this game had given up on the answer: the
+    /// plant is harvested for everyone (ApplyResult), so the produce is this player's, as <see cref="Grant"/> gives it.
+    /// </summary>
+    public void GrantLate(WorldAction result, object requestContext)
+    {
+        GrantedLate++;
+        Debug.LogWarning($"[Garden] {result}: the answer came after this game had given up on it; harvesting now.");
+        Grant(result, requestContext);
     }
 
     public void OnRefused(WorldAction refusal, object requestContext)

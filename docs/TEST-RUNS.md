@@ -2,6 +2,23 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — E-6.2 (BUG-89): answers after the 10 s timeout, with the new delay aid, Direct, two copies on one machine
+
+The saves were backed up first (`20261201-042549-before-edge-cases`); nothing was saved during the run (the folder matched the backup after it). A hosts its latest save on Direct (clock set to 9 AM), its home open to everyone (`multiplayer_test_home {access: everyone}`); B joins by `127.0.0.1:7777` and shows the host's home (`{to: own}`: B's own home is decided by B, so its store moves never reach the host). On B, `multiplayer_test_delay {seconds: 13}` holds every world action message it receives 13 s (the aid is new: `systems/13-control-tools.md`), then B acts and the aid is switched off.
+
+| Check | Before the fix | After the fix |
+|---|---|---|
+| The aid | Every world action result held 13.0 s and handled in order; no resync. The 10 s request timeout reached for the first time in a run (E-6.1: the failed sound only) | as before |
+| Take-out (a Brown Onion, pantry to backpack) | Out of the pantry on both games, in no inventory on B (`item_ids`: places null); the host's record had it until B's next inventory message, then not: lost | In B's backpack; pantry 1 on both; the host's record the same |
+| Put-in (B's Milk into the pantry) | In the host's pantry and still in B's backpack; B's pantry without it | In the pantry on both, not in B's backpack or its record |
+| Forage pick (Pepperwort, World_2_1) | The plant gone on both, nothing given | Pepperwort in B's backpack and record; the plant gone |
+| Garden harvest (the host's ripe tomato) | Harvested on both (back to growing), nothing given | Two tomatoes in B's backpack and record |
+| Decorate take (a side table from storage) | The host: in B's hand, out of storage; B: in its storage, nothing in hand | In B's hand on both. B leaving decorate mode before the answer: handed back, in storage on both, no hand |
+| Villager talk (Rosie Cotton) | Held by B on both games for 53 s and counting, frozen, driven by neither | The talk ended at the late answer: Rosie free, the host driving her, no dialogue on B |
+| Logs | No exception on either game | No exception |
+
+**Not covered:** planting (E-7.17), watering, decorate place and stash, styling, fishing claims, unlocks and the other kinds without a late share (they log `no late share here`); gifts, purchases, cooking and meals' own late paths (not run here); a Photon or Steam run. Side notes from the held answers: a home's snapshot answered late logs "The host did not keep the snapshot … no answer within 10 s" although the host did keep it, and fishing state requests timed out without harm; the hand-back's stash was itself answered late (the aid still on) and settled once its result came.
+
 ## 2026-11-30 — BUG-87: the map after a refused decorate mode, Direct, two copies on one machine
 
 The saves were backed up first (`20261130-151454-before-bug87`); the host saved nothing. A hosts its latest save; B joins and chooses the host's home at the People tab (`multiplayer_test_home {choose: own}`); the host's home is "only the owner". B holds Select with `decorate_enter` (the virtual gamepad, 2.3 s).

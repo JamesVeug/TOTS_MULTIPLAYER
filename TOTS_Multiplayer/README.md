@@ -472,6 +472,7 @@ None of these should harm your saves, but you may notice them.
 - **What a tale makes a villager do** (walking somewhere for a scene, for example) shows on every player's game as the host's game has it, which may not match what your own game shows.
 - **A player who joins during a shared meal** does not see the meal.
 - **Gifts are backpack items only**: no coins.
+- **On a very slow connection** (the host's game taking more than 10 seconds to answer), you hear the failed sound when you pick, harvest, take something from a store or talk to a villager, but what you took still comes a moment later. The conversation does not start; talk to the villager again.
 - **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
 - **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
 - **On Direct, anyone who can reach your computer and knows your address can try to join.** Set a **Room Password** when you host over the internet.

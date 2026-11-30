@@ -121,7 +121,7 @@ public sealed class NpcTalkAction
 /// villager back to the host with where it left it (<see cref="EndTalk"/>); the host frees a leaver's.</item>
 /// </list>
 /// </summary>
-public sealed class NpcTalkHandler : IWorldActionHandler
+public sealed class NpcTalkHandler : IWorldActionHandler, IWorldActionLateGrant
 {
     public const string AreaName = "the village";
 
@@ -146,6 +146,8 @@ public sealed class NpcTalkHandler : IWorldActionHandler
     public static int RefusedOwn { get; private set; }
     public static int Requested { get; private set; }
     public static int Granted { get; private set; }
+    /// <summary>Answers that came after this game had given up on them, acted on late (BUG-89).</summary>
+    public static int GrantedLate { get; private set; }
     public static int Refused { get; private set; }
     public static int AnnouncedHere { get; private set; }
     public static int DecidedForOthers { get; private set; }
@@ -453,6 +455,26 @@ public sealed class NpcTalkHandler : IWorldActionHandler
         {
             s_Granting = false;
         }
+    }
+
+    /// <summary>
+    /// BUG-89 (E-6.2): the host gave this player the villager after this game had given up on the answer (the failed sound
+    /// has played, the player has moved on). No dialogue starts this late: the talk is ended at once, so the host drives the
+    /// villager again instead of holding it for a dialogue that never comes.
+    /// </summary>
+    public void GrantLate(WorldAction result, object requestContext)
+    {
+        NpcTalkAction talk = NpcTalkAction.Deserialize(result.Data);
+        if (talk.Kind != NpcTalkAction.Op.Start)
+        {
+            return;
+        }
+
+        GrantedLate++;
+        NpcSync.SetTalker(talk.Npc, talk.NpcName, LocalActor, LocalName);
+        NpcSync.Note($"The host granted the talk to {talk.NpcName} after this game had given up on it; letting the villager go.");
+        Debug.LogWarning($"[NPCs] {result}: the host's answer came after this game had given up on it; ending the talk.");
+        EndTalk(talk.Npc, null);
     }
 
     public void OnRefused(WorldAction refusal, object requestContext)

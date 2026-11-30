@@ -405,3 +405,19 @@ public interface IWorldActionHandler
     /// <summary>On the requester's game: the request was refused (or no answer came). Shows it the way the game would.</summary>
     void OnRefused(WorldAction refusal, object requestContext);
 }
+
+/// <summary>
+/// A handler whose requester can still get its share when the authority's result comes after the requester gave up on it
+/// (E-6.2, BUG-89): the requester counted it refused at <see cref="RealtimeService.WorldActionService.RequestTimeoutSeconds"/>
+/// (<see cref="IWorldActionHandler.OnRefused"/> with <see cref="WorldAction.Reasons.NoAnswer"/>), but the authority did it, and
+/// the world half is applied everywhere. A handler without it (gifts, purchases, cooking, meals) has its own late path in
+/// <see cref="IWorldActionHandler.ApplyResult"/>, or none.
+/// </summary>
+public interface IWorldActionLateGrant
+{
+    /// <summary>
+    /// On the requester's game, before <see cref="IWorldActionHandler.ApplyResult"/>, as <see cref="IWorldActionHandler.Grant"/>:
+    /// gives the requester its share now, or lets go of what the result holds for it (a villager it no longer talks to).
+    /// </summary>
+    void GrantLate(WorldAction result, object requestContext);
+}

@@ -34,6 +34,7 @@ Each check has an ID (`E-<section>.<n>`), the moment, what should happen, a risk
 What there is (`systems/13-control-tools.md`):
 
 - A connection that fails for N seconds: `multiplayer_test_drop`. A crash: kill the process (`game_quit` is a clean quit).
+- Answers that come late: `multiplayer_test_delay` on the game that should get them late (world action messages, or every packet, held N seconds each, in order).
 - A join piece lost or held back: `multiplayer_test_snapshot_fault`. A gap in the host's packets: `multiplayer_test_resync`.
 - Two games acting at the same wall-clock moment: the `at` argument of `multiplayer_test_pick`, `_storage_move`, `_decor_take`, `_buy`, `_cook`, `_fish`, `_talk`, `_bell`, `_style`, `_festival`, `_send_inventory`.
 - Areas a client decides: `multiplayer_configure {hostStreamsForRemoteHobbits: false}`, `multiplayer_test_area_race`.
@@ -42,7 +43,7 @@ What there is (`systems/13-control-tools.md`):
 
 What is missing. Many Gap and Written rows below cannot be reached on one machine without these, so they come before the checks that need them:
 
-1. **A delay aid:** hold the host's answers to one player (or every packet to it) for N seconds. No run has ever reached the 10 s request timeout, the 8 s hold for an authority or the 20 s home waits.
+1. ~~**A delay aid**~~: since 2026-12-01, `multiplayer_test_delay` (`systems/13-control-tools.md`) holds what one game receives (world actions, or every packet) for N seconds. It reached the 10 s request timeout first (E-6.1, E-6.2); the 8 s hold for an authority and the 20 s home waits are still to be tried with it.
 2. **A loss and jitter aid** for the unreliable packets (movement, villagers, background). None has ever been lost on one machine.
 3. **A stall aid:** freeze one game's main thread for N seconds (a hitch, a dragged window, a sleeping laptop).
 4. **A run without TOTS_Control keeping the game alive in the background** (E-15.1).
@@ -51,7 +52,7 @@ What is missing. Many Gap and Written rows below cannot be reached on one machin
 
 Suspected defects that cost a player something (Gap, risk 1). Confirm each in game, then fix:
 
-1. **E-6.2** An answer that comes after the 10 s timeout loses or doubles items (storage take-out, forage pick, harvest, decorate take, put-in) and leaves a villager held.
+1. ~~**E-6.2**~~ An answer that came after the 10 s timeout lost or doubled items and left a villager held: BUG-89, fixed and seen 2026-12-01.
 2. **E-12.9** A save from a newer mod, or one unreadable record, silently drops every other player's record and home at the next save.
 3. **E-1.3** The host's save is skipped without a word when it lands during a join.
 4. **E-9.2** A client that reloads the host's world during a night keeps the old night: its clock stops and no night starts.
@@ -168,8 +169,8 @@ Never run at all, and likely in real play:
 
 | ID | The moment | What should happen | Risk | State |
 |---|---|---|---|---|
-| E-6.1 | A request is never answered | After 10 s it counts as refused, the player's hands are free and they are told in words. Now only the action's failed sound plays | 3 | Written; no run has reached the timeout. `Aid` |
-| E-6.2 | The answer comes after the 10 s | The player still gets their share. From the code (`WorldActionService`): the requester's `Grant` is skipped once the request is forgotten. Then a storage take-out is in no inventory, a pick or harvest is gone with nothing given, a decorate take is in nobody's hand, a put-in is in both places, and a talk leaves the villager held with no watchdog. Gifts, purchases, cooking and meals have a late path | 1 | Gap. `Aid` |
+| E-6.1 | A request is never answered | After 10 s it counts as refused, the player's hands are free and they are told in words. Now only the action's failed sound plays | 3 | Gap: seen 12-01 with the delay aid (the timeout reached, the failed sound only, no words) |
+| E-6.2 | The answer comes after the 10 s | The player still gets their share. Was BUG-89: the requester's `Grant` was skipped once the request was forgotten, so a storage take-out was in no inventory, a pick or harvest gone with nothing given, a decorate take in nobody's hand, a put-in in both places, and a talk left the villager held and driven by nobody (all six seen 12-01). Now a late result gives the share (`IWorldActionLateGrant`); a late talk is ended at once. Gifts, purchases, cooking and meals have their own late path; planting (E-7.17), a home's snapshot and a fishing claim have none | 1 | Seen fixed 12-01 (BUG-89, `multiplayer_test_delay`): the six cases, and a late decorate take after leaving decorate mode handed back |
 | E-6.3 | The requester leaves, drops or resyncs with requests out | Each is tidied up. From the code: they are forgotten without the refusal step; only gifts, purchases, cooking, meals and tale letters tidy up | 1 | Seen for a pantry take (soak 11-22); the rest in section 7 |
 | E-6.4 | Two players act on one thing in the same frame | The first to reach the authority wins (its own player on a true tie); the other is refused | 2 | Seen for picks, storage, decorating, shops, kitchens, fish, villagers and styling |
 | E-6.5 | Giving the requester its share throws | The result is still applied. Now it is skipped for the requester | 2 | Gap |

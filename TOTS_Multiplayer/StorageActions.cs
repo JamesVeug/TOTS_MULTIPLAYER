@@ -183,7 +183,7 @@ public sealed class StorageMove
 /// <item>A refusal plays the storage screen's own failed-transfer sound.</item>
 /// </list>
 /// </summary>
-public sealed class StorageMoveHandler : IWorldActionHandler
+public sealed class StorageMoveHandler : IWorldActionHandler, IWorldActionLateGrant
 {
     /// <summary>The area name a storage action carries, for logs (its key is empty: a global action).</summary>
     public const string AreaName = "the household";
@@ -215,6 +215,8 @@ public sealed class StorageMoveHandler : IWorldActionHandler
     // ---- counts for the status
     public static int Requested { get; private set; }
     public static int GrantedHere { get; private set; }
+    /// <summary>Answers that came after this game had given up on them, acted on late (BUG-89).</summary>
+    public static int GrantedLate { get; private set; }
     public static int RefusedHere { get; private set; }
     public static int AnnouncedHere { get; private set; }
     public static int DecidedForOthers { get; private set; }
@@ -1202,6 +1204,18 @@ public sealed class StorageMoveHandler : IWorldActionHandler
         back.Ids.AddRange(left.Select(i => (ulong)i.ID));
         AddRecords(back);
         Ask(back);
+    }
+
+    /// <summary>
+    /// BUG-89 (E-6.2): the host moved them after this game had given up on the answer (its failed sound has played). The
+    /// host's move stands, so this game makes it too, as <see cref="Grant"/> does: a take-out into the backpack (else it is in
+    /// no inventory here), a put-in out of it (else it is in two places).
+    /// </summary>
+    public void GrantLate(WorldAction result, object requestContext)
+    {
+        GrantedLate++;
+        Debug.LogWarning($"[StorageMove] {result}: the host's answer came after this game had given up on it; moving now.");
+        Grant(result, requestContext);
     }
 
     public void OnRefused(WorldAction refusal, object requestContext)

@@ -25,7 +25,7 @@ namespace Multiplayer;
 /// </list>
 /// Result data: <c>[destroyed: bool]</c> (true: the forageable was destroyed; false: a bush, set not harvestable).
 /// </summary>
-public sealed class ForagePickHandler : IWorldActionHandler
+public sealed class ForagePickHandler : IWorldActionHandler, IWorldActionLateGrant
 {
     /// <summary>What the requester's game remembers about its pick until the answer comes.</summary>
     private sealed class PickContext
@@ -48,6 +48,8 @@ public sealed class ForagePickHandler : IWorldActionHandler
     /// <summary>Picks this game asked for, granted, refused, and announced as the authority, since it started.</summary>
     public static int Requested { get; private set; }
     public static int GrantedHere { get; private set; }
+    /// <summary>Answers that came after this game had given up on them, acted on late (BUG-89).</summary>
+    public static int GrantedLate { get; private set; }
     public static int RefusedHere { get; private set; }
     public static int AnnouncedHere { get; private set; }
 
@@ -247,6 +249,17 @@ public sealed class ForagePickHandler : IWorldActionHandler
         inventory.Add(picked, showGainedItemPrompt: true);
         Singleton<ForagingManager>.Instance.NewForageablePickedEvent(picked);
         GrantedHere++;
+    }
+
+    /// <summary>
+    /// BUG-89 (E-6.2): the authority picked it for this player after this game had given up on the answer: the plant is gone
+    /// for everyone (ApplyResult), so the item is this player's, as <see cref="Grant"/> gives it.
+    /// </summary>
+    public void GrantLate(WorldAction result, object requestContext)
+    {
+        GrantedLate++;
+        Debug.LogWarning($"[ForagePick] {result}: the answer came after this game had given up on it; picking now.");
+        Grant(result, requestContext);
     }
 
     public void OnRefused(WorldAction refusal, object requestContext)

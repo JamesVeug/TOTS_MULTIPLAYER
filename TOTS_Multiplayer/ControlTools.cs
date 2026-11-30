@@ -241,6 +241,7 @@ internal static partial class ControlTools
         RegisterUiTree(addTool);
         RegisterHomes(addTool);
         RegisterLetters(addTool);
+        RegisterDelay(addTool);
     }
 
     private static void Add(Action<IDictionary<string, object>> addTool, string name, string description, Delegate handler, string inputSchema, bool readOnly = false)

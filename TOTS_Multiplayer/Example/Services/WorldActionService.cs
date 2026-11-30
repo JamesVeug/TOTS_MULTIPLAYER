@@ -45,6 +45,12 @@ namespace RealtimeService
         /// <summary>The host routes one request at most this often (an owner can bounce it during a handoff).</summary>
         public const int MaxHops = 6;
 
+        /// <summary>
+        /// A request this game gave up on (<see cref="RequestTimeoutSeconds"/>) is remembered this long, so a result that comes
+        /// later still gives the requester its share (E-6.2, BUG-89; <see cref="IWorldActionLateGrant"/>).
+        /// </summary>
+        public const float LateAnswerSeconds = 300f;
+
         private const int LogSize = 80;
 
         private static WorldActionService s_Local;
@@ -76,6 +82,9 @@ namespace RealtimeService
 
         // Requester: requests out, by request ID
         private readonly Dictionary<int, Pending> m_Pending = new Dictionary<int, Pending>();
+
+        // Requester: requests given up on after the timeout, by request ID, with when (BUG-89: a late result still counts)
+        private readonly Dictionary<int, (Pending pending, float gaveUpAt)> m_GaveUp = new Dictionary<int, (Pending, float)>();
         private int m_NextRequestID;
 
         // Host: requests waiting for an authority that can decide them
@@ -98,12 +107,24 @@ namespace RealtimeService
         public int Granted { get; private set; }
         public int RefusalsReceived { get; private set; }
         public int TimedOut { get; private set; }
+
+        /// <summary>Results for this game's requests that came after it had given up on them (BUG-89).</summary>
+        public int LateResults { get; private set; }
+
+        /// <summary>Of those, the ones whose handler gave this player its share late (<see cref="IWorldActionLateGrant"/>).</summary>
+        public int GrantedLate { get; private set; }
+
+        /// <summary>Refusals for this game's requests that came after it had given up on them.</summary>
+        public int LateRefusals { get; private set; }
         public int Bounced { get; private set; }
         public int Freezes { get; private set; }
         public float LongestAnswerSeconds { get; private set; }
 
         public IReadOnlyList<AreaClaimService.Decision> EventLog => m_Log;
         public IReadOnlyDictionary<int, Pending> PendingRequests => m_Pending;
+
+        /// <summary>Requests given up on after the timeout and still remembered for a late answer (BUG-89).</summary>
+        public int GaveUpCount => m_GaveUp.Count;
         public int WaitingCount => m_Waiting.Count;
         public IReadOnlyDictionary<string, int> FrozenAreas => m_Frozen;
 
@@ -163,6 +184,7 @@ namespace RealtimeService
             }
 
             m_Pending.Clear();
+            m_GaveUp.Clear();
             m_Waiting.Clear();
             m_Frozen.Clear();
             return true;
@@ -177,6 +199,7 @@ namespace RealtimeService
             }
 
             m_Pending.Clear();
+            m_GaveUp.Clear();
             m_Waiting.Clear();
             m_Frozen.Clear();
         }
@@ -821,6 +844,12 @@ namespace RealtimeService
             RefusalsReceived++;
             if (!m_Pending.TryGetValue(refusal.RequestID, out Pending pending))
             {
+                if (m_GaveUp.Remove(refusal.RequestID))
+                {
+                    // BUG-89: counted as refused at the timeout already, and nothing was done for it: nothing to undo
+                    LateRefusals++;
+                }
+
                 Record($"{refusal}: refused ({refusal.ReasonCode}), but this game no longer waits for it.");
                 return;
             }
@@ -895,6 +924,26 @@ namespace RealtimeService
                     Granted++;
                     Record($"{result}: done by {result.DoneByName} after {waited:0.00} s; this player gets its share.");
                     handler.Grant(result, pending.Context);
+                }
+                else if (result.RequesterActor != 0 && result.RequesterActor == LocalActor && m_GaveUp.TryGetValue(result.RequestID, out (Pending pending, float gaveUpAt) late))
+                {
+                    // BUG-89 (E-6.2): the authority did it after this game had counted it refused. The world half stands
+                    // (ApplyResult, below), so the requester's half must too, or a take-out is in no inventory, a pick gone
+                    // with nothing given, a put-in in two places, a villager held by nobody's dialogue
+                    m_GaveUp.Remove(result.RequestID);
+                    LateResults++;
+                    float waited = Time.realtimeSinceStartup - late.pending.SentAt;
+                    LongestAnswerSeconds = Math.Max(LongestAnswerSeconds, waited);
+                    if (handler is IWorldActionLateGrant lateHandler)
+                    {
+                        GrantedLate++;
+                        Record($"{result}: done by {result.DoneByName} after {waited:0.00} s, after this game had given up on it; this player gets its share now.");
+                        lateHandler.GrantLate(result, late.pending.Context);
+                    }
+                    else
+                    {
+                        Record($"{result}: done by {result.DoneByName} after {waited:0.00} s, after this game had given up on it; {result.Kind} has no late share here.");
+                    }
                 }
 
                 // A-18b: an action in the home this game is switching to, newer than the host's copy it switches with: applied
@@ -1003,6 +1052,7 @@ namespace RealtimeService
                 foreach (Pending pending in m_Pending.Values.Where(p => now - p.SentAt > RequestTimeoutSeconds).ToList())
                 {
                     m_Pending.Remove(pending.Action.RequestID);
+                    m_GaveUp[pending.Action.RequestID] = (pending, now);
                     TimedOut++;
                     WorldAction refusal = pending.Action.Clone();
                     refusal.Stage = WorldActionStage.Refused;
@@ -1020,6 +1070,14 @@ namespace RealtimeService
                             LogError($"{refusal}: showing the refusal failed: {e}");
                         }
                     }
+                }
+            }
+
+            if (m_GaveUp.Count > 0)
+            {
+                foreach (int id in m_GaveUp.Where(e => now - e.Value.gaveUpAt > LateAnswerSeconds).Select(e => e.Key).ToList())
+                {
+                    m_GaveUp.Remove(id);
                 }
             }
 
