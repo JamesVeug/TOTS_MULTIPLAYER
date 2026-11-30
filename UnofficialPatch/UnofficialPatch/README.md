@@ -13,7 +13,7 @@ Everything this mod changes, compared with the game without any mods.
 
 ### What's changed
 
-- Nothing yet.
+- Fish stack up to 5 in the backpack and the pantry, instead of one per slot. Fish of one kind and quality stack together; each keeps its own weight.
 
 ### Bug fixes
 
@@ -28,5 +28,7 @@ Install BepInEx 5, then copy the `UnofficialPatch` folder into `BepInEx\plugins\
 ## Removing the mod
 
 Put away any food you placed (other than meals) first: without the mod it disappears from the save.
+
+Fish go back to one per slot. Nothing is lost, but a backpack that then holds more than it has room for takes nothing new until you make room.
 
 The pictures of your saves are kept in `AppData\LocalLow\WetaWorkshop\TotS\UnofficialPatch\` in your user folder; delete that folder too.

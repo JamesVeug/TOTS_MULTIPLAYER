@@ -9,7 +9,7 @@
 
 ### What's changed
 
-- Nothing.
+- Fish stack up to 5.
 
 ### Bug fixes
 
