@@ -93,6 +93,13 @@ namespace RealtimeService
         private static NightPlan s_Night;
         private static NightPlan s_LastNight;
 
+        // BUG-90 (E-9.2): the world (its clock) the night, the wait in bed or the bed page began in. A world loaded in its
+        // place (a client's resync or rejoin, a quit to the menu) ends them: the old world's night never completes there
+        private static DateTimeManager s_NightWorld;
+
+        /// <summary>Nights, waits in bed or bed pages dropped because their world was unloaded (BUG-90).</summary>
+        public static int NightsDroppedWithWorld { get; private set; }
+
         // A client's own pass-out attempts while it waits for the host's night: logged once per night
         private static int s_PassOutsRefused;
 
@@ -274,6 +281,7 @@ namespace RealtimeService
             {
                 s_Waiting = true;
                 s_WaitingSince = Time.realtimeSinceStartup;
+                NoteNightWorld();
                 service.NightEvent("This player confirmed the bed: waiting for the others.");
                 service.SendReadyIfChanged(force: true);
             }
@@ -319,6 +327,7 @@ namespace RealtimeService
             if (!s_BedPageRefusing)
             {
                 s_BedPageRefusing = true;
+                NoteNightWorld();
                 BedsRefused++;
                 NightEvent("This player is at the bed: in a room the host ends the day (G-23); the page says so and no night starts here.");
             }
@@ -960,6 +969,7 @@ namespace RealtimeService
         private void BeginNightHere(DateTimeManager clock, NightPlan plan)
         {
             s_Night = plan;
+            s_NightWorld = clock;
             s_LastSubState = null;
             DayTransitionController controller = clock.m_ActiveDayTransitionController;
             if (controller != null)
@@ -1203,6 +1213,54 @@ namespace RealtimeService
         {
             DayTransitionGameState.DayTransitionSubGameState sub = controller?.m_GameState?.m_ActiveSequence?.ActiveSubState;
             return sub != null && sub.m_ID == DayTransitionGameState.DayTransitionID.TransitionConfirmation;
+        }
+
+        private static void NoteNightWorld()
+        {
+            if (TryGetClock(out DateTimeManager clock))
+            {
+                s_NightWorld = clock;
+            }
+        }
+
+        /// <summary>
+        /// BUG-90 (E-9.2), every frame: a night, a wait in bed or a client's refusing bed page whose world is gone (no clock now,
+        /// or another world's clock) is over here. Its controller went with the world, so <see cref="AfterSequenceCompleted"/>
+        /// never ran: without this a client that reloaded the host's world during a night kept the old night, its clock never
+        /// ran by itself again and the next night starts were swallowed; a game that hosted later could start no night.
+        /// </summary>
+        private void ForgetNightOfGoneWorld()
+        {
+            if (s_Night == null && !s_Waiting && !s_BedPageRefusing)
+            {
+                return;
+            }
+
+            bool hasClock = TryGetClock(out DateTimeManager clock);
+            if (hasClock && clock == s_NightWorld)
+            {
+                return;
+            }
+
+            string what = s_Night != null ? $"night {s_Night.Number}" : s_Waiting ? "the wait in bed" : "the bed page";
+            NightsDroppedWithWorld++;
+            NightEvent($"The world {what} began in is gone ({(hasClock ? "another world is loaded" : "no world loaded")}): {what} is over here.");
+            if (s_Night != null)
+            {
+                s_Night.SubStates.Add(new KeyValuePair<string, DateTime>("(world unloaded)", DateTime.UtcNow));
+                s_LastNight = s_Night;
+                s_Night = null;
+            }
+
+            s_LastSubState = null;
+            s_PassOutsRefused = 0;
+            s_Waiting = false;
+            s_WaitingSince = -1f;
+            s_BedPageRefusing = false;
+            s_NightWorld = null;
+            m_Ready.Clear();
+            m_ReadySent = null;
+            m_NightCountFloor = 0;
         }
 
         private void ResetNightForRoom()

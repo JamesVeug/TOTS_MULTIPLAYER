@@ -397,7 +397,7 @@ The host's clock is everyone's clock: the time, the date, the weather and the se
 The host picks how the day ends:
 
 - **The host's bed ends the day** (the usual). When the host goes to bed, everyone else is brought beside that bed and sleeps too. If you are in another home than the host's (your own, say), you are brought beside a bed of that home instead, and wake there. A joined player's own bed says that the host ends the day.
-- **Everyone goes to bed** (the host's **Everyone Goes To Bed** setting, or the tick box in the Host Game menu). Each player goes to a bed of their own, and the day ends when the last one does. Whoever is in bed first waits, and the players still up are told who is in bed.
+- **Everyone goes to bed** (the host's **Everyone Goes To Bed** setting, or the tick box in the Host Game menu). Each player goes to a bed of their own, and the day ends when the last one does. Whoever is in bed first waits, and the players still up are told who is in bed. Time runs on while someone waits in bed, even when everyone else is in a menu or a conversation, so midnight still comes.
 
 Either way, at midnight everyone still up falls asleep where they stand, and everyone wakes up on the same morning.
 

@@ -29,7 +29,8 @@ internal static partial class ControlTools
             (Func<string, string>)TestSave,
             "{\"type\": \"object\", \"properties\": {" +
             "\"type\": {\"type\": \"string\", \"enum\": [\"manual\", \"auto\"], \"description\": \"The save type (default manual).\"}, " +
-            "\"allowHost\": {\"type\": \"boolean\", \"description\": \"Write a real save when this game is not a client in a room.\"}}}");
+            "\"allowHost\": {\"type\": \"boolean\", \"description\": \"Write a real save when this game is not a client in a room.\"}, " +
+            "\"duringJoinSnapshot\": {\"type\": \"boolean\", \"description\": \"E-1.3, the host: ask for the save inside the next join snapshot, the moment its save operation holds the save manager (with allowHost). Answers at once; the status's saves.testInJoinSnapshot says what happened.\"}}}");
 
         Add(addTool, "save_contents",
             "What a save file on disk holds (G-20), read without loading it: the multiplayer block's player records (user ID, name, where " +
@@ -67,6 +68,11 @@ internal static partial class ControlTools
             collected = HostSaves.SavesCollected,
             written = HostSaves.SavesWritten,
             lastSave = HostSaves.LastSave,
+            // E-1.3's test aid: a save armed for the next join snapshot, and what it did
+            testInJoinSnapshot = new { armed = HostSaves.TestSaveInJoinSnapshot?.ToString(), outcome = HostSaves.TestSaveInJoinSnapshotOutcome },
+            // BUG-91: saves asked for while a join snapshot held the save manager, and how many of them were written after it
+            heldForJoinSnapshot = HostSaves.SavesHeldForSnapshot,
+            heldSavesWritten = HostSaves.HeldSavesWritten,
             lastCollect,
             handItemsWritten = HostSaves.HandItemsWritten,
             handItems = HostSaves.LastHandItems,
@@ -99,6 +105,15 @@ internal static partial class ControlTools
         if (!HostSaves.ClientInRoom && !Bool(args, "allowHost"))
         {
             throw new InvalidOperationException($"this game is {HostSaves.Role}, not a client in a room: a save here writes a real file (pass allowHost: true)");
+        }
+
+        if (Bool(args, "duringJoinSnapshot"))
+        {
+            // E-1.3: armed now, asked for by the next join snapshot inside its save operation
+            HostSaves.TestSaveInJoinSnapshot = string.Equals(Str(args, "type"), "auto", StringComparison.OrdinalIgnoreCase)
+                ? SaveGameManager.SaveType.Automatic
+                : SaveGameManager.SaveType.Manual;
+            return Json(new { armed = $"{HostSaves.TestSaveInJoinSnapshot} save, asked for inside the next join snapshot", role = HostSaves.Role });
         }
 
         if (!manager.IsIdle)

@@ -1,6 +1,9 @@
 # 0.1.0
 Unreleased prototype.
 
+- Fixed: with **Everyone Goes To Bed** on, a player in bed waited for ever when the only other player was in a menu or a conversation: the clock stopped and midnight never came. Time now runs on while someone waits in bed, so at midnight everyone goes to sleep (the player who was busy as soon as they are done).
+- Fixed: a friend whose game reconnected (or got back in step with the host's) during the night found their clock stopped in the morning and missed the next nights' start. It now runs on, and the next night comes for them as for everyone.
+- Fixed: the host's save (the night's save, or one from the menu) could be skipped without a word when a friend joined in that very moment. It is now written a moment later.
 - Fixed: on a very slow connection, when the host's game took more than 10 seconds to answer, something you took out of a store or picked, harvested or took out to decorate could vanish, something you put into a store could stay in your backpack as well, and a villager you tried to talk to stayed frozen for everyone. Now you still hear the failed sound after 10 seconds, but when the answer comes you get what you took (furniture goes back into the storage if you have left decorating meanwhile), and the villager carries on.
 - Fixed: after decorating was refused in a home you may not change, the map opened when you let go of the button.
 

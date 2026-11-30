@@ -318,6 +318,13 @@ namespace RealtimeService
                 return Decide(true, "the host is roaming");
             }
 
+            if (s_Waiting)
+            {
+                // BUG-92 (E-9.4): waiting in bed for the others is not being busy. With everyone else in a menu or a dialogue
+                // the clock stopped and midnight (which starts the night for all) never came; those in bed could only get up
+                return Decide(true, "the host waits in bed (the clock runs on to midnight)");
+            }
+
             foreach (Vote vote in m_Votes.Values)
             {
                 if (vote.Runs)
@@ -432,6 +439,7 @@ namespace RealtimeService
             KeepSessionRunning();
 
             Role = CurrentRole();
+            ForgetNightOfGoneWorld();
             if (!TryGetClock(out DateTimeManager clock))
             {
                 return;
@@ -505,8 +513,8 @@ namespace RealtimeService
 
             FollowFestival(clock);
 
-            // This game's vote: would it run the clock now?
-            bool runs = GameWouldRun(clock);
+            // This game's vote: would it run the clock now? Waiting in bed for the others counts as running it (BUG-92)
+            bool runs = GameWouldRun(clock) || (s_Waiting && !clock.m_TimeRunningOverrideActive);
             if (m_VoteSent == runs && Time.realtimeSinceStartup - m_VoteSentAt < VoteRepeatSeconds)
             {
                 return;

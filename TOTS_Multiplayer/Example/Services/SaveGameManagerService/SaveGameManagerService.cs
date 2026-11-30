@@ -124,6 +124,7 @@ namespace RealtimeService
                 Multiplayer.HostSaves.JoinSnapshotWriting = true;
                 SaveGameManager.SaveOperation saveOperation = new SaveGameManager.SaveOperation(manager, file);
                 manager.m_CurrentOperation = saveOperation; // SaveGameManager.Update drives it and clears it when done
+                Multiplayer.HostSaves.FireTestSaveInJoinSnapshot(manager); // test aid (E-1.3): a save asked for in this moment
                 bool done;
                 try
                 {
@@ -132,6 +133,7 @@ namespace RealtimeService
                 finally
                 {
                     Multiplayer.HostSaves.JoinSnapshotWriting = false;
+                    Multiplayer.HostSaves.SaveHeldSaves().Forget(); // BUG-91: saves asked for meanwhile, written now
                 }
 
                 if (!done)

@@ -54,9 +54,9 @@ Suspected defects that cost a player something (Gap, risk 1). Confirm each in ga
 
 1. ~~**E-6.2**~~ An answer that came after the 10 s timeout lost or doubled items and left a villager held: BUG-89, fixed and seen 2026-12-01.
 2. **E-12.9** A save from a newer mod, or one unreadable record, silently drops every other player's record and home at the next save.
-3. **E-1.3** The host's save is skipped without a word when it lands during a join.
-4. **E-9.2** A client that reloads the host's world during a night keeps the old night: its clock stops and no night starts.
-5. **E-9.4** With "Everyone goes to bed" on, one player sitting in a menu stops the clock for everyone, with no way out but Cancel.
+3. ~~**E-1.3**~~ The host's save was skipped without a word when it landed during a join: BUG-91, fixed and seen 2026-12-01.
+4. ~~**E-9.2**~~ A client that reloaded the host's world during a night kept the old night: BUG-90, fixed and seen 2026-12-01.
+5. ~~**E-9.4**~~ With "Everyone goes to bed" on, one player sitting in a menu stopped the clock for everyone: BUG-92, fixed and seen 2026-12-01.
 6. **E-11.1**, **E-11.2** The player who did a story step leaves: its forced dialogue or reward is nobody's.
 7. **E-2.5**, **E-2.6**, **E-13.1** Nothing is sent on leaving, so a clean quit loses the same last second as a crash; a move in a client-decided home can end in neither place or both.
 8. **E-1.16** A rejoin after a drop whose world never arrives has no time limit.
@@ -78,7 +78,7 @@ Never run at all, and likely in real play:
 |---|---|---|---|---|
 | E-1.1 | Two players join in the same moment, or a second joins while the first is still loading | Each gets the whole world and an item ID slot of their own; the snapshots go one after the other | 1 | Written; never run (G-02, G-03). `3P` |
 | E-1.2 | A join while the host writes a save (manual, the night's autosave) | The snapshot waits for the save (120 s at most); the save is whole | 1 | Written; not seen (G-20) |
-| E-1.3 | The host's save is asked for while a join snapshot holds the save manager | The save is written, late if need be. From the code: the game's `SaveGame` returns without saving when the manager is busy and the autosave has already cleared its flag, so the save is skipped without a word | 1 | Gap |
+| E-1.3 | The host's save is asked for while a join snapshot holds the save manager | The save is written, late if need be. Was BUG-91: the game's `SaveGame` returned without saving while the snapshot held the manager, and the autosave had already cleared its flag, so the save was skipped without a word (seen 12-01: no file). Now held and written once the snapshot is done | 1 | Seen fixed 12-01 (BUG-91, `multiplayer_test_save {duringJoinSnapshot}`: held, written 0.6 s later) |
 | E-1.4 | A join during the host's night or day summary | The joiner arrives in the new day, clock and date right, with no night left half-run | 1 | Written; never run (G-19) |
 | E-1.5 | A join while the host is alone in its pause menu or a pausing modal (game time stopped) | The world still arrives | 2 | Unknown |
 | E-1.6 | A join while the host's own world is still loading | The join waits. Both sides give up at 120 s, so either can be first | 2 | Written |
@@ -255,9 +255,9 @@ Never run at all, and likely in real play:
 | ID | The moment | What should happen | Risk | State |
 |---|---|---|---|---|
 | E-9.1 | The host is in a menu or dialogue at midnight, or sits on its day summary | The others wake to a stopped clock until the host's own night is over, with no limit | 2 | Seen 11-19 (G-19: 86 s late); the missing limit is a Gap |
-| E-9.2 | A client reloads the host's world during a night (a drop and rejoin, a resync) | It joins the new day. From the code (`ClockService.Night`): the night plan is cleared only when a night completes, not when the room changes, so that client's clock never runs and night starts are swallowed until the host's next plan; if that game later hosts, no night can start | 1 | Gap |
+| E-9.2 | A client reloads the host's world during a night (a drop and rejoin, a resync) | It joins the new day. Was BUG-90: the night plan was cleared only when a night completed, so after a resync in the night's cutscene the client's clock stayed stopped (moved only by the host's corrections) with the old night held (seen 12-01). Now a night whose world is gone is over | 1 | Seen fixed 12-01 (BUG-90): a resync in the night's cutscene, the clock running in the new day, the next night played with the host. A drop and rejoin (the same reload) not run |
 | E-9.3 | A client is in a dialogue, shop, kitchen, cutscene or menu when the night starts | Nothing is closed; it goes into the night once free. If it stays busy until the next night, that one replaces it; what its own day steps (mail) then do is not known | 2 | Written; not seen |
-| E-9.4 | "Everyone goes to bed" on, and the one player still up is in a menu or dialogue, or away from the keyboard | The night comes at midnight. From the code: nobody's game runs the clock, it stops, and no night comes; those in bed can only Cancel | 1 | Gap |
+| E-9.4 | "Everyone goes to bed" on, and the one player still up is in a menu or dialogue, or away from the keyboard | The night comes at midnight. Was BUG-92: nobody's game ran the clock, it stopped (seen 12-01 at 23:50 for over a minute, the client in a dialogue), and those in bed could only Cancel. Now waiting in bed runs the clock | 1 | Seen fixed 12-01 (BUG-92): the host in bed, the client in a dialogue: the night at 00:00, the client into it when free, both waking on the same morning. Away from the keyboard roaming runs the clock anyway; a client in bed with the host in a menu not run |
 | E-9.5 | "Everyone goes to bed": a player drops, leaves or joins while others wait | Counted out, or counted in once joined | 2 | Written; not seen (A-13) |
 | E-9.6 | The host changes the rule while someone waits; a client in bed at midnight with the host up | The rule in force decides | 2 | Seen 11-25 (A-13) |
 | E-9.7 | A client uses its bed under the host's rule; the host goes to bed with the client's page up; two at one bed; the bed of a client's own home | Refused with the page's words; everyone sleeps | 2 | Seen (G-23, A-13, A-18e) |

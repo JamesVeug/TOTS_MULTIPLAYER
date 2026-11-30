@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — E-9.2 (BUG-90), E-1.3 (BUG-91), E-9.4 (BUG-92): a resync in the night, a save during a join, a bed under "everyone to bed", Direct, two copies on one machine
+
+The saves were backed up first (`20261201-042549-before-edge-cases`); the host's nights wrote autosaves, discarded at the end. A hosts its latest save on Direct, B joins by `127.0.0.1:7777`. Three builds: the first as before, the second with BUG-90's fix and E-1.3's test aid, the third with BUG-91's and BUG-92's fixes.
+
+| Check | Seen |
+|---|---|
+| E-9.2, first build: A sleeps (21:00); B, in its night's `NightCutScene`, resyncs (`multiplayer_test_resync {mode: now}`) | B back in 15 s on the new day (12th, 06:09) with `clock.running` false and `night.current` true (night 1, `startedHere`): its clock stood still and moved only by the host's corrections (18 in 20 s, one jump), the host's running. BUG-90 |
+| E-9.2, second build: the same | B back on the 13th at 06:04, `clock.running` true, "The world night 1 began in is gone (no world loaded): night 1 is over here", `nightsDroppedWithWorld` 1. The next night (A to bed at 21:00) reached B and both woke on the 14th at 06:00 with their clocks running |
+| E-1.3, second build: A arms a save in the next join snapshot (`multiplayer_test_save {duringJoinSnapshot, type: auto}`, new), B joins | "asked for inside a join snapshot (manager idle: False): SaveGame answered no file"; `written` 0, the save folder unchanged (29 files). BUG-91 |
+| E-1.3, third build: the same | "held, written as soon as the snapshot is done"; 0.6 s later "The held Automatic save ... is being written"; its collection waited the full 5.5 s for B (still joining, E-12.3) and wrote 5 records; the new autosave in the folder |
+| E-9.4, second build: A's Everyone Goes To Bed on, B in a dialogue (Rosie Cotton), A to bed at 23:40 | A waiting in bed from 23:50; the clock stopped there for over a minute: "every player is busy (host: TransitionConfirmation, Player2: ModalUI)", no night. BUG-92 |
+| E-9.4, third build: the same | "the host waits in bed (the clock runs on to midnight)"; the night at 00:00 (`the shared night (midnight)`), A woke at 9:00 on the 1st of Autumn; B stayed in its dialogue with the night waiting, went into it (NightCutScene) as its dialogue ended, and woke on the same morning; both clocks ran on after the season's tutorial |
+| Logs | No exception on either game in any build |
+
+**Not covered:** E-9.2 by a drop and rejoin (the same reload path as the resync, not run), and a host that leaves during a client's night (E-3.8, unchanged: the world stays, so its night goes on); E-1.3 with the Lorebook's own save button (the aid asks through the same `SaveGame`); E-9.4 with a client waiting in bed and the host in a menu (the client's vote path), and a player away from the keyboard (roaming runs the clock anyway).
+
 ## 2026-12-01 — E-6.2 (BUG-89): answers after the 10 s timeout, with the new delay aid, Direct, two copies on one machine
 
 The saves were backed up first (`20261201-042549-before-edge-cases`); nothing was saved during the run (the folder matched the backup after it). A hosts its latest save on Direct (clock set to 9 AM), its home open to everyone (`multiplayer_test_home {access: everyone}`); B joins by `127.0.0.1:7777` and shows the host's home (`{to: own}`: B's own home is decided by B, so its store moves never reach the host). On B, `multiplayer_test_delay {seconds: 13}` holds every world action message it receives 13 s (the aid is new: `systems/13-control-tools.md`), then B acts and the aid is switched off.

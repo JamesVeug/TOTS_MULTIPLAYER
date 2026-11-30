@@ -51,6 +51,103 @@ public static class HostSaves
     /// <summary>Set by <c>SaveGameManagerService.SnapshotWorld</c> while it writes a join snapshot (not a save).</summary>
     public static bool JoinSnapshotWriting { get; set; }
 
+    // ------------------------------------------------------------------ a save asked for during a join snapshot (E-1.3, BUG-91)
+
+    private static readonly List<(string name, SaveGameManager.SaveType type)> s_HeldForSnapshot = new List<(string, SaveGameManager.SaveType)>();
+
+    /// <summary>Saves asked for while a join snapshot held the save manager, written after it (BUG-91).</summary>
+    public static int SavesHeldForSnapshot { get; private set; }
+
+    /// <summary>Of those, the ones that started once the snapshot was done.</summary>
+    public static int HeldSavesWritten { get; private set; }
+
+    /// <summary>
+    /// Prefix on <c>SaveGameManager.SaveGame</c>, on the host: true when a join snapshot holds the save manager now. The game's
+    /// <c>SaveGame</c> answers no file while any operation runs, and its callers have moved on (the night's autosave has
+    /// cleared its flag, the Lorebook says it saved), so the save was skipped without a word (E-1.3). It is held instead and
+    /// asked for again as soon as the snapshot is done (<see cref="SaveHeldSaves"/>), one of each type.
+    /// </summary>
+    public static bool HoldDuringJoinSnapshot(string displayName, SaveGameManager.SaveType saveType)
+    {
+        if (!JoinSnapshotWriting)
+        {
+            return false;
+        }
+
+        SavesHeldForSnapshot++;
+        if (s_HeldForSnapshot.Any(h => h.type == saveType))
+        {
+            Record($"A {saveType} save ('{displayName}') asked for during a join snapshot: one is held already; that one is written after it.");
+            return true;
+        }
+
+        s_HeldForSnapshot.Add((displayName, saveType));
+        Record($"A {saveType} save ('{displayName}') asked for during a join snapshot (the save manager is busy with it): held, written as soon as the snapshot is done.");
+        return true;
+    }
+
+    /// <summary>The join snapshot is done (the save manager free again): the saves held for it are written now, one after another.</summary>
+    public static async UniTask SaveHeldSaves()
+    {
+        while (s_HeldForSnapshot.Count > 0)
+        {
+            (string name, SaveGameManager.SaveType type) = s_HeldForSnapshot[0];
+            s_HeldForSnapshot.RemoveAt(0);
+            float deadline = Time.realtimeSinceStartup + 120f;
+            while (SaveGameManager.Instance != null && !SaveGameManager.Instance.IsIdle && Time.realtimeSinceStartup < deadline)
+            {
+                await UniTask.Yield();
+            }
+
+            SaveGameManager manager = SaveGameManager.Instance;
+            if (manager == null || !manager.IsIdle || JoinSnapshotWriting)
+            {
+                Record($"The held {type} save ('{name}') could not be written: the save manager stayed busy.");
+                continue;
+            }
+
+            SaveGameManager.ISaveFile file = manager.SaveGame(name, type);
+            if (file != null)
+            {
+                HeldSavesWritten++;
+            }
+
+            Record(file != null
+                ? $"The held {type} save ('{name}') is being written now that the join snapshot is done."
+                : $"The held {type} save ('{name}') did not start (SaveGame answered no file).");
+        }
+    }
+
+    // ------------------------------------------------------------------ test aid (E-1.3): a save asked for inside a join snapshot
+
+    /// <summary>
+    /// TEST AID (E-1.3, <c>multiplayer_test_save {duringJoinSnapshot}</c>): the save type to ask for from inside the next join
+    /// snapshot, the frame its save operation holds the save manager; null: none armed.
+    /// </summary>
+    public static SaveGameManager.SaveType? TestSaveInJoinSnapshot { get; set; }
+
+    /// <summary>What the armed test save did (null until it fired).</summary>
+    public static string TestSaveInJoinSnapshotOutcome { get; private set; }
+
+    /// <summary>
+    /// Called by the join snapshot right after its save operation took the save manager: asks for the armed save there, through
+    /// the game's own <c>SaveGameManager.SaveGame</c>, as a night's autosave or the Lorebook's save landing in that moment would.
+    /// </summary>
+    public static void FireTestSaveInJoinSnapshot(SaveGameManager manager)
+    {
+        if (TestSaveInJoinSnapshot is not SaveGameManager.SaveType type || manager == null)
+        {
+            return;
+        }
+
+        TestSaveInJoinSnapshot = null;
+        string name = TotsSaveUtils.GetSaveName();
+        SaveGameManager.ISaveFile file = manager.SaveGame(name, type);
+        TestSaveInJoinSnapshotOutcome = $"{type} save '{name}' asked for inside a join snapshot (manager idle: {manager.IsIdle}): " +
+                                        (file != null ? $"started ({file.DisplayName})" : "SaveGame answered no file");
+        Record("Test aid: " + TestSaveInJoinSnapshotOutcome + ".");
+    }
+
     // ---- counts for the status
     public static int Refused { get; private set; }
     public static string LastRefused { get; private set; }

@@ -18,7 +18,7 @@ public static class HostSaves_Patches
     [HarmonyPrefix]
     public static bool BeforeSaveGame(string displayName, SaveGameManager.SaveType saveType, ref SaveGameManager.ISaveFile __result)
     {
-        if (HostSaves.RefuseSave(displayName, saveType))
+        if (HostSaves.RefuseSave(displayName, saveType) || HostSaves.HoldDuringJoinSnapshot(displayName, saveType))
         {
             __result = null;
             return false;

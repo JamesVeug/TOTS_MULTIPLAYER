@@ -111,6 +111,8 @@ internal static partial class ControlTools
                 : service.ReadyPlayers.Select(p => new { actorId = p.Key, name = service.Votes.TryGetValue(p.Key, out ClockService.Vote v) ? v.Name : "?", waiting = p.Value }).ToList(),
             nightsStarted = ClockService.NightsStarted,
             nightsPlayed = ClockService.NightsPlayed,
+            // BUG-90: nights, waits in bed or bed pages over because their world was unloaded (a resync, a rejoin, a quit)
+            nightsDroppedWithWorld = ClockService.NightsDroppedWithWorld,
             autosavesRefused = ClockService.AutosavesRefused,
             // A-18e: the nights this player slept beside a bed of the home its game shows (not the host's)
             homeBeds = new { slept = HomeBeds.SleptHere, last = HomeBeds.Last, wanted = HomeBeds.Wanted },
