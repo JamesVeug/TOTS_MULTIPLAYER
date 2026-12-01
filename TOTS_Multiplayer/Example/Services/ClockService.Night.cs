@@ -63,7 +63,8 @@ namespace RealtimeService
                     return service.m_HostState != null && service.m_HostState.EveryoneToBed;
                 }
 
-                return Configs.Photon_EveryoneToBed;
+                // 6.9: a server has no bed of its own: the day ends when every client is in bed (or at midnight)
+                return Configs.Photon_EveryoneToBed || Multiplayer.HeadlessServer.IsServer;
             }
         }
 
@@ -542,7 +543,8 @@ namespace RealtimeService
             {
                 StartSharedNight(clock, DayTransitionGameState.sPassOutSequenceIdentifier, WakeTarget(clock, 0, passedOut: true), "midnight");
             }
-            else if (everyone && s_Waiting && m_Votes.Keys.All(actor => m_Ready.TryGetValue(actor, out bool ready) && ready))
+            else if (everyone && (s_Waiting || Multiplayer.HeadlessServer.IsServer) && m_Votes.Count > 0 &&
+                     m_Votes.Keys.All(actor => m_Ready.TryGetValue(actor, out bool ready) && ready))
             {
                 StartSharedNight(clock, DayTransitionGameState.sDayTransitionTriggerSequenceIdentifier, WakeTarget(clock, 1, passedOut: false), "everyone is in bed");
             }
@@ -626,11 +628,14 @@ namespace RealtimeService
             return inBed;
         }
 
+        /// <summary>The host counts as one of the players the night waits for, but a server (6.9): it is nobody's.</summary>
+        private static int HostCounted => Multiplayer.HeadlessServer.IsServer ? 0 : 1;
+
         /// <summary>How many players wait in bed, of how many the night waits for (A-13).</summary>
         private (int inBed, int players) BedCount()
         {
             int inBed = InBedNow().Count;
-            int players = CurrentRole() == ClockRole.Host ? 1 + m_Votes.Count : m_HostState?.Players ?? 0;
+            int players = CurrentRole() == ClockRole.Host ? HostCounted + m_Votes.Count : m_HostState?.Players ?? 0;
             return (inBed, Math.Max(Math.Max(players, inBed), 1));
         }
 
@@ -640,8 +645,8 @@ namespace RealtimeService
         /// <summary>Host: the room's rule and who is in bed, into the clock it sends (A-13).</summary>
         private void FillNightRule(ClockState state)
         {
-            state.EveryoneToBed = Configs.Photon_EveryoneToBed;
-            state.Players = 1 + m_Votes.Count;
+            state.EveryoneToBed = EveryoneToBed;
+            state.Players = HostCounted + m_Votes.Count;
             state.InBed = HostInBed();
         }
 

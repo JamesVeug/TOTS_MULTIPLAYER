@@ -134,7 +134,7 @@ internal static partial class ControlTools
 
     private static IPlayer FindReceiver(string to)
     {
-        List<IPlayer> others = WorldActionService.PlayersInRoom().Where(p => !p.IsLocal).ToList();
+        List<IPlayer> others = ServerHost.Players(WorldActionService.PlayersInRoom()).Where(p => !p.IsLocal).ToList(); // 6.9: not the server
         if (string.IsNullOrEmpty(to))
         {
             if (others.Count == 1)

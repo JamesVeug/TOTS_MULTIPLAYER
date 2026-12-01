@@ -125,6 +125,9 @@ namespace RealtimeService
                 return;
             }
 
+            // 6.9: a server takes an admin's ! command (and answers in the chat); the message still shows as theirs
+            Multiplayer.ServerAdmin.OnChat(obj.Packet.OriginalSender, text);
+
             Message message = new Message(obj.Packet.OriginalSender, text) { Live = true };
             Messages.Add(message);
             try

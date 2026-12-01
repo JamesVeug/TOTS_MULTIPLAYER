@@ -90,9 +90,9 @@ public partial class NetworkPlayerSaveDataManager
 
             foreach (RealtimeService.Player networkPlayer in networkPlayers.Players)
             {
-                if (networkPlayer.IsLocal || IsLocalUser(networkPlayer.UserID))
+                if (networkPlayer.IsLocal || IsLocalUser(networkPlayer.UserID) || ServerHost.IsServerUser(networkPlayer.UserID))
                 {
-                    continue;
+                    continue; // 6.9: the server is not a player
                 }
 
                 EnsureRemotePlayer(networkPlayer);

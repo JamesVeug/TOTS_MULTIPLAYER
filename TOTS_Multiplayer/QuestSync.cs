@@ -79,6 +79,12 @@ public static class QuestSync
 
         /// <summary>A quest's counter, the host's total (<see cref="QuestCounters"/>).</summary>
         Counter = 4,
+
+        /// <summary>
+        /// 6.9: on a server's world, a forced dialogue or reward placeholder whose player left, handed to another client (its actor
+        /// plays it: <c>QuestDialogueManager.QuestActivated</c> for the quest and the Articy object).
+        /// </summary>
+        Part = 5,
     }
 
     /// <summary>Why a client's game moves a quest (a request's last byte): the host picks the acting player by it.</summary>
@@ -122,6 +128,10 @@ public static class QuestSync
 
         /// <summary>A reward passed on (BUG-94): its number, the same each time the host sends it, until its game says it gave it.</summary>
         public int RewardNumber;
+
+        /// <summary>A part handed to another client (6.9): its Articy object and whether it starts silently.</summary>
+        public ulong PartObject;
+        public bool PartSilently;
     }
 
     /// <summary>
@@ -272,7 +282,7 @@ public static class QuestSync
         }
 
         int local = WorldActionService.LocalActorNumber;
-        int actor = EffectiveScope != 0 ? EffectiveScope : s_ActingByQuest.TryGetValue(questId, out int known) ? known : HostActor;
+        int actor = EffectiveScope != 0 ? EffectiveScope : s_ActingByQuest.TryGetValue(questId, out int known) ? known : UnknownActor(questId);
         bool here = actor == local;
         if (!here)
         {
@@ -288,7 +298,56 @@ public static class QuestSync
     internal static int ScopeActor => s_ScopeActor;
 
     /// <summary>Who caused a quest's latest start (the host when nobody is known).</summary>
-    internal static int ActorOf(ulong questId) => s_ActingByQuest.TryGetValue(questId, out int actor) ? actor : HostActor;
+    internal static int ActorOf(ulong questId) => s_ActingByQuest.TryGetValue(questId, out int actor) ? actor : UnknownActor(questId);
+
+    /// <summary>
+    /// The actor for a quest whose starter this session does not know: the starter the save remembers, if in the room (6.9); on a
+    /// server's world the client <see cref="ServerHost.DefaultActor"/> names (-1: none, so nobody acts); else the host.
+    /// </summary>
+    private static int UnknownActor(ulong questId)
+    {
+        if (s_StarterUsers.TryGetValue(questId, out string user))
+        {
+            IPlayer starter = WorldActionService.PlayerByUserId(user);
+            if (starter != null && !ServerHost.IsServerActor(starter.ActorID))
+            {
+                return starter.ActorID;
+            }
+        }
+
+        return ServerHost.HostIsServer ? ServerHost.DefaultActor : HostActor;
+    }
+
+    // 6.9: who started each quest, by user ID, from the save (actor numbers change from session to session)
+    private static Dictionary<ulong, string> s_StarterUsers = new Dictionary<ulong, string>();
+
+    /// <summary>The save's quest starters (6.9; null: none). Read with the mod's block.</summary>
+    internal static void RestoreStarters(Dictionary<ulong, string> starters) => s_StarterUsers = starters ?? new Dictionary<ulong, string>();
+
+    /// <summary>Who started each quest, by user ID, for the save: this session's acting players, then the save's for the rest (6.9).</summary>
+    internal static Dictionary<ulong, string> StartersForSave()
+    {
+        Dictionary<ulong, string> starters = new Dictionary<ulong, string>(s_StarterUsers);
+        foreach (KeyValuePair<ulong, int> acting in s_ActingByQuest)
+        {
+            string user = acting.Value == WorldActionService.LocalActorNumber ? NetworkPlayerSaveDataManager.LocalUserID : WorldActionService.UserIdOf(acting.Value);
+            if (user != null && !ServerHost.IsServerUser(user))
+            {
+                starters[acting.Key] = user;
+            }
+        }
+
+        return starters;
+    }
+
+    /// <summary>This session's acting players into the saved starters, before they are forgotten (the room emptied).</summary>
+    private static void RememberStarters()
+    {
+        foreach (KeyValuePair<ulong, string> starter in StartersForSave())
+        {
+            s_StarterUsers[starter.Key] = starter.Value;
+        }
+    }
 
     /// <summary>Runs <paramref name="action"/> as caused by <paramref name="actor"/> (the host's changes in it are told as theirs).</summary>
     internal static void RunAs(int actor, Action action)
@@ -312,7 +371,10 @@ public static class QuestSync
     private static int EffectiveScope => s_ScopeActor != 0 ? s_ScopeActor : WorldActionService.ApplyingFor;
 
     /// <summary>The player a change happening now is caused by.</summary>
-    private static int CurrentActor => EffectiveScope > 0 ? EffectiveScope : WorldActionService.LocalIsHost ? WorldActionService.LocalActorNumber : s_HostActor;
+    private static int CurrentActor => EffectiveScope > 0 ? EffectiveScope : WorldActionService.LocalIsHost ? HostsOwnActor : s_HostActor;
+
+    /// <summary>The actor for the host's own changes: the host, or on a server a client (6.9; the server itself when none).</summary>
+    private static int HostsOwnActor => ServerHost.HostIsServer && ServerHost.DefaultActor > 0 ? ServerHost.DefaultActor : WorldActionService.LocalActorNumber;
 
     private static bool InRoom(int actor) => actor > 0 && (actor == WorldActionService.LocalActorNumber || WorldActionService.UserIdOf(actor) != null);
 
@@ -322,8 +384,14 @@ public static class QuestSync
     /// </summary>
     private static int TimeActorOf(ulong questId)
     {
-        int starter = s_ActingByQuest.TryGetValue(questId, out int actor) ? actor : 0;
-        return InRoom(starter) ? starter : WorldActionService.LocalActorNumber;
+        int starter = s_ActingByQuest.TryGetValue(questId, out int actor) ? actor : UnknownActor(questId);
+        if (InRoom(starter) && !ServerHost.IsServerActor(starter))
+        {
+            return starter;
+        }
+
+        // 6.9: on a server's world a client in the room acts (-1: none, so nobody does)
+        return ServerHost.HostIsServer ? ServerHost.DefaultActor : WorldActionService.LocalActorNumber;
     }
 
     /// <summary>
@@ -493,6 +561,7 @@ public static class QuestSync
             s_Pending.Clear();
             if (s_ActingByQuest.Count > 0 && s_Loading == 0 && s_Applying == 0)
             {
+                RememberStarters(); // 6.9: kept by user ID, saved with the story
                 s_ActingByQuest.Clear();
             }
 
@@ -871,6 +940,13 @@ public static class QuestSync
                         if (QuestCounters.ApplyHosts(quests.GetQuestInternal(change.QuestId), change.CounterIndex, change.CounterValue))
                         {
                             CountersApplied++;
+                        }
+
+                        break;
+                    case Entry.Part:
+                        if (change.Actor == local)
+                        {
+                            PlayHandedPart(quests.GetQuestInternal(change.QuestId), change);
                         }
 
                         break;
@@ -1401,6 +1477,12 @@ public static class QuestSync
                         w.Write(change.CounterIndex);
                         w.Write(change.CounterValue);
                         break;
+                    case Entry.Part:
+                        w.Write(change.QuestId);
+                        w.Write(change.Actor);
+                        w.Write(change.PartObject);
+                        w.Write(change.PartSilently);
+                        break;
                 }
             }
 
@@ -1447,6 +1529,12 @@ public static class QuestSync
                     change.QuestId = r.ReadUInt64();
                     change.CounterIndex = r.ReadInt32();
                     change.CounterValue = r.ReadInt32();
+                    break;
+                case Entry.Part:
+                    change.QuestId = r.ReadUInt64();
+                    change.Actor = r.ReadInt32();
+                    change.PartObject = r.ReadUInt64();
+                    change.PartSilently = r.ReadBoolean();
                     break;
                 default:
                     throw new InvalidDataException($"quest change kind {(byte)change.Kind}");
@@ -1577,9 +1665,29 @@ public static class QuestSync
                 continue;
             }
 
-            if (WorldActionService.UserIdOf(part.Actor) != null || !HostPlayerFree())
+            bool server = ServerHost.HostIsServer;
+            if (WorldActionService.UserIdOf(part.Actor) != null || (!server && !HostPlayerFree()))
             {
                 continue; // still theirs, or the host is busy: later
+            }
+
+            if (server)
+            {
+                // 6.9: a server is nobody: another client in the room takes the part; with none, it waits for one
+                int target = ServerHost.DefaultActor;
+                string targetUser = target > 0 ? WorldActionService.UserIdOf(target) : null;
+                if (targetUser == null || part.Object == null)
+                {
+                    continue;
+                }
+
+                s_ActingByQuest[part.Quest.ID] = target;
+                part.Actor = target;
+                part.UserId = targetUser;
+                PartsTakenOver++;
+                Note(part.What + ": the player who did the step left before it; handed to actor " + target + " (the server is nobody's).");
+                Add(new Change { Kind = Entry.Part, QuestId = part.Quest.ID, Actor = target, PartObject = part.Object.Id, PartSilently = part.Silently });
+                continue; // kept, in case they leave too
             }
 
             s_LeftParts.RemoveAt(i);
@@ -1595,6 +1703,32 @@ public static class QuestSync
             {
                 Debug.LogWarning($"[Quests] Taking over {part.What} failed: {e}");
             }
+        }
+    }
+
+    /// <summary>
+    /// 6.9, a client: a server handed this player a story part whose player left (<see cref="Entry.Part"/>): it plays here, as if
+    /// this player had done the step.
+    /// </summary>
+    private static void PlayHandedPart(QuestManager.Quest quest, Change change)
+    {
+        if (quest == null || !Singleton<QuestDialogueManager>.TryGetInstance(out QuestDialogueManager manager) || manager == null)
+        {
+            Debug.LogWarning("[Quests] A part handed to this player could not be played (quest " + change.QuestId + "): no quest or no dialogue manager.");
+            return;
+        }
+
+        ArticyObject articyObject = Articy.Unity.ArticyDatabase.GetObject(change.PartObject);
+        s_ActingByQuest[quest.ID] = WorldActionService.LocalActorNumber;
+        PartsTakenOver++;
+        Note(Name(quest) + ": the server handed this player a part whose player left; playing it here.");
+        try
+        {
+            manager.QuestActivated(quest, articyObject, change.PartSilently);
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning("[Quests] Playing a handed part failed: " + e);
         }
     }
 

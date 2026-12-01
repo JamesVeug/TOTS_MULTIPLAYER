@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — 6.9: a headless server and two clients on one machine, Direct
+
+Saves backed up first (`20261201-211208-before-6_9-server`); every save written was discarded and the folder restored. Three copies: **S**, instance 3, the server, `-batchmode -nographics --multiplayer-transport Direct --multiplayer-server --multiplayer-owner b6d756… --multiplayer-admins a500… --multiplayer-save-minutes 3` (its own Player Id); **A**, instance 1, the world's owner (Player Id `b6d756…`, the save's host); **B**, instance 2, Balbo (`a500…`, the admin). A and B join by `127.0.0.1`.
+
+| Check | Seen |
+|---|---|
+| S's start | No window, no GPU; skipped the studio screens, loaded the latest save ("the latest save (Continue)"), hosted `192.168.68.108:7777` by itself |
+| The owner's state (step 5) | Before hosting: "'b6d756…''s own state moved into their record: 70 coins, Backpack 16, Wardrobe 139, … SeedBag 3, Recipes 3; the server's inventories and mailbox emptied". A joined: its own 70 coins and 16 items (`ownWasNew` false) |
+| The server is not a player (step 2) | A's `remoteHobbits`: Player2 only; B's: Player only; B: "The host 'ce986…' is a server"; the night's count "0 of 2 in bed" |
+| The clock (step 3) | Alone: S's role Host, the clock stopped. With clients: "running (Player is roaming)" |
+| A gift and a forage | A gave B 2 Windfall Wood ("given after Server decided it"); B picked the lost package (granted by the area's authority): "Counter … +1 from Player2 … completed", "forced dialogue left to the player who did the step" (B, not S); B played it |
+| The night (steps 1 and 3) | At midnight with nobody in bed: everyone passed out, 12 AM to 9 AM. Then at 8 PM: B in bed "Waiting for the others to go to bed (1 of 2 in bed)", A's bed started the night for both, 13th 8:20 PM to 14th 6:00 AM. S: 3 nights, `summaryPagesConfirmed` 3, the night's autosave |
+| Timed saves (step 6) | Every 3 minutes ("Saving … (every 3 minute(s))"), 5 by then |
+| Admin commands (step 6) | B `!status`: "[Server] Room …; 12th Summer 1390, 10:15 AM; 2 player(s): Player2, Player; last save …" in A's chat too; A `!save`: "only the server's admins can use !save"; B `!remove Player`: "Player is removed", A's removal prompt; B `!shutdown`: "Saving …(the shutdown)", "Saved; leaving the room and quitting", S gone in 10 s, B's host-left prompt |
+| Restart | S again with `--multiplayer-save "MrPlayer Tunnelly 14th Summer 1390, 06_15 AM_1"` (its shutdown save): "already a server's world"; A and B rejoined as they left (B: the same 4 items, 50 coins, the same spot; A: 70 coins, 14 items after the gift) |
+| Logs | No exception from the mod on any copy. S's first run: the game's own headless noise (9,043 lightmap blit errors, 1,029 keyboard-remap NullReferenceExceptions from on-screen prompts); a third start with both skipped: 2 blit errors, no NullReferenceException |
+
+**Not covered:** gardening and decorating with a server; the pantry move in the last start was decided by B as the home's decider (A-18c's rule), the server's copy following later; a story part handed on when its player leaves (written); an owner playing a server's world alone again (written); Photon and Steam; a crash and restart by a script.
+
 ## 2026-12-01 — BUG-97 fixed (E-12.9): a newer or damaged players' block kept as read; 4.12's save compatibility again, Direct
 
 Saves backed up first (`20261201-205129-before-bug97`); every save written was discarded and the folder restored (`save_discard_new`, quit, `save_restore`). The copies were made with the new test aid `multiplayer_test_save_tamper`. A hosts each with `save_load {host: true}` and saves with `multiplayer_test_save {allowHost: true}`; `multiplayer_save_compare` compares the result with the copy.

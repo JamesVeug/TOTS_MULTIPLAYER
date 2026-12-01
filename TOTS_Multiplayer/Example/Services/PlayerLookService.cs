@@ -179,6 +179,11 @@ namespace RealtimeService
 
         private void SendLocalLook(TotSPlayer hobbit, string why)
         {
+            if (Multiplayer.HeadlessServer.IsServer)
+            {
+                return; // 6.9: the server's hobbit is nobody's
+            }
+
             try
             {
                 SendLook(PlayerLook.FromHobbit(hobbit, TotSPlayerManager.Instance.PlayerName, LocalLookSource()), why);

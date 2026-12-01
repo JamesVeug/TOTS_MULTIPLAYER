@@ -1,4 +1,4 @@
-# Tales of the Shire Multiplayer
+﻿# Tales of the Shire Multiplayer
 
 Play Tales of the Shire with your friends, in one shared Shire, over the internet.
 
@@ -377,6 +377,16 @@ The host's save keeps everything that is yours in their world: your backpack, co
   Your saved copy is separate from the host's world: what you do in it does not reach them. To play together again, join once the host is back. If you are busy (talking, in a cutscene, asleep), the question waits until you are free.
 - **If someone's internet drops, everyone waits a minute for them.** For the one who dropped, "Connection lost. Reconnecting…" shows at the top of the screen and the game tries to get them back for a minute; if it does, the host's world loads again and they carry on. If they get back in but the host's world does not start to come within two minutes, they get the three choices above. When it's the host who dropped, the others wait that minute too and join again by themselves once the host is back. If the minute runs out, the others get the three choices above, and the host is told "Could not reconnect. The other players can no longer reach your world." with **Save**, which saves the world and carries on with it on your own (you can host it again from the pause menu). On **Direct** the host's game doesn't notice its own connection going: it just sees the others leave.
 
+### A world nobody has to host (a server)
+
+If someone has a spare computer, it can keep a world open on its own, so friends drop in and out whenever they like and nobody has to be playing for the others to get in. This is for people comfortable with starting a program with extra words after its name; most players will never need it.
+
+- The spare computer needs its own copy of the game and this mod, set up as in the steps above, and **its own Steam account** that owns the game (one account cannot play and run a server at the same time).
+- In Steam, right-click the game, **Properties**, and under **Launch options** type: `-batchmode -nographics --multiplayer-transport Direct --multiplayer-server`. The game then starts with no window, loads its newest save and opens it to others. Friends join it with **Direct** and the computer's address, as in [Playing without Steam](#playing-without-steam-direct).
+- Add `--multiplayer-save "the save's name"` to choose the save, `--multiplayer-admins` followed by the **Player Id** of each friend who may run it (from their Mods tab, separated by commas), and `--multiplayer-owner` followed by your own **Player Id** if the world is yours: then your things move from the world into your own place in it, and you find them when you join.
+- While nobody is in the world, its time stands still. The day ends when everyone in it has gone to bed, or at midnight. It saves every 10 minutes.
+- The friends you named can type in the chat: `!status` (who is in and the time), `!save`, `!remove` or `!block` and a name, `!password` and a new password, and `!shutdown` (it saves first, then closes).
+
 ### Playing without Steam (Direct)
 
 Instead of going through Steam, the games can connect straight to the host's computer (see [Ways to connect](#ways-to-connect)). This works best when everyone is **on the same home network** (the same Wi-Fi or router). It needs nothing from Steam except the game.
@@ -491,7 +501,6 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 - **Trying Steam play** with real players on different computers.
 - **More shared**: things picked up from the ground, the other players' fishing lines, and what tales make villagers do.
 - **Direct play without a forwarded port**: today a host on Direct must set up their router to be joined over the internet.
-- **A world that stays open with nobody hosting it**, on a spare computer, so friends can drop in and out whenever they like (looked into: it can be done, but it is a big piece of work and has not been started).
 
 ---
 

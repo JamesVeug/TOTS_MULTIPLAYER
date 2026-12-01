@@ -362,6 +362,8 @@ internal static partial class ControlTools
                 hostOnLoad = HeadlessServer.HostOnLoad,
                 hosted = HeadlessServer.Hosted,
                 lastHostOutcome = HeadlessServer.LastHostOutcome,
+                // 6.9: server mode (--multiplayer-server), its saves, admins, the owner's record, and on a client whether the host is one
+                server = HeadlessServer.Report(),
             }),
             // Recovery after a dropped connection (4.4): how the last one went, a test drop's outage left
             recovery = Safe(RecoveryReport),

@@ -205,6 +205,11 @@ namespace RealtimeService
         /// </summary>
         protected void SendIfDue(Vector3 position, float yaw, Vector3 velocity, bool warped, HobbitAnimationState animation = default)
         {
+            if (Multiplayer.HeadlessServer.IsServer && GetComponent<RealtimeManager>() != null)
+            {
+                return; // 6.9: the server's hobbit is nobody's: the clients make none for it
+            }
+
             double now = Time.realtimeSinceStartupAsDouble;
             if (warped)
             {

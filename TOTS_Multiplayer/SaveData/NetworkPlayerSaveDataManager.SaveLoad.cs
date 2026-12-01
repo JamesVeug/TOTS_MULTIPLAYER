@@ -54,8 +54,9 @@ public partial class NetworkPlayerSaveDataManager
             return false;
         }
 
+        // 6.9: the server is in the room but is not a player: no hobbit for it here
         RealtimeService.PlayerManager networkPlayers = RealtimeService.PlayerManager.Instance;
-        return networkPlayers != null && networkPlayers.GetPlayerByUserID(userID) != null;
+        return networkPlayers != null && networkPlayers.GetPlayerByUserID(userID) != null && !ServerHost.IsServerUser(userID);
     }
 
     private NetworkPlayerData GetPlayerData(string userID)
@@ -441,7 +442,7 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>The block's later parts, as <see cref="ReadTail"/> reads them.</summary>
-    private static void WriteTail(BinaryWriter writer)
+    private void WriteTail(BinaryWriter writer)
     {
         // Version 7 (A-18d): who may change the host's own home (the game's own blocks)
         writer.Write(HomeAccess.Base != null);
@@ -452,9 +453,22 @@ public partial class NetworkPlayerSaveDataManager
 
         // Version 9 (A-20): the players invited to the household's queued shared meal, with their answers
         MealInvites.Write(writer);
+
+        // Version 10 (6.9): whose state the world's own systems hold (this game's own user ID, unless a server writes it), the
+        // owner a server moved them from (ServerRecords), and who started each quest (QuestSync's acting players, by user ID)
+        string owner = HeadlessServer.IsServer ? SavedOwner : ServerRecords.OwnIdentity() ?? SavedOwner;
+        writer.Write(owner ?? "");
+        writer.Write(ServerWorldOwner ?? "");
+        Dictionary<ulong, string> starters = QuestSync.StartersForSave();
+        writer.Write(starters.Count);
+        foreach (KeyValuePair<ulong, string> starter in starters)
+        {
+            writer.Write(starter.Key);
+            writer.Write(starter.Value);
+        }
     }
 
-    private static void ReadTail(BinaryReader reader, int version)
+    private void ReadTail(BinaryReader reader, int version)
     {
         if (version >= 7 && reader.ReadBoolean())
         {
@@ -470,7 +484,34 @@ public partial class NetworkPlayerSaveDataManager
         {
             MealInvites.Read(reader); // A-20
         }
+
+        // Version 10 (6.9): the owner, the server's world, the quests' starters (absent in the first version 10 saves)
+        if (version >= 10 && reader.BaseStream.Position < reader.BaseStream.Length)
+        {
+            string owner = reader.ReadString();
+            string serverOwner = reader.ReadString();
+            SavedOwner = owner.Length > 0 ? owner : null;
+            ServerWorldOwner = serverOwner.Length > 0 ? serverOwner : null;
+            int count = reader.ReadInt32();
+            Dictionary<ulong, string> starters = new Dictionary<ulong, string>();
+            for (int i = 0; i < count; i++)
+            {
+                ulong quest = reader.ReadUInt64();
+                starters[quest] = reader.ReadString();
+            }
+
+            QuestSync.RestoreStarters(starters);
+        }
     }
+
+    /// <summary>
+    /// 6.9: the user ID of the player whose own state the world's own systems (backpack, mail...) hold: the game that last wrote
+    /// the save when it was not a server. Null: not known (a save from before).
+    /// </summary>
+    public string SavedOwner { get; private set; }
+
+    /// <summary>6.9 step 5: a server moved this player's own state from the world's systems into their record (<see cref="ServerRecords"/>); null: not a server's world.</summary>
+    public string ServerWorldOwner { get; set; }
 
     /// <summary>The records the last write held, and how many of them were players with no hobbit here (G-21). For the status.</summary>
     public int LastWriteRecords { get; private set; } = -1;
@@ -512,6 +553,11 @@ public partial class NetworkPlayerSaveDataManager
 
     private void ClearKept()
     {
+        // 6.9: what the next read decides about the world's owner and its quests' starters
+        SavedOwner = null;
+        ServerWorldOwner = null;
+        QuestSync.RestoreStarters(null);
+
         m_KeptBlock = null;
         m_KeptBlockVersion = 0;
         m_KeptRecords.Clear();
@@ -742,6 +788,7 @@ public partial class NetworkPlayerSaveDataManager
         try
         {
             ApplyOwnInventory("after the save read");
+            ServerRecords.GiveBackToOwner("after the save read"); // 6.9: a server's world loaded by its owner
         }
         catch (Exception e)
         {

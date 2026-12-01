@@ -142,7 +142,7 @@ Who decides what, in one line each; the page has the detail. "Host" means the ho
 | Chat | Chat key opens a field; log bottom left; bark-style bubbles; Steam's keyboard on a Deck | `ChatWindow`, `ChatBubbles`, `SteamTextInput` | 20 |
 | Settings | BepInEx entries shown in ModdingTools' Mods tab, by key only, in bind order | `Configs` | 12 |
 | Bots | `Debug` / `Spawn Test Bot`: an in-process client on Photon or Direct (not Steam: one Steam identity per process) | `Bot/` | 11 |
-| Headless server | A spike only (`--multiplayer-host`, batch mode); the real thing is backlog 6.9 | `HeadlessServer` | 21 |
+| Headless server | `--multiplayer-server` (with `-batchmode -nographics`): a host nobody plays; its clients make no hobbit for it; the day ends when every client is in bed or at midnight, the clock stops with nobody in; a client acts for the story; the owner's state in their record; admin chat commands, timed saves (6.9) | `HeadlessServer`, `ServerHost`, `ServerRecords`, `ServerAdmin` | 21 |
 
 **Settings (`Configs.cs`):** ModdingTools' Mods tab shows each entry by its key alone, with no description, in bind order, so entries are bound in the order a player needs them; a value range shows as a slider labelled "Camera Sensitivity" (a ModdingTools defect: use a value list); a text entry is set at every keystroke, so its effects wait until typing stops (`Configs.AfterTyping`). `Player Name`, `Room Name` and `Max Players` sit in the `Photon` section but apply to every transport.
 

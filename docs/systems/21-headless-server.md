@@ -1,6 +1,34 @@
-# 21 — A headless server (investigation, BACKLOG 6.7)
+# 21 — A headless server (BACKLOG 6.7, 6.9)
 
-**State:** an investigation, done 2026-11-26: these findings, and a test aid for the spike (`HeadlessServer.cs`, `Patches/HeadlessServer_Patches.cs`). **Not a feature:** nothing here lets a player run a server yet. Seen in game on 2026-11-26 (`TEST-RUNS.md`, 6.7): a copy of the game with no window and no GPU device loaded its latest save, hosted a room from its command line, a second copy joined it, and it wrote a save with that client's inventory in it. The questions are 6.7's (`BACKLOG.md`); each answer says what was seen and what was only read.
+**State:** server mode done 2026-12-01 (6.9, seen in game: `TEST-RUNS.md`), on the 6.7 investigation of 2026-11-26 whose findings follow it. A copy of the game started with `-batchmode -nographics --multiplayer-server` loads a save, hosts it on its own and is nobody's player.
+
+## Server mode (6.9)
+
+**Starting one** (the command line; Steam's launch options for the game, or a script with Steam's launch environment, `TESTING.md`):
+
+```
+TotS.exe -batchmode -nographics --multiplayer-transport Direct --multiplayer-server
+         [--multiplayer-save "<save name>"] [--multiplayer-owner <user ID>]
+         [--multiplayer-admins <user ID>,<user ID>] [--multiplayer-save-minutes 10] [--multiplayer-server-fps 30]
+```
+
+| Part | What it does | Code |
+|---|---|---|
+| Start | Skips the studio screens; at the first main menu loads `--multiplayer-save` (the save's file name without .tots), else the latest, whatever ModdingTools' Auto Continue says (its Continue is redirected); hosts the configured room once in the world | `HeadlessServer.OnMainMenu`, `RedirectContinue`, `HostNow`; `HeadlessServer_Patches` |
+| Nothing waits for input | Every `SessionNotice` goes to the log (`saves`... `headless.server.noticesLogged`); the night's summary page goes on after 1.5 s; tutorials never show | `SessionNotice.QueueInWorld`, `HeadlessServer_Patches` |
+| Not a player | Its part of the join snapshot says it is a server; every client then makes no hobbit, name tag, map marker or Players-tab row for it, and leaves it out of story cutscenes' watchers, letters' recipients, the homes' visitors and the gift tool; it sends no movement or look | `ServerHost`, `SyncPacketService`, `NetworkPlayerSaveDataManager.IsInRoom` |
+| The clock and the night | It keeps the room's clock even alone and never votes: the clock runs only while a client roams, so **it stops while nobody is in the room**. The day ends when every client is in bed (A-13's rule, whatever the setting) or at midnight; the night's count leaves it out | `ClockService` (`CurrentRole`, `SharedRule`, `HostCounted`) |
+| The story's player | When a quest's starter is unknown or gone, the client with the lowest actor number acts (the same on every game; none: nobody does). A forced dialogue or reward placeholder whose player leaves is handed to that client (`QuestSync` entry `Part`), or waits for one. Who started each quest is saved by user ID in the mod's block | `QuestSync.UnknownActor`, `TakeOverLeftParts`, `PlayHandedPart`, `StartersForSave` |
+| The owner's things | Before it first hosts a world, the state the world's own systems hold (backpack, coins, wardrobe, tools, recipes, fishing counters, mail, progress) goes into the record of the world's owner (`--multiplayer-owner`, else the user ID the save says wrote it: every game that is not a server writes its own); the server's own inventories and mailbox are emptied. Once per world (the save remembers it). A game that is not a server and loads such a world as its owner takes it back | `ServerRecords` |
+| Saves | Every `--multiplayer-save-minutes` (default 10; 0: none), with G-20's collection from every client; refused while a night runs (it saves itself) | `HeadlessServer.SaveNow` |
+| Admins | Chat commands from the user IDs `--multiplayer-admins` lists: `!status`, `!save`, `!remove <name>`, `!block <name>`, `!password <text>`, `!shutdown` (a save, then it leaves and closes), `!help`; answered in everyone's chat as "[Server] ..."; anyone else is refused | `ServerAdmin`, `MessagingPacketService` |
+| Headless noise | Besides the spike's skips: the lightmaps' blend (`LightmapSeason.Update`, 13 errors a second) and the keyboard remap of on-screen prompts (`InputManager.RemapInternationalKeyboardKey`) | `HeadlessServer_Patches` |
+
+`multiplayer_status` `headless.server` reports it (on a client, `hostIsServer`).
+
+**Known limits:** the server's own hobbit stays where the save left it (unseen, it streams its tiles); a server on Steam needs a Steam account of its own (section 7); nothing restarts it after a crash (a script's job); gardening and decorating with a server not run (the same world actions as with any host).
+
+## The 6.7 investigation (2026-11-26)
 
 **The idea:** a copy of the game nobody plays (a spare PC, a rented machine) hosts the room, keeps the world and writes its saves, so players join and leave whenever they like. Today the host is always a player's game.
 

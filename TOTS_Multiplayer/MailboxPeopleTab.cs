@@ -238,7 +238,7 @@ internal static class MailboxPeopleTab
         bool shared = WorldActionService.InSharedWorld;
         bool client = shared && !WorldActionService.LocalIsHost;
         string local = NetworkPlayerSaveDataManager.LocalUserID;
-        List<IRoomPlayer> inRoom = WorldActionService.PlayersInRoom();
+        List<IRoomPlayer> inRoom = ServerHost.Players(WorldActionService.PlayersInRoom()); // 6.9: not the server
         string host = shared ? WorldActionService.UserIdOf(WorldActionService.HostActorNumber) : null;
 
         string Who(string home)
@@ -342,7 +342,7 @@ internal static class MailboxPeopleTab
         Dictionary<string, string> players = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (NetworkPlayerData record in NetworkPlayerSaveDataManager.Instance?.AllPlayerData ?? new List<NetworkPlayerData>())
         {
-            if (record?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(record.UserID))
+            if (record?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(record.UserID) && !ServerHost.IsServerUser(record.UserID)) // 6.9
             {
                 players[record.UserID] = HomeRules.PlayerName(record.UserID);
             }
@@ -350,7 +350,7 @@ internal static class MailboxPeopleTab
 
         foreach (IRoomPlayer player in WorldActionService.PlayersInRoom())
         {
-            if (player?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(player.UserID) && !players.ContainsKey(player.UserID))
+            if (player?.UserID != null && !NetworkPlayerSaveDataManager.IsLocalUser(player.UserID) && !players.ContainsKey(player.UserID) && !ServerHost.IsServerUser(player.UserID))
             {
                 players[player.UserID] = HomeRules.PlayerName(player.UserID);
             }

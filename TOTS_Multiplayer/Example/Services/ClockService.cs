@@ -207,7 +207,8 @@ namespace RealtimeService
                 return m_HostState != null ? ClockRole.Client : ClockRole.Own;
             }
 
-            return InRoomWithOthers ? ClockRole.Host : ClockRole.Own;
+            // 6.9: a server keeps the room's clock even alone: with nobody in the room it stops (every player is busy)
+            return InRoomWithOthers || Multiplayer.HeadlessServer.IsServer ? ClockRole.Host : ClockRole.Own;
         }
 
         private static bool TryGetClock(out DateTimeManager clock)
@@ -313,12 +314,14 @@ namespace RealtimeService
                 return Decide(false, FestivalHere(clock) ? "the host's festival (A-10)" : "a story stop on the host (OverrideEnableTiming)");
             }
 
-            if (StateRunsClock())
+            // 6.9: a server is not a player: it never votes, so the clock runs only while a client roams
+            bool server = Multiplayer.HeadlessServer.IsServer;
+            if (!server && StateRunsClock())
             {
                 return Decide(true, "the host is roaming");
             }
 
-            if (s_Waiting)
+            if (!server && s_Waiting)
             {
                 // BUG-92 (E-9.4): waiting in bed for the others is not being busy. With everyone else in a menu or a dialogue
                 // the clock stopped and midnight (which starts the night for all) never came; those in bed could only get up

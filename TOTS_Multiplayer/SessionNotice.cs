@@ -447,8 +447,20 @@ public class SessionNotice : MonoBehaviour
         s_Instance.QueueInWorld(Kind.Removed, $"the host removed this player from '{room}'");
     }
 
+    /// <summary>6.9: notices a server wrote to its log instead of showing (nobody could press their button).</summary>
+    public static int LoggedOnServer { get; private set; }
+
     private void QueueInWorld(Kind kind, string why, string text = null)
     {
+        if (HeadlessServer.IsServer)
+        {
+            // 6.9: a server never shows a modal: nobody is there to close it, and the night and the clock would wait behind it
+            LoggedOnServer++;
+            Event($"{kind} ({why}): logged, not shown (server)");
+            Debug.Log($"[SessionNotice] Server: {kind}: {(text ?? TextOf(kind)).Replace("\n", " ")} ({why})");
+            return;
+        }
+
         if (!InWorldOrLoading(out TotsSystemGameStates.RunningState running))
         {
             // Still in the main menu (a join's wait for the host's world ends and logs it): no world to carry on in

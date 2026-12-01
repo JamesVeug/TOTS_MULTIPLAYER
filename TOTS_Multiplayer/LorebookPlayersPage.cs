@@ -750,7 +750,7 @@ public sealed class LorebookPlayersPage : MonoBehaviour, ILorebookCategory
         }
 
         long localPing = layer is ILocalPing pinger && layer.IsConnected ? pinger.LocalPingMs : -1;
-        foreach (RealtimePlayer player in RealtimeService.PlayerManager.Instance.Players.Where(p => p != null))
+        foreach (RealtimePlayer player in RealtimeService.PlayerManager.Instance.Players.Where(p => p != null && !ServerHost.IsServerUser(p.UserID))) // 6.9
         {
             Row row = new Row
             {

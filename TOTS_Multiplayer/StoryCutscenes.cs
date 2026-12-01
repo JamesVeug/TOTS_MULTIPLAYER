@@ -146,7 +146,7 @@ public static class StoryCutscenes
     /// <summary>Beside the cutscene's spot: the n-th player who did not act, alternately right and left, 1.2 m apart.</summary>
     private static Location SpotBeside(Transform spot, int actingActor)
     {
-        List<int> others = WorldActionService.PlayersInRoom().Select(p => p.ActorID).Where(a => a != actingActor).OrderBy(a => a).ToList();
+        List<int> others = ServerHost.Players(WorldActionService.PlayersInRoom()).Select(p => p.ActorID).Where(a => a != actingActor).OrderBy(a => a).ToList();
         int index = Math.Max(0, others.IndexOf(WorldActionService.LocalActorNumber));
         float side = index % 2 == 0 ? 1f : -1f;
         float distance = Spacing * (1 + index / 2);
@@ -207,7 +207,7 @@ public static class StoryCutscenes
     }
 
     private static List<int> Waiting(Held held) =>
-        WorldActionService.PlayersInRoom().Select(p => p.ActorID).Where(a => !held.Finished.Contains(a)).ToList();
+        ServerHost.Players(WorldActionService.PlayersInRoom()).Select(p => p.ActorID).Where(a => !held.Finished.Contains(a)).ToList(); // 6.9: not the server
 
     /// <summary>Every frame (from <see cref="QuestSync.Tick"/>): a busy player's cutscenes once free; the host's holds.</summary>
     public static void Tick()

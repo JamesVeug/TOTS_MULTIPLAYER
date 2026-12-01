@@ -156,7 +156,7 @@ public static class PlayerLetters
         NetworkPlayerSaveDataManager manager = NetworkPlayerSaveDataManager.Instance;
         foreach (NetworkPlayerData record in manager?.AllPlayerData ?? new List<NetworkPlayerData>())
         {
-            if (record?.UserID != null && !TaleLetters.IsLocalRecord(record))
+            if (record?.UserID != null && !TaleLetters.IsLocalRecord(record) && !ServerHost.IsServerUser(record.UserID)) // 6.9: not the server
             {
                 players[record.UserID] = NameOf(record.UserID);
             }
@@ -164,7 +164,7 @@ public static class PlayerLetters
 
         foreach (RealtimeService.Scripts.IPlayer player in WorldActionService.PlayersInRoom())
         {
-            if (player?.UserID != null && !player.IsLocal && !players.ContainsKey(player.UserID))
+            if (player?.UserID != null && !player.IsLocal && !players.ContainsKey(player.UserID) && !ServerHost.IsServerUser(player.UserID))
             {
                 players[player.UserID] = NameOf(player.UserID);
             }

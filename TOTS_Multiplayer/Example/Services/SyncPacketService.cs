@@ -142,6 +142,9 @@ namespace RealtimeService
         {
             // The host's build identity: the joiner checks it before applying anything (an older host writes nothing here)
             Multiplayer.BuildIdentity.Local.Write(writer);
+
+            // 6.9: whether this host is a server (a host nobody plays): its clients make no hobbit for it
+            writer.Write(Multiplayer.HeadlessServer.IsServer);
         }
 
         public override bool SyncUsingPacketDataFromHost(System.IO.BinaryReader reader)
@@ -149,6 +152,7 @@ namespace RealtimeService
             // Checked before anything was applied (ApplySnapshot); kept for the status
             Multiplayer.BuildIdentity.TryRead(reader, out Multiplayer.BuildIdentity host);
             HostBuild = host;
+            Multiplayer.ServerHost.FromSnapshot(reader.BaseStream.Position < reader.BaseStream.Length && reader.ReadBoolean()); // 6.9
             return true;
         }
 
