@@ -2,7 +2,7 @@
 
 **Status:** works on Photon, seen 2026-11-19 (`TEST-RUNS.md`): two copies of the game ran side by side, the second joined the first's room through the Multiplayer mod and loaded its world. Since H-01 (the same day) the TOTS_MCP bridge launches and tracks both copies itself. The Steam transport cannot be tested this way (both copies are the same Steam user).
 
-The harness (TOTS_Control and the TOTS_MCP bridge, see `systems/13-control-tools.md`) drives both copies: instance A (bridge instance 1) on port 8765, instance B (instance 2) on port 8766. Every "done means" in `BACKLOG.md` is written for this setup. The bridge's README, "Two copies of the game", describes the tools in full.
+The harness (TOTS_Control and the bridge, see `systems/13-control-tools.md`; `UNITY_BUILD_MCP`'s `tots` branch, worktree `C:\GitProjects\UNITY_BUILD_MCP-tots`, since 2026-12-01, on the core every game's harness shares; it was the TOTS_MCP repository, now read-only) drives both copies: instance A (bridge instance 1) on port 8765, instance B (instance 2) on port 8766. Every "done means" in `BACKLOG.md` is written for this setup. The bridge's README, "Two copies of the game", describes the tools in full.
 
 ## Why the obvious way fails
 
@@ -38,6 +38,15 @@ Without the bridge (PowerShell), B starts with:
 ```powershell
 $G = "C:\Program Files (x86)\Steam\steamapps\common\TOTS"; $env:SteamAppId = '2016460'; $env:SteamGameId = '2016460'; $env:SteamOverlayGameId = '2016460'; $env:SteamClientLaunch = '1'; $env:SteamEnv = '1'; Start-Process "$G\TotS.exe" -WorkingDirectory $G -ArgumentList '--doorstop-target-assembly', "`"$G\BepInEx_P2\core\BepInEx.Preloader.dll`""
 ```
+
+**The `tots` MCP server's path** (H-04): since 2026-12-01 the harness is `UNITY_BUILD_MCP`'s `tots` branch. A session's `tots` tools come from the bridge its Claude config names; to use the new one, from this repository's folder:
+
+```
+claude mcp remove tots -s local
+claude mcp add tots -s local -- dotnet C:\GitProjects\UNITY_BUILD_MCP-tots\TOTS_McpBridge\bin\Release\net9.0\TOTS_McpBridge.dll
+```
+
+Build it first (`dotnet build C:\GitProjects\UNITY_BUILD_MCP-tots\TOTS_MCP.sln -c Release`); deploy its plugin with `-p:DeployToGame=true` on `TOTS_Control\TOTS_Control.csproj`. The old TOTS_MCP build keeps working against the new plugin (the same routes, plus `/input/key`).
 
 ## What to know
 

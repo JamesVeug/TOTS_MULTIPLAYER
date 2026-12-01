@@ -2,6 +2,19 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — H-04: the harness from UNITY_BUILD_MCP's tots branch, two copies on Direct
+
+TOTS_Control built from `UNITY_BUILD_MCP-tots` (on the shared core) deployed; every tool called through that branch's own bridge (`TOTS_McpBridge.dll` from the worktree, driven by JSON-RPC on its stdin). Saves backed up first (`20261201-215122-h04-tots-run`) and identical to it at the end (`save_backups {verify}`: 31 unchanged).
+
+| Check | Seen |
+|---|---|
+| The bridge's tools | The same 149 names as TOTS_MCP's, then 150 with the core's `key_press` |
+| `game_launch` both, `game_wait`, `mod_call multiplayer_host` on A, `multiplayer_join {room: 127.0.0.1}` on B | B synced, its remote hobbit A's |
+| `key_press {key: Enter}` | Down from the next frame, `focused` true; the Multiplayer mod's chat field opened ("Type a message: Enter sends, Esc cancels", screenshot) |
+| `read_log`, `screenshot`, `save_backup`, `save_backups`, `game_quit` | Answered as before; the plugin lists 169 routes with `/input/key`; the mod's 72 tools registered through the core's `ModTools` |
+
+Against the Storm's run is in the ATS mod's `docs/TEST-RUNS.md` (2026-12-01, H-04).
+
 ## 2026-12-01 — 6.9: a headless server and two clients on one machine, Direct
 
 Saves backed up first (`20261201-211208-before-6_9-server`); every save written was discarded and the folder restored. Three copies: **S**, instance 3, the server, `-batchmode -nographics --multiplayer-transport Direct --multiplayer-server --multiplayer-owner b6d756… --multiplayer-admins a500… --multiplayer-save-minutes 3` (its own Player Id); **A**, instance 1, the world's owner (Player Id `b6d756…`, the save's host); **B**, instance 2, Balbo (`a500…`, the admin). A and B join by `127.0.0.1`.

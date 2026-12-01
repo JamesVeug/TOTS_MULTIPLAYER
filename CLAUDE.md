@@ -28,7 +28,7 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ## Testing
 
-- No unit tests, no linter. Verification is the running game: two copies on one machine, **A** the host (control port 8765) and **B** the client (8766), driven through the TOTS_MCP harness (the `tots` MCP tools, backed by the TOTS_Control plugin), and `$(TOTSPath)\BepInEx\LogOutput.log`. Setup and recipes: `docs/TESTING.md`. Back up saves before a test.
+- No unit tests, no linter. Verification is the running game: two copies on one machine, **A** the host (control port 8765) and **B** the client (8766), driven through the harness (the `tots` MCP tools, backed by the TOTS_Control plugin; `UNITY_BUILD_MCP`'s `tots` branch, worktree `C:\GitProjects\UNITY_BUILD_MCP-tots`, since 2026-12-01; it was TOTS_MCP), and `$(TOTSPath)\BepInEx\LogOutput.log`. Setup and recipes: `docs/TESTING.md`. Back up saves before a test.
 - A task is done when it has been seen in game and recorded in `docs/TEST-RUNS.md`. Add a section there for every run, the user's own included. Say plainly when a change is compiled but not seen in game.
 - Not testable on one machine: a Steam client (both copies are the same Steam user; it needs two accounts on two machines, backlog 1.13), and a Steam Deck.
 - Photon and Direct can be tested with two copies (`game_launch {arguments}` with `--multiplayer-transport <Steam|Direct|Photon>`, which overrides the setting for that run).
@@ -148,7 +148,7 @@ Who decides what, in one line each; the page has the detail. "Host" means the ho
 
 ### Control tools (`ControlTools*.cs`)
 
-Tools for TOTS_Control, the localhost server an AI agent drives the game through (TOTS_MCP repo; players do not have it). TOTS_Control finds the private `Plugin.RegisterControlTools(Action<IDictionary<string, object>>)` by name through the BepInEx chainloader; **BCL types only, no reference to TOTS_Control.** Handlers run on the main thread, take and return JSON, throw `ArgumentException` (400) or `InvalidOperationException` (409), and answer within 25 s. Every system adds tools to inspect it and to act at a set moment (`test_*`); the list is in `docs/systems/13-control-tools.md`.
+Tools for TOTS_Control, the localhost server an AI agent drives the game through (`UNITY_BUILD_MCP`'s `tots` branch, was the TOTS_MCP repo; players do not have it). TOTS_Control finds the private `Plugin.RegisterControlTools(Action<IDictionary<string, object>>)` by name through the BepInEx chainloader; **BCL types only, no reference to TOTS_Control.** Handlers run on the main thread, take and return JSON, throw `ArgumentException` (400) or `InvalidOperationException` (409), and answer within 25 s. Every system adds tools to inspect it and to act at a set moment (`test_*`); the list is in `docs/systems/13-control-tools.md`.
 
 ### Harmony conventions
 
