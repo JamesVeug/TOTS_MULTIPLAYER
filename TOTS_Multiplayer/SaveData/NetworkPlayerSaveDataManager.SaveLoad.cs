@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using Cysharp.Threading.Tasks;
 using RealtimeService.Scripts;
 using TotS;
 using TotS.Items;
@@ -369,12 +370,20 @@ public partial class NetworkPlayerSaveDataManager
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] WriteSaveGame");
 
+        // BUG-97: a block this build could not read is written back as it was read, under its own version (GetSystemVersion),
+        // so the build that wrote it, or a fixed one, can read it again. Nothing of this session's players goes in.
+        if (m_KeptBlock != null)
+        {
+            writer.Write(m_KeptBlock);
+            LastWriteRecords = -1;
+            LastWriteAway = -1;
+            Debug.LogWarning($"[NetworkPlayerSaveDataManager] Wrote the players' block back as it was read (version {m_KeptBlockVersion}, " +
+                             $"{m_KeptBlock.Length} bytes): this build could not read it ({KeptReason}).");
+            return;
+        }
+
         // A-18b: the home this game shows over the game's own goes into its owner's record as it is now
         HomeLayer.RefreshShown();
-
-        // Shared inventory count. Always 0: the game's InventoryManager saves the household inventories itself.
-        // The field stays so the block keeps its version 1 layout.
-        writer.Write(0);
 
         // Each player is serialized on its own first. A player that fails to write is left out,
         // instead of leaving half a record behind or (by throwing) emptying the whole block.
@@ -416,12 +425,24 @@ public partial class NetworkPlayerSaveDataManager
             }
         }
 
-        writer.Write(records.Count);
-        foreach (byte[] record in records)
+        // BUG-97: records this build could not read go back in as they were read
+        foreach (PlayerRecordsBlock.Record kept in m_KeptRecords)
         {
-            writer.Write(record);
+            records.Add(kept.Bytes);
         }
 
+        // Version 10 (BUG-97): each record and the later parts with their length
+        PlayerRecordsBlock.Write(writer, records, WriteTail);
+
+        LastWriteRecords = records.Count;
+        LastWriteAway = away;
+        Debug.Log($"[NetworkPlayerSaveDataManager] Wrote {records.Count} player record(s), {away} of them for players who are not here" +
+                  (m_KeptRecords.Count > 0 ? $", {m_KeptRecords.Count} kept as read (this build could not read them)" : ""));
+    }
+
+    /// <summary>The block's later parts, as <see cref="ReadTail"/> reads them.</summary>
+    private static void WriteTail(BinaryWriter writer)
+    {
         // Version 7 (A-18d): who may change the host's own home (the game's own blocks)
         writer.Write(HomeAccess.Base != null);
         HomeAccess.Base?.Write(writer);
@@ -431,10 +452,24 @@ public partial class NetworkPlayerSaveDataManager
 
         // Version 9 (A-20): the players invited to the household's queued shared meal, with their answers
         MealInvites.Write(writer);
+    }
 
-        LastWriteRecords = records.Count;
-        LastWriteAway = away;
-        Debug.Log($"[NetworkPlayerSaveDataManager] Wrote {records.Count} player record(s), {away} of them for players who are not here");
+    private static void ReadTail(BinaryReader reader, int version)
+    {
+        if (version >= 7 && reader.ReadBoolean())
+        {
+            HomeAccess.Base = HomeAccess.Read(reader);
+        }
+
+        if (version >= 8)
+        {
+            SharedMealHome.Read(reader); // A-18e
+        }
+
+        if (version >= 9)
+        {
+            MealInvites.Read(reader); // A-20
+        }
     }
 
     /// <summary>The records the last write held, and how many of them were players with no hobbit here (G-21). For the status.</summary>
@@ -442,9 +477,115 @@ public partial class NetworkPlayerSaveDataManager
 
     public int LastWriteAway { get; private set; } = -1;
 
+    // ------------------------------------------------------------------ BUG-97: what this build could not read is kept
+
+    // The block's body (after its version) as read, when this build could not read it: written back unchanged at every save
+    private byte[] m_KeptBlock;
+    private int m_KeptBlockVersion;
+
+    // Records (version 10 on) this build could not read: written back unchanged at every save, after the others
+    private readonly List<PlayerRecordsBlock.Record> m_KeptRecords = new List<PlayerRecordsBlock.Record>();
+
+    /// <summary>Why the block, or some records, were kept unread; null when everything was read.</summary>
+    public string KeptReason { get; private set; }
+
+    /// <summary>The block's own version: this build's, or a kept block's (written back under it).</summary>
+    private int BlockVersion => m_KeptBlock != null ? m_KeptBlockVersion : PlayerRecordsBlock.CurrentVersion;
+
+    /// <summary>
+    /// Why the world loaded may not be hosted, or null: its players' block was kept unread (BUG-97). A host would write records
+    /// for the players who join over the ones kept, so the world is played offline until a build that reads them loads it.
+    /// </summary>
+    public static string HostingBlocked => Instance != null && Instance.m_KeptBlock != null
+        ? "this world's other players were saved in a way this version of the mod cannot read (" + Instance.KeptReason + ")"
+        : null;
+
+    /// <summary>The kept state, for the status (<c>multiplayer_status</c> <c>saves.kept</c>).</summary>
+    public object KeptReport() => m_KeptBlock == null && m_KeptRecords.Count == 0 ? null : new
+    {
+        blockVersion = m_KeptBlock != null ? m_KeptBlockVersion : (int?)null,
+        blockBytes = m_KeptBlock?.Length,
+        records = m_KeptRecords.Select(r => new { userId = r.UserID, bytes = r.Bytes.Length, error = r.Error }).ToArray(),
+        reason = KeptReason,
+        hostingBlocked = HostingBlocked,
+    };
+
+    private void ClearKept()
+    {
+        m_KeptBlock = null;
+        m_KeptBlockVersion = 0;
+        m_KeptRecords.Clear();
+        KeptReason = null;
+    }
+
+    /// <summary>
+    /// The block cannot be read (a newer mod's version, or a record before version 10 that fails): kept whole, nobody's record
+    /// read from it, hosting refused while this world is loaded, and the player told.
+    /// </summary>
+    private void KeepWholeBlock(int version, byte[] body, Exception e)
+    {
+        bool newer = version > PlayerRecordsBlock.CurrentVersion;
+        m_KeptBlock = body;
+        m_KeptBlockVersion = version;
+        KeptReason = newer
+            ? $"written by a newer version of the mod: block version {version}, this build reads up to {PlayerRecordsBlock.CurrentVersion}"
+            : $"block version {version} could not be read: {e.GetType().Name}: {e.Message}";
+        Debug.LogError($"[NetworkPlayerSaveDataManager] The players' block is kept as it was read and written back unchanged at every save ({KeptReason}). " +
+                       "Nobody's record is read from it, and this world cannot be hosted until a build that reads it loads it (BUG-97).");
+        if (!newer)
+        {
+            Debug.LogException(e);
+        }
+
+        if (RealtimeService.WorldActionService.JoiningAsClient)
+        {
+            return; // a client's world is the host's, which the host could read; nothing for this player to do
+        }
+
+        SessionNotice.Tell(SessionNotice.Kind.RecordsKept, KeptBlockText, "BUG-97: " + KeptReason);
+        CloseRoomIfHosting("the save's read");
+    }
+
+    /// <summary>What the player is told when the block is kept whole (BUG-97).</summary>
+    internal static string KeptBlockText => Instance != null && Instance.m_KeptBlockVersion > PlayerRecordsBlock.CurrentVersion
+        ? "This world's other players were saved by a newer version of the Multiplayer mod.\nTheir things are kept in the save as they are. " +
+          "You can play this world on your own, but not host it until you update the mod."
+        : "This world's other players could not be read from the save.\nTheir things are kept in the save as they are. " +
+          "You can play this world on your own, but not host it.";
+
+    /// <summary>
+    /// This game hosts a room for a world whose players' block was kept unread (BUG-97): it leaves the room, so nobody joins a
+    /// world that would lose the kept players at its next save. The room may come after the read (the Host Game menu makes it
+    /// as the save loads), so <see cref="LorebookHostButton.TellOutcome"/> calls this too.
+    /// </summary>
+    internal static void CloseRoomIfHosting(string when)
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        if (HostingBlocked == null || manager == null || !manager.HasJoinedRoom || manager.Layer == null || !manager.Layer.LocalPlayerIsHost)
+        {
+            return;
+        }
+
+        Debug.LogWarning($"[NetworkPlayerSaveDataManager] Leaving room '{manager.CurrentRoom?.Name}' ({when}): {HostingBlocked} (BUG-97).");
+        LeaveBlockedRoom().Forget();
+    }
+
+    private static async UniTaskVoid LeaveBlockedRoom()
+    {
+        await UniTask.Yield(); // not inside the game's save read
+        RealtimeManager manager = RealtimeManager.Instance;
+        if (manager != null && manager.HasJoinedRoom && manager.Connection != null)
+        {
+            await manager.Connection.LeaveRoom();
+        }
+    }
+
+    // ------------------------------------------------------------------ the read
+
     private void ReadEmptySaveGameCore(SaveGameContext context)
     {
         Debug.Log("[NetworkPlayerSaveDataManagerDone] ReadEmptySaveGame");
+        ClearKept();
         try
         {
             // Nothing to do for the household inventories: InventoryManager has already read (or reset) them,
@@ -478,33 +619,38 @@ public partial class NetworkPlayerSaveDataManager
 
         // This object outlives the world it was last read for, and the game can replay a read
         AllPlayerData.Clear();
+        ClearKept();
+        HomeAccess.Base = null;
 
+        // The whole body first, so a block this build cannot read can be kept as it was (BUG-97)
+        byte[] body = reader.ReadBytes((int)(reader.BaseStream.Length - reader.BaseStream.Position));
+        PlayerRecordsBlock block = null;
         try
         {
-            switch (version)
-            {
-                case 1:
-                case 2:
-                case 3:
-                case 4:
-                case 5:
-                case 6:
-                case 7:
-                case 8:
-                case 9:
-                    ReadRecords(context, reader, version);
-                    break;
-                default:
-                    Debug.LogError("Unhandled NetworkPlayerSaveDataManager version " + version);
-                    break;
-            }
+            block = PlayerRecordsBlock.Read(body, version, ReadTail);
         }
         catch (Exception e)
         {
-            // A block that cannot be read must not cost the player their hobbit
-            Debug.LogException(e);
-            Debug.LogError("[NetworkPlayerSaveDataManager] Could not read the multiplayer save data. Carrying on with what was read.");
+            // A block that cannot be read must not cost the player their hobbit, nor the other players their records
+            HomeAccess.Base = null;
+            KeepWholeBlock(version, body, e);
         }
+
+        if (block != null)
+        {
+            try
+            {
+                ApplyRecords(block);
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                Debug.LogError("[NetworkPlayerSaveDataManager] Could not put the players read from the save in place. Carrying on with what was done.");
+            }
+        }
+
+        // The host (or offline): homes with no say yet on who may change them take its default (A-18d); a joiner reads the host's
+        HomeAccess.ApplyDefaults(AllPlayerData, host: !RealtimeService.WorldActionService.JoiningAsClient);
 
         try
         {
@@ -523,30 +669,28 @@ public partial class NetworkPlayerSaveDataManager
     }
 
     /// <summary>
-    /// Versions 1 to 6: the same layout, except that each version 2 record ends with its inventory flag, each version 3
-    /// record then with its fishing counters (A-07), each version 4 record then with its mail (A-05), each version 5
-    /// record then with its clubs, missions and tutorials (A-11), each version 6 record then with its home (A-18b), and
-    /// version 7 records then with who may change that home, and the block then with who may change the host's (A-18d), and
-    /// version 8 the block then with the home the queued shared meal takes place in (A-18e).
+    /// The records read (<see cref="PlayerRecordsBlock"/>, versions 1 to 10) into this world: this game's own hobbit from its
+    /// record (a client), a hobbit for each other player in the room, the rest kept for their next join (G-21). A record this
+    /// build could not read (version 10 on) is kept as its bytes and written back at every save (BUG-97); the host is told.
     /// </summary>
-    private void ReadRecords(SaveGameContext context, BinaryReader reader, int version)
+    private void ApplyRecords(PlayerRecordsBlock block)
     {
-        HomeAccess.Base = null;
-        // Blocks written before the household inventories were left to InventoryManager carry a copy of them.
-        // Step over it. It must never be applied: InventoryManager has already loaded the real ones.
-        int inventoryCount = reader.ReadInt32();
-        for (int i = 0; i < inventoryCount; i++)
+        foreach (PlayerRecordsBlock.Record record in block.Records)
         {
-            reader.ReadString(); // inventory ID
-            SkipInventory(reader);
-        }
+            if (record.Data == null)
+            {
+                m_KeptRecords.Add(record);
+                Debug.LogError($"[NetworkPlayerSaveDataManager] The record of player '{record.UserID ?? "(unreadable)"}' ({record.Bytes.Length} bytes) " +
+                               $"could not be read: {record.Error}. Kept as it was read and written back at every save (BUG-97).");
+                continue;
+            }
 
-        int playerDataCount = reader.ReadInt32();
-        for (int i = 0; i < playerDataCount; i++)
-        {
-            NetworkPlayerData data = new NetworkPlayerData();
-            data.UserID = reader.ReadString();
-            data.ReadSaveGame(context, reader, version);
+            NetworkPlayerData data = record.Data;
+            if (string.IsNullOrEmpty(data.UserID))
+            {
+                continue; // as the write leaves one out
+            }
+
             AllPlayerData.Add(data);
 
             if (IsLocalUser(data.UserID))
@@ -570,41 +714,25 @@ public partial class NetworkPlayerSaveDataManager
             // Otherwise the player is not here: no hobbit; the record stays for their next join and is saved again (G-21).
         }
 
-        if (version >= 7 && reader.ReadBoolean())
+        if (block.TailError != null)
         {
-            HomeAccess.Base = HomeAccess.Read(reader);
+            Debug.LogError("[NetworkPlayerSaveDataManager] The block's later parts (who may change the host's home, the queued meal's home and " +
+                           $"invitations) could not be read: {block.TailError}. They take their defaults.");
         }
 
-        if (version >= 8)
+        if (m_KeptRecords.Count == 0)
         {
-            SharedMealHome.Read(reader); // A-18e
+            return;
         }
 
-        if (version >= 9)
+        KeptReason = $"{m_KeptRecords.Count} player record(s) could not be read: " + string.Join("; ", m_KeptRecords.Select(r => $"'{r.UserID ?? "?"}': {r.Error}"));
+        if (!RealtimeService.WorldActionService.JoiningAsClient)
         {
-            MealInvites.Read(reader); // A-20
-        }
-
-        // The host (or offline): homes with no say yet on who may change them take its default (A-18d); a joiner reads the host's
-        HomeAccess.ApplyDefaults(AllPlayerData, host: !RealtimeService.WorldActionService.JoiningAsClient);
-    }
-
-    /// <summary>
-    /// Advances the reader past one inventory as Inventory.WriteSaveGame lays it out
-    /// (version, item count, one ItemID per item) without touching any inventory.
-    /// </summary>
-    private static void SkipInventory(BinaryReader reader)
-    {
-        int inventoryVersion = reader.ReadInt32();
-        if (inventoryVersion != 1)
-        {
-            return; // same as Inventory.ReadSaveGame: other versions carry no item list
-        }
-
-        int itemCount = reader.ReadInt32();
-        for (int i = 0; i < itemCount; i++)
-        {
-            ItemID.Read(reader);
+            SessionNotice.Tell(SessionNotice.Kind.RecordsKept,
+                (m_KeptRecords.Count == 1 ? "One other player's things" : $"{m_KeptRecords.Count} other players' things") +
+                " could not be read from this world's save.\nThey are kept in the save as they are. If " +
+                (m_KeptRecords.Count == 1 ? "that player joins, they start" : "those players join, they start") + " afresh in this world.",
+                "BUG-97: " + KeptReason);
         }
     }
 

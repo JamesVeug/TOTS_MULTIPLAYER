@@ -103,33 +103,48 @@ internal static partial class ControlTools
 
         try
         {
-            using MemoryStream stream = new MemoryStream(block);
-            using BinaryReader reader = new BinaryReader(stream, Encoding.UTF8);
-            image.ModVersion = reader.ReadInt32();
-            int shared = reader.ReadInt32();
-            for (int i = 0; i < shared; i++)
+            image.ModVersion = BitConverter.ToInt32(block, 0);
+            byte[] body = new byte[block.Length - 4];
+            Buffer.BlockCopy(block, 4, body, 0, body.Length);
+            PlayerRecordsBlock read = PlayerRecordsBlock.Read(body, image.ModVersion, (reader, version) =>
             {
-                reader.ReadString();
-                PlayerInventory.ReadInventory(reader);
+                if (version >= 7 && reader.ReadBoolean())
+                {
+                    image.BaseAccess = HomeAccess.Read(reader).ToString();
+                }
+
+                if (version >= 8 && reader.ReadBoolean())
+                {
+                    image.MealHome = reader.ReadString() + " at " + reader.ReadString(); // A-18e
+                }
+
+                if (version >= 9 && reader.ReadBoolean())
+                {
+                    // A-20: the queued meal's invitations, stepped over
+                    reader.ReadString();
+                    reader.ReadString();
+                    reader.ReadString();
+                    int invited = reader.ReadInt32();
+                    for (int i = 0; i < invited; i++)
+                    {
+                        reader.ReadString();
+                        reader.ReadString();
+                        reader.ReadByte();
+                    }
+                }
+            });
+
+            int unreadable = 0;
+            foreach (PlayerRecordsBlock.Record record in read.Records)
+            {
+                // BUG-97: a record this build cannot read (version 10 on) is listed with no data, under its user ID if that could be read
+                string key = record.Data != null ? record.Data.UserID : record.UserID ?? $"(unreadable record {++unreadable})";
+                image.Records[key] = (Hash(record.Bytes), record.Data);
             }
 
-            int records = reader.ReadInt32();
-            for (int i = 0; i < records; i++)
+            if (read.TailError != null)
             {
-                int start = (int)stream.Position;
-                NetworkPlayerData data = new NetworkPlayerData { UserID = reader.ReadString() };
-                data.ReadSaveGame(new SaveGameContext(reloadWorld: false, newGame: false), reader, image.ModVersion);
-                image.Records[data.UserID] = (Hash(block, start, (int)stream.Position - start), data);
-            }
-
-            if (image.ModVersion >= 7 && reader.ReadBoolean())
-            {
-                image.BaseAccess = HomeAccess.Read(reader).ToString();
-            }
-
-            if (image.ModVersion >= 8 && reader.ReadBoolean())
-            {
-                image.MealHome = reader.ReadString() + " at " + reader.ReadString(); // A-18e
+                image.ModError = "the block's later parts: " + read.TailError;
             }
         }
         catch (Exception e)
@@ -230,6 +245,11 @@ internal static partial class ControlTools
     private static List<ulong> RecordItems(NetworkPlayerData data)
     {
         List<ulong> ids = new List<ulong>();
+        if (data == null)
+        {
+            return ids; // BUG-97: a record this build cannot read
+        }
+
         if (data.HasInventory)
         {
             ids.AddRange(data.Inventory.AllIds);
@@ -253,15 +273,16 @@ internal static partial class ControlTools
             modError = image.ModError,
             hostHomeAccess = image.BaseAccess,
             mealHome = image.MealHome,
-            records = image.Records.Values.Select(r => new
+            records = image.Records.Select(p => new
             {
-                userId = r.data.UserID,
-                name = r.data.PlayerName?.ToString(),
-                hash = r.hash,
-                home = r.data.Home?.Summary,
-                access = r.data.HomeAccess?.ToString(),
-                itemsNamed = RecordItems(r.data).Count,
-                itemsMissing = RecordItems(r.data).Count(id => !image.Items.ContainsKey(id)),
+                userId = p.Key,
+                unreadable = p.Value.data == null, // BUG-97
+                name = p.Value.data?.PlayerName?.ToString(),
+                hash = p.Value.hash,
+                home = p.Value.data?.Home?.Summary,
+                access = p.Value.data?.HomeAccess?.ToString(),
+                itemsNamed = RecordItems(p.Value.data).Count,
+                itemsMissing = RecordItems(p.Value.data).Count(id => !image.Items.ContainsKey(id)),
             }).ToList(),
             items = image.Items.Count,
             itemsError = image.ItemsError,

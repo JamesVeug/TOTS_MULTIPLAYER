@@ -44,7 +44,108 @@ internal static partial class ControlTools
             "\"items\": {\"type\": \"array\", \"items\": {\"type\": \"number\"}, \"description\": \"Item IDs to look for.\"}}}",
             readOnly: true);
 
+        Add(addTool, "test_save_tamper",
+            "Test aid (BUG-97): writes a copy of a save file next to it (the name given in 'as') with this mod's players' block changed, the " +
+            "original untouched. op 'version': the block's version set to 'version' (default one more than this build reads), as a newer " +
+            "mod would write it. op 'damage': player record 'record' (1-based, default 2) made unreadable, its first 4 bytes after the user " +
+            "ID set to 0xFF (a PlayerManager version of -1). Answers the copy's name; load it with save_load. Refused for a name in use.",
+            (Func<string, string>)TestSaveTamper,
+            "{\"type\": \"object\", \"properties\": {" +
+            "\"save\": {\"type\": \"string\", \"description\": \"The save to copy (its file name without .tots); default: the save Continue would load.\"}, " +
+            "\"as\": {\"type\": \"string\", \"description\": \"The copy's name (file name without .tots).\"}, " +
+            "\"op\": {\"type\": \"string\", \"enum\": [\"version\", \"damage\"]}, " +
+            "\"version\": {\"type\": \"number\"}, " +
+            "\"record\": {\"type\": \"number\"}}, \"required\": [\"as\", \"op\"]}");
+
         RegisterSaveCompare(addTool); // 4.12
+    }
+
+    // ------------------------------------------------------------------ BUG-97's test aid: a copy of a save with the players' block changed
+
+    private static string TestSaveTamper(string argsJson)
+    {
+        JObject args = Args(argsJson);
+        SaveGameManagerFile file = FindSave(Str(args, "save"));
+        string name = Str(args, "as");
+        if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            throw new ArgumentException("'as' must be a file name (without .tots)");
+        }
+
+        string target = Path.Combine(Path.GetDirectoryName(file.m_FilePath), name.Trim() + ".tots");
+        if (File.Exists(target))
+        {
+            throw new InvalidOperationException($"a save named '{name}' exists already");
+        }
+
+        string op = Str(args, "op");
+        byte[] bytes = File.ReadAllBytes(file.m_FilePath);
+        int position = (int)file.m_ReadPointer; // past the file's metadata
+        using MemoryStream output = new MemoryStream();
+        output.Write(bytes, 0, position);
+        string changed = null;
+        using (BinaryReader reader = new BinaryReader(new MemoryStream(bytes, position, bytes.Length - position), Encoding.UTF8))
+        using (BinaryWriter writer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true))
+        {
+            int count = reader.ReadInt32();
+            writer.Write(count);
+            for (int i = 0; i < count; i++)
+            {
+                string key = reader.ReadString();
+                byte[] block = reader.ReadBytes(reader.ReadInt32());
+                if (key == "NetworkPlayerSaveData" && block.Length >= 4)
+                {
+                    int version = BitConverter.ToInt32(block, 0);
+                    if (op == "version")
+                    {
+                        int to = args["version"] != null ? args.Value<int>("version") : PlayerRecordsBlock.CurrentVersion + 1;
+                        Buffer.BlockCopy(BitConverter.GetBytes(to), 0, block, 0, 4);
+                        changed = $"the players' block's version {version} set to {to}";
+                    }
+                    else if (op == "damage")
+                    {
+                        int index = args["record"] != null ? args.Value<int>("record") : 2;
+                        byte[] body = new byte[block.Length - 4];
+                        Buffer.BlockCopy(block, 4, body, 0, body.Length);
+                        PlayerRecordsBlock read = PlayerRecordsBlock.Read(body, version, null);
+                        if (index < 1 || index > read.Records.Count)
+                        {
+                            throw new ArgumentException($"the block has {read.Records.Count} record(s); 'record' is 1-based");
+                        }
+
+                        PlayerRecordsBlock.Record record = read.Records[index - 1];
+                        int at = 4 + record.Offset + PlayerRecordsBlock.UserIdLength(record.Bytes);
+                        for (int b = 0; b < 4; b++)
+                        {
+                            block[at + b] = 0xFF;
+                        }
+
+                        changed = $"record {index} of {read.Records.Count} ('{record.UserID}', block version {version}) made unreadable at byte {at}";
+                    }
+                    else
+                    {
+                        throw new ArgumentException("op is 'version' or 'damage'");
+                    }
+                }
+
+                writer.Write(key);
+                writer.Write(block.Length);
+                writer.Write(block);
+            }
+
+            byte[] rest = reader.ReadBytes(bytes.Length);
+            writer.Write(rest);
+        }
+
+        if (changed == null)
+        {
+            throw new InvalidOperationException($"'{file.DisplayName}' has no players' block (a single-player save)");
+        }
+
+        File.WriteAllBytes(target, output.ToArray());
+        File.SetLastWriteTime(target, File.GetLastWriteTime(file.m_FilePath).AddSeconds(-60)); // not the save Continue loads
+        Debug.Log($"Control tool (BUG-97 test aid): wrote '{name}', a copy of '{file.DisplayName}' with {changed}");
+        return Json(new { written = name, from = file.DisplayName, changed });
     }
 
     /// <summary>Saving in a room (G-20), for multiplayer_status.</summary>
@@ -68,6 +169,9 @@ internal static partial class ControlTools
             collected = HostSaves.SavesCollected,
             written = HostSaves.SavesWritten,
             lastSave = HostSaves.LastSave,
+            // BUG-97: the players' block, or records in it, that this build could not read and keeps as they were read
+            kept = NetworkPlayerSaveDataManager.Instance?.KeptReport(),
+            hostingBlocked = NetworkPlayerSaveDataManager.HostingBlocked,
             // E-1.3's test aid: a save armed for the next join snapshot, and what it did
             testInJoinSnapshot = new { armed = HostSaves.TestSaveInJoinSnapshot?.ToString(), outcome = HostSaves.TestSaveInJoinSnapshotOutcome },
             // BUG-91: saves asked for while a join snapshot held the save manager, and how many of them were written after it
@@ -169,6 +273,8 @@ internal static partial class ControlTools
         string hostHomeAccess = null;
         string mealHome = null;
         string mealInvites = null;
+        int? blockVersion = null;
+        string tailError = null;
         byte[] block = SaveFileReader.ReadSystemBlock(file, "NetworkPlayerSaveData");
         if (block == null)
         {
@@ -178,20 +284,55 @@ internal static partial class ControlTools
         {
             try
             {
-                using BinaryReader reader = new BinaryReader(new MemoryStream(block), Encoding.UTF8);
-                int version = reader.ReadInt32();
-                int shared = reader.ReadInt32();
-                for (int i = 0; i < shared; i++)
+                int version = BitConverter.ToInt32(block, 0);
+                blockVersion = version;
+                byte[] body = new byte[block.Length - 4];
+                Buffer.BlockCopy(block, 4, body, 0, body.Length);
+                PlayerRecordsBlock read = PlayerRecordsBlock.Read(body, version, (reader, v) =>
                 {
-                    reader.ReadString();
-                    PlayerInventory.ReadInventory(reader);
-                }
+                    if (v >= 7 && reader.ReadBoolean())
+                    {
+                        hostHomeAccess = HomeAccess.Read(reader).ToString();
+                    }
 
-                int count = reader.ReadInt32();
-                for (int i = 0; i < count; i++)
+                    if (v >= 8 && reader.ReadBoolean())
+                    {
+                        // A-18e: the home the queued shared meal takes place in
+                        string uuid = reader.ReadString();
+                        string home = reader.ReadString();
+                        mealHome = $"meal {uuid}: {(home.Length == 0 ? "the host's home" : home)}";
+                    }
+
+                    if (v >= 9 && reader.ReadBoolean())
+                    {
+                        // A-20: the players invited to the queued shared meal, with their answers
+                        string uuid = reader.ReadString();
+                        reader.ReadString(); // the planner's user ID
+                        string planner = reader.ReadString();
+                        int invited = reader.ReadInt32();
+                        List<string> names = new List<string>();
+                        for (int i = 0; i < invited; i++)
+                        {
+                            reader.ReadString();
+                            string name = reader.ReadString();
+                            names.Add($"{name} {MealInvites.Words((MealInvites.Reply)reader.ReadByte())}");
+                        }
+
+                        mealInvites = $"meal {uuid}, planned by {planner}: {string.Join(", ", names)}";
+                    }
+                });
+
+                tailError = read.TailError;
+                foreach (PlayerRecordsBlock.Record record in read.Records)
                 {
-                    NetworkPlayerData data = new NetworkPlayerData { UserID = reader.ReadString() };
-                    data.ReadSaveGame(new SaveGameContext(reloadWorld: false, newGame: false), reader, version);
+                    NetworkPlayerData data = record.Data;
+                    if (data == null)
+                    {
+                        // BUG-97: a record this build cannot read (version 10 on), kept as it was
+                        players.Add(new { userId = record.UserID, unreadable = record.Error, bytes = record.Bytes.Length });
+                        continue;
+                    }
+
                     foreach (ulong id in data.Inventory.AllIds.Where(wanted.Contains))
                     {
                         where[id].Add($"{data.UserID}'s own inventories");
@@ -216,37 +357,6 @@ internal static partial class ControlTools
                         // A-18d: who may change it (block version 7)
                         homeAccess = data.HomeAccess?.ToString(),
                     });
-                }
-
-                if (version >= 7 && reader.ReadBoolean())
-                {
-                    hostHomeAccess = HomeAccess.Read(reader).ToString();
-                }
-
-                if (version >= 8 && reader.ReadBoolean())
-                {
-                    // A-18e: the home the queued shared meal takes place in
-                    string uuid = reader.ReadString();
-                    string home = reader.ReadString();
-                    mealHome = $"meal {uuid}: {(home.Length == 0 ? "the host's home" : home)}";
-                }
-
-                if (version >= 9 && reader.ReadBoolean())
-                {
-                    // A-20: the players invited to the queued shared meal, with their answers
-                    string uuid = reader.ReadString();
-                    reader.ReadString(); // the planner's user ID
-                    string planner = reader.ReadString();
-                    int invited = reader.ReadInt32();
-                    List<string> names = new List<string>();
-                    for (int i = 0; i < invited; i++)
-                    {
-                        reader.ReadString();
-                        string name = reader.ReadString();
-                        names.Add($"{name} {MealInvites.Words((MealInvites.Reply)reader.ReadByte())}");
-                    }
-
-                    mealInvites = $"meal {uuid}, planned by {planner}: {string.Join(", ", names)}";
                 }
             }
             catch (Exception e)
@@ -351,8 +461,10 @@ internal static partial class ControlTools
         {
             save = file.DisplayName,
             written = File.GetLastWriteTime(file.m_FilePath).ToString("yyyy-MM-dd HH:mm:ss"),
+            blockVersion, // BUG-97: 10 has a length before each record
             players,
             playersError,
+            tailError,
             hostHomeAccess,
             mealHome,
             mealInvites,

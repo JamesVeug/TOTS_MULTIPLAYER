@@ -2,6 +2,24 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-01 — BUG-97 fixed (E-12.9): a newer or damaged players' block kept as read; 4.12's save compatibility again, Direct
+
+Saves backed up first (`20261201-205129-before-bug97`); every save written was discarded and the folder restored (`save_discard_new`, quit, `save_restore`). The copies were made with the new test aid `multiplayer_test_save_tamper`. A hosts each with `save_load {host: true}` and saves with `multiplayer_test_save {allowHost: true}`; `multiplayer_save_compare` compares the result with the copy.
+
+| Check | Seen |
+|---|---|
+| The newest save (block version 9, five records with homes) loaded offline and saved | Version 10; every record byte for byte the same as in version 9 (24 bytes more: the lengths) |
+| Version 10 with record 2 (Balbo's) damaged, hosted | "The record of player 'a500…' (83869 bytes) could not be read … Kept as it was read"; the notice "One other player's things could not be read from this world's save. They are kept in the save as they are. If that player joins, they start afresh in this world." (screenshot); still hosting |
+| Its save | All five records `equal` to the copy's, the damaged one included (written back after the others) |
+| B (Balbo's user ID) joins that world on Direct | B's own read kept the same record (no notice on a client); "This player has no inventory in this world": a fresh start. The host's next save: "Wrote 6 player record(s) … 1 kept as read" |
+| Version 11 (as a newer mod would write), hosted | "kept as it was read … block version 11, this build reads up to 10"; "Leaving room '192.168.68.108:7777' (the save's read)"; the metre "Offline: in no room"; the notice "This world's other players were saved by a newer version of the Multiplayer mod. … You can play this world on your own, but not host it until you update the mod." (screenshot); `multiplayer_host` 409 "this world cannot be hosted (BUG-97)" |
+| Its save | The block `blockEqual` with the copy's, still version 11 |
+| Version 9 with record 2 damaged, hosted | The whole block kept ("block version 9 could not be read: … PlayerManager version -1"), the room left, the notice "This world's other players could not be read from the save. … but not host it."; its save `blockEqual`, version 9 |
+| 4.12, reduced (the test set `20261129-045310-4_12-test-saves`, mod on only): S6 (version 7), S5 version 5 and 6, the empty block, each loaded and saved | Each written as version 10; no record lost, every home and item the same, `itemsMissing` 0, `items.onlyInA` 0; version 5 and 6 upgraded as on 11-29 (the home setting added with the host's default); version 7's records differ only where a sub-structure inside the record writes its version 2 for 1 (from earlier work, not the block's layout); the empty block read as none, no exception |
+| Logs | No exception from the mod but the logged one of the damaged block |
+
+**Not covered:** the join refused while a whole block is kept (the host leaves the room at the read, before anyone can join); the pause menu's Host Multiplayer hidden (the same check as `multiplayer_host`, not looked at); 4.12's rounds with the mod removed and with `Active` off (the game writes the block back untouched there, unchanged by this fix); a version 10 save read by an older build (it drops the records, as before: documented); Photon and Steam.
+
 ## 2026-12-01 — E-15.1: the game without TOTS_Control's Run In Background; E-12.9 (BUG-97): a newer or damaged save block, Direct
 
 Saves backed up first (`20261201-042549-before-edge-cases`) and restored at the end (`save_discard_new`, quit, `save_restore`: the folder identical to the backup, 31 files). TOTS_Control's configs put back byte for byte.

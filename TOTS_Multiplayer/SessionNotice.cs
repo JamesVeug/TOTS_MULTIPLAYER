@@ -74,6 +74,9 @@ public class SessionNotice : MonoBehaviour
 
         /// <summary>F-57: a friend's request that could not be followed (the text says why).</summary>
         FriendInviteFailed,
+
+        /// <summary>BUG-97: some or all of this world's other players could not be read from its save and are kept as they were (the text says which).</summary>
+        RecordsKept,
     }
 
     public static string TextOf(Kind kind) => kind switch
@@ -89,6 +92,7 @@ public class SessionNotice : MonoBehaviour
         Kind.FriendInvite => "A friend invited you to their world.\nSave this world and join them?",
         Kind.FriendInviteInRoom => "A friend invited you to their world.\nLeave this world and join them?",
         Kind.FriendInviteFailed => "Could not join your friend's world.",
+        Kind.RecordsKept => "This world's other players could not be read from the save.\nThey are kept in the save as they are.",
         _ => "",
     };
 

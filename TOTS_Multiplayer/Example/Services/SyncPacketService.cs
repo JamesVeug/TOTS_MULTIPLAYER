@@ -541,6 +541,17 @@ namespace RealtimeService
                     return;
                 }
 
+                // BUG-97: a world whose players' block was kept unread is not hosted (its host leaves the room); a join that comes first is refused
+                if (Multiplayer.NetworkPlayerSaveDataManager.HostingBlocked is string kept)
+                {
+                    const string unreadable = "the host's world has players this version of the mod cannot read, so it cannot be joined";
+                    JoinsRefused++;
+                    LastRefusal = $"{obj.Packet.OriginalSender.Name}: {unreadable}";
+                    LogWarning($"Refusing {obj.Packet.OriginalSender.Name}'s join: {kept}.");
+                    m_RealtimeLayer.SendCustomPacket(PacketCodes.JoinRefused, new JoinRefusedNetworkEvent(obj.Packet, unreadable, JoinRefusal.Other).Serialize(), obj.Packet.OriginalSender.ActorID);
+                    return;
+                }
+
                 // 5.9 part 2: the room's password first, so a player without it learns nothing about this game
                 Multiplayer.RoomPassword.Outcome password = Multiplayer.RoomPassword.Check(m_RealtimeLayer.CurrentRoom?.Name, proof);
                 if (password is Multiplayer.RoomPassword.Outcome.Missing or Multiplayer.RoomPassword.Outcome.Wrong)

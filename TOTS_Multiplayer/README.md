@@ -362,6 +362,8 @@ The pictures in this guide show a controller's buttons. With a mouse and keyboar
 
 The host's save keeps everything that is yours in their world: your backpack, coins, clothes, seeds and gardening things, letters, clubs, cookbook and fish journal, and where you were standing. When you join that world again, even days later, you come back where you left with what you had.
 
+**If the host's save was made with a newer version of this mod** (or part of it is damaged), the host is told when the world loads. The other players' things are kept in the save exactly as they were, nothing is thrown away, and the world can be played on your own but not hosted until everyone updates the mod. If only one player's things could not be read, the world can still be hosted; that player starts afresh in it, and their old things stay kept in the save.
+
 ### Leaving and coming back
 
 - **To leave**, use **Exit to Menu** or **Exit** in the pause menu, as usual. In someone else's world it takes a moment longer: your game first passes on what you just did, so it is there when you come back.

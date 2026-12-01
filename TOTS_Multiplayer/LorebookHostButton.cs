@@ -47,6 +47,7 @@ public sealed class LorebookHostButton : MonoBehaviour
     {
         RealtimeManager manager = RealtimeManager.Instance;
         if (!Configs.Multiplayer_Active) { why = "multiplayer is off in the settings"; return false; }
+        if (NetworkPlayerSaveDataManager.HostingBlocked is string blocked) { why = blocked; return false; } // BUG-97
         if (manager == null || manager.Connection == null) { why = "no network"; return false; }
         if (manager.HasJoinedRoom) { why = $"already in room '{manager.CurrentRoom?.Name}'"; return false; }
         if (s_Hosting) { why = "a room is being created"; return false; }
@@ -234,6 +235,15 @@ public sealed class LorebookHostButton : MonoBehaviour
     {
         RealtimeManager manager = RealtimeManager.Instance;
         string room = Configs.Photon_RoomName;
+        if (NetworkPlayerSaveDataManager.HostingBlocked is string blocked)
+        {
+            // BUG-97: a world whose players' block was kept unread is played offline
+            Debug.LogWarning($"[LorebookHostButton] Not hosting ({why}): {blocked}");
+            LastOutcome = "refused: " + blocked;
+            SessionNotice.Tell(SessionNotice.Kind.RecordsKept, NetworkPlayerSaveDataManager.KeptBlockText, $"hosting refused ({why}): {blocked}");
+            return Result.Failure(-1, blocked);
+        }
+
         s_Hosting = true;
         Result result;
         try
@@ -265,6 +275,16 @@ public sealed class LorebookHostButton : MonoBehaviour
     {
         RealtimeManager manager = RealtimeManager.Instance;
         string room = Configs.Photon_RoomName;
+        if (NetworkPlayerSaveDataManager.HostingBlocked is string blocked)
+        {
+            // BUG-97: the room was made as the save loaded (the Host Game menu) and the save's players' block was kept unread:
+            // out of the room again, and the player told why rather than that they are hosting
+            Debug.LogWarning($"[LorebookHostButton] Hosting '{room}' ({why}) {(result.Successful ? "undone" : "failed anyway")}: {blocked}");
+            NetworkPlayerSaveDataManager.CloseRoomIfHosting(why);
+            SessionNotice.Tell(SessionNotice.Kind.RecordsKept, NetworkPlayerSaveDataManager.KeptBlockText, $"hosting '{room}' refused ({why}): {blocked}");
+            return;
+        }
+
         if (result.Successful)
         {
             string name = manager?.CurrentRoom?.Name ?? room;

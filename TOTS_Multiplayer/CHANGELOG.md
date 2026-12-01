@@ -1,6 +1,7 @@
 # 0.1.0
 Unreleased prototype.
 
+- Fixed: a host's save written by a newer version of this mod, or with one player's part damaged, lost every other player's things (and their homes) at the host's next save, without a word. Now they are kept in the save exactly as they were and the host is told when the world loads: a save from a newer version can be played alone but not hosted until the mod is updated; if only one player's things are damaged, the world can still be hosted and that player starts afresh. Saves written by this version can't be read correctly by older versions of the mod: everyone should update.
 - Fixed: when the player who did a step of the tale left before its conversation started by itself (Old Noakes sending you to the pond, for one), nobody got it until the host loaded the game again. The host now gets it.
 - Fixed: a reward from the tale for a step a friend did could be lost if they left or lost their connection at that moment. They now get it when they come back (while the host's game is still running).
 - Fixed: when you quit a friend's world to the main menu, what you had done in the last second or two (something you picked up, something you put away in your own home) could be missing the next time you joined. Quitting now waits a moment for it to reach the host.

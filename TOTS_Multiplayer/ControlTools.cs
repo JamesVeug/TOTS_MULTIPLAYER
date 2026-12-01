@@ -1013,6 +1013,11 @@ internal static partial class ControlTools
                                                 "as the save loads; this tool is for a world loaded without one (menu_load_save). {force: true} hosts anyway");
         }
 
+        if (NetworkPlayerSaveDataManager.HostingBlocked is string blocked)
+        {
+            throw new InvalidOperationException($"this world cannot be hosted (BUG-97): {blocked}");
+        }
+
         string roomName = RoomName(args);
         (bool done, Result result) = await WithTimeout(manager.Connection.CreateRoom(roomName, allowRetrying: false), Wait(args));
         if (!done)
