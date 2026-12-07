@@ -105,7 +105,7 @@ Start the game from Steam as usual. The first start with mods takes a little lon
 
 The main menu now has two new buttons, **Host Game** and **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
-![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Offline: in no room".](images/main-menu.jpg)
+![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits.](images/main-menu.jpg)
 
 **If you don't see the new buttons:**
 

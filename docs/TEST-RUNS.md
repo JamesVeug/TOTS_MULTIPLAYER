@@ -14,6 +14,7 @@ Saves backed up first and the folder put back at the end (the night's autosave r
 | The main menu's intro (B's start) | Continue, New Game, Load Game came in; Host Game began fading in at 2.93 s, Multiplayer by 3.0 s, then Settings and Credits; before, the two showed from the first frame |
 | The pause menu's Host Multiplayer, first open | Before the fix: it came in at about 0.88 s, after Exit to Menu and with Exit (its intro ran at `Instantiate`, timed as the last button). Fixed (`LorebookHostButton.Create` plays it again once in its place) and A (instance 1) checked: Save Game, Host Multiplayer (0.63 s), Exit to Menu, Exit, in order |
 | Logs | No exception from the mod on either copy; "[LorebookHostButton] Added Host Multiplayer to the pause menu's options" |
+| The README's screenshots, retaken on Steam (`--multiplayer-transport Steam`) | No box in the top-right corner on the main menu, the Host Game and Multiplayer menus ("Over Steam: …", "No public rooms on Steam right now."), the pause menu's options page or the Mods tab |
 
 **Not covered:** the metre on a client and while reconnecting ("Reconnecting…"); Steam and Direct (the metre does not depend on the transport). Instance 1 closed by itself during a night (the game's "Wants To Quit", a quit request: the window closed or `Application.Quit`), not from this mod's code as far as the log shows.
 
