@@ -61,6 +61,34 @@ public static class FrontEndMainMenuPagePatches
 
         TMP_Text text = button.GetComponentInChildren<TMP_Text>();
         text.text = label;
+
+        JoinIntro(page, template, button, after);
+    }
+
+    /// <summary>
+    /// The game's buttons fade and grow in one after another when the game starts: the page's intro (<c>m_IntroTween</c>, a
+    /// <see cref="UITweenerGroup"/> on the page listing each button's own <see cref="TotS.UI.IntroTween"/>, which does not play
+    /// by itself) is played in the page's <c>Start</c>, after this <c>Awake</c>. A copy's tween is not in that list, so the
+    /// copy showed at once, before the others: it joins the list after the template's. Each tween's delay comes from its
+    /// button's place among its siblings, so the copies take their turn in the order shown.
+    /// </summary>
+    private static void JoinIntro(FrontEndMainMenuPage page, Button template, Button copy, int after)
+    {
+        if (page.m_IntroTween is not UITweenerGroup group || group.m_Tweeners == null)
+        {
+            Debug.LogWarning("Multiplayer: the main menu has no intro list; the new buttons show without it");
+            return;
+        }
+
+        TotS.UI.IntroTween mine = copy.GetComponent<TotS.UI.IntroTween>();
+        if (mine == null || group.m_Tweeners.Contains(mine))
+        {
+            return;
+        }
+
+        TotS.UI.IntroTween theirs = template.GetComponent<TotS.UI.IntroTween>();
+        int at = theirs != null ? group.m_Tweeners.IndexOf(theirs) : -1;
+        group.m_Tweeners.Insert(at >= 0 ? Math.Min(at + after, group.m_Tweeners.Count) : group.m_Tweeners.Count, mine);
     }
 
     // How long a joiner waits in the main menu for the host's world before giving up
