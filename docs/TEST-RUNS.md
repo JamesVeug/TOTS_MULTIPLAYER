@@ -2,6 +2,21 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-08 — the network metre hidden offline; the main menu's and the pause menu's added buttons in the game's intros, Photon
+
+Saves backed up first and the folder put back at the end (the night's autosave removed, the autosave it rotated out restored: 31 files, identical to the backup). The intros filmed by polling TOTS_Control's `/screenshot` (about 50 frames a second) and read frame by frame.
+
+| Check | Seen |
+|---|---|
+| The metre offline | Hidden (`hiddenBecause` "offline: in no room", nothing in the top-right corner) in the main menu, the Host Game menu, a world played alone and its day summary |
+| The metre in a room | B (instance 2) hosted by the Host Game menu's Continue: "Ping 223 ms / Room E9E4B322 (1/10) / You are the host" (screenshot) |
+| The metre after leaving | `multiplayer_leave`: hidden again at once, not reconnecting |
+| The main menu's intro (B's start) | Continue, New Game, Load Game came in; Host Game began fading in at 2.93 s, Multiplayer by 3.0 s, then Settings and Credits; before, the two showed from the first frame |
+| The pause menu's Host Multiplayer, first open | Before the fix: it came in at about 0.88 s, after Exit to Menu and with Exit (its intro ran at `Instantiate`, timed as the last button). Fixed (`LorebookHostButton.Create` plays it again once in its place) and A (instance 1) checked: Save Game, Host Multiplayer (0.63 s), Exit to Menu, Exit, in order |
+| Logs | No exception from the mod on either copy; "[LorebookHostButton] Added Host Multiplayer to the pause menu's options" |
+
+**Not covered:** the metre on a client and while reconnecting ("Reconnecting…"); Steam and Direct (the metre does not depend on the transport). Instance 1 closed by itself during a night (the game's "Wants To Quit", a quit request: the window closed or `Application.Quit`), not from this mod's code as far as the log shows.
+
 ## 2026-12-01 — H-04: the harness from UNITY_BUILD_MCP's tots branch, two copies on Direct
 
 TOTS_Control built from `UNITY_BUILD_MCP-tots` (on the shared core) deployed; every tool called through that branch's own bridge (`TOTS_McpBridge.dll` from the worktree, driven by JSON-RPC on its stdin). Saves backed up first (`20261201-215122-h04-tots-run`) and identical to it at the end (`save_backups {verify}`: 31 unchanged).

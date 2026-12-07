@@ -125,6 +125,16 @@ public sealed class LorebookHostButton : MonoBehaviour
         copy.name = "MultiplayerHostButton";
         copy.transform.SetSiblingIndex(above.transform.GetSiblingIndex() + 1);
 
+        // Its intro played at Instantiate, timed from its place then, the last (IntroTween's delay counts the sibling index):
+        // play it again from here, or the first open brings it in with Exit, after Exit to Menu
+        foreach (TotS.UI.IntroTween intro in copy.GetComponentsInChildren<TotS.UI.IntroTween>(true))
+        {
+            if (intro.isActiveAndEnabled && intro.m_Intro.PlayOnEnable)
+            {
+                intro.PlayIntroTween();
+            }
+        }
+
         // The copy's own option script would open the settings: its events then call nothing (a destroyed target is skipped)
         foreach (LorebookOptionsButton script in copy.GetComponentsInChildren<LorebookOptionsButton>(true))
         {
