@@ -103,7 +103,7 @@ Each download is a file ending in **.zip**, saved in your **Downloads** folder.
 
 Start the game from Steam as usual. The first start with mods takes a little longer.
 
-The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner says **Offline: in no room**. You are ready: go on to [Playing together](#5-playing-together).
+The main menu now has two new buttons, **Host Game** and **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
 ![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits. A small box in the top-right corner reads "Offline: in no room".](images/main-menu.jpg)
 
@@ -209,7 +209,7 @@ Without this line, the Deck starts the game without any mods.
 
 1. Double-click **Return to Gaming Mode** on the desktop.
 2. Start Tales of the Shire.
-3. The main menu now has two new buttons, **Host Game** and **Multiplayer**, and a small box in the top-right corner says **Offline: in no room**. You are ready: go on to [Playing together](#5-playing-together).
+3. The main menu now has two new buttons, **Host Game** and **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
 **If you don't see the new buttons:** check the line in **Launch Options** first (in Game Mode: the game's page, the cog, then **Properties**), then steps 5 to 7. If the game goes straight into your last save without showing the main menu, ModdingTools' **Auto Continue Save** setting is on: untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
 
@@ -246,7 +246,7 @@ You can change your name, the room name and the password in the Host Game and Mu
 | **Everyone Goes To Bed** | Unticked (the usual): in a world you host, your bed ends the day for everyone. Ticked: the day ends when every player has gone to bed. See [The day and the night](#the-day-and-the-night). |
 | **Everyone May Change New Homes** | Unticked (the usual): in a world you host, a home made from now on can be changed only by the player it belongs to. Ticked: by everyone. It counts for the homes other players make or bring, and for your own home in a world you host for the first time. Each player can change it for their own home at the letterbox. See [What you can do together](#6-what-you-can-do-together), The home. |
 | **Chat Key** | The key that opens the chat while you play. Enter, unless you change it. |
-| **Network Metre** | The small box in the top-right corner. **On** (the usual) shows the room, who hosts it, and your **ping** once you have joined someone (how long a message takes to reach the host and come back, in thousandths of a second; lower is better). **Off** shows only the ping, **Full** every player's, for finding out what is wrong. |
+| **Network Metre** | The small box in the top-right corner, shown while you play with others. **On** (the usual) shows the room, who hosts it, and your **ping** once you have joined someone (how long a message takes to reach the host and come back, in thousandths of a second; lower is better). **Off** shows only the ping, **Full** every player's, for finding out what is wrong. |
 | **Appearance Save** | The first time you join a friend's world, your hobbit looks like the hobbit in one of your own saves. Empty means the save the main menu's Continue would load; or type the name of a save as the save list shows it. |
 | **Transport** | How the games reach each other. **Steam** (the usual): through Steam, nothing to set up. **Direct**: straight to the host's computer, see [Playing without Steam (Direct)](#playing-without-steam-direct). Everyone in a room must pick the same one. Its third choice is for testing the mod. Restart the game after changing it. |
 | **Port** | Only for Direct: the number the host's computer listens on, 7777 unless you change it. |

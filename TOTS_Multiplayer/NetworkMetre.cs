@@ -17,7 +17,8 @@ namespace Multiplayer;
 /// read at every redraw, so a change applies at once (<see cref="Configs.MetreMode"/>); every mode shows this game's ping, as
 /// the transport measures it (<see cref="ILocalPing"/>: Photon's round trip to its server, a Steam client's to its host).
 /// The text is rebuilt four times a second and set only when it changed. Hidden while this game plays a cutscene or the night,
-/// like the name tags (A-09), and when multiplayer is off in the settings.
+/// like the name tags (A-09), when multiplayer is off in the settings, and offline: in no room and not reconnecting to one (the
+/// user, 2026-12-08; it said "Offline: in no room" there).
 /// </summary>
 public class NetworkMetre : MonoBehaviour
 {
@@ -31,6 +32,8 @@ public class NetworkMetre : MonoBehaviour
 
     private const string Cream = "#FFF8DB";
     private const string Dim = "#E6DCC0";
+
+    private const string Reconnecting = "Reconnecting…";
 
     private static NetworkMetre s_Instance;
 
@@ -95,6 +98,10 @@ public class NetworkMetre : MonoBehaviour
         if (!Configs.Multiplayer_Active)
         {
             hidden = "multiplayer is off in the settings";
+        }
+        else if (!InSession())
+        {
+            hidden = "offline: in no room";
         }
         else if (CutsceneSync.LocalHoldsPlayer)
         {
@@ -192,14 +199,22 @@ public class NetworkMetre : MonoBehaviour
         return true;
     }
 
-    /// <summary>The panel's text for a mode (TextMesh Pro rich text).</summary>
+    /// <summary>In a room, or reconnecting to one: the only time the metre shows.</summary>
+    private static bool InSession()
+    {
+        RealtimeManager manager = RealtimeManager.Instance;
+        return manager != null && manager.Layer != null
+            && (manager.HasJoinedRoom || (manager.Connection != null && manager.Connection.IsRecovering));
+    }
+
+    /// <summary>The panel's text for a mode (TextMesh Pro rich text), in a room or reconnecting to one (<see cref="InSession"/>).</summary>
     private static string BuildText(Configs.MetreMode mode)
     {
         RealtimeManager manager = RealtimeManager.Instance;
         IRealtimeLayer layer = manager != null ? manager.Layer : null;
         if (manager == null || layer == null)
         {
-            return Line("Multiplayer is starting…", FirstLineSize, Cream);
+            return "";
         }
 
         bool connected = layer.IsConnected;
@@ -209,11 +224,11 @@ public class NetworkMetre : MonoBehaviour
 
         if (mode == Configs.MetreMode.Off)
         {
-            return Line(ping ?? (recovering ? "Reconnecting…" : connected ? "Offline" : "Not connected"), FirstLineSize, Cream);
+            return Line(ping ?? (recovering ? Reconnecting : connected ? "Ping …" : "Not connected"), FirstLineSize, Cream);
         }
 
         StringBuilder text = new StringBuilder();
-        string first = ping ?? (recovering ? "Reconnecting…" : connected ? null : "Not connected");
+        string first = ping ?? (recovering ? Reconnecting : connected ? null : "Not connected");
         if (first != null)
         {
             text.Append(Line(first, FirstLineSize, Cream));
@@ -240,9 +255,10 @@ public class NetworkMetre : MonoBehaviour
                 text.Append(Line("Host: " + (host != null ? Plain(host.Name) : "?"), LineSize, Dim));
             }
         }
-        else if (!recovering || first == null)
+        else if (first != Reconnecting)
         {
-            text.Append(Line("Offline: in no room", LineSize, Dim));
+            // Out of the room while reconnecting, with a ping (Photon back on its server first): say what it is doing
+            text.Append(Line(Reconnecting, LineSize, Dim));
         }
 
         if (mode != Configs.MetreMode.Full)
