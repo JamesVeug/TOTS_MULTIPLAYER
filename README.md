@@ -44,4 +44,4 @@ Start with `docs/README.md`. `CLAUDE.md` is a condensed guide to the architectur
 
 ## Licence
 
-See `LICENSE` and `TOTS_Multiplayer/LICENSE`. The Photon SDK under `UnityRealtimeNetworkService/Photon/` has its own terms.
+MIT (`LICENSE`; `TOTS_Multiplayer/LICENSE`, the same text, ships in the download). It was LGPL 2.1 at the root, from the import, until 2026-12-10. The Photon SDK under `UnityRealtimeNetworkService/Photon/` has its own terms.
