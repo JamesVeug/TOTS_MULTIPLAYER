@@ -4,11 +4,11 @@
 
 ## Key files
 
-- `TOTS_Multiplayer.sln` — seven projects (`HostRelayLayer` and `DirectServiceLayer` since 6.5, 2026-11-26). Since 2026-11-30 three of them (`RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`) and the framework's game-free sources (`Framework/`, compiled into the plugin) are in the `UnityRealtimeNetworkService/` git submodule, shared with the Against the Storm mod: run `git submodule update --init` after a clone. The root `Directory.Build.props` names this game for it (`GameManaged`, `UnityModulesVersion`).
+- `TOTS_Multiplayer.sln` — seven projects (`HostRelayLayer` and `DirectServiceLayer` since 6.5, 2026-11-26). Since 2026-11-30 three of them (`RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`), since 2026-12-09 five (with `Photon` and `PhotonServiceLayer`, this mod's own copies removed), and the framework's game-free sources (`Framework/`, compiled into the plugin) are in the `UnityRealtimeNetworkService/` git submodule, shared with the Against the Storm mod: run `git submodule update --init` after a clone. The root `Directory.Build.props` names this game for it (`GameManaged`, `UnityModulesVersion`).
 - `Directory.Build.props` → imports `Directory.Path.props`, which defines `TOTSPath` (game install folder).
 - `NuGet.Config` — adds the BepInEx NuGet feed.
 - `TOTS_Multiplayer/TOTS_Multiplayer.csproj` — plugin, `Deploy` target.
-- `Photon/`, `PhotonServiceLayer/`, `SteamServiceLayer/` — library projects here; `UnityRealtimeNetworkService/RealtimeService/`, `.../HostRelayLayer/`, `.../DirectServiceLayer/` — library projects in the submodule.
+- `SteamServiceLayer/` — the library project here; `UnityRealtimeNetworkService/RealtimeService/`, `.../HostRelayLayer/`, `.../DirectServiceLayer/`, `.../Photon/`, `.../PhotonServiceLayer/` — library projects in the submodule.
 
 ## How it works
 
@@ -32,7 +32,7 @@ Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `
 Runs after every build of `TOTS_Multiplayer`:
 
 1. Deletes `bin\<Config>\net48\NexusMods\`.
-2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (netstandard2.0 build), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `HostRelayLayer.dll`, `DirectServiceLayer.dll`, `LiteNetLib.dll` (NuGet, copied into `DirectServiceLayer`'s bin by `CopyLocalLockFileAssemblies`), `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png`, `THIRD-PARTY-NOTICES.txt` (LiteNetLib's MIT licence) into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`, and the README's screenshots (`images\*`) into its `images\`.
+2. Copies `Multiplayer.dll`, `Photon.dll`, `Photon3Unity3D.dll` (Photon's Unity build, copied beside `Photon.dll` by the submodule's `Photon` project; the netstandard2.0 build until 2026-12-09), `PhotonServiceLayer.dll`, `RealtimeService.dll`, `SteamServiceLayer.dll`, `HostRelayLayer.dll`, `DirectServiceLayer.dll`, `LiteNetLib.dll` (NuGet, copied into `DirectServiceLayer`'s bin by `CopyLocalLockFileAssemblies`), `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png`, `THIRD-PARTY-NOTICES.txt` (LiteNetLib's MIT licence) into `NexusMods\Mod\BepInEx\plugins\Multiplayer\`, and the README's screenshots (`images\*`) into its `images\`.
 3. Zips `NexusMods\Mod` into `NexusMods\Multiplayer-<Version>.zip` (6.3): the download for players, whose top level is the `BepInEx` folder, copied into the game folder as the README's setup guide says.
 4. Copies the plugin tree into `$(BepInExPath)\plugins\`, i.e. the live game install.
 

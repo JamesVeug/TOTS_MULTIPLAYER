@@ -2,6 +2,23 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-09 — the Photon layer from the submodule, Photon
+
+This mod's own `Photon/` and `PhotonServiceLayer/` removed; the build takes both from `UnityRealtimeNetworkService/` (at `f531c5c`), as the Against the Storm mod does. The submodule's copy was this mod's plus `cf4210c` (a room list closed and opened again at once kept) and, from this run, `f531c5c` (the list reads as still looked for while the old lobby is being left). The package now ships Photon's Unity build of `Photon3Unity3D.dll` (the one everything compiles against) instead of its netstandard2.0 build. Saves backed up first (`20261209-230146-photon-from-submodule`); nothing was written.
+
+| Check | Seen |
+|---|---|
+| Build and deploy | `Photon.dll`, `Photon3Unity3D.dll` (232448 bytes, 4.1.8.14), `PhotonServiceLayer.dll` from the submodule's bins in the package and the game |
+| A hosts (Continue, `multiplayer_host`) | Room `E9E4B322` created on Photon, every service synced |
+| B's Multiplayer menu | Connected (USA, East, 217 ms); the public list shows A's room ("host: Player", 1/10, version 0.1.0); region pings for 17 regions, Chinese Mainland "not offered" |
+| B closes the menu and opens it again at once (`cf4210c` only) | The list came back about a second later (before `cf4210c` it was lost), but for that second it said "No public rooms in USA, East right now" |
+| The same with `f531c5c` | "Looking for rooms…" (`browsing` false while the lobby is left), then A's room |
+| A quit and hosted again while B's list was open | The list updated by itself |
+| B picks A's room in the list | Joined and synced in 12.9 s; A's hobbit in B's world; the metre "Ping 215 ms / Room E9E4B322 (2/10) / Host: Player" |
+| A walks 2 s | B shows A's hobbit at A's new position; B 60 fps, no frame over 33 ms |
+
+**Not covered:** the region picker's switch to another region, a password and a full room on the new build (the code is unchanged apart from the two fixes); Steam and Direct (no Photon code). The Against the Storm mod: `PhotonServiceLayer` at `f531c5c` compiled against its game, not run.
+
 ## 2026-12-09 — BUG-98: a long frame every second on a client away from the village's shops, Photon
 
 Found in the user's own two-copy session (A hosting, B joined, Photon), which was still running: B had shown its own home from 22:41 to 22:46 and the user saw a lag spike every second while B walked there, not while it walked at the host's home. Measured in that session first (old build), then the fix deployed and both copies started again (A Continue and hosting, B joined with the Multiplayer button). Saves backed up first (`20261209-225449-bug98-npc-shop-lookup`); nothing was written, the folder matches the backup. The submodule at `cf4210c` (its Photon port and the relay's ping refresh) in this build.

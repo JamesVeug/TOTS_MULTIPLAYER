@@ -20,7 +20,7 @@ Each folder is an ILSpy "project" export: one file per type, directories by name
 
 | DLL | Reason |
 |---|---|
-| `Photon3Unity3D.dll` | Closed-source part of the Photon SDK. Use Photon's public documentation; the open part is already in `Photon/PhotonRealtime/`. |
+| `Photon3Unity3D.dll` | Closed-source part of the Photon SDK. Use Photon's public documentation; the open part is already in `UnityRealtimeNetworkService/Photon/PhotonRealtime/`. |
 | `UniTask*.dll`, `DOTween.dll`, `protobuf-net.dll`, `Newtonsoft.Json.dll` | Public libraries with public source and docs. |
 | `UMA_Core.dll`, `UMA_Content.dll` | Open-source avatar system (UMA). Worth decompiling when working on appearance sync (`DynamicCharacterArt` wraps it), not before. |
 | `Unity*.dll`, `System*.dll`, `Mono*.dll` | Engine and framework. |

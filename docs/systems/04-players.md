@@ -8,7 +8,7 @@ This is the *network* view of a player (name, actor ID, host flag). The in-world
 
 - `UnityRealtimeNetworkService/Framework/PlayerManager/PlayerManager.cs`, `PlayerManager.Events.cs`
 - `UnityRealtimeNetworkService/Framework/PlayerManager/Player.cs`, `PlayerProperties.cs`
-- `PhotonServiceLayer/Photon/PhotonPlayer.cs`, `PhotonPlayerProperties.cs`
+- `UnityRealtimeNetworkService/PhotonServiceLayer/Photon/PhotonPlayer.cs`, `PhotonPlayerProperties.cs`
 - `SteamServiceLayer/Steam/SteamPlayer.cs`, `SteamPlayerProperties.cs`
 
 ## Three "Player" types

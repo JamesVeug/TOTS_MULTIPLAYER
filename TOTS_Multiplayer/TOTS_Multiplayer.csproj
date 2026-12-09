@@ -30,8 +30,8 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\Photon\Photon.csproj" />
-        <ProjectReference Include="..\PhotonServiceLayer\PhotonServiceLayer.csproj" />
+        <ProjectReference Include="../UnityRealtimeNetworkService/Photon/Photon.csproj" />
+        <ProjectReference Include="../UnityRealtimeNetworkService/PhotonServiceLayer/PhotonServiceLayer.csproj" />
         <ProjectReference Include="../UnityRealtimeNetworkService/RealtimeService/RealtimeService.csproj" />
         <ProjectReference Include="..\SteamServiceLayer\SteamServiceLayer.csproj" />
         <ProjectReference Include="../UnityRealtimeNetworkService/HostRelayLayer/HostRelayLayer.csproj" />
@@ -62,7 +62,7 @@
         <Reference Include="$(TOTSPath)/TotS_Data/Managed/Facepunch.Steamworks.Win64.dll" Publicize="false" private="false" />
         <Reference Include="$(TOTSPath)/BepInEx\plugins\ModdingTools/ModdingTools.dll" Publicize="false" private="false" />
         <Reference Include="Photon3Unity3D">
-          <HintPath>..\Photon\PhotonLibs\Photon3Unity3D.dll</HintPath>
+          <HintPath>../UnityRealtimeNetworkService/Photon/PhotonLibs/Photon3Unity3D.dll</HintPath>
           <Private>false</Private>
         </Reference>
     </ItemGroup>
@@ -86,9 +86,10 @@
     <Target Name="Deploy" AfterTargets="Build">
         <ItemGroup>
             <Assembly Include="$(OutputPath)\$(AssemblyName).dll" />
-            <PhotonAssembly Include="..\Photon\bin\$(Configuration)\net48\Photon.dll" /> 
-            <PhotonAssembly Include="..\Photon\PhotonLibs\netstandard2.0\Photon3Unity3D.dll" />
-            <PhotonAssembly Include="..\PhotonServiceLayer\bin\$(Configuration)\net48\PhotonServiceLayer.dll" />
+            <!-- Photon Realtime and its layer: the submodule's (Photon's client library is Exit Games', PHOTON-LICENCE.md) -->
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/Photon/bin\$(Configuration)\net48\Photon.dll" />
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/Photon/bin\$(Configuration)\net48\Photon3Unity3D.dll" />
+            <PhotonAssembly Include="../UnityRealtimeNetworkService/PhotonServiceLayer/bin\$(Configuration)\net48\PhotonServiceLayer.dll" />
             <PhotonAssembly Include="../UnityRealtimeNetworkService/RealtimeService/bin\$(Configuration)\net48\RealtimeService.dll" />
             <PhotonAssembly Include="..\SteamServiceLayer\bin\$(Configuration)\net48\SteamServiceLayer.dll" />
             <PhotonAssembly Include="../UnityRealtimeNetworkService/HostRelayLayer/bin\$(Configuration)\net48\HostRelayLayer.dll" />

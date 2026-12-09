@@ -24,7 +24,7 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ### Language versions
 
-`TOTS_Multiplayer` uses `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new`). `Photon`, `PhotonServiceLayer`, `SteamServiceLayer` and the submodule's `RealtimeService`, `HostRelayLayer` and `DirectServiceLayer` are **C# 7.3**: no newer syntax there. The submodule's `Framework/` sources compile into the plugin with its language version. All target `net48`.
+`TOTS_Multiplayer` uses `LangVersion=latest` (file-scoped namespaces, collection expressions, target-typed `new`). `SteamServiceLayer` and the submodule's `RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`, `Photon` and `PhotonServiceLayer` are **C# 7.3**: no newer syntax there. The submodule's `Framework/` sources compile into the plugin with its language version. All target `net48`.
 
 ## Testing
 
@@ -46,7 +46,7 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ## The shared network code: `UnityRealtimeNetworkService/` (git submodule)
 
-Its own repository (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/JamesVeug/UnityRealtimeNetworkService), cut from this one on 2026-11-30 and shared with the Against the Storm mod (`C:\GitProjects\ATS_Multiplayer`). Its `README.md` has its rules. It holds the projects `RealtimeService`, `HostRelayLayer` and `DirectServiceLayer` (compiled for this game through its `Game.props`, which reads `GameManaged` and `UnityModulesVersion` from the root `Directory.Build.props`) and `Framework/`, the framework's game-free files, compiled into this plugin through `Framework.props`.
+Its own repository (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/JamesVeug/UnityRealtimeNetworkService), cut from this one on 2026-11-30 and shared with the Against the Storm mod (`C:\GitProjects\ATS_Multiplayer`). Its `README.md` has its rules. It holds the projects `RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`, `Photon` and `PhotonServiceLayer` (this mod's own copies of the last two until 2026-12-09; compiled for this game through its `Game.props`, which reads `GameManaged` and `UnityModulesVersion` from the root `Directory.Build.props`) and `Framework/`, the framework's game-free files, compiled into this plugin through `Framework.props`.
 
 - **A change in the submodule is a change to both mods.** Nothing of this game goes in there. Commit in the submodule first, then commit its new commit here. When the other mod takes it, build it (`dotnet build ATS_Multiplayer\ATS_Multiplayer.csproj` in its repository) and say whether it was run in its game.
 - The two games ship different UniTask versions: keep to what both have (`UniTask.Yield()`, `UniTask.FromResult`, completion sources).
@@ -68,9 +68,9 @@ Its own repository (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/Jam
 
 | Project | Where | Role |
 |---|---|---|
-| `Photon` | here | Vendored Photon Realtime SDK source plus `Photon3Unity3D.dll`. Third-party; avoid editing |
+| `Photon` | submodule | Photon Realtime's source (the parts a plugin needs) plus Exit Games' `Photon3Unity3D.dll`. Third-party; avoid editing |
 | `RealtimeService` | submodule | Transport-agnostic contracts: `IRealtimeLayer`, `IPlayer`, `IRoom`, listeners, `Packet`, `PacketCodes`, `Authority`, `Result`, `MockRealtimeService`; `Attributes_Fascade/` stubs Unity-editor attributes |
-| `PhotonServiceLayer` | here | `PhotonService`, the layer over Photon |
+| `PhotonServiceLayer` | submodule | `PhotonService`, the layer over Photon (the mod gives its App ID, `RealtimeConfig.AppId`) |
 | `HostRelayLayer` | submodule | `HostRelayService`, the abstract layer for transports with no server: the host hands out actor IDs, keeps the player list and forwards packets; a transport supplies its connections (`Transport...` members) and room finding |
 | `SteamServiceLayer` | here | `SteamService` (a `HostRelayService`): a Steam lobby to find the room, Steam's relayed connections to the host, on the game's `Facepunch.Steamworks.Win64.dll` |
 | `DirectServiceLayer` | submodule | `DirectService` (a `HostRelayService`) over UDP with LiteNetLib 1.3.1 (MIT, shipped with `THIRD-PARTY-NOTICES.txt`): the host listens on `Direct` / `Port`; a room is the host's address; LAN rooms by broadcast. No NAT punch-through |

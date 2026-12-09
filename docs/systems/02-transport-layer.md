@@ -6,13 +6,13 @@
 
 - `UnityRealtimeNetworkService/RealtimeService/Online/RealtimeService/Scripts/Service/IRealtimeLayer.cs` — the contract.
 - `UnityRealtimeNetworkService/RealtimeService/.../Service/` — `IPlayer`, `IRoom`, `Packet`, `PacketCodes`, `Authority`, `Result`, `ConnectionResult`, `RealtimeConfig`, listener interfaces.
-- `PhotonServiceLayer/Photon/PhotonService.cs` — Photon implementation.
-- `PhotonServiceLayer/Photon/PhotonPingServer.cs`, `PhotonPlayer.cs`, `PhotonRoom.cs`, `Photon*Properties.cs`, `MyLoadBalancingClient.cs`.
+- `UnityRealtimeNetworkService/PhotonServiceLayer/Photon/PhotonService.cs` — Photon implementation (in the submodule since 2026-12-09, shared with the Against the Storm mod; this mod gives it the App ID through `RealtimeConfig.AppId`).
+- `UnityRealtimeNetworkService/PhotonServiceLayer/Photon/PhotonPingServer.cs`, `PhotonPlayer.cs`, `PhotonRoom.cs`, `Photon*Properties.cs`, `MyLoadBalancingClient.cs`.
 - `UnityRealtimeNetworkService/HostRelayLayer/Relay/HostRelayService*.cs` — the host-relay protocol shared by Steam and Direct (6.5): an abstract `IRealtimeLayer` over five files (core, `Rooms`, `Host`, `Client`, `Packets`); `RelayPeer.cs`, `RelayPlayer.cs`, `RelayRoom.cs`, `RelayPlayerProperties.cs`, `RelayWire.cs`. Moved out of the Steam layer on 2026-11-26.
 - `SteamServiceLayer/Steam/SteamService*.cs` — Steam on top of it: `Transport` (Steam's connections), `Rooms` (lobbies), `Browsing`.
 - `UnityRealtimeNetworkService/DirectServiceLayer/Direct/DirectService*.cs` — Direct on top of it, with LiteNetLib 1.3.1 (MIT, NuGet; shipped with the mod, `THIRD-PARTY-NOTICES.txt`): `DirectService.cs` (connections, create, join), `Browsing` (the local network's rooms).
 - `UnityRealtimeNetworkService/RealtimeService/.../Mock/MockRealtimeService.cs`, `MockRelayServer.cs` — in-memory implementation, not wired into the plugin.
-- `Photon/` — vendored Photon Realtime SDK.
+- `UnityRealtimeNetworkService/Photon/` — Photon Realtime SDK (the parts a plugin needs).
 
 ## How it works
 

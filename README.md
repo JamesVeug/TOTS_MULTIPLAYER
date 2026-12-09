@@ -11,13 +11,13 @@ For players: [`TOTS_Multiplayer/README.md`](TOTS_Multiplayer/README.md) is the g
 | Folder | Contents |
 |---|---|
 | `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and this mod's network services and events (under `Example/`) on the shared framework |
-| `PhotonServiceLayer/` | Photon implementation of the transport interface |
 | `SteamServiceLayer/` | Steam implementation of the transport interface (lobbies and Steam's relay network), the default |
-| `UnityRealtimeNetworkService/` | **A git submodule** (`git submodule update --init`): the network code shared with the Against the Storm mod. The three projects below and `Framework/`, the framework for rooms, players and packets, compiled into the plugin |
+| `UnityRealtimeNetworkService/` | **A git submodule** (`git submodule update --init`): the network code shared with the Against the Storm mod. The five projects below and `Framework/`, the framework for rooms, players and packets, compiled into the plugin |
 | `UnityRealtimeNetworkService/DirectServiceLayer/` | Direct implementation: the players' games connect to the host's address over UDP (LiteNetLib), no service |
 | `UnityRealtimeNetworkService/HostRelayLayer/` | The host-relay protocol Steam and Direct share: the host keeps the room and forwards packets |
 | `UnityRealtimeNetworkService/RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |
-| `Photon/` | Vendored Photon Realtime SDK |
+| `UnityRealtimeNetworkService/PhotonServiceLayer/` | Photon implementation of the transport interface (for testing) |
+| `UnityRealtimeNetworkService/Photon/` | Photon Realtime SDK (the parts a plugin needs) |
 | `docs/` | Documentation: one page per system, known bugs, backlog, design alternatives |
 
 Fixes for the game's own bugs are not here: they are in a separate mod, [Unofficial Patch](https://github.com/JamesVeug/TOTS_UNOFFICIALPATCH), which this mod does not need.
@@ -44,4 +44,4 @@ Start with `docs/README.md`. `CLAUDE.md` is a condensed guide to the architectur
 
 ## Licence
 
-See `LICENSE` and `TOTS_Multiplayer/LICENSE`. The Photon SDK under `Photon/` has its own terms.
+See `LICENSE` and `TOTS_Multiplayer/LICENSE`. The Photon SDK under `UnityRealtimeNetworkService/Photon/` has its own terms.

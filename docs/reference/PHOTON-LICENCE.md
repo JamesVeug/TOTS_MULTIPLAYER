@@ -6,7 +6,7 @@ Checked 2026-11-26 by Claude, from Exit Games' published terms. **Not legal advi
 
 ## What the mod uses and ships
 
-- `Photon/` (in the repository): the Photon Realtime C# client source (`PhotonRealtime/Code`, Exit Games copyright headers, "Loadbalancing Framework for Photon") and the prebuilt client library `Photon3Unity3D.dll` (Photon C# Client Library 4.1.8.14, March 2025). No licence file came with them. The source is unchanged since it was imported (`git log -- Photon`: only the import commit).
+- `UnityRealtimeNetworkService/Photon/` (the shared submodule since 2026-12-09; this repository's own `Photon/` until then): the Photon Realtime C# client source (`PhotonRealtime/Code`, Exit Games copyright headers, "Loadbalancing Framework for Photon") and the prebuilt client library `Photon3Unity3D.dll` (Photon C# Client Library 4.1.8.14, March 2025). No licence file came with them. The source is unchanged since it was imported (`git log -- Photon` here, then in the submodule: only the import commits; the submodule left out the SDK's editor scripts, demos and WebGL sockets). **Both this repository and the submodule's (github.com/JamesVeug/UnityRealtimeNetworkService) were public on GitHub on 2026-12-09, with this source in them** (here in the history, there in the tree).
 - The release package (`Deploy`, `Multiplayer-<version>.zip`) ships `Photon.dll` (that source, compiled) and `Photon3Unity3D.dll` to every player.
 - `Configs.DefaultPhotonAppId`: one Photon Cloud App ID built into the mod, so every player of the mod uses the same Photon app and its allowance. `Photon` / `App Id` lets a group use its own.
 
@@ -17,8 +17,8 @@ Read: the current **Photon License Terms** (`photonengine.com/terms/licenseterms
 | Question | Current terms | Reading |
 |---|---|---|
 | Ship the client DLLs to players in the mod's download | 7.1 grants a licence "to install and use the SDK" with the Software, without sublicense rights (10.1); 10.2 (v) allows "a limited number of copies of SDKs as necessary" for use with an Application | **No express right** to redistribute the DLLs publicly. Whether a fan mod is the customer's "Application" (1.0: an application of the customer used by many CCUs) is unclear. The legacy terms had a separate "Redistribution License" (1.3 (c)) for SDK binaries in a customer application; the current text has none |
-| Publish the SDK source (a public repository) | 10.2 (ii) no distributing or sublicensing; 10.2 (iv) no modifications or derivative works of a Photon Service, which includes any SDK; 17.0 the Photon Services are confidential information | **Not licensed.** Keep `Photon/` out of any public repository |
-| Change the SDK source | 10.2 (iv), above | Not licensed. The project's rule already is not to edit `Photon/` (`CLAUDE.md`), and it has not been edited |
+| Publish the SDK source (a public repository) | 10.2 (ii) no distributing or sublicensing; 10.2 (iv) no modifications or derivative works of a Photon Service, which includes any SDK; 17.0 the Photon Services are confidential information | **Not licensed.** Keep the SDK source out of any public repository |
+| Change the SDK source | 10.2 (iv), above | Not licensed. The project's rule already is not to edit the SDK (`CLAUDE.md`), and it has not been edited |
 | Use the SDK with servers other than Photon's | 7.1: the SDK only for use of a Software (Photon Cloud or Server) with an Application | Only with Photon. Irrelevant today (the mod only talks to Photon Cloud) |
 | A free plan in a public mod | 6.0: "Trial Software" only for internal, non-commercial development, never in an application made available to end users; **10.2 (xi): no use of a Trial Software "with or for a Mod"**; 1.0 defines a Mod as a variant or modification of a software application, which this mod is | **The biggest risk.** The text does not say whether Photon Cloud's free plan is "Trial Software". If it is, the built-in App ID on a free plan cannot serve a public mod at all |
 | Who is bound; the App ID | The customer is whoever registered the Photon account (9.1), responsible for its users and its application's end users (9.3, 10.2); each application gets its own App ID (7.2) | The built-in App ID's account holder answers for every player of the mod. The terms give no CCU or traffic numbers for a plan (2.1, 3.1: per plan, see the dashboard) |
@@ -30,11 +30,11 @@ Read: the current **Photon License Terms** (`photonengine.com/terms/licenseterms
 3. **Steam as the default** (1.13): the Steam layer uses `Facepunch.Steamworks`, which the game itself ships, so the mod ships no third-party network library and needs no service account. Never run yet; needs two Steam accounts on two machines; a Steam room cannot hold a test bot.
 4. **6.5, a direct connection layer** with a permissively licensed library (LiteNetLib is MIT): no service, no account, no quota; joining over the internet needs a forwarded port or a rendezvous server.
 
-Whatever is chosen, before the repository is made public: keep `Photon/` out of it (as `Decompiled/` is), and make the build find the Photon SDK from a download the developer makes, as it finds the game.
+Whatever is chosen, before the repository is made public: keep the SDK source (`UnityRealtimeNetworkService/Photon/`, and this repository's history) out of it (as `Decompiled/` is), and make the build find the Photon SDK from a download the developer makes, as it finds the game.
 
 ## Not checked
 
 - Photon's price list and the dashboard's plan limits (CCU, messages, traffic) for the built-in app.
 - Who holds the account behind the built-in App ID, and on which plan.
-- `websocket-sharp.dll` (`Photon/PhotonLibs/WebSocket/`, its own README) is neither referenced nor shipped; that folder's two C# files (Photon's own WebSocket glue) compile into `Photon.dll` with the rest.
+- `websocket-sharp.dll` and Photon's WebSocket glue were in this repository's old `Photon/PhotonLibs/WebSocket/` (the glue compiled into `Photon.dll`); the submodule's copy leaves them out.
 - The mod's own `LICENSE` (MIT with another project's copyright line) is a separate question (`systems/01-build-and-deploy.md`, Known issues).
