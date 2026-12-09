@@ -103,14 +103,14 @@ Each download is a file ending in **.zip**, saved in your **Downloads** folder.
 
 Start the game from Steam as usual. The first start with mods takes a little longer.
 
-The main menu now has two new buttons, **Host Game** and **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
+The main menu now has a new button, **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
-![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Host Game and Multiplayer buttons, Settings and Credits.](images/main-menu.jpg)
+![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Multiplayer button, Settings, Credits and Quit.](images/main-menu.jpg)
 
-**If you don't see the new buttons:**
+**If you don't see the new button:**
 
 - **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. The **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 4 to 6 again.
-- **There is a Mods tab but no Host Game button**: check step 6. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked, then restart the game.
+- **There is a Mods tab but no Multiplayer button**: check step 6. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked, then restart the game.
 - **The game goes straight into your last save without showing the main menu**: ModdingTools' **Auto Continue Save** setting is on. Untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
 
 ### Updating or removing the mod on Windows
@@ -209,13 +209,13 @@ Without this line, the Deck starts the game without any mods.
 
 1. Double-click **Return to Gaming Mode** on the desktop.
 2. Start Tales of the Shire.
-3. The main menu now has two new buttons, **Host Game** and **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
+3. The main menu now has a new button, **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
-**If you don't see the new buttons:** check the line in **Launch Options** first (in Game Mode: the game's page, the cog, then **Properties**), then steps 5 to 7. If the game goes straight into your last save without showing the main menu, ModdingTools' **Auto Continue Save** setting is on: untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
+**If you don't see the new button:** check the line in **Launch Options** first (in Game Mode: the game's page, the cog, then **Properties**), then steps 5 to 7. If the game goes straight into your last save without showing the main menu, ModdingTools' **Auto Continue Save** setting is on: untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
 
 ### Playing on a Steam Deck
 
-- **Typing.** In the **Host Game** and **Multiplayer** menus, move to a box (your name, the room name, the password) and press **A**, or tap the box: Steam's keyboard opens. Type, then press its **Enter** key. **B** cancels it.
+- **Typing.** In the **Multiplayer** menu, move to a box (your name, the room name, the password) and press **A**, or tap the box: Steam's keyboard opens. Type, then press its **Enter** key. **B** cancels it.
 - **Chatting.** The chat opens with a keyboard key (the **Chat Key** setting, Enter unless you change it), so give one of the Deck's back buttons that key: while the game is running, press the **Steam** button, choose **Controller Settings**, then **Edit Layout**, then **Back Grips**, pick one (**L4**, **L5**, **R4** or **R5**) and set it to the keyboard's **Enter** key. That button now opens the chat with Steam's keyboard: type your message and press its **Enter** key to send it.
 - **Join rather than host** when you can: the host's game runs the villagers, the animals and the story for everyone, which is more work for the Deck. A PC makes a better host.
 
@@ -233,7 +233,7 @@ Open **Settings** (on the main menu, or from the pause menu while you play) and 
 
 ![The game's Settings screen on the Mods tab: a ModdingTools part with its settings, and below it the Multiplayer part with Active (ticked), Player Name and Room Name.](images/settings-mods-tab.jpg)
 
-You can change your name, the room name and the password in the Host Game and Multiplayer menus too, which is easier. Here is what each setting does, from the top:
+You can change your name, the room name and the password in the Multiplayer menu too, which is easier. Here is what each setting does, from the top:
 
 | Setting | What it does |
 |---|---|
@@ -296,31 +296,25 @@ The other hobbits are always shown a sixth of a second behind, on purpose, so th
 
 ### Hosting: opening your world to your friends
 
-1. On the main menu, press **Host Game**.
+1. Load your world as usual, with the main menu's **Continue**, **Load Game** or **New Game**. You are playing on your own.
+2. Open the pause menu, go to the **Game Options** tab (the cog) and press **Host Multiplayer**.
 
-   ![The Host Game menu: Your name, Room name and Password fields, two tick boxes ("List my room publicly when I host" and "Everyone goes to bed to end the day"), the New Game, Continue and Load Game buttons, and on the right an explanation.](images/host-game-menu.jpg)
+   ![The pause menu's Game Options page: Resume, Settings, Save Game, Host Multiplayer, Exit to Menu and Exit.](images/pause-host-multiplayer.jpg)
 
-2. Check **Your name** and the **Room name**. Choose a room name only your friends will guess, or keep the one made up for you. If you like, type a **Password**.
-3. Tick **List my room publicly when I host** if you want anyone to be able to find your room, and **Everyone goes to bed to end the day** if you want that rule (see [The day and the night](#the-day-and-the-night)).
-4. Press **Continue** to play your latest save, **Load Game** to pick a save, or **New Game** to start a new world.
-5. Once you are in the world, a message tells you the room name. Tell it to your friends (and the password, if you set one).
+3. A message tells you the room name. Tell it to your friends (and the password, if you set one).
 
    ![In the game, a message reads: "You are hosting this world. Other players can join it with the room name E9E4B322." with an OK button.](images/hosting-notice.jpg)
 
-With **New Game**, your friends can join only once the game's opening is over (the first scenes and making your hobbit). If they try sooner, they are told there is no room with that name: they can simply try again a few minutes later.
+Your room takes its name and password from the **Room Name** and **Room Password** settings. To change them, or to choose **Public Room** or **Everyone Goes To Bed** (see [The day and the night](#the-day-and-the-night)), open **Settings**, **Mods** before you press **Host Multiplayer**: the pause menu has **Settings** too. Choose a room name only your friends will guess, or keep the one made up for you. The **Multiplayer** menu on the main menu also has the two tick boxes, **List my room publicly when I host** and **When I host, everyone goes to bed to end the day**.
 
-**Already playing on your own?** You don't need to go back to the main menu. Open the pause menu, go to the **Game Options** tab (the cog) and press **Host Multiplayer**. The same message tells you the room name.
-
-![The pause menu's Game Options page: Resume, Settings, Save Game, Host Multiplayer, Exit to Menu and Exit.](images/pause-host-multiplayer.jpg)
-
-The main menu's own **Continue**, **New Game** and **Load Game** play on your own, as without the mod.
+With **New Game**, **Host Multiplayer** shows only once the game's opening is over (the first scenes and making your hobbit).
 
 ### Joining a friend's world
 
 1. Wait until your friend says they are in their world and gives you the room name.
 2. On the main menu, press **Multiplayer**.
 
-   ![The Multiplayer menu: Your name, Room name and Password fields and a Join button; on the right, a list of open rooms (empty here: "No public rooms on Steam right now").](images/multiplayer-menu.jpg)
+   ![The Multiplayer menu: Your name, Room name and Password fields, a Join button, and under it the two tick boxes for when you host; on the right, a list of open rooms (empty here: "No public rooms on Steam right now").](images/multiplayer-menu.jpg)
 
 3. Type **Your name** and the host's **Room name** exactly as they gave it. If they set a password, type it in **Password**. (On a Steam Deck, move to a box and press **A** to type on Steam's keyboard.)
 4. Press **Join**. The menu says "Joined. Waiting for the host's world…" and then the host's world loads, as when you load a save. A big world can take a little while.
@@ -392,7 +386,7 @@ If someone has a spare computer, it can keep a world open on its own, so friends
 Instead of going through Steam, the games can connect straight to the host's computer (see [Ways to connect](#ways-to-connect)). This works best when everyone is **on the same home network** (the same Wi-Fi or router). It needs nothing from Steam except the game.
 
 1. Everyone sets **Transport** to **Direct** in the Mods settings and restarts the game.
-2. The host hosts as usual (Host Game, or Host Multiplayer in the pause menu). The message then shows the host's **address**, something like `192.168.1.20:7777`. The Players tab shows it too.
+2. The host hosts as usual (Host Multiplayer in the pause menu). The message then shows the host's **address**, something like `192.168.1.20:7777`. The Players tab shows it too.
 3. On the same home network: the others press **Multiplayer** and pick the host's room from **Open rooms** (if the host ticked **List my room publicly**), or type the address in **Host address** and press **Join**.
 
 Over the internet it takes two more things from the host, and some knowledge of their router:
@@ -409,7 +403,7 @@ The host's clock is everyone's clock: the time, the date, the weather and the se
 The host picks how the day ends:
 
 - **The host's bed ends the day** (the usual). When the host goes to bed, everyone else is brought beside that bed and sleeps too. If you are in another home than the host's (your own, say), you are brought beside a bed of that home instead, and wake there. A joined player's own bed says that the host ends the day.
-- **Everyone goes to bed** (the host's **Everyone Goes To Bed** setting, or the tick box in the Host Game menu). Each player goes to a bed of their own, and the day ends when the last one does. Whoever is in bed first waits, and the players still up are told who is in bed. Time runs on while someone waits in bed, even when everyone else is in a menu or a conversation, so midnight still comes.
+- **Everyone goes to bed** (the host's **Everyone Goes To Bed** setting, or the tick box in the Multiplayer menu). Each player goes to a bed of their own, and the day ends when the last one does. Whoever is in bed first waits, and the players still up are told who is in bed. Time runs on while someone waits in bed, even when everyone else is in a menu or a conversation, so midnight still comes.
 
 Either way, at midnight everyone still up falls asleep where they stand, and everyone wakes up on the same morning.
 
@@ -485,8 +479,7 @@ None of these should harm your saves, but you may notice them.
 - **A player who joins during a shared meal** does not see the meal.
 - **Gifts are backpack items only**: no coins.
 - **On a very slow connection** (the host's game taking more than 10 seconds to answer), you hear the failed sound when you pick, harvest, take something from a store or talk to a villager, but what you took still comes a moment later. The conversation does not start; talk to the villager again.
-- **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one plays on their own.
-- **Without internet**, Host Game's Continue and Load Game seem to do nothing for up to 10 seconds, then load your save to play on your own.
+- **Anyone who knows your room name can join**, unless you set a password. Two hosts can't use the same room name at the same time: the second one is told to change their **Room Name** and press **Host Multiplayer** again.
 - **On Direct, anyone who can reach your computer and knows your address can try to join.** Set a **Room Password** when you host over the internet.
 - **Nobody has tried the mod on a Steam Deck yet.** It should work (see [Setting it up on a Steam Deck](#3-setting-it-up-on-a-steam-deck)); if it doesn't, please tell us.
 - **Playing together over Steam is new.** Hosting has been tried, and the room shows up for others, but two players on two computers joining each other over Steam has not been tried yet, nor have Steam invites and **Join Game** with two Steam accounts. If joining does not work for you, please tell us (see [Reporting a problem](#reporting-a-problem)).
@@ -512,7 +505,7 @@ There are no dates: this is made in spare time. Ideas being worked on or looked 
 
 | The menu says | What to do |
 |---|---|
-| No room named "…" was found | Check the room name with the host, letter by letter (capitals count). Check that they have pressed Host Game (or Host Multiplayer) and are in their world. With a new game, wait until the host's opening is over. |
+| No room named "…" was found | Check the room name with the host, letter by letter (capitals count). Check that they are in their world and have pressed Host Multiplayer in the pause menu. |
 | The room "…" needs a password / Wrong password | Ask the host for the password, type it in **Password** and press **Join** again. |
 | The room "…" is full | The host can raise **Max Players** in the Mods settings and host again. |
 | … runs version … of the mod and you have … / the Multiplayer mod differs | You and the host have different versions of this mod. Both install the same download. |

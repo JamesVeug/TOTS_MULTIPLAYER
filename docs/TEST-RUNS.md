@@ -2,6 +2,28 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-10 — the main menu's Host Game removed; hosting from the pause menu, Photon and Steam
+
+The user: the main menu had grown past the bottom of the game window (Quit off screen); remove Host Game and check the pause menu's Host Multiplayer. Host Game, its menu mode, `NewGameHosting` and `HostLoadPageHint` removed; the two host toggles moved into the Multiplayer menu; Host Multiplayer hidden during a new game's opening (`LorebookHostButton.InOpening`). Saves backed up first (`20261210-005344-before-host-game-removal`); the folder identical to it at the end (33 files). Mod build `eb555a77`; A instance 1, B instance 2.
+
+| Check | Seen |
+|---|---|
+| A starts (Photon) | ModdingTools' Auto Continue loaded A's save offline, no room |
+| A's pause menu, Game Options | Resume, Settings, Save Game, **Host Multiplayer**, Exit to Menu, Exit |
+| A presses Host Multiplayer | Log "[LorebookHostButton] Hosting room 'E9E4B322' from inside the world (the pause menu's Host Multiplayer)"; the notice "You are hosting this world… room name "E9E4B322". It is listed in the Multiplayer menu's list of open rooms."; the metre "Room E9E4B322 (1/10) You are the host" |
+| B's main menu | Continue, New Game, Load Game, Multiplayer, Settings, Credits, Quit: no Host Game, all on screen |
+| B's Multiplayer menu | The new layout (Join, then "When you host (Host Multiplayer in the pause menu)" over the two toggles; the note naming the pause menu); A's room listed "(host: Player) 1/10" |
+| B joins | In A's world; the metre "Room E9E4B322 (2/10) Host: Player"; A's `multiplayer_players` lists both (Player2 / Balbo Smallburrow) |
+| B's pause menu while in the room | No Host Multiplayer; Save Game greyed (a client never saves) |
+| A relaunched on Steam (`--multiplayer-transport Steam`), Host Multiplayer | `SteamService` room `E9E4B322` created; the same notice; the metre "Hosting Room E9E4B322 (1/10)" |
+| A: Exit to Menu | The main menu without Host Game, Quit on screen (the README's new `main-menu.jpg`) |
+| A's Multiplayer menu on Steam | "No public rooms on Steam right now"; **When I host, everyone goes to bed to end the day** flipped on and back off (the README's new `multiplayer-menu.jpg`) |
+| Logs, both copies | No exception or error from the mod (only the harness's known "Start() can not take parameters") |
+
+After the run `MultiplayerMenu.Close` lost its `keepList` parameter, which only Host Game's buttons passed (no change for Join or Back): built and deployed, not run again.
+
+**Not covered:** the opening guard (a new game's pause menu during the intro: not run); the harness's `save_load {host: true}`, now loading offline and then calling `multiplayer_host` (built, not run: this session kept the old bridge); Direct; a Steam client (one machine).
+
 ## 2026-12-09 — the Photon layer from the submodule, Photon
 
 This mod's own `Photon/` and `PhotonServiceLayer/` removed; the build takes both from `UnityRealtimeNetworkService/` (at `f531c5c`). The submodule's copy was this mod's plus `cf4210c` (a room list closed and opened again at once kept) and, from this run, `f531c5c` (the list reads as still looked for while the old lobby is being left). The package now ships Photon's Unity build of `Photon3Unity3D.dll` (the one everything compiles against) instead of its netstandard2.0 build. Saves backed up first (`20261209-230146-photon-from-submodule`); nothing was written.

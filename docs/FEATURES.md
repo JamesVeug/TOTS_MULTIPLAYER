@@ -15,7 +15,7 @@ IDs are kept from the first plan (other pages cite them); new ones were added in
 | ID | Feature | Status | Notes |
 |---|---|---|---|
 | F-01 | Connect over a transport | Done | Steam (the default, 6.4), Direct (UDP to the host's address, 6.5) or Photon (for testing, a region picked in the menu, 5.9) |
-| F-02 | Host a world | Done | Host Game on the main menu: a new game, Continue or a save (1.12); Host Multiplayer in the pause menu for a world already loaded (5.8) |
+| F-02 | Host a world | Done | Host Multiplayer in the pause menu, for the world loaded (5.8), a new game's once its opening is over; the main menu's Host Game (1.12) removed 2026-12-10 |
 | F-03 | Join a room by name | Done | The Multiplayer menu: name, room name, password, the failure in words (5.9) |
 | F-04 | Leave the room on quit | Done | |
 | F-05 | Reconnect after a drop | Partial | 60 s of tries, then the host's world loaded again (4.4); seen on Photon and Direct; Steam's half compiled only |
@@ -25,7 +25,7 @@ IDs are kept from the first plan (other pages cite them); new ones were added in
 | F-09 | Join handshake: one snapshot, nothing lost after it | Done | G-02 |
 | F-10 | Ping | Done | The network metre (Off, On, Full) and the Players tab (5.10) |
 | F-11 | Transport abstraction (`IRealtimeLayer`) | Partial | Photon, Steam, Direct and a mock. A Steam client has never run (it needs two Steam accounts on two machines, 1.13); the mock is not wired in |
-| F-15 | Multiplayer and Host Game buttons on the main menu | Done | 1.12, 5.9 |
+| F-15 | Multiplayer button on the main menu (Host Game too until 2026-12-10) | Done | 1.12, 5.9 |
 | F-16 | Chat transport and history | Done | |
 | F-17 | `!name` chat command | Unseen | Sent and kept, never shown in the chat |
 | F-18 | Remove a player | Done | The host's Remove and Remove and block in the Players tab (5.5) |

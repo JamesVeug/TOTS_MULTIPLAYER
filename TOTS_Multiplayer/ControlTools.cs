@@ -47,9 +47,9 @@ internal static partial class ControlTools
             (Func<string, string>)Status, null, readOnly: true);
 
         Add(addTool, "host",
-            "Host a room now, from inside a world loaded without one. Other players join it by its name. Since 1.12 the main menu's own Continue, " +
-            "New Game and Load Game load offline; the Host Game menu (multiplayer_menu {open: true, host: true}, or save_load {host: true}) hosts as " +
-            "it loads, so this is for a world already loaded. Refused in the main menu unless force: there is no world to share yet.",
+            "Host a room now, from inside a world loaded without one, as the pause menu's Host Multiplayer does. Other players join it by its name. " +
+            "The main menu's Continue, New Game and Load Game load offline (its Host Game menu, 1.12, was removed on 2026-12-10), so a world is " +
+            "hosted once loaded. Refused in the main menu unless force: there is no world to share yet.",
             (Func<string, Task<string>>)Host,
             "{\"type\": \"object\", \"properties\": {" +
             "\"room\": {\"type\": \"string\", \"description\": \"Room name (default: the config's room name, see multiplayer_status). Rooms are unlisted: the name is how others find it.\"}, " +
@@ -342,8 +342,6 @@ internal static partial class ControlTools
             saves = Safe(SavesReport),
             // The host leaving (4.3a) and drops (4.4): rooms that ended under this client, the message pending / shown, the banner, the log
             notices = Safe(SessionNotice.Report),
-            // Host Game's New Game, hosted once the game's opening is over (1.12): waiting, hosted, given up, and why
-            newGame = Safe(NewGameHosting.Report),
             // A joiner new to the world gets the game's wardrobe once free (1.12): waiting, open, closed, given up, and why
             joinerWardrobe = Safe(JoinerWardrobe.Report),
             // The network metre (5.10): its mode, whether it shows, its text, this game's ping as the transport measures it
@@ -1011,8 +1009,8 @@ internal static partial class ControlTools
 
         if (WorldState() != nameof(TotsSystemGameStates.RunningState.InWorld) && !Bool(args, "force"))
         {
-            throw new InvalidOperationException($"no world is loaded ({WorldState()}). Load a save first: the Host Game menu or save_load {{host: true}} host a room " +
-                                                "as the save loads; this tool is for a world loaded without one (menu_load_save). {force: true} hosts anyway");
+            throw new InvalidOperationException($"no world is loaded ({WorldState()}). Load a save first (menu_load_save), then host it with this tool " +
+                                                "or the pause menu's Host Multiplayer. {force: true} hosts anyway");
         }
 
         if (NetworkPlayerSaveDataManager.HostingBlocked is string blocked)

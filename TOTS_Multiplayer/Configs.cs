@@ -296,7 +296,7 @@ internal static class Configs
         // takes its old value over (Migrate).
 
         m_Multiplayer_Active = Bind("Multiplayer", "Active", true,
-            "Turns the multiplayer on or off. Off: the mod takes no part in the game, which plays as it does without the mod: no connection to Photon or Steam, no Host Game or Multiplayer button on the main menu, no Host Multiplayer in the pause menu, no chat or network panel, and nothing of the mod in loading or saving (what the save keeps of other players, from a world played together, stays in it as it was). Requires reopening your game.");
+            "Turns the multiplayer on or off. Off: the mod takes no part in the game, which plays as it does without the mod: no connection to Photon or Steam, no Multiplayer button on the main menu, no Host Multiplayer in the pause menu, no chat or network panel, and nothing of the mod in loading or saving (what the save keeps of other players, from a world played together, stays in it as it was). Requires reopening your game.");
         s_ActiveAtStart = m_Multiplayer_Active.Value;
 
         m_Photon_PlayerName = Bind("Photon", "Player Name", "Player",
@@ -309,7 +309,7 @@ internal static class Configs
         m_Photon_PlayerName.SettingChanged += (_, _) => s_PlayerNameTyped.Changed();
 
         m_Photon_RoomName = Bind("Photon", "Room Name", "",
-            "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: Host Game (and the pause menu's Host Multiplayer) hosts a room with this name, and the players you tell it to type it in the Multiplayer menu to join you (the menu's Room name is this setting). Made up at random the first time; change it to any name you like. Leave it empty to have a new one made up.");
+            "The name of your multiplayer room, on Photon and on Steam. It works like an invitation: the pause menu's Host Multiplayer hosts a room with this name, and the players you tell it to type it in the Multiplayer menu to join you (the menu's Room name is this setting). Made up at random the first time; change it to any name you like. Leave it empty to have a new one made up.");
         EnsureRoomName();
 
         m_Photon_RoomPassword = Bind("Photon", "Room Password", "",

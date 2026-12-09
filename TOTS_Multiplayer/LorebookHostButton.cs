@@ -5,6 +5,7 @@ using RealtimeService.Scripts;
 using TMPro;
 using TotS;
 using TotS.Lorebook;
+using TotS.Quests;
 using TotS.UI;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,10 +14,12 @@ namespace Multiplayer;
 
 /// <summary>
 /// The pause menu's "Host Multiplayer" (BACKLOG 5.8): opens the world being played to other players without going back to
-/// the main menu, for a player who loaded it offline or one left alone by the host (4.3a). A copy of the Lorebook options
+/// the main menu. The one way a player hosts since the main menu's Host Game (1.12) was removed (the user, 2026-12-10): a
+/// world is loaded offline with the main menu's own buttons, then hosted from here; also for one left alone by the host
+/// (4.3a). Not during a new game's opening (the intro cutscenes and making the hobbit), which is the host's alone. A copy of the Lorebook options
 /// page's Settings button, placed after Save Game, shown only while this game is in a world and in no room (and not joining
 /// or reconnecting). Pressing it closes the pause menu and creates the room named in the config (<c>Photon</c> / <c>Room
-/// Name</c>), as Continue does at a load and <c>multiplayer_host</c> does from inside a world: the game's item counter moves
+/// Name</c>, the main menu's Multiplayer menu edits it), as <c>multiplayer_host</c> does: the game's item counter moves
 /// into the host's range above every ID of it in this world (<see cref="ItemIdRanges.OnHosting"/>), and every service starts
 /// as the host's. The player is told the room's name, or why it could not be created (<see cref="SessionNotice.Tell"/>).
 /// </summary>
@@ -59,8 +62,21 @@ public sealed class LorebookHostButton : MonoBehaviour
             return false;
         }
 
+        if (InOpening()) { why = "the game's opening is not over"; return false; }
+
         why = null;
         return true;
+    }
+
+    // A new game's opening: the quest IntroCutscene (FFr_1544FD17), complete once the second cutscene after making the hobbit
+    // ends (about four minutes in). A joiner would land in the middle of the host's cutscenes, so the world is hosted after it.
+    private const ulong IntroQuestId = 0x01000004000043A8UL;
+
+    /// <summary>A new game's opening is still playing (its quest there and not complete).</summary>
+    public static bool InOpening()
+    {
+        IQuest intro = Singleton<QuestManager>.TryGetInstance(out QuestManager quests) && quests != null ? quests.GetQuest(IntroQuestId) : null;
+        return intro != null && !intro.IsComplete;
     }
 
     /// <summary>Adds the button to the options page once, and shows or hides it for now.</summary>
@@ -279,7 +295,7 @@ public sealed class LorebookHostButton : MonoBehaviour
 
     /// <summary>
     /// Tells the player, once free in the world, how hosting went: the room's name to give the others, or why it could not be
-    /// made (and that Host Multiplayer tries again). Also the Host Game menu's Continue and Load Game, once the world loads.
+    /// made (and that Host Multiplayer tries again).
     /// </summary>
     public static void TellOutcome(Result result, string why, string headline = null)
     {
@@ -287,7 +303,7 @@ public sealed class LorebookHostButton : MonoBehaviour
         string room = Configs.Photon_RoomName;
         if (NetworkPlayerSaveDataManager.HostingBlocked is string blocked)
         {
-            // BUG-97: the room was made as the save loaded (the Host Game menu) and the save's players' block was kept unread:
+            // BUG-97: the save's players' block was kept unread (HostHere checks it first; this is for a room that came anyway):
             // out of the room again, and the player told why rather than that they are hosting
             Debug.LogWarning($"[LorebookHostButton] Hosting '{room}' ({why}) {(result.Successful ? "undone" : "failed anyway")}: {blocked}");
             NetworkPlayerSaveDataManager.CloseRoomIfHosting(why);
@@ -320,7 +336,7 @@ public sealed class LorebookHostButton : MonoBehaviour
         switch (result.ErrorCode)
         {
             case 32766:
-                return $"a room named \"{Configs.Photon_RoomName}\" is open already. Change the room name in the Host Game menu or the Mods settings.";
+                return $"a room named \"{Configs.Photon_RoomName}\" is open already. Change the room name in the Mods settings (Room Name) and try again.";
             case 32762:
             case 32757:
                 return "the network service is full. Try again later.";

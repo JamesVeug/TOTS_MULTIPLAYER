@@ -130,7 +130,7 @@ public sealed class FriendInvites : MonoBehaviour
         MultiplayerMenu menu = MultiplayerMenu.Current;
         if (menu == null && FrontEndMainMenuPagePatches.MainMenuPage != null && FrontEndMainMenuPagePatches.MainMenuPage.isActiveAndEnabled)
         {
-            menu = MultiplayerMenu.Open(FrontEndMainMenuPagePatches.MainMenuPage, MultiplayerMenu.Mode.Join);
+            menu = MultiplayerMenu.Open();
         }
 
         menu?.ShowStatus(text, error: true);
@@ -188,13 +188,7 @@ public sealed class FriendInvites : MonoBehaviour
         FriendJoinRequest waiting = s_Waiting;
         s_Waiting = null;
         s_WaitingAgreed = false;
-        if (menu != null && menu.CurrentMode != MultiplayerMenu.Mode.Join)
-        {
-            menu.Close("a friend's invite");
-            menu = null;
-        }
-
-        menu ??= MultiplayerMenu.Open(page, MultiplayerMenu.Mode.Join);
+        menu ??= MultiplayerMenu.Open();
         menu.Fill(null, waiting.RoomName);
         s_Joins++;
         Event($"joining '{waiting.RoomName}' from the main menu");

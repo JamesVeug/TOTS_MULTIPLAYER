@@ -601,8 +601,8 @@ public partial class NetworkPlayerSaveDataManager
 
     /// <summary>
     /// This game hosts a room for a world whose players' block was kept unread (BUG-97): it leaves the room, so nobody joins a
-    /// world that would lose the kept players at its next save. The room may come after the read (the Host Game menu makes it
-    /// as the save loads), so <see cref="LorebookHostButton.TellOutcome"/> calls this too.
+    /// world that would lose the kept players at its next save. A room that comes after the read (one being made as the save
+    /// loads) is closed by <see cref="LorebookHostButton.TellOutcome"/>, which calls this too.
     /// </summary>
     internal static void CloseRoomIfHosting(string when)
     {

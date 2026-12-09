@@ -27,15 +27,14 @@ namespace Multiplayer;
 /// world; a failure is shown on the screen with the reason in words (no such room, full, closed, the room needs a password
 /// or it is wrong, refused by the host for a different build, the world not arriving, not connected) and the player can try
 /// again.</item>
-/// <item>Opened by the main menu's <b>Host Game</b> (1.12, <see cref="Mode.Host"/>), in place of Join and the open rooms:
-/// the room's options (listed publicly, everyone goes to bed) and <b>New Game</b> / <b>Continue</b> / <b>Load Game</b>: the
-/// game's own, hosted under the room name (a new game once the game's opening is over, <see cref="NewGameHosting"/>; a save
-/// as it loads, <see cref="FrontEndMainMenuPagePatches"/>). The main menu's own buttons load offline, as unmodded. Hosting
-/// from inside a world is the pause menu's Host Multiplayer (5.8).</item>
+/// <item>The room's options for when this player hosts: <b>List my room publicly</b> (<c>Photon</c> / <c>Public Room</c>) and
+/// <b>Everyone goes to bed</b> (A-13, <c>Photon</c> / <c>Everyone Goes To Bed</c>). Hosting itself is the pause menu's Host
+/// Multiplayer (5.8, <see cref="LorebookHostButton"/>), from inside a world loaded with the main menu's own buttons, under the
+/// room name and password set here. (The main menu's Host Game, 1.12, which hosted a new game or a save as it loaded, was
+/// removed on 2026-12-10.)</item>
 /// <item>Part 3, <b>Open rooms</b>: the public rooms of this region (<see cref="RoomListings"/>: the layer's room list, kept
 /// while the menu is open and the game is in no room), each with its host's name, its players and whether it asks for a
-/// password; picking one fills the room name and joins (or asks for the password first). <b>List my room publicly</b> sets
-/// <c>Photon</c> / <c>Public Room</c> for the rooms this game hosts. On Photon, <b>Change region</b> shows every region with
+/// password; picking one fills the room name and joins (or asks for the password first). On Photon, <b>Change region</b> shows every region with
 /// its measured ping and moves the connection to the one picked (<see cref="RegionSwitch"/>; saved to <c>Fixed
 /// Region</c>).</item>
 /// </list>
@@ -56,16 +55,12 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private const float Left = -430f;
     private const float Right = 430f;
 
-    private FrontEndMainMenuPage m_Page;
     private TMP_InputField m_Name;
     private TMP_InputField m_Room;
     private TMP_InputField m_Password;
     private TextMeshProUGUI m_Status;
     private TextMeshProUGUI m_Note;
     private Button m_Join;
-    private Button m_HostNewGame;
-    private Button m_HostContinue;
-    private Button m_HostLoad;
     private Button m_Back;
     private Button m_Public;
     private TextMeshProUGUI m_PublicLabel;
@@ -138,39 +133,20 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
     // ------------------------------------------------------------------ opening and closing
 
-    /// <summary>Which of the main menu's buttons opened it.</summary>
-    public enum Mode
-    {
-        /// <summary>The Multiplayer button (a placeholder, the user, 2026-11-25): join a room by name or from the open rooms.</summary>
-        Join,
-
-        /// <summary>
-        /// Host Game (1.12): the room's settings, then a new game (hosted once the game's opening is over), Continue or a save
-        /// picked on the game's Load Game page, hosted. The main menu's own buttons load offline.
-        /// </summary>
-        Host,
-    }
-
-    private Mode m_Mode;
-
-    public Mode CurrentMode => m_Mode;
-
-    /// <summary>Opens the menu over the main menu: the Multiplayer button's (join) or Host Game's.</summary>
-    public static MultiplayerMenu Open(FrontEndMainMenuPage page, Mode mode = Mode.Join)
+    /// <summary>Opens the menu over the main menu, as its Multiplayer button does.</summary>
+    public static MultiplayerMenu Open()
     {
         if (Current != null)
         {
             return Current;
         }
 
-        GameObject root = new GameObject(mode == Mode.Host ? "HostGameMenu" : "MultiplayerMenu");
+        GameObject root = new GameObject("MultiplayerMenu");
         DontDestroyOnLoad(root); // destroyed when it closes, or when the world loads
         MultiplayerMenu menu = root.AddComponent<MultiplayerMenu>();
-        menu.m_Page = page;
-        menu.m_Mode = mode;
         menu.Build();
         Current = menu;
-        Debug.Log($"[MultiplayerMenu] Opened ({mode})");
+        Debug.Log("[MultiplayerMenu] Opened");
 
         // A region chosen in the Mods tab while in a room (5.9 part 3): moved to now
         if (RegionSwitch.Pending)
@@ -181,9 +157,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         return menu;
     }
 
-    /// <param name="keepList">A room is about to be created: the room list is left to it (Photon leaves its lobby as a room
-    /// is entered; leaving the lobby at the same moment would race the create).</param>
-    public void Close(string why, bool keepList = false)
+    public void Close(string why)
     {
         Debug.Log($"[MultiplayerMenu] Closed ({why})");
         if (Current == this)
@@ -191,7 +165,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
             Current = null;
         }
 
-        if (!keepList && RealtimeManager.Instance != null && !RealtimeManager.Instance.HasJoinedRoom)
+        if (RealtimeManager.Instance != null && !RealtimeManager.Instance.HasJoinedRoom)
         {
             RoomListings.Browser?.StopBrowsing();
         }
@@ -269,15 +243,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         if (Time.unscaledTime >= m_NextTick)
         {
             m_NextTick = Time.unscaledTime + 0.25f;
-            if (m_Mode == Mode.Join)
-            {
-                TickRoomList();
-            }
-            else
-            {
-                ShowRegionLine();
-            }
-
+            TickRoomList();
             TickRegions();
         }
     }
@@ -285,58 +251,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     // ------------------------------------------------------------------ actions
 
     /// <summary>Join, as its button does (also the control tool's press).</summary>
-    public void PressJoin()
-    {
-        if (m_Mode == Mode.Join)
-        {
-            JoinAsync().Forget();
-        }
-    }
-
-    /// <summary>Host Game's New Game: the game's own New Game, hosted once the game's opening is over (<see cref="NewGameHosting"/>).</summary>
-    public void PressHostNewGame()
-    {
-        if (m_Mode != Mode.Host || m_Busy || !SaveFields(out _) || m_Page == null)
-        {
-            return;
-        }
-
-        Close("Host Game: New Game", keepList: true);
-        NewGameHosting.Arm("the Host Game menu's New Game");
-        m_Page.OnNewGame();
-    }
-
-    /// <summary>Host Game's Continue: the game's own Continue, with a room created first (FrontEndMainMenuPagePatches).</summary>
-    public void PressHostContinue()
-    {
-        if (m_Mode != Mode.Host || m_Busy || !SaveFields(out _) || !CanContinue())
-        {
-            return;
-        }
-
-        Close("Host Game: Continue", keepList: true);
-        if (m_Page != null)
-        {
-            FrontEndMainMenuPagePatches.HostNextContinue("the Host Game menu's Continue");
-            m_Page.OnContinue();
-        }
-    }
-
-    /// <summary>Host Game's Load Game: the game's own Load Game page; the save picked there is hosted (FrontEndMainMenuPagePatches).</summary>
-    public void PressHostLoad()
-    {
-        if (m_Mode != Mode.Host || m_Busy || !SaveFields(out _))
-        {
-            return;
-        }
-
-        Close("Host Game: Load Game", keepList: true);
-        if (m_Page != null && m_Page.m_LoadButton != null)
-        {
-            FrontEndMainMenuPagePatches.HostNextLoadPage("the Host Game menu's Load Game");
-            m_Page.m_LoadButton.onClick.Invoke(); // the game's Load Game page, marked as hosting as it opens
-        }
-    }
+    public void PressJoin() => JoinAsync().Forget();
 
     public void PressBack()
     {
@@ -593,8 +508,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         switch (result.ErrorCode)
         {
             case 32758: // GameDoesNotExist
-                return $"No room named \"{room}\" is open. Check the name with the host, that they are hosting (Host Game on their main menu){region}. " +
-                       "A new game's room opens once the game's opening is over.";
+                return $"No room named \"{room}\" is open. Check the name with the host, that they are hosting (Host Multiplayer in their pause menu){region}.";
             case 32765: // GameFull
                 return $"The room \"{room}\" is full.";
             case 32764: // GameClosed
@@ -640,11 +554,11 @@ public sealed class MultiplayerMenu : MonoBehaviour
     private void SetBusy(bool busy)
     {
         m_Busy = busy;
-        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_HostNewGame, m_HostContinue, m_HostLoad, m_Back, m_Public, m_EveryoneToBed, m_ChangeRegion })
+        foreach (Selectable control in new Selectable[] { m_Name, m_Room, m_Password, m_Join, m_Back, m_Public, m_EveryoneToBed, m_ChangeRegion })
         {
             if (control != null)
             {
-                control.interactable = !busy && (control != m_HostContinue || CanContinue());
+                control.interactable = !busy;
             }
         }
 
@@ -665,18 +579,6 @@ public sealed class MultiplayerMenu : MonoBehaviour
         }
 
         Debug.Log($"[MultiplayerMenu] {(error ? "Error: " : "")}{text}");
-    }
-
-    private bool CanContinue()
-    {
-        try
-        {
-            return m_Page != null && m_Page.HasSaveGame();
-        }
-        catch
-        {
-            return false;
-        }
     }
 
     // ------------------------------------------------------------------ the open rooms (5.9 part 3)
@@ -709,7 +611,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
     private void ShowRooms()
     {
-        if (m_ListArea == null || m_Mode != Mode.Join)
+        if (m_ListArea == null)
         {
             return;
         }
@@ -814,7 +716,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
     {
         if (m_EveryoneToBedLabel != null)
         {
-            m_EveryoneToBedLabel.text = (Configs.Photon_EveryoneToBed ? "[x]" : "[  ]") + "  Everyone goes to bed to end the day";
+            m_EveryoneToBedLabel.text = (Configs.Photon_EveryoneToBed ? "[x]" : "[  ]") + "  When I host, everyone goes to bed to end the day";
         }
     }
 
@@ -1027,49 +929,32 @@ public sealed class MultiplayerMenu : MonoBehaviour
         edge.effectDistance = new Vector2(4f, -4f);
         Transform p = panel.transform;
 
-        bool host = m_Mode == Mode.Host;
-        Text(p, "Title", host ? "Host Game" : "Multiplayer", 46f, new Vector2(0f, 385f), new Vector2(1600f, 70f), FontStyles.Bold);
+        Text(p, "Title", "Multiplayer", 46f, new Vector2(0f, 385f), new Vector2(1600f, 70f), FontStyles.Bold);
 
-        // The left column: who and where, then Join (the Multiplayer button) or the room's options and the three ways to host
+        // The left column: who and where, Join, then the room's options for when this player hosts
         Text(p, "NameLabel", "Your name", 28f, new Vector2(Left - 270f, 290f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
         m_Name = Field(p, "NameField", Configs.Photon_PlayerName, "Your name in the room", new Vector2(Left + 100f, 290f), 32);
-        TextMeshProUGUI roomLabel = Text(p, "RoomLabel", OnDirect && !host ? "Host address" : "Room name", 28f, new Vector2(Left - 270f, 220f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
-        m_Room = Field(p, "RoomField", Configs.Photon_RoomName, host ? "Your room's name" : OnDirect ? "Like 192.168.1.20" : "The host's room name", new Vector2(Left + 100f, 220f), 40);
-        if (OnDirect && host)
-        {
-            // 6.5: a direct room is named by the host's address, so the hosting game has no name to choose
-            roomLabel.gameObject.SetActive(false);
-            m_Room.gameObject.SetActive(false);
-        }
+        TextMeshProUGUI roomLabel = Text(p, "RoomLabel", OnDirect ? "Host address" : "Room name", 28f, new Vector2(Left - 270f, 220f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
+        m_Room = Field(p, "RoomField", Configs.Photon_RoomName, OnDirect ? "Like 192.168.1.20" : "The room's name", new Vector2(Left + 100f, 220f), 40);
         Text(p, "PasswordLabel", "Password", 28f, new Vector2(Left - 270f, 150f), new Vector2(230f, 50f), FontStyles.Normal, TextAlignmentOptions.Right);
         m_Password = Field(p, "PasswordField", Configs.Photon_RoomPassword, "None", new Vector2(Left + 100f, 150f), 64, password: true);
-        m_Note = Text(p, "Note", NoteText(m_Mode), 20f, new Vector2(Left, 65f), new Vector2(790f, 80f), FontStyles.Italic);
+        m_Note = Text(p, "Note", NoteText(), 20f, new Vector2(Left, 68f), new Vector2(790f, 90f), FontStyles.Italic);
 
-        if (host)
-        {
-            // The host's options for the room: listed (5.9 part 3), and how the day ends (A-13)
-            m_Public = NewButton(p, "Public", new Vector2(Left, -10f), new Vector2(620f, 44f), () => PressPublic());
-            m_PublicLabel = m_Public.GetComponentInChildren<TextMeshProUGUI>();
-            m_PublicLabel.fontSize = 24f;
-            m_PublicLabel.fontStyle = FontStyles.Normal;
-            ShowPublic();
-            m_EveryoneToBed = NewButton(p, "EveryoneToBed", new Vector2(Left, -62f), new Vector2(620f, 44f), () => PressEveryoneToBed());
-            m_EveryoneToBedLabel = m_EveryoneToBed.GetComponentInChildren<TextMeshProUGUI>();
-            m_EveryoneToBedLabel.fontSize = 24f;
-            m_EveryoneToBedLabel.fontStyle = FontStyles.Normal;
-            ShowEveryoneToBed();
+        m_Join = NewButton(p, "Join", new Vector2(Left, -25f), new Vector2(360f, 64f), PressJoin);
+        m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -125f), new Vector2(800f, 110f), FontStyles.Normal);
 
-            // 1.12: the game's own New Game, Continue and Load Game, hosted (a new game once the game's opening is over)
-            m_HostNewGame = NewButton(p, "New Game", new Vector2(Left - 265f, -150f), new Vector2(255f, 64f), PressHostNewGame);
-            m_HostContinue = NewButton(p, "Continue", new Vector2(Left, -150f), new Vector2(255f, 64f), PressHostContinue);
-            m_HostLoad = NewButton(p, "Load Game", new Vector2(Left + 265f, -150f), new Vector2(255f, 64f), PressHostLoad);
-            m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -250f), new Vector2(800f, 110f), FontStyles.Normal);
-        }
-        else
-        {
-            m_Join = NewButton(p, "Join", new Vector2(Left, -25f), new Vector2(360f, 64f), PressJoin);
-            m_Status = Text(p, "Status", "", 23f, new Vector2(Left, -125f), new Vector2(800f, 110f), FontStyles.Normal);
-        }
+        // The host's options for the room: listed (5.9 part 3), and how the day ends (A-13). Hosting is the pause menu's
+        Text(p, "HostTitle", "When you host (Host Multiplayer in the pause menu)", 22f, new Vector2(Left, -205f), new Vector2(790f, 36f), FontStyles.Italic);
+        m_Public = NewButton(p, "Public", new Vector2(Left, -250f), new Vector2(700f, 44f), () => PressPublic());
+        m_PublicLabel = m_Public.GetComponentInChildren<TextMeshProUGUI>();
+        m_PublicLabel.fontSize = 24f;
+        m_PublicLabel.fontStyle = FontStyles.Normal;
+        ShowPublic();
+        m_EveryoneToBed = NewButton(p, "EveryoneToBed", new Vector2(Left, -302f), new Vector2(700f, 44f), () => PressEveryoneToBed());
+        m_EveryoneToBedLabel = m_EveryoneToBed.GetComponentInChildren<TextMeshProUGUI>();
+        m_EveryoneToBedLabel.fontSize = 24f;
+        m_EveryoneToBedLabel.fontStyle = FontStyles.Normal;
+        ShowEveryoneToBed();
 
         m_Back = NewButton(p, "Back", new Vector2(0f, -385f), new Vector2(240f, 56f), PressBack);
 
@@ -1078,15 +963,7 @@ public sealed class MultiplayerMenu : MonoBehaviour
         rule.rectTransform.anchoredPosition = new Vector2(0f, -10f);
         rule.rectTransform.sizeDelta = new Vector2(2f, 700f);
 
-        if (host)
-        {
-            BuildHostInfo(p);
-        }
-        else
-        {
-            BuildRoomList(p);
-        }
-
+        BuildRoomList(p);
         if (OnPhoton)
         {
             BuildRegionPicker(p);
@@ -1099,52 +976,16 @@ public sealed class MultiplayerMenu : MonoBehaviour
 
         m_Name.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Room.Select(); } });
         m_Room.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { m_Password.Select(); } });
-        if (!host)
-        {
-            m_Password.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { PressJoin(); } });
-        }
+        m_Password.onSubmit.AddListener(_ => { if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) { PressJoin(); } });
 
         SetStatus(Configs.Multiplayer_Active ? "" : "Multiplayer is switched off in the Mods settings.", error: !Configs.Multiplayer_Active);
-        SetBusy(false); // every control's state (Continue greyed out with no save)
-        if (host)
-        {
-            ShowRegionLine();
-        }
-        else
-        {
-            TickRoomList();
-        }
+        SetBusy(false); // every control's state
+        TickRoomList();
 
         HideOthersFromNavigation();
         if (EventSystem.current != null)
         {
-            GameObject first = string.IsNullOrEmpty(m_Room.text) ? m_Room.gameObject
-                : host ? (CanContinue() ? m_HostContinue.gameObject : m_HostNewGame.gameObject)
-                : m_Join.gameObject;
-            EventSystem.current.SetSelectedGameObject(first);
-        }
-    }
-
-    // Host Game's right column: what the others need, how each way of hosting goes, and the region with its ping
-    private void BuildHostInfo(Transform panel)
-    {
-        m_ListArea = Group(panel, "HostInfo");
-        Transform info = m_ListArea.transform;
-        Text(info, "HostTitle", "Your room", 32f, new Vector2(Right, 300f), new Vector2(760f, 50f), FontStyles.Bold);
-        Text(info, "HostText",
-            (OnDirect
-                ? "The others join with the Multiplayer button on their main menu, your address (shown once you host) and, if you set one, the password. "
-                : "The others join with the Multiplayer button on their main menu, the room name and, if you set one, the password. ") +
-            "With \"List my room publicly\" on, they can pick your room from their list of open rooms instead.\n\n" +
-            "New Game: your new world is opened to them once the game's opening (the first cutscenes and making your hobbit) is over.\n\n" +
-            "Continue loads your latest save, Load Game lets you pick one; either is opened to them as it loads.\n\n" +
-            "The main menu's own Continue, New Game and Load Game play offline.",
-            22f, new Vector2(Right, 30f), new Vector2(740f, 470f), FontStyles.Normal, TextAlignmentOptions.TopLeft);
-        if (OnPhoton)
-        {
-            m_RegionText = Text(info, "Region", "", 24f, new Vector2(Right - 130f, -310f), new Vector2(500f, 52f), FontStyles.Normal, TextAlignmentOptions.Left);
-            m_ChangeRegion = NewButton(info, "Change region", new Vector2(Right + 250f, -310f), new Vector2(260f, 52f), OpenRegionPicker);
-            m_ChangeRegion.GetComponentInChildren<TextMeshProUGUI>().fontSize = 24f;
+            EventSystem.current.SetSelectedGameObject(string.IsNullOrEmpty(m_Room.text) ? m_Room.gameObject : m_Join.gameObject);
         }
     }
 
@@ -1244,22 +1085,15 @@ public sealed class MultiplayerMenu : MonoBehaviour
         m_RegionArea.SetActive(false);
     }
 
-    private static string NoteText(Mode mode)
+    private static string NoteText()
     {
-        if (mode == Mode.Host)
-        {
-            return (OnPhoton ? "Over Photon: everyone must use the same region (bottom right)."
-                       : OnDirect ? $"Direct: the others join with your address. Over the internet, your router must forward port {Configs.Direct_Port} (UDP)."
-                       : "Over Steam: the others join with your room name.") +
-                   "\nThe password is optional: players who join must type the same one.";
-        }
-
         string transport = OnPhoton
             ? "Over Photon: everyone must use the same region (bottom right)."
             : OnDirect
                 ? "Direct: type the host's address, or pick a room on your local network."
                 : "Over Steam: join with the room name the host chose, or pick a public room.";
-        return transport + "\nThe password is optional: type the host's if they set one. To host, use Host Game on the main menu.";
+        return transport + "\nThe password is optional: type the host's if they set one." +
+               "\nTo host, load a world and press Host Multiplayer in the pause menu.";
     }
 
     // An empty holder at the panel's centre, so its children are placed as the panel's are
