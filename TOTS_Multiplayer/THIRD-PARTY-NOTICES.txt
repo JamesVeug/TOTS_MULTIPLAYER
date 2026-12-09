@@ -1,6 +1,15 @@
 Third-party software shipped with the Multiplayer mod
 =====================================================
 
+The mod's own licence (LICENSE) does not cover the software below.
+
+Photon (Photon.dll, built from Exit Games' Photon Realtime source, and
+Photon3Unity3D.dll, the Photon C# Client Library 4.1.8.14), used by the
+Photon network option.
+Copyright (c) Exit Games GmbH. Subject to the Photon License Terms:
+https://www.photonengine.com/terms/licenseterms
+
+
 LiteNetLib 1.3.1 (LiteNetLib.dll), used by the Direct network option.
 https://github.com/RevenantX/LiteNetLib
 

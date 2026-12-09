@@ -2,6 +2,21 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-10 — the Release build and its download, Photon
+
+The user: prepare the project for release; Photon ships in it. The package gained `LICENSE` (the mod's, MIT) and a Photon entry in `THIRD-PARTY-NOTICES.txt`; the changelog's 0.1.0 became a first-release summary. The first Release-configuration build: `dotnet build TOTS_Multiplayer.sln -c Release`, deployed into the game. Saves backed up (`20261210-112631-release-smoke`), both copies on Photon.
+
+| Check | Seen |
+|---|---|
+| The download, `bin\Release\net48\NexusMods\Multiplayer-0.1.0.zip` | 21 entries under `BepInEx/plugins/Multiplayer/`: the nine DLLs (`Multiplayer`, `RealtimeService`, `Photon`, `Photon3Unity3D`, `PhotonServiceLayer`, `SteamServiceLayer`, `HostRelayLayer`, `DirectServiceLayer`, `LiteNetLib`), `CHANGELOG.md`, `README.md`, `manifest.json`, `icon.png`, `LICENSE`, `THIRD-PARTY-NOTICES.txt` and six images |
+| The Release build loads | A: `Loading [Multiplayer 0.1.0]`, "Loaded TOTS Multiplayer!", transport Photon, the world loaded and hosted (room `E9E4B322`) |
+| A client joins on it | B: Multiplayer, Join, in A's world; A's Players tab lists both (host 217 ms, Player2 224 ms); B's metre "Room E9E4B322 (2/10)" |
+| No errors | No exception in either copy's log |
+
+Rolled back: no save written; both quit with exit code 0; saves identical to the backup; A's config byte-identical.
+
+**Not covered:** the zip installed on a clean game folder; Steam and Direct on the Release build; anything beyond joining.
+
 ## 2026-12-10 — ModdingTools 0.5.0 as a declared dependency
 
 The user: add ModdingTools as a dependency. `Plugin.cs`'s `[BepInDependency]` raised from 0.4.0 to 0.5.0; `manifest.json` lists `JamesVeug-ModdingTools-0.5.0` (UnofficialPatch's name for it); README and CHANGELOG ask for 0.5.0 or newer. Built and deployed; instance 1 started to the title screen and quit, no save loaded.

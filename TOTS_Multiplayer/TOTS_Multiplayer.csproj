@@ -110,6 +110,7 @@
         <Copy SourceFiles="manifest.json" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
         <Copy SourceFiles="icon.png" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
         <Copy SourceFiles="THIRD-PARTY-NOTICES.txt" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
+        <Copy SourceFiles="LICENSE" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
         <!-- The README's screenshots, next to it -->
         <ItemGroup>
             <ReadmeImage Include="images\*.*" />
