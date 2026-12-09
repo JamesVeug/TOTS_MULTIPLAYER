@@ -2,6 +2,25 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-10 — Host Multiplayer and a new game's opening, Photon
+
+The user: test the opening guard (`LorebookHostButton.InOpening`) with a new game. Saves backed up first (`20261210-010651-before-opening-guard`); the new game's autosave discarded and the folder restored at the end (verified). Instance 2 alone (Auto Continue off), mod build `12c5d738` (the build committed as `234cc50`).
+
+| Check | Seen |
+|---|---|
+| Main menu, New Game | The intro cutscene; `IntroCutscene` (`0x01000004000043A8`) active |
+| Pause (gamepad Start) during the first cutscene | Nothing: no Lorebook |
+| Character creation (body, clothing, name) | Start is the pages' Continue (on the name page it asked "Are you sure?"): the pause menu cannot open |
+| Pause during the second cutscene | Nothing: no Lorebook |
+| Second cutscene skipped | `IntroCutscene` completed in the same moment (75.56 s), then "A Warm Welcome: Talk to Orlo" |
+| Pause at once, Game Options | Resume, Settings, Save Game, **Host Multiplayer**, Exit to Menu, Exit |
+| Host Multiplayer | "You are hosting this world. Other players can join it with the room name "E9E4B322"."; the metre "Room E9E4B322 (1/10) You are the host"; the log's "Hosting room 'E9E4B322' from inside the world" |
+| Log | No exception from the mod; the game's own "m_Director destroyed!" (the skipped cutscenes) and the harness's "Start() can not take parameters" |
+
+So the game itself keeps the pause menu shut for the whole opening: the guard never had to hide the button (a fallback for a game build that lets the pause menu open there), and it does not hold the button back once the opening is over.
+
+**Not covered:** the cutscenes watched to the end instead of skipped (the quest completes as the second one ends either way); a friend joining the new world.
+
 ## 2026-12-10 — the main menu's Host Game removed; hosting from the pause menu, Photon and Steam
 
 The user: the main menu had grown past the bottom of the game window (Quit off screen); remove Host Game and check the pause menu's Host Multiplayer. Host Game, its menu mode, `NewGameHosting` and `HostLoadPageHint` removed; the two host toggles moved into the Multiplayer menu; Host Multiplayer hidden during a new game's opening (`LorebookHostButton.InOpening`). Saves backed up first (`20261210-005344-before-host-game-removal`); the folder identical to it at the end (33 files). Mod build `eb555a77`; A instance 1, B instance 2.
@@ -22,7 +41,7 @@ The user: the main menu had grown past the bottom of the game window (Quit off s
 
 After the run `MultiplayerMenu.Close` lost its `keepList` parameter, which only Host Game's buttons passed (no change for Join or Back): built and deployed, not run again.
 
-**Not covered:** the opening guard (a new game's pause menu during the intro: not run); the harness's `save_load {host: true}`, now loading offline and then calling `multiplayer_host` (built, not run: this session kept the old bridge); Direct; a Steam client (one machine).
+**Not covered:** the opening guard (seen in the next run, above); the harness's `save_load {host: true}`, now loading offline and then calling `multiplayer_host` (built, not run: this session kept the old bridge); Direct; a Steam client (one machine).
 
 ## 2026-12-09 — the Photon layer from the submodule, Photon
 
