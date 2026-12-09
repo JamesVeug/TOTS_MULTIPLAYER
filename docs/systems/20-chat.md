@@ -5,9 +5,9 @@
 ## Files
 
 - `TOTS_Multiplayer/Example/Services/MessagingPacketService.cs` — the chat's transport and history (F-16): `ChatMessage`, Host-sequenced, kept in a list that the join snapshot carries. Each `Message` keeps the sender's user ID and room name (so a message from a player who has left keeps its name), when it arrived and whether it arrived live; `MessageAdded` is raised for each live message; `Clean` turns control characters into spaces, trims and caps a message at `MaxLength` (150) characters, on sending and on receiving.
-- `TOTS_Multiplayer/ChatWindow.cs` — the log and the field.
-- `TOTS_Multiplayer/ChatBubbles.cs` — the speech bubbles.
-- `TOTS_Multiplayer/ControlTools.Chat.cs` — `multiplayer_test_chat_keys`; `multiplayer_chat` (in `ControlTools.cs`) reports both.
+- `TOTS_Multiplayer/Chat/ChatWindow.cs` — the log and the field.
+- `TOTS_Multiplayer/Chat/ChatBubbles.cs` — the speech bubbles.
+- `TOTS_Multiplayer/ControlTools/ControlTools.Chat.cs` — `multiplayer_test_chat_keys`; `multiplayer_chat` (in `ControlTools.cs`) reports both.
 - `Configs.Multiplayer_ChatKey` — `Multiplayer` / `Chat Key`.
 
 ## Typing (`ChatWindow`)

@@ -4,17 +4,17 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/NpcSync.cs` — the rule: who drives each villager (`DrivesHere`, `DriverActor`), freezing a villager's own AI on a game that does not drive it and waking it again, spawning and releasing a puppet as its driver does, sampling the villagers this game drives (`CollectDue`), receiving the driver's (`Receive`), the talkers table, the host's animation reach for remote hobbits, and the game's freezes left out in a shared world.
-- `TOTS_Multiplayer/NpcPuppet.cs` — a villager shown from its driver's packets: interpolated playback (as `RemoteHobbitMotion`), its agent off and a `NavMeshObstacle` on, the game's own animator fed (velocities, the generic animation with its props, the art's offset).
-- `TOTS_Multiplayer/NpcState.cs` — what is sent per villager (`NpcEntry`, `NpcAnimationState`), the packet layout (`NpcStatePacket`), the animation recorder, prop prefabs by name (`NpcProps`).
-- `TOTS_Multiplayer/NpcTalk.cs` — one talker per villager: the `NpcTalk` world action (`NpcTalkAction`, `NpcTalkHandler`).
-- `TOTS_Multiplayer/NpcBells.cs` — a shop counter's service bell (BUG-72): a ring is a talk (`BeforeRing`, `RunGranted`), the ringing game's hold on the villager, the watchdog that gives up a ring with no dialogue, the bell's availability on a puppet.
-- `TOTS_Multiplayer/NpcShops.cs` — a puppet keeps the shop its driver keeps (BUG-72): shop keys, registering the villager with the shop and its bell (`Mirror`, `Drop`).
+- `TOTS_Multiplayer/Villagers/NpcSync.cs` — the rule: who drives each villager (`DrivesHere`, `DriverActor`), freezing a villager's own AI on a game that does not drive it and waking it again, spawning and releasing a puppet as its driver does, sampling the villagers this game drives (`CollectDue`), receiving the driver's (`Receive`), the talkers table, the host's animation reach for remote hobbits, and the game's freezes left out in a shared world.
+- `TOTS_Multiplayer/Villagers/NpcPuppet.cs` — a villager shown from its driver's packets: interpolated playback (as `RemoteHobbitMotion`), its agent off and a `NavMeshObstacle` on, the game's own animator fed (velocities, the generic animation with its props, the art's offset).
+- `TOTS_Multiplayer/Villagers/NpcState.cs` — what is sent per villager (`NpcEntry`, `NpcAnimationState`), the packet layout (`NpcStatePacket`), the animation recorder, prop prefabs by name (`NpcProps`).
+- `TOTS_Multiplayer/Villagers/NpcTalk.cs` — one talker per villager: the `NpcTalk` world action (`NpcTalkAction`, `NpcTalkHandler`).
+- `TOTS_Multiplayer/Villagers/NpcBells.cs` — a shop counter's service bell (BUG-72): a ring is a talk (`BeforeRing`, `RunGranted`), the ringing game's hold on the villager, the watchdog that gives up a ring with no dialogue, the bell's availability on a puppet.
+- `TOTS_Multiplayer/Villagers/NpcShops.cs` — a puppet keeps the shop its driver keeps (BUG-72): shop keys, registering the villager with the shop and its bell (`Mirror`, `Drop`).
 - `TOTS_Multiplayer/Patches/ServiceBell_Patches.cs` — the bell's availability, its Use, the bell's late dialogue, the test fault.
 - `TOTS_Multiplayer/Example/Services/NpcService.cs` — sends and receives the villager packets (`Example/NetworkEvents/NpcStateNetworkEvent.cs`, packet code `NpcState`), relays a talking client's, carries the talkers in the join snapshot, times the NPC code per frame; a test bot has `Bot/SimulatedNpcService.cs`.
 - `TOTS_Multiplayer/Patches/Npc_Patches.cs` — the game hooks (below).
-- `TOTS_Multiplayer/BackgroundSync.cs`, `BackgroundState.cs`, `AnimalPuppet.cs`, `Example/Services/BackgroundService.cs`, `Patches/Background_Patches.cs`, `ControlTools.Background.cs` (`multiplayer_background`) — the background villagers and animals (A-14, below).
-- `TOTS_Multiplayer/ControlTools.Npcs.cs` — `multiplayer_npcs` (with the bells and shopkeepers since BUG-72), `multiplayer_test_talk`, `multiplayer_test_bell`, the status's `worldActions.npcTalk`, the `traffic` section of `multiplayer_perf`.
+- `TOTS_Multiplayer/Villagers/BackgroundSync.cs`, `BackgroundState.cs`, `AnimalPuppet.cs`, `Example/Services/BackgroundService.cs`, `Patches/Background_Patches.cs`, `ControlTools.Background.cs` (`multiplayer_background`) — the background villagers and animals (A-14, below).
+- `TOTS_Multiplayer/ControlTools/ControlTools.Npcs.cs` — `multiplayer_npcs` (with the bells and shopkeepers since BUG-72), `multiplayer_test_talk`, `multiplayer_test_bell`, the status's `worldActions.npcTalk`, the `traffic` section of `multiplayer_perf`.
 
 ## The game's villagers (verified against game code)
 

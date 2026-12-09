@@ -4,12 +4,12 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/CutsceneSync.cs` — what this game plays (`Detect`), hiding and showing the villagers and the other hobbits for a manager scene (`HideWorld`, `ShowWorld`), the game's suppression and time changes skipped in a shared world, what every other player watches (`SetPlayer`, `TagLine`).
+- `TOTS_Multiplayer/Cutscenes/CutsceneSync.cs` — what this game plays (`Detect`), hiding and showing the villagers and the other hobbits for a manager scene (`HideWorld`, `ShowWorld`), the game's suppression and time changes skipped in a shared world, what every other player watches (`SetPlayer`, `TagLine`).
 - `TOTS_Multiplayer/Example/Services/CutsceneService.cs` — runs `CutsceneSync.Tick` every frame, tells the room when this game's cutscene starts or ends (`CutsceneStateNetworkEvent`, packet code `CutsceneState`, Host-sequenced), and carries every player's in the join snapshot; a test bot has `Bot/SimulatedCutsceneService.cs`.
 - `TOTS_Multiplayer/Patches/Cutscene_Patches.cs` — the game hooks (below).
-- `TOTS_Multiplayer/RemoteHobbitNameTag.cs` — the "watching a cutscene" line, and the tags hidden during this game's own cutscenes.
-- `TOTS_Multiplayer/NpcSync.cs` — `AnimateAlwaysForCutscene`: a hidden villager's animators keep animating (culling reasons shared with A-02's reach).
-- `TOTS_Multiplayer/ControlTools.Cutscenes.cs` — `multiplayer_cutscenes`.
+- `TOTS_Multiplayer/Hobbits/RemoteHobbitNameTag.cs` — the "watching a cutscene" line, and the tags hidden during this game's own cutscenes.
+- `TOTS_Multiplayer/Villagers/NpcSync.cs` — `AnimateAlwaysForCutscene`: a hidden villager's animators keep animating (culling reasons shared with A-02's reach).
+- `TOTS_Multiplayer/ControlTools/ControlTools.Cutscenes.cs` — `multiplayer_cutscenes`.
 
 ## The game's cutscenes (verified against game code)
 

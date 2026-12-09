@@ -5,11 +5,11 @@
 ## Key files
 
 - `TOTS_Multiplayer/Plugin.cs`
-- `TOTS_Multiplayer/NetworkManager.cs`
+- `TOTS_Multiplayer/Session/NetworkManager.cs`
 - `TOTS_Multiplayer/Patches/FrontEndMainMenuPage_Patches.cs`
 - `TOTS_Multiplayer/Patches/LorebookOptionsQuit_Patches.cs`
-- `TOTS_Multiplayer/LorebookHostButton.cs` — the pause menu's Host Multiplayer (5.8), and `LorebookOptions_Patches` that adds it.
-- `TOTS_Multiplayer/MultiplayerMenu.cs` — the main menu's Multiplayer menu (joining, 5.9), with the two toggles for when this game hosts.
+- `TOTS_Multiplayer/Session/LorebookHostButton.cs` — the pause menu's Host Multiplayer (5.8), and `LorebookOptions_Patches` that adds it.
+- `TOTS_Multiplayer/Session/MultiplayerMenu.cs` — the main menu's Multiplayer menu (joining, 5.9), with the two toggles for when this game hosts.
 - `TOTS_Multiplayer/Patches/LoadingWorldGameState_Patches.cs`, `GameManager_Patches.cs` — logging only.
 
 ## How the game moves between menu and world (from the game source)

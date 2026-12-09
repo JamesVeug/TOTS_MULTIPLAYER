@@ -4,23 +4,23 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/RemotePlayer.cs`
-- `TOTS_Multiplayer/RemoteHobbitMotion.cs` — plays the owner's movement packets back.
-- `TOTS_Multiplayer/HobbitAnimationState.cs` — the animation block of the movement packet, and reading it off the local hobbit (`HobbitAnimationRecorder`).
-- `TOTS_Multiplayer/RemoteHobbitAnimation.cs` — feeds the remote hobbit's animator; `RemoteHeldTool`, the tool in its hands.
+- `TOTS_Multiplayer/Hobbits/RemotePlayer.cs`
+- `TOTS_Multiplayer/Hobbits/RemoteHobbitMotion.cs` — plays the owner's movement packets back.
+- `TOTS_Multiplayer/Hobbits/HobbitAnimationState.cs` — the animation block of the movement packet, and reading it off the local hobbit (`HobbitAnimationRecorder`).
+- `TOTS_Multiplayer/Hobbits/RemoteHobbitAnimation.cs` — feeds the remote hobbit's animator; `RemoteHeldTool`, the tool in its hands.
 - `TOTS_Multiplayer/Patches/Fishing_Patches.cs` — `FishingAnimation_Patches` and `FishingAnimation`: the fishing controller's animator calls, recorded for the animation block (A-07).
 - `TOTS_Multiplayer/Patches/AreaVisitor_Patches.cs`, `PlayerCameraVolume_Patches.cs` — a remote hobbit enters none of this game's areas and moves none of its camera volumes.
 - `TOTS_Multiplayer/Patches/CharacterAnimator_Patches.cs` — a destroyed animator still in the game's updater (BUG-54).
-- `TOTS_Multiplayer/PlayerLook.cs` — a hobbit's look: read off a hobbit or out of a save file, sent, applied in one UMA build and built again once UMA is idle (G-08, BUG-71).
+- `TOTS_Multiplayer/Hobbits/PlayerLook.cs` — a hobbit's look: read off a hobbit or out of a save file, sent, applied in one UMA build and built again once UMA is idle (G-08, BUG-71).
 - `TOTS_Multiplayer/Patches/DynamicCharacterArt_Patches.cs` — the host writes another player's record with the look that player sent (BUG-71).
-- `TOTS_Multiplayer/ControlTools.Looks.cs` — `multiplayer_look`, `multiplayer_test_look` (BUG-71).
+- `TOTS_Multiplayer/ControlTools/ControlTools.Looks.cs` — `multiplayer_look`, `multiplayer_test_look` (BUG-71).
 - `TOTS_Multiplayer/Example/Services/PlayerLookService.cs`, `.../NetworkEvents/PlayerLookNetworkEvent.cs` — every player's look, sent by its owner and kept by the host (G-08); a test bot has `Bot/SimulatedPlayerLookService.cs`.
 - `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs` (`WearJoinerLook`, `ApplyRecordIfMissed`), `CharacterCustomisationManager_Patches.cs` — a joiner wears its own look (BUG-44); the game's post-read dresses a hobbit this mod made after it (BUG-71); closing a wardrobe sends the look again; opening one first fills its slots from what the hobbit wears if the game has not (BUG-60).
-- `TOTS_Multiplayer/RemoteHobbitNameTag.cs` — the player's name over a remote hobbit (G-08).
-- `TOTS_Multiplayer/RemotePlayerMapMarkers.cs`, `Patches/WorldMapUIScreen_Patches.cs` — every remote hobbit on the map screen (A-16).
-- `TOTS_Multiplayer/RemoteHobbitStreaming.cs` — whether the hobbit loads areas around it, and taking it out of the streaming zones when it goes.
+- `TOTS_Multiplayer/Hobbits/RemoteHobbitNameTag.cs` — the player's name over a remote hobbit (G-08).
+- `TOTS_Multiplayer/Hobbits/RemotePlayerMapMarkers.cs`, `Patches/WorldMapUIScreen_Patches.cs` — every remote hobbit on the map screen (A-16).
+- `TOTS_Multiplayer/Hobbits/RemoteHobbitStreaming.cs` — whether the hobbit loads areas around it, and taking it out of the streaming zones when it goes.
 - `TOTS_Multiplayer/Patches/BarkTrigger_Patches.cs` (also `BarkerProximityTrigger_Patches`, `Barker_StartBark_Patches`), `QuestPlaceHolderCanvasFade_Patches.cs` — a remote hobbit is not "the real player" for barks and quest signs, and its proximity trigger makes no NPC a proximity barker here.
-- `TOTS_Multiplayer/TriggerAudit.cs` — what those triggers and the camera volumes counted, for the control tool `test_triggers`.
+- `TOTS_Multiplayer/Diagnostics/TriggerAudit.cs` — what those triggers and the camera volumes counted, for the control tool `test_triggers`.
 - `TOTS_Multiplayer/Example/Services/HobbitMovementService.cs` — sends the local hobbit, relays (host), hands packets to remote hobbits.
 - `TOTS_Multiplayer/Example/NetworkEvents/HobbitMoveNetworkEvent.cs` — the packet.
 - `TOTS_Multiplayer/Patches/PlayerMovement_Patches.cs` — tells the service when the local hobbit warps.

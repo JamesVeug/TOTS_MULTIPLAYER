@@ -7,7 +7,7 @@
 - `UnityRealtimeNetworkService/Framework/RealtimeConnectionController.cs`
 - `UnityRealtimeNetworkService/Framework/RealtimeManager.cs`
 - `UnityRealtimeNetworkService/Framework/RoomManager/RoomManager.cs`, `Room.cs`, `RoomProperties.cs`
-- `TOTS_Multiplayer/NetworkManager.cs` — kicks off the initial connection.
+- `TOTS_Multiplayer/Session/NetworkManager.cs` — kicks off the initial connection.
 
 ## How it works
 

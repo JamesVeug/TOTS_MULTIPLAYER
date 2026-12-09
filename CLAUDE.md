@@ -111,6 +111,8 @@ Plugin GameObject
 
 ### Game integration: where each system is
 
+Only `Plugin.cs` sits at the plugin project's root; every other script is in a folder by system (since 2026-12-10): `Areas/`, `Chat/`, `Clock/`, `Cooking/`, `Cutscenes/`, `Fishing/`, `Foraging/`, `GardenAndDecor/`, `Hobbits/` (remote hobbits, looks, the joiner's wardrobe), `Homes/`, `Inventories/` (item IDs, inventories, storage, gifts), `Mail/`, `Progress/`, `Quests/`, `SaveData/` (records, `HostSaves`), `Server/`, `Session/` (menus, rooms, joining and leaving, friends, the network metre), `Settings/`, `SharedMeals/`, `Shops/`, `Villagers/` (named and background), `WorldActions/`, `ControlTools/`, `Diagnostics/` (test aids), `Patches/`, `Bot/`, `Example/`. Namespaces did not change (`Multiplayer`). A new script goes in its system's folder.
+
 Who decides what, in one line each; the page has the detail. "Host" means the host decides and every game applies; "each player" means kept on the player's own game and, for a client, in its record on the host.
 
 | System | Rule | Main code | Doc |
@@ -146,7 +148,7 @@ Who decides what, in one line each; the page has the detail. "Host" means the ho
 
 **Settings (`Configs.cs`):** ModdingTools' Mods tab shows each entry by its key alone, with no description, in bind order, so entries are bound in the order a player needs them; a value range shows as a slider labelled "Camera Sensitivity" (a ModdingTools defect: use a value list); a text entry is set at every keystroke, so its effects wait until typing stops (`Configs.AfterTyping`). `Player Name`, `Room Name` and `Max Players` sit in the `Photon` section but apply to every transport.
 
-### Control tools (`ControlTools*.cs`)
+### Control tools (`ControlTools/ControlTools*.cs`)
 
 Tools for TOTS_Control, the localhost server an AI agent drives the game through (`UNITY_BUILD_MCP`'s `tots` branch, was the TOTS_MCP repo; players do not have it). TOTS_Control finds the private `Plugin.RegisterControlTools(Action<IDictionary<string, object>>)` by name through the BepInEx chainloader; **BCL types only, no reference to TOTS_Control.** Handlers run on the main thread, take and return JSON, throw `ArgumentException` (400) or `InvalidOperationException` (409), and answer within 25 s. Every system adds tools to inspect it and to act at a set moment (`test_*`); the list is in `docs/systems/13-control-tools.md`.
 

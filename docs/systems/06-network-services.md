@@ -12,10 +12,10 @@
 - `.../Services/PlayerLookService.cs` — every player's look (G-08); a test bot has `Bot/SimulatedPlayerLookService.cs`.
 - `.../Services/ItemIdService.cs` — each player's item ID slot (G-09); a test bot has `Bot/SimulatedItemIdService.cs`.
 - `.../Services/ClockService.cs` — the shared clock, calendar and weather (G-10); a test bot has `Bot/SimulatedClockService.cs`.
-- `.../Services/AreaClaimService.cs` — who decides each area: claims, the host's area table (G-11; `TOTS_Multiplayer/AreaTable.cs`); a test bot has `Bot/SimulatedAreaClaimService.cs`.
-- `.../Services/AreaStateService.cs` — areas' state between games: the host's copy for a loading player, owners' snapshots (G-12; `TOTS_Multiplayer/AreaState.cs`, `Patches/StreamingScene_Patches.cs`); a test bot has `Bot/SimulatedAreaStateService.cs`.
-- `.../Services/WorldActionService.cs` — world actions: a player's change to an area goes to the area's authority, which applies it and sends the result to everyone (G-13; `TOTS_Multiplayer/WorldAction.cs`, `16-world-actions.md`); a test bot has `Bot/SimulatedWorldActionService.cs`.
-- `.../Services/PlayerInventoryService.cs` — each player's own inventories and money: a client's mirrored on the host (G-14; `TOTS_Multiplayer/PlayerInventory.cs`, `09-world-sync-and-save-data.md` section 4); a test bot has `Bot/SimulatedPlayerInventoryService.cs`.
+- `.../Services/AreaClaimService.cs` — who decides each area: claims, the host's area table (G-11; `TOTS_Multiplayer/Areas/AreaTable.cs`); a test bot has `Bot/SimulatedAreaClaimService.cs`.
+- `.../Services/AreaStateService.cs` — areas' state between games: the host's copy for a loading player, owners' snapshots (G-12; `TOTS_Multiplayer/Areas/AreaState.cs`, `Patches/StreamingScene_Patches.cs`); a test bot has `Bot/SimulatedAreaStateService.cs`.
+- `.../Services/WorldActionService.cs` — world actions: a player's change to an area goes to the area's authority, which applies it and sends the result to everyone (G-13; `TOTS_Multiplayer/WorldActions/WorldAction.cs`, `16-world-actions.md`); a test bot has `Bot/SimulatedWorldActionService.cs`.
+- `.../Services/PlayerInventoryService.cs` — each player's own inventories and money: a client's mirrored on the host (G-14; `TOTS_Multiplayer/Inventories/PlayerInventory.cs`, `09-world-sync-and-save-data.md` section 4); a test bot has `Bot/SimulatedPlayerInventoryService.cs`.
 - `.../Services/SnapshotTransfer.cs` — how the snapshot travels: packing, compression, pieces, the joiner's checks, the test fault.
 - `.../Services/SaveGameManagerService/` — world transfer (see `09-world-sync-and-save-data.md`).
 

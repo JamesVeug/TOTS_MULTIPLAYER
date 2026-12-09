@@ -5,12 +5,12 @@
 ## Key files
 
 - `TOTS_Multiplayer/Example/Services/ClockService.cs` — the shared rule, the host's sending, a client following, the refusals and the pause rule; a test bot has `Bot/SimulatedClockService.cs` (takes the snapshot, does nothing else).
-- `TOTS_Multiplayer/Example/Services/ClockService.Night.cs` — the shared night (G-19, G-23, A-13): the room's rule (`EveryoneToBed`: the host's setting, a client's from the host's clock), the host's bed and the client's, the host's start, each game's own night, waiting in bed and who is in bed (`HostInBed`, `BedNotices`); `TOTS_Multiplayer/SharedNight.cs` — the plan (`NightPlan`, with the spots beside the host's bed), the bed page's message (`NightWaitPage`) and the game's toast (`NightToast`); `Example/NetworkEvents/NightNetworkEvent.cs` — the `NightReady` and `NightStart` packets.
-- `TOTS_Multiplayer/ControlTools.Night.cs` — the `night` section of `multiplayer_status` (the rule, each night's plan, spots, warp and sub-states with wall-clock times).
-- `TOTS_Multiplayer/ClockState.cs` — what the host sends: the clock and its settings, with a counter.
+- `TOTS_Multiplayer/Example/Services/ClockService.Night.cs` — the shared night (G-19, G-23, A-13): the room's rule (`EveryoneToBed`: the host's setting, a client's from the host's clock), the host's bed and the client's, the host's start, each game's own night, waiting in bed and who is in bed (`HostInBed`, `BedNotices`); `TOTS_Multiplayer/Clock/SharedNight.cs` — the plan (`NightPlan`, with the spots beside the host's bed), the bed page's message (`NightWaitPage`) and the game's toast (`NightToast`); `Example/NetworkEvents/NightNetworkEvent.cs` — the `NightReady` and `NightStart` packets.
+- `TOTS_Multiplayer/ControlTools/ControlTools.Night.cs` — the `night` section of `multiplayer_status` (the rule, each night's plan, spots, warp and sub-states with wall-clock times).
+- `TOTS_Multiplayer/Clock/ClockState.cs` — what the host sends: the clock and its settings, with a counter.
 - `TOTS_Multiplayer/Example/NetworkEvents/ClockNetworkEvent.cs` — the `Clock` and `ClockVote` packets.
 - `TOTS_Multiplayer/Patches/DateTimeManager_Patches.cs` — the game hooks (also `GameStateManager_Patches`, the pause rule, and `DayTransitionController_Patches`, the night).
-- `TOTS_Multiplayer/ControlTools.Clock.cs` — the `clock` section of `multiplayer_status`.
+- `TOTS_Multiplayer/ControlTools/ControlTools.Clock.cs` — the `clock` section of `multiplayer_status`.
 - `TOTS_Multiplayer/Example/Services/ClockService.Festival.cs` — festivals (A-10): a client's festival calls followed, the host's festival started or ended on a client, the festival's day period; `Patches/Festival_Patches.cs` — the game hooks; `ControlTools.Festival.cs` — `multiplayer_festival` and `multiplayer_test_festival`.
 
 ## The game's clock (verified against game code)

@@ -4,10 +4,10 @@
 
 ## Key files
 
-- `TOTS_Multiplayer/QuestSync.cs` — the host's recording and telling, a client's asking and applying, the acting player (`ActsHere`), rewards passed on, fingerprints and the whole-story transfer; `QuestHandler` (the world action).
-- `TOTS_Multiplayer/StoryCutscenes.cs` — the story's quest cutscenes watched together: started on every game, the others warped beside, a busy player's deferred, the host's hold until everyone has watched.
+- `TOTS_Multiplayer/Quests/QuestSync.cs` — the host's recording and telling, a client's asking and applying, the acting player (`ActsHere`), rewards passed on, fingerprints and the whole-story transfer; `QuestHandler` (the world action).
+- `TOTS_Multiplayer/Cutscenes/StoryCutscenes.cs` — the story's quest cutscenes watched together: started on every game, the others warped beside, a busy player's deferred, the host's hold until everyone has watched.
 - `TOTS_Multiplayer/Patches/Quest_Patches.cs` — the game hooks (below).
-- `TOTS_Multiplayer/ControlTools.Quests.cs` — `multiplayer_quests`, `multiplayer_test_quest`; the status's `worldActions.quests`.
+- `TOTS_Multiplayer/ControlTools/ControlTools.Quests.cs` — `multiplayer_quests`, `multiplayer_test_quest`; the status's `worldActions.quests`.
 
 ## The game's story (verified against game code)
 

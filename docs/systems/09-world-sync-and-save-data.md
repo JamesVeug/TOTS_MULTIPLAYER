@@ -11,12 +11,12 @@ Related pieces: sending the host's world to a joiner, storing more than one play
 - `TOTS_Multiplayer/SaveData/NetworkPlayerSaveDataManager.cs` (+ `.SaveLoad.cs`, `.Network.cs`)
 - `TOTS_Multiplayer/SaveData/NetworkPlayerData.cs`
 - `TOTS_Multiplayer/Patches/PlayerManager_Patches.cs`, `InventoryManager_Patches.cs`, `SaveGameManager_Patches.cs`
-- `TOTS_Multiplayer/ItemIdRanges.cs`, `Patches/ItemManager_Patches.cs`, `Example/Services/ItemIdService.cs` — item IDs per player (section 3)
+- `TOTS_Multiplayer/Inventories/ItemIdRanges.cs`, `Patches/ItemManager_Patches.cs`, `Example/Services/ItemIdService.cs` — item IDs per player (section 3)
 - `TOTS_Multiplayer/SaveData/SaveFileReader.cs` — reads one save system's block from a save file on disk (a joiner's look, the item ID check)
-- `TOTS_Multiplayer/HostSaves.cs`, `Patches/HostSaves_Patches.cs`, `ControlTools.Saves.cs` — saving in a room: only the host writes, after collecting (section 5)
-- `TOTS_Multiplayer/PlayerMail.cs`, `Patches/Mail_Patches.cs` — each player's mail (section 4, Mail; A-05)
-- `TOTS_Multiplayer/PlayerProgress.cs`, `Patches/Progress_Patches.cs` — each player's clubs, club missions and tutorials (section 4; A-11)
-- `TOTS_Multiplayer/PlayerRelationships.cs`, `Patches/Relationship_Patches.cs` — what each player knows of the villagers, the rewards waiting for them in dialogue and the friendship their game last had, three more progress blocks; `FriendshipSync.cs` — the household's friendship (A-21) (section 4; A-03)
+- `TOTS_Multiplayer/SaveData/HostSaves.cs`, `Patches/HostSaves_Patches.cs`, `ControlTools.Saves.cs` — saving in a room: only the host writes, after collecting (section 5)
+- `TOTS_Multiplayer/Mail/PlayerMail.cs`, `Patches/Mail_Patches.cs` — each player's mail (section 4, Mail; A-05)
+- `TOTS_Multiplayer/Progress/PlayerProgress.cs`, `Patches/Progress_Patches.cs` — each player's clubs, club missions and tutorials (section 4; A-11)
+- `TOTS_Multiplayer/Progress/PlayerRelationships.cs`, `Patches/Relationship_Patches.cs` — what each player knows of the villagers, the rewards waiting for them in dialogue and the friendship their game last had, three more progress blocks; `FriendshipSync.cs` — the household's friendship (A-21) (section 4; A-03)
 
 ## The game's save pipeline (from `Decompiled/Assembly-CSharp/TotS/SaveGame/SaveGameManager.cs`)
 
