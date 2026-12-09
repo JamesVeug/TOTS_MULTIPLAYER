@@ -1,6 +1,6 @@
 # ModdingTools: what this plugin relies on
 
-ModdingTools (`TOTS.ModdingTools`, installed version 0.4.0) is a separate BepInEx plugin. This plugin references it at compile time and needs it at runtime. Source for reading: `Decompiled/ModdingTools/`.
+ModdingTools (`TOTS.ModdingTools`, installed version 0.5.0) is a separate BepInEx plugin. This plugin references it at compile time and needs it at runtime. Source for reading: `Decompiled/ModdingTools/`.
 
 Most of ModdingTools is a JSON content pipeline (item types, shop stock, customisation colours, Articy export). Only the parts below matter to multiplayer.
 
@@ -48,5 +48,5 @@ With ModdingTools' `AutoContinueSave` option on, the legal screen is skipped and
 
 ## Things to watch
 
-- **Declared dependency.** `Plugin.cs` carries `[BepInDependency("TOTS.ModdingTools", "0.4.0")]` (6.3): BepInEx loads ModdingTools first and refuses to load this plugin, naming the dependency, when it is absent or older than 0.4.0, the version the plugin was built and tested against.
+- **Declared dependency.** `Plugin.cs` carries `[BepInDependency("TOTS.ModdingTools", "0.5.0")]` (6.3; 0.4.0 until 2026-12-10): BepInEx loads ModdingTools first and refuses to load this plugin, naming the dependency, when it is absent or older than 0.5.0, the version the plugin was built and tested against. `manifest.json` lists it too, `JamesVeug-ModdingTools-0.5.0` (as UnofficialPatch does), and the README asks players for 0.5.0 or newer.
 - **Content mods change game data.** Two players with different JSON item or shop mods will disagree about items. A join handshake should compare loaded content (F-42).

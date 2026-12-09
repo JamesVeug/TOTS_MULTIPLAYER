@@ -24,15 +24,11 @@ namespace Multiplayer;
 // The save system is registered through ModdingTools' ModdedSaveManager. Declaring it makes BepInEx load
 // ModdingTools first and report a missing dependency by name, instead of a type-load error from a patch.
 // The version is the one this mod was built and tested against (6.3): an older ModdingTools is refused by name too.
-[BepInDependency(MODDING_TOOLS_GUID, MODDING_TOOLS_MIN_VERSION)]
+[BepInDependency("TOTS.ModdingTools", "0.5.0")]
 internal class Plugin : BaseUnityPlugin
 {
-    private const string MODDING_TOOLS_GUID = "TOTS.ModdingTools";
-    private const string MODDING_TOOLS_MIN_VERSION = "0.4.0";
-
     public const string PLUGIN_GUID = "TOTS.Multiplayer";
     public const string PLUGIN_NAME = "Multiplayer";
-    // Generated at build time from <Version> in TOTS_Multiplayer.csproj (BepInEx.PluginInfoProps)
     public const string PLUGIN_VERSION = TOTS_Multiplayer.PluginInfo.PLUGIN_VERSION;
         
     public static Plugin Instance;

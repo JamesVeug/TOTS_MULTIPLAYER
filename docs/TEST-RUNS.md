@@ -2,6 +2,18 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-10 — ModdingTools 0.5.0 as a declared dependency
+
+The user: add ModdingTools as a dependency. `Plugin.cs`'s `[BepInDependency]` raised from 0.4.0 to 0.5.0; `manifest.json` lists `JamesVeug-ModdingTools-0.5.0` (UnofficialPatch's name for it); README and CHANGELOG ask for 0.5.0 or newer. Built and deployed; instance 1 started to the title screen and quit, no save loaded.
+
+| Check | Seen |
+|---|---|
+| The deployed `manifest.json` | `"dependencies": ["BepInEx-BepInExPack-5.4.2100", "JamesVeug-ModdingTools-0.5.0"]` |
+| Load order | `Loading [TOTS Modding Tools 0.5.0]`, then `Loading [Multiplayer 0.1.0]`; no dependency warning |
+| The mod starts | "Loaded TOTS Multiplayer!"; `multiplayer_status` active, its build lists `TOTS.ModdingTools@0.5.0` |
+
+**Not covered:** an older ModdingTools installed (BepInEx should refuse to load Multiplayer, naming the dependency); a mod manager reading the manifest's dependency.
+
 ## 2026-12-10 — Host Multiplayer and a new game's opening, Photon
 
 The user: test the opening guard (`LorebookHostButton.InOpening`) with a new game. Saves backed up first (`20261210-010651-before-opening-guard`); the new game's autosave discarded and the folder restored at the end (verified). Instance 2 alone (Auto Continue off), mod build `12c5d738` (the build committed as `234cc50`).

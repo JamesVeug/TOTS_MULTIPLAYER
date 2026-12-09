@@ -25,7 +25,7 @@ RealtimeService  ───────────────────┘
 
 Game assemblies are referenced straight from `$(TOTSPath)\TotS_Data\Managed\`. `Assembly-CSharp.dll` and `ArticyRuntime.dll` are publicized by `BepInEx.AssemblyPublicizer.MSBuild`, so private game members compile as if public. `Assembly-CSharp-firstpass.dll` (UniStorm, the weather) is referenced unpublicized; its private methods are patched by name.
 
-`TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run; the plugin declares it with `[BepInDependency("TOTS.ModdingTools", "0.4.0")]` (the version it was built and tested against; BepInEx refuses to load the plugin, naming the dependency, without it or with an older one).
+`TOTS_Multiplayer` also references `$(TOTSPath)\BepInEx\plugins\ModdingTools\ModdingTools.dll`. ModdingTools must be installed in the game to build and to run; the plugin declares it with `[BepInDependency("TOTS.ModdingTools", "0.5.0")]` (the version it was built and tested against; BepInEx refuses to load the plugin, naming the dependency, without it or with an older one) and lists it in `manifest.json`'s `dependencies` as `JamesVeug-ModdingTools-0.5.0`, beside the BepInEx pack.
 
 ### Deploy target
 

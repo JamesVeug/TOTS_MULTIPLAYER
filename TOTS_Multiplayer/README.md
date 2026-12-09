@@ -41,7 +41,7 @@ Then follow the steps for your machine: [Windows](#2-setting-it-up-on-windows) o
 This takes about 15 minutes. You back up your saves, then download three things and copy each one into the game folder:
 
 1. **BepInEx**: a free tool that lets the game load mods.
-2. **ModdingTools**: another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
+2. **ModdingTools** (version 0.5.0 or newer): another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
 3. **This mod.**
 
 ### Step 1: Back up your saves
@@ -110,7 +110,7 @@ The main menu now has a new button, **Multiplayer**. You are ready: go on to [Pl
 **If you don't see the new button:**
 
 - **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. The **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 4 to 6 again.
-- **There is a Mods tab but no Multiplayer button**: check step 6. Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked, then restart the game.
+- **There is a Mods tab but no Multiplayer button**: check step 6, and that your ModdingTools is version 0.5.0 or newer (an older one stops this mod from starting: download it again and do step 5). Also open **Settings**, then the **Mods** tab, and make sure **Active** under **Multiplayer** is ticked, then restart the game.
 - **The game goes straight into your last save without showing the main menu**: ModdingTools' **Auto Continue Save** setting is on. Untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
 
 ### Updating or removing the mod on Windows
@@ -126,7 +126,7 @@ The main menu now has a new button, **Multiplayer**. You are ready: go on to [Pl
 This takes about 20 minutes. The Steam Deck runs the Windows version of the game, so it uses the same three downloads:
 
 1. **BepInEx**: a free tool that lets the game load mods.
-2. **ModdingTools**: another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
+2. **ModdingTools** (version 0.5.0 or newer): another mod, which this mod needs. It adds a **Mods** tab to the game's settings.
 3. **This mod.**
 
 You install them in the Deck's **Desktop Mode**, then add one line to the game's properties in Steam so that it loads mods. Nobody has tried the mod on a Steam Deck yet: please tell us how it goes (see [Reporting a problem](#reporting-a-problem)).
@@ -211,7 +211,7 @@ Without this line, the Deck starts the game without any mods.
 2. Start Tales of the Shire.
 3. The main menu now has a new button, **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
-**If you don't see the new button:** check the line in **Launch Options** first (in Game Mode: the game's page, the cog, then **Properties**), then steps 5 to 7. If the game goes straight into your last save without showing the main menu, ModdingTools' **Auto Continue Save** setting is on: untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
+**If you don't see the new button:** check the line in **Launch Options** first (in Game Mode: the game's page, the cog, then **Properties**), then steps 5 to 7, and that your ModdingTools is version 0.5.0 or newer. If the game goes straight into your last save without showing the main menu, ModdingTools' **Auto Continue Save** setting is on: untick it in **Settings**, **Mods** (in the ModdingTools part, above Multiplayer).
 
 ### Playing on a Steam Deck
 
