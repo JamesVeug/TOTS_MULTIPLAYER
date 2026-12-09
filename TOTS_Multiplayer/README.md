@@ -105,8 +105,6 @@ Start the game from Steam as usual. The first start with mods takes a little lon
 
 The main menu now has a new button, **Multiplayer**. You are ready: go on to [Playing together](#5-playing-together).
 
-![The game's main menu with the mod installed: Continue, New Game, Load Game, then the new Multiplayer button, Settings, Credits and Quit.](images/main-menu.jpg)
-
 **If you don't see the new button:**
 
 - **The game's Settings have no Mods tab**: BepInEx or ModdingTools is not in the right place. The **BepInEx** folder must be directly in the game folder, next to **TotS**. If it still doesn't work, delete the **BepInEx** folder from the game folder and do steps 4 to 6 again.
@@ -231,8 +229,6 @@ Without this line, the Deck starts the game without any mods.
 
 Open **Settings** (on the main menu, or from the pause menu while you play) and choose the **Mods** tab, the last one. Scroll down to the part headed **Multiplayer**.
 
-![The game's Settings screen on the Mods tab: a ModdingTools part with its settings, and below it the Multiplayer part with Active (ticked), Player Name and Room Name.](images/settings-mods-tab.jpg)
-
 You can change your name, the room name and the password in the Multiplayer menu too, which is easier. Here is what each setting does, from the top:
 
 | Setting | What it does |
@@ -299,11 +295,7 @@ The other hobbits are always shown a sixth of a second behind, on purpose, so th
 1. Load your world as usual, with the main menu's **Continue**, **Load Game** or **New Game**. You are playing on your own.
 2. Open the pause menu, go to the **Game Options** tab (the cog) and press **Host Multiplayer**.
 
-   ![The pause menu's Game Options page: Resume, Settings, Save Game, Host Multiplayer, Exit to Menu and Exit.](images/pause-host-multiplayer.jpg)
-
 3. A message tells you the room name. Tell it to your friends (and the password, if you set one).
-
-   ![In the game, a message reads: "You are hosting this world. Other players can join it with the room name E9E4B322." with an OK button.](images/hosting-notice.jpg)
 
 Your room takes its name and password from the **Room Name** and **Room Password** settings. To change them, or to choose **Public Room** or **Everyone Goes To Bed** (see [The day and the night](#the-day-and-the-night)), open **Settings**, **Mods** before you press **Host Multiplayer**: the pause menu has **Settings** too. Choose a room name only your friends will guess, or keep the one made up for you. The **Multiplayer** menu on the main menu also has the two tick boxes, **List my room publicly when I host** and **When I host, everyone goes to bed to end the day**.
 
@@ -313,8 +305,6 @@ With **New Game**, **Host Multiplayer** shows only once the game's opening is ov
 
 1. Wait until your friend says they are in their world and gives you the room name.
 2. On the main menu, press **Multiplayer**.
-
-   ![The Multiplayer menu: Your name, Room name and Password fields, a Join button, and under it the two tick boxes for when you host; on the right, a list of open rooms (empty here: "No public rooms on Steam right now").](images/multiplayer-menu.jpg)
 
 3. Type **Your name** and the host's **Room name** exactly as they gave it. If they set a password, type it in **Password**. (On a Steam Deck, move to a box and press **A** to type on Steam's keyboard.)
 4. Press **Join**. The menu says "Joined. Waiting for the host's world…" and then the host's world loads, as when you load a save. A big world can take a little while.
@@ -341,8 +331,6 @@ If the join does not work, the menu says why, and you can try again at once. See
 - **Seeing each other.** The other players' hobbits walk, run and work in the world with their own looks, and their hobbit's name floats above them. The map shows where they are.
 - **Chat.** Press **Enter** (or your **Chat Key**), type a message and press **Enter** to send it (**Esc** cancels). Messages show in the bottom-left corner, and in a speech bubble over the hobbit of whoever sent it when you are close by. Your hobbit stands still while you type. On a Steam Deck, see [Playing on a Steam Deck](#playing-on-a-steam-deck).
 - **Who is playing.** The pause menu has a **Players** tab (after Game Options) while you play together. It shows the room name to give your friends, everyone who is playing, and how fast each joined player's connection to the host is (their ping).
-
-  ![The pause menu's Players tab: on the left the list of players, on the right the room name (E9E4B322, 1 of 10 players) and the player picked: their hobbit's name, name in the room, ping ("not known" for the host, who has no one to measure it against), and "Host · you". Below them, the Invite Steam friends button.](images/players-tab.jpg)
 
 - **Inviting Steam friends.** In the Players tab, press **Invite Steam friends**: Steam's own window opens, where you pick the friends to invite. Your Steam friends can also join you at any time from Steam's friends list (**Join Game**), while you are playing together. See [Joining through Steam](#joining-through-steam).
 

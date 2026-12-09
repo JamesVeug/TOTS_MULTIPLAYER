@@ -111,11 +111,6 @@
         <Copy SourceFiles="icon.png" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
         <Copy SourceFiles="THIRD-PARTY-NOTICES.txt" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
         <Copy SourceFiles="LICENSE" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer" />
-        <!-- The README's screenshots, next to it -->
-        <ItemGroup>
-            <ReadmeImage Include="images\*.*" />
-        </ItemGroup>
-        <Copy SourceFiles="@(ReadmeImage)" DestinationFolder="$(OutputPath)\NexusMods\Mod\BepInEx\plugins\Multiplayer\images" />
 
         <!-- The download players get (6.3): a zip whose top level is the BepInEx folder, copied into the game folder -->
         <ZipDirectory SourceDirectory="$(OutputPath)\NexusMods\Mod" DestinationFile="$(OutputPath)\NexusMods\Multiplayer-$(Version).zip" Overwrite="true" />
