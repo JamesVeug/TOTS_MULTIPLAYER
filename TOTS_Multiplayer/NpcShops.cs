@@ -23,10 +23,69 @@ public static class NpcShops
     private static readonly Dictionary<BuySellController, uint> s_KeyOf = new Dictionary<BuySellController, uint>();
     private static readonly Dictionary<uint, BuySellController> s_ByKey = new Dictionary<uint, BuySellController>();
 
+    // The shops and counters enabled now, kept by their own OnEnable and OnDisable (BuySellController_Patches): a villager
+    // packet names a shop at least once a second, and a FindObjectsOfType for one not loaded here took about 52 ms each time
+    private static readonly HashSet<BuySellController> s_Live = new HashSet<BuySellController>();
+    private static readonly HashSet<BuySellActivator> s_Counters = new HashSet<BuySellActivator>();
+    private static bool s_Seeded;
+
     /// <summary>Shopkeepers registered on puppets so far, and taken off again.</summary>
     public static int Registered { get; private set; }
 
     public static int Deregistered { get; private set; }
+
+    /// <summary>Shops and shop counters enabled on this game now.</summary>
+    public static int LiveShops => s_Live.Count;
+
+    public static int LiveCounters => s_Counters.Count;
+
+    /// <summary>A shop or a counter enabled or disabled (the game's <c>OnEnable</c> and <c>OnDisable</c>).</summary>
+    public static void NoteShop(BuySellController controller, bool enabled)
+    {
+        if (controller == null)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            s_Live.Add(controller);
+        }
+        else
+        {
+            s_Live.Remove(controller);
+        }
+    }
+
+    public static void NoteCounter(BuySellActivator counter, bool enabled)
+    {
+        if (counter == null)
+        {
+            return;
+        }
+
+        if (enabled)
+        {
+            s_Counters.Add(counter);
+        }
+        else
+        {
+            s_Counters.Remove(counter);
+        }
+    }
+
+    /// <summary>Once: any shop or counter enabled before the patches were applied.</summary>
+    private static void Seed()
+    {
+        if (s_Seeded)
+        {
+            return;
+        }
+
+        s_Seeded = true;
+        s_Live.UnionWith(UnityEngine.Object.FindObjectsOfType<BuySellController>());
+        s_Counters.UnionWith(UnityEngine.Object.FindObjectsOfType<BuySellActivator>());
+    }
 
     /// <summary>A shop's key in the villager packets: FNV-1a of its controller's place in the scene hierarchy, the same on every game.</summary>
     public static uint KeyOf(BuySellController controller)
@@ -71,14 +130,16 @@ public static class NpcShops
             return controller;
         }
 
+        Seed();
+        s_Live.RemoveWhere(c => c == null);
         foreach (BuySellController gone in s_KeyOf.Keys.Where(c => c == null).ToList())
         {
             s_KeyOf.Remove(gone);
         }
 
-        foreach (BuySellController found in UnityEngine.Object.FindObjectsOfType<BuySellController>())
+        foreach (BuySellController live in s_Live)
         {
-            KeyOf(found);
+            KeyOf(live);
         }
 
         return s_ByKey.TryGetValue(key, out controller) && controller != null ? controller : null;
@@ -92,7 +153,9 @@ public static class NpcShops
             return null;
         }
 
-        foreach (BuySellActivator activator in UnityEngine.Object.FindObjectsOfType<BuySellActivator>())
+        Seed();
+        s_Counters.RemoveWhere(c => c == null);
+        foreach (BuySellActivator activator in s_Counters)
         {
             if (activator.m_BuySellController == controller)
             {

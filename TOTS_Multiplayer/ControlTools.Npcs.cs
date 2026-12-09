@@ -197,7 +197,7 @@ internal static partial class ControlTools
             talk = NpcTalkReport(),
             bells = BellsReport(filter),
             ringing = NpcBells.Holds.Select(h => new { npc = h.Key, h.Value.NpcName, seconds = R(nowF - h.Value.Since), h.Value.DialogueStarted }).ToList(),
-            shopkeepersFromDrivers = new { registered = NpcShops.Registered, deregistered = NpcShops.Deregistered },
+            shopkeepersFromDrivers = new { registered = NpcShops.Registered, deregistered = NpcShops.Deregistered, liveShops = NpcShops.LiveShops, liveCounters = NpcShops.LiveCounters },
         });
     }
 

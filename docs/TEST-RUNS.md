@@ -2,6 +2,22 @@
 
 What has actually been seen working in the running game, newest first. Everything else in these docs is from reading code. "Seen" means a line in `BepInEx\LogOutput.log` or something on screen; it does not mean the feature is finished.
 
+## 2026-12-09 — BUG-98: a long frame every second on a client away from the village's shops, Photon
+
+Found in the user's own two-copy session (A hosting, B joined, Photon), which was still running: B had shown its own home from 22:41 to 22:46 and the user saw a lag spike every second while B walked there, not while it walked at the host's home. Measured in that session first (old build), then the fix deployed and both copies started again (A Continue and hosting, B joined with the Multiplayer button). Saves backed up first (`20261209-225449-bug98-npc-shop-lookup`); nothing was written, the folder matches the backup. The submodule at `cf4210c` (its Photon port and the relay's ping refresh) in this build.
+
+| Check | Seen |
+|---|---|
+| B at the host's home, A beside it (old build) | `multiplayer_perf` 8 s: 52 fps, one 37 ms frame |
+| B switched to its own home, A beside it, B idle and walking (old build) | No long frame but the switch's own (288 ms, 84 ms); A while B walked: none |
+| A warped to the mill (the village loaded on A), B walking at its own home (old build) | **A 65-89 ms frame every 1.02 s** (10 in 10 s); the probe (`multiplayer_test_perf_probe`, scope mod) put 49-60 ms of each in `receive NpcState` |
+| The same with B back at the host's home (old build) | The same spikes (65-83 ms every 1.0 s): the home B shows has nothing to do with it; where the host is does |
+| What the host sent | `multiplayer_npcs` on A: Sandyman (and the village's other shopkeepers) at their counters with their shop (`GenericStoreSandyman`), which B had not loaded: `NpcShops.Find` ran `FindObjectsOfType<BuySellController>()` for each such packet, a villager being sent at least once a second |
+| Fixed build, A at the mill, B walking at its own home | 59.4 fps for 12 s, one 38 ms frame with 0.6 ms in the mod; `receive NpcState` at most 0.1 ms |
+| Fixed build, B at the mill too | 60 fps, 21 ms at most; 7 shopkeepers registered on B for the host as before (`shopkeepersFromDrivers` registered 7, `liveShops` 7, `liveCounters` 6), Sandyman's bell `TalkWithShopkeeper`, registered |
+
+**Not covered:** a ring or a shop opened through a puppet with the new look-ups (the registration they feed is the same); Direct and Steam (not transport-specific); the relay's ping change from the submodule (Direct and Steam only), compiled here and not run.
+
 ## 2026-12-08 — the network metre hidden offline; the main menu's and the pause menu's added buttons in the game's intros, Photon
 
 Saves backed up first and the folder put back at the end (the night's autosave removed, the autosave it rotated out restored: 31 files, identical to the backup). The intros filmed by polling TOTS_Control's `/screenshot` (about 50 frames a second) and read frame by frame.
