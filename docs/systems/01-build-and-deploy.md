@@ -4,7 +4,7 @@
 
 ## Key files
 
-- `TOTS_Multiplayer.sln` — seven projects (`HostRelayLayer` and `DirectServiceLayer` since 6.5, 2026-11-26). Since 2026-11-30 three of them (`RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`), since 2026-12-09 five (with `Photon` and `PhotonServiceLayer`, this mod's own copies removed), and the framework's game-free sources (`Framework/`, compiled into the plugin) are in the `UnityRealtimeNetworkService/` git submodule, shared with the Against the Storm mod: run `git submodule update --init` after a clone. The root `Directory.Build.props` names this game for it (`GameManaged`, `UnityModulesVersion`).
+- `TOTS_Multiplayer.sln` — seven projects (`HostRelayLayer` and `DirectServiceLayer` since 6.5, 2026-11-26). Since 2026-11-30 three of them (`RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`), since 2026-12-09 five (with `Photon` and `PhotonServiceLayer`, this mod's own copies removed), and the framework's game-free sources (`Framework/`, compiled into the plugin) are in the `UnityRealtimeNetworkService/` git submodule (its own repository): run `git submodule update --init` after a clone. The root `Directory.Build.props` names this game for it (`GameManaged`, `UnityModulesVersion`).
 - `Directory.Build.props` → imports `Directory.Path.props`, which defines `TOTSPath` (game install folder).
 - `NuGet.Config` — adds the BepInEx NuGet feed.
 - `TOTS_Multiplayer/TOTS_Multiplayer.csproj` — plugin, `Deploy` target.

@@ -12,7 +12,7 @@ For players: [`TOTS_Multiplayer/README.md`](TOTS_Multiplayer/README.md) is the g
 |---|---|
 | `TOTS_Multiplayer/` | The plugin: game integration, Harmony patches, and this mod's network services and events (under `Example/`) on the shared framework |
 | `SteamServiceLayer/` | Steam implementation of the transport interface (lobbies and Steam's relay network), the default |
-| `UnityRealtimeNetworkService/` | **A git submodule** (`git submodule update --init`): the network code shared with the Against the Storm mod. The five projects below and `Framework/`, the framework for rooms, players and packets, compiled into the plugin |
+| `UnityRealtimeNetworkService/` | **A git submodule** (`git submodule update --init`): the network code, in its own repository. The five projects below and `Framework/`, the framework for rooms, players and packets, compiled into the plugin |
 | `UnityRealtimeNetworkService/DirectServiceLayer/` | Direct implementation: the players' games connect to the host's address over UDP (LiteNetLib), no service |
 | `UnityRealtimeNetworkService/HostRelayLayer/` | The host-relay protocol Steam and Direct share: the host keeps the room and forwards packets |
 | `UnityRealtimeNetworkService/RealtimeService/` | Transport-agnostic contracts (`IRealtimeLayer`, packets, players, rooms) and a mock |

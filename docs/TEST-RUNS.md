@@ -4,7 +4,7 @@ What has actually been seen working in the running game, newest first. Everythin
 
 ## 2026-12-09 — the Photon layer from the submodule, Photon
 
-This mod's own `Photon/` and `PhotonServiceLayer/` removed; the build takes both from `UnityRealtimeNetworkService/` (at `f531c5c`), as the Against the Storm mod does. The submodule's copy was this mod's plus `cf4210c` (a room list closed and opened again at once kept) and, from this run, `f531c5c` (the list reads as still looked for while the old lobby is being left). The package now ships Photon's Unity build of `Photon3Unity3D.dll` (the one everything compiles against) instead of its netstandard2.0 build. Saves backed up first (`20261209-230146-photon-from-submodule`); nothing was written.
+This mod's own `Photon/` and `PhotonServiceLayer/` removed; the build takes both from `UnityRealtimeNetworkService/` (at `f531c5c`). The submodule's copy was this mod's plus `cf4210c` (a room list closed and opened again at once kept) and, from this run, `f531c5c` (the list reads as still looked for while the old lobby is being left). The package now ships Photon's Unity build of `Photon3Unity3D.dll` (the one everything compiles against) instead of its netstandard2.0 build. Saves backed up first (`20261209-230146-photon-from-submodule`); nothing was written.
 
 | Check | Seen |
 |---|---|
@@ -17,7 +17,7 @@ This mod's own `Photon/` and `PhotonServiceLayer/` removed; the build takes both
 | B picks A's room in the list | Joined and synced in 12.9 s; A's hobbit in B's world; the metre "Ping 215 ms / Room E9E4B322 (2/10) / Host: Player" |
 | A walks 2 s | B shows A's hobbit at A's new position; B 60 fps, no frame over 33 ms |
 
-**Not covered:** the region picker's switch to another region, a password and a full room on the new build (the code is unchanged apart from the two fixes); Steam and Direct (no Photon code). The Against the Storm mod: `PhotonServiceLayer` at `f531c5c` compiled against its game, not run.
+**Not covered:** the region picker's switch to another region, a password and a full room on the new build (the code is unchanged apart from the two fixes); Steam and Direct (no Photon code).
 
 ## 2026-12-09 — BUG-98: a long frame every second on a client away from the village's shops, Photon
 
@@ -61,8 +61,6 @@ TOTS_Control built from `UNITY_BUILD_MCP-tots` (on the shared core) deployed; ev
 | `game_launch` both, `game_wait`, `mod_call multiplayer_host` on A, `multiplayer_join {room: 127.0.0.1}` on B | B synced, its remote hobbit A's |
 | `key_press {key: Enter}` | Down from the next frame, `focused` true; the Multiplayer mod's chat field opened ("Type a message: Enter sends, Esc cancels", screenshot) |
 | `read_log`, `screenshot`, `save_backup`, `save_backups`, `game_quit` | Answered as before; the plugin lists 169 routes with `/input/key`; the mod's 72 tools registered through the core's `ModTools` |
-
-Against the Storm's run is in the ATS mod's `docs/TEST-RUNS.md` (2026-12-01, H-04).
 
 ## 2026-12-01 — 6.9: a headless server and two clients on one machine, Direct
 

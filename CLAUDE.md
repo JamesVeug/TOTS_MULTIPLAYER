@@ -46,10 +46,10 @@ dotnet build TOTS_Multiplayer.sln                                  # build AND d
 
 ## The shared network code: `UnityRealtimeNetworkService/` (git submodule)
 
-Its own repository (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/JamesVeug/UnityRealtimeNetworkService), cut from this one on 2026-11-30 and shared with the Against the Storm mod (`C:\GitProjects\ATS_Multiplayer`). Its `README.md` has its rules. It holds the projects `RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`, `Photon` and `PhotonServiceLayer` (this mod's own copies of the last two until 2026-12-09; compiled for this game through its `Game.props`, which reads `GameManaged` and `UnityModulesVersion` from the root `Directory.Build.props`) and `Framework/`, the framework's game-free files, compiled into this plugin through `Framework.props`.
+Its own repository (`C:\GitProjects\UnityRealtimeNetworkService`, github.com/JamesVeug/UnityRealtimeNetworkService), cut from this one on 2026-11-30. Its `README.md` and `CLAUDE.md` have its rules. It holds the projects `RealtimeService`, `HostRelayLayer`, `DirectServiceLayer`, `Photon` and `PhotonServiceLayer` (this mod's own copies of the last two until 2026-12-09; compiled for this game through its `Game.props`, which reads `GameManaged` and `UnityModulesVersion` from the root `Directory.Build.props`) and `Framework/`, the framework's game-free files, compiled into this plugin through `Framework.props`.
 
-- **A change in the submodule is a change to both mods.** Nothing of this game goes in there. Commit in the submodule first, then commit its new commit here. When the other mod takes it, build it (`dotnet build ATS_Multiplayer\ATS_Multiplayer.csproj` in its repository) and say whether it was run in its game.
-- The two games ship different UniTask versions: keep to what both have (`UniTask.Yield()`, `UniTask.FromResult`, completion sources).
+- **Nothing of this game goes in the submodule.** Commit in the submodule first and push it, then commit its new commit here.
+- Keep to the UniTask members its README allows (`UniTask.Yield()`, `UniTask.FromResult`, completion sources).
 
 ## Decompiled reference code
 
