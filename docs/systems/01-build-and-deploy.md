@@ -72,5 +72,5 @@ The game must have BepInEx 5 and ModdingTools installed. `Decompiled/` is also g
 - `LangVersion` is declared twice in `TOTS_Multiplayer.csproj` (`7.3` then `latest`); `latest` wins. The six library projects really are C# 7.3.
 - The version lives in the csproj (`<Version>`, which `Plugin.PLUGIN_VERSION` picks up through the generated `PluginInfo` class) and again, by hand, in `manifest.json` and `CHANGELOG.md`.
 - `manifest.json` has no `website_url` (the mod has no page yet) and cannot express the ModdingTools requirement beyond its description.
-- `TOTS_Multiplayer/LICENSE` (MIT, another project's copyright line) and `icon.png` were copied from other projects and still need replacing or confirming (`LICENSE` is not in the package).
+- `icon.png` was copied from another project and still needs replacing or confirming. `TOTS_Multiplayer/LICENSE` (MIT) names the user (JamesVeug) since 2026-12-09; it is not in the package.
 - Photon's licence (`BACKLOG.md` 6.4, `../reference/PHOTON-LICENCE.md`): no express right to ship its client DLLs, and its SDK source (`Photon/`) must stay out of any public repository.

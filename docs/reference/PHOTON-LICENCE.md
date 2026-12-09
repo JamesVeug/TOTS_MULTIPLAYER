@@ -37,4 +37,4 @@ Whatever is chosen, before the repository is made public: keep the SDK source (`
 - Photon's price list and the dashboard's plan limits (CCU, messages, traffic) for the built-in app.
 - Who holds the account behind the built-in App ID, and on which plan.
 - `websocket-sharp.dll` and Photon's WebSocket glue were in this repository's old `Photon/PhotonLibs/WebSocket/` (the glue compiled into `Photon.dll`); the submodule's copy leaves them out.
-- The mod's own `LICENSE` (MIT with another project's copyright line) is a separate question (`systems/01-build-and-deploy.md`, Known issues).
+- The mod's own `LICENSE` (MIT, in the user's name since 2026-12-09) covers the mod's code, not Photon's.
